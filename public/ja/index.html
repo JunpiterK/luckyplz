@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1795900989">
+<meta name="lp-build" content="1795901875">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1795900989";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1795901875";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!-- no-cache: force fresh on every visit -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -1148,6 +1148,9 @@
             <span class="quiz-service-copy"><strong>Company year-end quiz package</strong><small>Custom questions and a host script in Korean</small></span>
             <span class="quiz-service-action"><b>KRW 149,000</b><span>View &amp; apply</span></span>
         </a>
+        <nav class="lp-list-home-bar" aria-label="Site navigation">
+            <a class="lp-list-home" data-lp-list-home href="/">← Main home</a>
+        </nav>
         <nav class="lp-cats" id="lpCats" role="tablist" aria-label="Game categories"></nav>
         <nav class="friend-games" id="friendGames" aria-labelledby="friendGamesTitle" hidden>
             <strong id="friendGamesTitle">Play with friends</strong>
@@ -1200,7 +1203,7 @@
 
 <!-- 2026-06-26: /blog/posts.js manifest load removed (games-only specialization);
      the blog spotlight banner it fed no longer exists. -->
-<script src="/js/recentResults.js?v=1795900989"></script>
+<script src="/js/recentResults.js?v=1795901875"></script>
 <script>
 /* 2026-10-02 CWV: 방·소셜 모듈은 첫 화면을 다 그린 뒤(또는 첫 터치 때) 싣는다 — siteFooter.js 'lprSocialLoad' 참조.
    로그인·방 기록이 있는 방문자는 siteFooter 가 알아서 예전처럼 바로 싣는다 */
@@ -1849,7 +1852,8 @@ function init() {
     currentLang = forcedLang || linkLang || pickedLang || supportedHomeLanguage(lsGet('luckyplz_lang')) || detectBrowserLang();
 
     // First visits keep the root document. A shared link or an explicit choice can open a translated page.
-    if (updateHomeLanguageUrl(currentLang, { useDirectory: Boolean(forcedLang || linkLang || pickedLang) })) return;
+    const returningToRootList = location.pathname === '/' && history.state && history.state.lpGameList;
+    if (updateHomeLanguageUrl(currentLang, { useDirectory: !returningToRootList && Boolean(forcedLang || linkLang || pickedLang) })) return;
     // Games read the current visit's language. Only a language-bar click changes the preferred language.
     lsSet('luckyplz_lang', currentLang);
 
@@ -1959,9 +1963,9 @@ function init() {
 init();
 </script>
 
-<script src="/js/langBar.js?v=1795900989"></script>
+<script src="/js/langBar.js?v=1795901875"></script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1795900989"></script>
+<script src="/js/supabase-config.js?v=1795901875"></script>
 <script>
 (async function(){
     try{
@@ -2339,11 +2343,11 @@ function openLaunch(gameId){
   document.getElementById('lpLaunch').setAttribute('aria-hidden','false');
   /* 키보드 사용자의 포커스를 다이얼로그 안으로 — 없으면 Tab 이
      뒤 카드 전부를 지나야 Play 에 닿는다. */
-  try { document.getElementById('lpLaunchPlay').focus(); } catch(_) {}
+  try { document.getElementById('lpLaunchPlay').focus({preventScroll:true}); } catch(_) {}
 }
 function closeLaunch(){
   document.getElementById('lpLaunch').classList.remove('on');
-  try { if (_launchOpener && _launchOpener.focus) _launchOpener.focus(); } catch(_) {}
+  try { if (_launchOpener && _launchOpener.focus) _launchOpener.focus({preventScroll:true}); } catch(_) {}
   document.getElementById('lpLaunch').setAttribute('aria-hidden','true');
   if (!document.getElementById('lpHowto').classList.contains('on')){
     document.getElementById('lpModBack').classList.remove('on');
@@ -2421,7 +2425,10 @@ function closeAll(){ closeLaunch(); closeHowto(); }
 
 function playCurrent(){
   if (!_currentGameId) return;
-  location.href = urlFor(_currentGameId);
+  const url = urlFor(_currentGameId);
+  if (window.LpNav) window.LpNav.rememberListGame(url);
+  closeAll();
+  location.href = url;
 }
 
 /* Delegated click — intercept only plain left-clicks so ctrl+click /
@@ -2600,6 +2607,7 @@ try { applyLaunchI18n(); } catch(_) {}
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1795900989" defer></script>
+<script src="/js/lpGameNav.js?v=1795901875" defer></script>
+<script src="/js/siteFooter.js?v=1795901875" defer></script>
 </body>
 </html>

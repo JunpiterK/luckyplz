@@ -33,11 +33,19 @@
     L.gb = L.en;
     CATALOG.gb = CATALOG.en;
     var selectedLang = '';
+    var listHome = document.querySelector('.lp-list-home-bar [data-lp-list-home]');
+    var listCards = '#gamesGrid a[href],#friendGames a[href],[data-lp-catalog-directory] .grid a[href]';
+    var storageKey = 'lp_game_list_trip';
+    var returnParam = 'lpList';
+    var returnTrip = null;
+    var launchTrip = null;
     function lang() {
         var requested = new URLSearchParams(location.search).get('lang');
         var saved = '';
         try { saved = localStorage.getItem('luckyplz_lang') || ''; } catch (_) {}
-        var tag = (selectedLang || requested || saved || navigator.language || 'en').toLowerCase().replace(/_/g, '-');
+        var homeLang = listHome && document.getElementById('gamesGrid') ? document.documentElement.lang : '';
+        var directoryLang = listHome ? document.documentElement.lang : '';
+        var tag = (selectedLang || homeLang || requested || saved || directoryLang || navigator.language || 'en').toLowerCase().replace(/_/g, '-');
         var l = /^en-(gb|uk)(-|$)/.test(tag) ? 'gb' : tag.split('-')[0];
         return Object.prototype.hasOwnProperty.call(L, l) ? l : 'en';
     }
@@ -58,8 +66,196 @@
         return HOME[l] || '/?lang=' + l;
     }
     function goMainHome() { location.href = mainPath(); }
-    function catalogPath() { return mainPath() + '#gamesGrid'; }
+    function catalogPath() {
+        var pending = returnTrip && readTrip();
+        if (!pending || pending.id !== returnTrip.id) return mainPath() + '#gamesGrid';
+        var url = new URL(returnTrip.url, location.origin);
+        url.searchParams.set(returnParam, returnTrip.id);
+        return url.pathname + url.search + url.hash;
+    }
     function goCatalog() { location.href = catalogPath(); }
+
+    function listAddress(value) {
+        if (typeof value !== 'string' || !value) return null;
+        try {
+            var url = new URL(value, location.origin);
+            return url.origin === location.origin && /^\/(?:(?:ko|ja|es|pt|games)\/)?$/.test(url.pathname) ? url : null;
+        } catch (_) { return null; }
+    }
+    function gameSlug(value) {
+        try {
+            var url = new URL(value, location.origin);
+            var match = url.pathname.match(/^\/games\/([a-z0-9-]+)\/?$/);
+            return url.origin === location.origin && match ? match[1] : null;
+        } catch (_) { return null; }
+    }
+    function validTrip(trip) {
+        return trip && typeof trip.id === 'string' && listAddress(trip.url);
+    }
+    function readTrip() {
+        try {
+            var trip = JSON.parse(sessionStorage.getItem(storageKey));
+            return validTrip(trip) ? trip : null;
+        } catch (_) { return null; }
+    }
+    function writeTrip(trip) {
+        try {
+            if (trip) sessionStorage.setItem(storageKey, JSON.stringify(trip));
+            else sessionStorage.removeItem(storageKey);
+        } catch (_) {}
+    }
+    function renderedCategory() {
+        var grid = document.querySelector('#gamesGrid [data-cat]');
+        return grid ? grid.dataset.cat : '';
+    }
+    function findCard(game, friends) {
+        var selector = friends ? '#friendGames a[href]' : '#gamesGrid a[href],[data-lp-catalog-directory] .grid a[href]';
+        return Array.from(document.querySelectorAll(selector)).find(function (a) { return gameSlug(a.href) === game; });
+    }
+    function cardPageTop(card) {
+        var y = 0;
+        for (var el = card; el; el = el.offsetParent) y += el.offsetTop;
+        return y;
+    }
+    function captureListGame(target, card) {
+        if (!listHome) return null;
+        var game = gameSlug(target), url = listAddress(location.href);
+        if (!game || !url) return null;
+        var category = renderedCategory(), from = url.pathname;
+        if (category) {
+            url = new URL(mainPath(), location.origin);
+            url.hash = category === 'all' ? '#gamesGrid' : '#' + category;
+        } else {
+            url.search = '';
+            url.searchParams.set('lang', lang());
+        }
+        card = card || findCard(game, false);
+        return {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+            url: url.pathname + url.search + url.hash,
+            category: category,
+            from: from,
+            game: game,
+            friends: !!(card && card.closest('#friendGames')),
+            y: window.scrollY,
+            offset: card ? cardPageTop(card) - window.scrollY : null
+        };
+    }
+    function rememberListGame(target, card) {
+        var trip = !card && launchTrip && launchTrip.game === gameSlug(target)
+            ? launchTrip : captureListGame(target, card);
+        launchTrip = null;
+        if (!trip) return;
+        replaceState({ lpGameList: trip });
+        writeTrip(trip);
+    }
+    function replaceState(patch, url) {
+        try { history.replaceState(Object.assign({}, history.state, patch), '', url || location.href); } catch (_) {}
+    }
+    function claimTrip() {
+        var game = gameSlug(location.href), saved = history.state && history.state.lpListTrip;
+        if (validTrip(saved) && game === saved.game) {
+            returnTrip = saved;
+            writeTrip(saved);
+            return;
+        }
+        var trip = readTrip();
+        if (!trip || game !== trip.game) return;
+        var previous = listAddress(document.referrer), source = listAddress(trip.url);
+        if ((previous && (previous.pathname === trip.from || previous.pathname === source.pathname)) ||
+            (trip.claimed && gameSlug(document.referrer) === game)) {
+            trip.claimed = true;
+            returnTrip = trip;
+            writeTrip(trip);
+            replaceState({ lpListTrip: trip });
+        }
+    }
+    function updateListHome() {
+        if (!listHome) return;
+        var label = labels()[1];
+        document.querySelectorAll('[data-lp-list-home]').forEach(function (a) {
+            a.href = mainPath();
+            a.textContent = a === listHome ? '← ' + label : label;
+        });
+        document.querySelectorAll('[data-lp-catalog-directory] .grid a[href]').forEach(function (a) {
+            var url = new URL(a.href);
+            url.searchParams.set('lang', lang());
+            a.href = url.pathname + url.search + url.hash;
+        });
+    }
+    function restoreListTrip(event) {
+        var current = new URL(location.href), token = current.searchParams.get(returnParam);
+        var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+        var back = event.persisted || (nav && nav.type === 'back_forward');
+        var pending = readTrip(), snapshot = history.state && history.state.lpGameList;
+        var trip = token && pending && token === pending.id ? pending : back ? snapshot : null;
+        var source = trip && listAddress(trip.url);
+        if (token) {
+            current.searchParams.delete(returnParam);
+            replaceState({}, current.href);
+        }
+        if (!source || (source.pathname !== current.pathname && trip.from !== current.pathname) || !Number.isFinite(trip.y)) return;
+        if (trip.category && trip.category !== renderedCategory()) {
+            current.hash = source.hash;
+            replaceState({}, current.href);
+            window.dispatchEvent(new Event('hashchange'));
+        }
+        replaceState({ lpGameList: trip });
+        if (pending && pending.id === trip.id) writeTrip(null);
+
+        // Restore after the list is laid out. Stop correcting as soon as the user interacts.
+        var active = true, opts = { capture: true, passive: true, once: true };
+        var interactions = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+        function stop() {
+            active = false;
+            interactions.forEach(function (type) { window.removeEventListener(type, stop, true); });
+        }
+        interactions.forEach(function (type) { window.addEventListener(type, stop, opts); });
+        function apply() {
+            window.requestAnimationFrame(function () {
+                if (!active) return;
+                var card = findCard(trip.game, trip.friends);
+                var y = trip.y, offset = trip.offset;
+                if (card && Number.isFinite(offset)) {
+                    // If rotation moves the saved position off-screen, bring the card into view.
+                    if (offset >= window.innerHeight || offset + card.offsetHeight <= 0) {
+                        offset = Math.max(52, (window.innerHeight - card.offsetHeight) / 2);
+                    }
+                    y = cardPageTop(card) - offset;
+                }
+                window.scrollTo({ top: y, behavior: 'instant' });
+            });
+        }
+        apply();
+        if (document.fonts) document.fonts.ready.then(apply);
+        window.setTimeout(apply, 140);
+        window.setTimeout(stop, 320);
+    }
+    function plainClick(event) {
+        return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+    }
+    if (listHome) {
+        document.addEventListener('click', function (event) {
+            if (!plainClick(event)) return;
+            var link = event.target.closest && event.target.closest('a[href]');
+            if (!link) return;
+            if (link.hasAttribute('data-lp-list-home') && document.getElementById('gamesGrid') &&
+                link.pathname === location.pathname && link.search === location.search) {
+                event.preventDefault();
+                if (location.hash) {
+                    history.pushState(null, '', link.href);
+                    window.dispatchEvent(new Event('hashchange'));
+                }
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            } else if (link.matches(listCards) && !link.target) {
+                if (link.hasAttribute('data-game-id')) launchTrip = captureListGame(link.href, link);
+                else rememberListGame(link.href, link);
+            }
+        }, true);
+        window.addEventListener('pageshow', restoreListTrip);
+    } else {
+        claimTrip();
+    }
 
     function refreshEntry() {
         var catalog = CATALOG[lang()] || CATALOG.en;
@@ -77,17 +273,29 @@
             list.setAttribute('aria-label', catalog);
             list.querySelector('[data-lp-list-label]').textContent = catalog;
         });
+        updateListHome();
         if (window.LpChrome) window.LpChrome.refresh();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshEntry);
     else refreshEntry();
-    window.addEventListener('pageshow', refreshLabels);
+    window.addEventListener('pageshow', function (event) {
+        if (!listHome && event.persisted) claimTrip();
+        refreshLabels();
+    });
     window.addEventListener('storage', function (event) {
         if (event.key === 'luckyplz_lang') refreshLabels();
     });
 
     var st = document.createElement('style');
     st.textContent =
+        (listHome ? 'body{overflow-x:clip}.lp-list-home-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;flex:0 0 auto;' +
+        'width:100%;max-width:min(94vw,820px);margin:0 auto 8px;padding:4px 0;pointer-events:none}' +
+        '.lp-list-home-bar.top-nav{max-width:none;margin:0 0 18px}' +
+        '.lp-list-home{pointer-events:auto;display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid #ffffff42;' +
+        'border-radius:10px;background:#14192c;color:#f8fafc;font:750 13px/1.2 system-ui,sans-serif;text-decoration:none;touch-action:manipulation}' +
+        '.lp-list-home:hover,.lp-list-home:focus-visible{color:#ffe66d;border-color:#ffe66d}' +
+        '.lp-list-home:focus-visible{outline:2px solid #ffe66d;outline-offset:2px}' +
+        '#gamesGrid{scroll-margin-top:calc(148px + env(safe-area-inset-top,0px))}' : '') +
         '.lp-game-entry-nav{display:inline-flex;flex:0 0 auto;gap:4px;align-items:center;max-width:100%;white-space:nowrap}' +
         '.lp-game-entry-nav.lp-entry-fixed{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}' +
         '.lp-game-entry-nav.lp-entry-inset{align-self:center;margin:0 0 8px}.lp-game-entry-nav.lp-entry-card{display:flex;width:max-content;margin:0 auto 10px}' +
@@ -172,7 +380,7 @@
         selectedLang = event.detail && event.detail.lang || '';
         refreshLabels();
     });
-    window.LpNav = { mount: mount, html: html, goGameHome: goGameHome, goMainHome: goMainHome, goCatalog: goCatalog, labels: labels };
+    window.LpNav = { mount: mount, html: html, goGameHome: goGameHome, goMainHome: goMainHome, goCatalog: goCatalog, rememberListGame: rememberListGame, labels: labels };
     function mountSlots() {
         document.querySelectorAll('[data-lp-nav-slot]').forEach(function (el) { mount(el); });
     }
