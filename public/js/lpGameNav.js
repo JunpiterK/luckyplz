@@ -35,7 +35,7 @@
     var selectedLang = '';
     var listBar = document.querySelector('.lp-list-home-bar');
     var listHome = listBar && listBar.querySelector('[data-lp-list-home]');
-    var listCards = '#gamesGrid a[href],#friendGames a[href],[data-lp-catalog-directory] .grid a[href]';
+    var listCards = '#gamesGrid a[href],[data-lp-catalog-directory] .grid a[href]';
     var storageKey = 'lp_game_list_trip';
     var returnParam = 'lpList';
     var returnTrip = null;
@@ -109,9 +109,8 @@
         var grid = document.querySelector('#gamesGrid [data-cat]');
         return grid ? grid.dataset.cat : '';
     }
-    function findCard(game, friends) {
-        var selector = friends ? '#friendGames a[href]' : '#gamesGrid a[href],[data-lp-catalog-directory] .grid a[href]';
-        return Array.from(document.querySelectorAll(selector)).find(function (a) { return gameSlug(a.href) === game; });
+    function findCard(game) {
+        return Array.from(document.querySelectorAll(listCards)).find(function (a) { return !a.hidden && gameSlug(a.href) === game; });
     }
     function cardPageTop(card) {
         var y = 0;
@@ -122,7 +121,7 @@
         if (!listHome) return null;
         var game = gameSlug(target), url = listAddress(location.href);
         if (!game || !url) return null;
-        var category = renderedCategory(), from = url.pathname;
+        var category = renderedCategory(), from = url.pathname, search = url.searchParams.get('q');
         if (category) {
             url = new URL(mainPath(), location.origin);
             url.hash = category === 'all' ? '#gamesGrid' : '#' + category;
@@ -130,14 +129,14 @@
             url.search = '';
             url.searchParams.set('lang', lang());
         }
-        card = card || findCard(game, false);
+        if (search) url.searchParams.set('q', search);
+        card = card || findCard(game);
         return {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2),
             url: url.pathname + url.search + url.hash,
             category: category,
             from: from,
             game: game,
-            friends: !!(card && card.closest('#friendGames')),
             y: window.scrollY,
             offset: card ? cardPageTop(card) - window.scrollY : null
         };
@@ -222,7 +221,7 @@
         function apply() {
             window.requestAnimationFrame(function () {
                 if (!active) return;
-                var card = findCard(trip.game, trip.friends);
+                var card = findCard(trip.game);
                 var y = trip.y, offset = trip.offset;
                 if (card && Number.isFinite(offset)) {
                     // If rotation moves the saved position off-screen, bring the card into view.
@@ -311,7 +310,7 @@
         'font:750 clamp(.65rem,1.72vw,.8rem)/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;overflow-wrap:anywhere;touch-action:manipulation}' +
         '.lp-list-home-bar :is(a,button):hover,.lp-section-link[aria-current]{color:#ffe66d;border-color:#ffe66d}' +
         '.lp-list-home-bar :is(a,button):focus-visible{outline:2px solid #ffe66d;outline-offset:-3px}' +
-        ':is(#gamesGrid,#friendGames,#all-games,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
+        ':is(#gamesGrid,#all-games,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
         '.lp-game-entry-nav{display:inline-flex;flex:0 0 auto;gap:4px;align-items:center;max-width:100%;white-space:nowrap}' +
         '.lp-game-entry-nav.lp-entry-fixed{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}' +
         '.lp-game-entry-nav.lp-entry-inset{align-self:center;margin:0 0 8px}.lp-game-entry-nav.lp-entry-card{display:flex;width:max-content;margin:0 auto 10px}' +
