@@ -166,6 +166,17 @@ body.lp-chrome-scrolling .lp-sw-fab{opacity:0;pointer-events:none}
                 `).join('')}
             </div>
         `;
+        const entry=document.querySelector('.lp-game-entry-nav.lp-entry-fixed');
+        if(entry){
+            const desktopEntry=entry.cloneNode(true);
+            desktopEntry.classList.remove('lp-entry-fixed');
+            desktopEntry.querySelectorAll('a').forEach(link=>{
+                link.removeAttribute('class');
+                link.removeAttribute('id');
+                link.removeAttribute('style');
+            });
+            nav.querySelector('.nav-brand').replaceWith(desktopEntry);
+        }
         document.body.prepend(nav);
         document.body.classList.add('has-top-nav');
 
@@ -185,7 +196,7 @@ body.lp-chrome-scrolling .lp-sw-fab{opacity:0;pointer-events:none}
                 room.transferTo(gameLink.href);
                 return;
             }
-            const brandLink=e.target.closest('.nav-brand');
+            const brandLink=e.target.closest('.nav-brand,[data-lp-site-home],[data-lp-game-list]');
             if(brandLink){
                 e.preventDefault();
                 const ko=(localStorage.getItem('luckyplz_lang')||'en').startsWith('ko');
@@ -194,7 +205,7 @@ body.lp-chrome-scrolling .lp-sw-fab{opacity:0;pointer-events:none}
                     :'Going home will close the multiplayer room.\nContinue?';
                 if(confirm(msg)){
                     try{room.close&&room.close()}catch(_){}
-                    location.href='/';
+                    location.href=brandLink.href;
                 }
             }
         });

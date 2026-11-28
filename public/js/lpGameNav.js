@@ -1,4 +1,4 @@
-/* lpGameNav.js — 모든 게임의 일시정지·종료 화면 공통 이동 버튼 (2026-09-24)
+/* lpGameNav.js — 게임 시작·일시정지·종료 화면 공통 이동 (2026-09-24)
  *
  * 운영자: "모든 게임은 정지 및 종료 때 해당 게임의 메인 페이지로 가는 버튼과
  *          luckyplz.com 메인으로 가는 버튼을 모두 제공해야 해 — 게임홈, 전체홈"
@@ -31,10 +31,21 @@
         id: ['Beranda game', 'Beranda'], vi: ['Trang game', 'Trang chủ'], tr: ['Oyun ana sayfası', 'Ana sayfa']
     };
     var HOME = { ko: '/ko/', ja: '/ja/', es: '/es/', pt: '/pt/' };
+    var CATALOG = {
+        ko:'모든 게임', en:'All games', ja:'すべてのゲーム', zh:'全部游戏', es:'Todos los juegos',
+        pt:'Todos os jogos', de:'Alle Spiele', fr:'Tous les jeux', ru:'Все игры', ar:'كل الألعاب',
+        hi:'सभी गेम', th:'ทุกเกม', id:'Semua game', vi:'Tất cả trò chơi', tr:'Tüm oyunlar'
+    };
+    L.gb = L.en;
+    CATALOG.gb = CATALOG.en;
+    var selectedLang = '';
     function lang() {
-        var l = 'en';
-        try { l = (localStorage.getItem('luckyplz_lang') || 'en').toLowerCase(); } catch (_) {}
-        return l === 'gb' ? 'en' : l;
+        var requested = new URLSearchParams(location.search).get('lang');
+        var saved = '';
+        try { saved = localStorage.getItem('luckyplz_lang') || ''; } catch (_) {}
+        var tag = (selectedLang || requested || saved || navigator.language || 'en').toLowerCase().replace(/_/g, '-');
+        var l = /^en-(gb|uk)(-|$)/.test(tag) ? 'gb' : tag.split('-')[0];
+        return Object.prototype.hasOwnProperty.call(L, l) ? l : 'en';
     }
     function labels() { return L[lang()] || L.en; }
     function gamePath() {
@@ -43,12 +54,53 @@
     }
     function goGameHome(fn) {
         if (typeof fn === 'function') { try { fn(); return; } catch (_) {} }
-        location.href = gamePath();
+        location.href = gamePath() + '?lang=' + lang();
     }
-    function goMainHome() { location.href = HOME[lang()] || '/'; }
+    function mainPath() {
+        var l = lang();
+        return HOME[l] || '/?lang=' + l;
+    }
+    function goMainHome() { location.href = mainPath(); }
+
+    function refreshEntry() {
+        var catalog = CATALOG[lang()] || CATALOG.en;
+        document.querySelectorAll('.lp-game-entry-nav').forEach(function (nav) {
+            var home = nav.querySelector('[data-lp-site-home]');
+            var list = nav.querySelector('[data-lp-game-list]');
+            var text = labels()[1];
+            nav.setAttribute('aria-label', text + ' · ' + catalog);
+            home.textContent = '← ' + text;
+            home.title = text;
+            home.href = mainPath();
+            home.setAttribute('aria-label', text);
+            list.href = mainPath() + '#gamesGrid';
+            list.title = catalog;
+            list.setAttribute('aria-label', catalog);
+            list.querySelector('[data-lp-list-label]').textContent = catalog;
+        });
+        if (window.LpChrome) window.LpChrome.refresh();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshEntry);
+    else refreshEntry();
+    window.addEventListener('pageshow', refreshEntry);
+    window.addEventListener('storage', function (event) {
+        if (event.key === 'luckyplz_lang') refreshEntry();
+    });
 
     var st = document.createElement('style');
     st.textContent =
+        '.lp-game-entry-nav{display:inline-flex;flex:0 0 auto;gap:4px;align-items:center;max-width:100%;white-space:nowrap}' +
+        '.lp-game-entry-nav.lp-entry-fixed{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}' +
+        '.lp-game-entry-nav.lp-entry-inset{align-self:center;margin:0 0 8px}.lp-game-entry-nav.lp-entry-card{display:flex;width:max-content;margin:0 auto 10px}' +
+        '.lp-game-entry-nav>a:where([data-lp-site-home],[data-lp-game-list]){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;' +
+        'min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid #ffffff35;background:#12182b;color:#fff;font:700 12px/1.2 system-ui,sans-serif;text-decoration:none;touch-action:manipulation}' +
+        '.lp-game-entry-nav.lp-entry-fixed>[data-lp-site-home]{position:static!important;margin:0!important}' +
+        '.lp-game-entry-nav>[data-lp-game-list]{min-width:34px;font-size:15px}' +
+        '.lp-game-entry-nav [data-lp-list-label]{font-size:12px}' +
+        '.lp-game-entry-nav>a:hover{border-color:#ffe66d;color:#ffe66d}.lp-game-entry-nav>a:focus-visible{outline:2px solid #ffe66d;outline-offset:2px}' +
+        '.lp-game-entry-nav:has(>[data-lp-site-home].lp-home-obstructed)>[data-lp-game-list],body.lp-chrome-playing .lp-game-entry-nav>[data-lp-game-list]{display:none!important}' +
+        '@media(min-width:900px){body.has-top-nav .lp-game-entry-nav.lp-entry-fixed{display:none}}' +
+        '@media(max-width:899px){.lp-game-entry-nav [data-lp-list-label]{display:none}.lp-game-entry-nav>a:where([data-lp-site-home],[data-lp-game-list]){min-height:34px;padding-inline:6px}.lp-game-entry-nav.lp-entry-card>a{min-width:38px;min-height:38px}}' +
         '.lp-nav2{display:flex;gap:8px;width:100%;max-width:340px;margin:12px auto 0;justify-content:center}' +
         '.lp-nav2 button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px;' +
         'border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;' +
@@ -104,7 +156,9 @@
         if (opts && typeof opts.gameHome === 'function') fns.set(row, opts.gameHome);
         return row;
     }
-    document.addEventListener('lp:langchanged', function () {
+    document.addEventListener('lp:langchanged', function (event) {
+        selectedLang = event.detail && event.detail.lang || '';
+        refreshEntry();
         var t = labels();
         document.querySelectorAll('[data-lp-nav2]').forEach(function (row) {
             var sp = row.querySelectorAll('button span:last-child');
