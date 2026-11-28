@@ -175,7 +175,7 @@
         var label = labels()[1];
         document.querySelectorAll('[data-lp-list-home]').forEach(function (a) {
             a.href = mainPath();
-            a.textContent = a === listHome ? '← ' + label : label;
+            (a.querySelector('[data-lp-home-label]') || a).textContent = label;
         });
         document.querySelectorAll('[data-lp-catalog-directory] .grid a[href]').forEach(function (a) {
             var url = new URL(a.href);
@@ -301,16 +301,21 @@
     var st = document.createElement('style');
     st.textContent =
         (listHome ? 'body{overflow-x:clip}.lp-list-home-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;flex:0 0 auto;' +
-        'display:grid;grid-template-columns:fit-content(clamp(63px,17vw,108px)) minmax(0,1fr);gap:clamp(3px,.7vw,7px);' +
+        'display:grid;grid-template-columns:fit-content(clamp(63px,17vw,108px)) minmax(0,1fr) 44px;gap:clamp(3px,.7vw,7px);' +
         'width:100%;max-width:min(100%,820px);margin:0 auto 8px;padding:4px;background:#0e1124;border:1px solid #ffffff22;border-radius:11px}' +
         '.lp-list-home-bar.lp-directory-toolbar{max-width:none;margin-bottom:18px}' +
         '.lp-directory-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:inherit}' +
-        '.lp-list-home-bar :is(.lp-list-home,.lp-section-link){display:flex;align-items:center;justify-content:center;min-height:44px;' +
+        '.lp-list-home-bar :is(.lp-list-home,.lp-section-link,.lp-list-search-button){display:flex;align-items:center;justify-content:center;min-height:44px;' +
         'padding:3px clamp(3px,.7vw,9px);border:1px solid #ffffff32;border-radius:9px;background:#14192c;color:#f8fafc;' +
         'font:750 clamp(.65rem,1.72vw,.8rem)/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;overflow-wrap:anywhere;touch-action:manipulation}' +
+        '.lp-list-home-bar .lp-list-home{gap:4px;word-break:keep-all}' +
+        '.lp-list-home-bar .lp-list-search-button{padding:0;color:#ffe66d;cursor:pointer}' +
+        '.lp-list-home-bar .lp-list-search-button[hidden]{visibility:hidden}' +
+        '@media(max-width:360px){.lp-list-home-bar{grid-template-columns:44px minmax(0,1fr) 36px;gap:2px;padding-inline:3px}' +
+        '.lp-list-home-bar .lp-list-home-arrow{display:none}}' +
         '.lp-list-home-bar :is(a,button):hover,.lp-section-link[aria-current]{color:#ffe66d;border-color:#ffe66d}' +
         '.lp-list-home-bar :is(a,button):focus-visible{outline:2px solid #ffe66d;outline-offset:-3px}' +
-        ':is(#gamesGrid,#all-games,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
+        ':is(#gamesGrid,#all-games,.lp-game-search,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
         '.lp-game-entry-nav{display:inline-flex;flex:0 0 auto;gap:4px;align-items:center;max-width:100%;white-space:nowrap}' +
         '.lp-game-entry-nav.lp-entry-fixed{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}' +
         '.lp-game-entry-nav.lp-entry-inset{align-self:center;margin:0 0 8px}.lp-game-entry-nav.lp-entry-card{display:flex;width:max-content;margin:0 auto 10px}' +

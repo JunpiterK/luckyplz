@@ -4,6 +4,7 @@
 
     const form = document.querySelector('[data-lp-game-search]');
     if (!form) return;
+    const searchButton = document.querySelector('.lp-list-search-button');
     const field = form.querySelector('input[type="search"]');
     const clear = form.querySelector('button');
     const status = document.querySelector('.lp-game-search-status');
@@ -43,9 +44,11 @@
         '.lp-game-search button{width:44px;height:42px;border:0;border-radius:8px;background:transparent;color:inherit;',
         'font:500 23px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}',
         '.lp-game-search button:focus-visible{outline:2px solid #ffe66d;outline-offset:-3px}',
-        '.lp-search-icon{position:relative;width:12px;height:12px;border:2px solid #bac2dd;border-radius:50%}',
+        '.lp-search-icon{position:relative;width:12px;height:12px;border:2px solid currentColor;border-radius:50%}',
         '.lp-search-icon::after{content:"";position:absolute;top:9px;left:8px;width:6px;height:2px;',
-        'border-radius:2px;background:#bac2dd;transform:rotate(45deg);transform-origin:left}',
+        'border-radius:2px;background:currentColor;transform:rotate(45deg);transform-origin:left}',
+        '.lp-game-search .lp-search-icon{color:#bac2dd}',
+        '.lp-list-search-button .lp-search-icon{margin:-3px 3px 0 0}',
         '.lp-game-search[hidden],.lp-game-search button[hidden],#gameCards .game-card[hidden],',
         '#directoryGameCards :is(.card,[data-game-group])[hidden]{display:none}',
         '.lp-game-search-status{width:100%;margin:0;color:#bac2dd;text-align:center;font-size:.875rem}',
@@ -75,6 +78,8 @@
         form.setAttribute('aria-label', label);
         field.setAttribute('aria-label', label);
         field.placeholder = label;
+        searchButton.setAttribute('aria-label', label);
+        searchButton.title = label;
         clear.setAttribute('aria-label', clearLabel);
         form.hidden = !!home && home.dataset.cat !== 'all';
         clear.hidden = !field.value;
@@ -123,6 +128,21 @@
         field.focus({preventScroll:true});
     }
 
+    searchButton.addEventListener('click', () => {
+        if (home && home.dataset.cat !== 'all') {
+            document.querySelector('#lpCats [data-cat="all"]').click();
+        }
+        if (!home && location.hash !== '#all-games') {
+            const url = new URL(location.href);
+            url.hash = 'all-games';
+            try { history.replaceState(history.state, '', url); } catch (_) {}
+            window.dispatchEvent(new Event('hashchange'));
+        }
+        form.scrollIntoView({block:'start', behavior:'instant'});
+        // Focus during the tap so touch browsers can bring up the keyboard.
+        field.focus({preventScroll:true});
+    });
+
     form.addEventListener('submit', event => {
         event.preventDefault();
         updateSearch();
@@ -148,4 +168,5 @@
         window.addEventListener('hashchange', syncFromAddress);
     }
     syncFromAddress();
+    searchButton.hidden = false;
 })();
