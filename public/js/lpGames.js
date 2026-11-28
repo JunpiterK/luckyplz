@@ -68,7 +68,7 @@
         'tetris': {ko:'테트로미노 쌓기',en:'Tetromino Stack'},
         'starship-lander': {ko:'스타십 착륙',en:'Starship Lander'},
         'brick': {ko:'벽돌깨기',en:'Brick Breaker',ja:'ブロック崩し',zh:'打砖块',fr:'Casse-briques'},
-        'snake': {ko:'스네이크',en:'Snake'},
+        'snake': {ko:'냠냠 애벌레',en:'Munchy Caterpillar',ja:'もぐもぐあおむし',zh:'萌萌毛毛虫',es:'Oruguita Glotona',pt:'Lagartinha Gulosa'},
         'pacman': {ko:'닷 러너',en:'Dot Runner'},
         'burger': {ko:'버거 셰프',en:'Burger Chef'},
         'quiz': {ko:'라이브 퀴즈',en:'Live Quiz'},

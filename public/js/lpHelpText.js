@@ -219,12 +219,12 @@ window.LP_HELP_TEXT = {
     pt: {t:'Quebra-Tijolos', l:['Rebata a bola com a raquete e quebre todos os tijolos (18 fases)','Arraste para mover a raquete, toque para lançar (PC: mouse ou ← →)','Quanto mais na ponta da raquete, mais aberto sai o ângulo','Sem limite de tempo; rápido dá bônus. Encolher é armadilha']}
   },
   'snake': {
-    ko: {t:'스네이크', l:['먹이를 먹을수록 길어져요. 벽이나 몸에 닿으면 끝','폰: 스와이프나 방향 패드 / PC: 방향키 · Space 일시정지','진행 방향의 정반대로는 바로 꺾을 수 없어요','가장자리를 따라 크게 돌면 몸에 갇히지 않아요']},
-    en: {t:'Snake', l:['Eat to grow longer; hit a wall or yourself and it ends','Phone: swipe or the D-pad. PC: arrow keys, Space to pause','You cannot turn straight back the way you came','Loop wide along the edges so your body never boxes you in']},
-    ja: {t:'スネーク', l:['エサを食べるほど長くなり、壁か自分の体に当たると終了','スマホ：スワイプか方向パッド。PC：矢印キー、Spaceで一時停止','進行方向の真逆にはすぐ曲がれません','外周に沿って大きく回ると、自分の体に閉じ込められません']},
-    zh: {t:'贪吃蛇', l:['吃得越多身体越长，撞墙或撞到自己就结束','手机：滑动或方向键盘。电脑：方向键，Space 暂停','不能直接掉头往反方向走','沿着边缘绕大圈，就不会被自己的身体困住']},
-    es: {t:'Serpiente', l:['Come para crecer; si chocas con un muro o contigo, se acaba','Móvil: desliza o usa la cruceta. PC: flechas, Espacio pausa','No puedes girar de golpe en sentido contrario','Recorre los bordes en círculos amplios para no encerrarte']},
-    pt: {t:'Snake', l:['Coma para crescer; bateu na parede ou em si, acabou','Celular: deslize ou use o direcional. PC: setas, Espaço pausa','Não dá para virar direto no sentido contrário','Contorne as bordas em voltas largas para não se prender']}
+    ko: {t:'냠냠 애벌레', l:['딸기를 먹을수록 몸마디가 늘어요. 벽이나 몸에 닿으면 끝','폰: 스와이프나 방향 패드 / PC: 방향키 · Space 일시정지','진행 방향의 정반대로는 바로 꺾을 수 없어요','가장자리를 따라 크게 돌면 몸에 갇히지 않아요']},
+    en: {t:'Munchy Caterpillar', l:['Eat strawberries to grow; hit a wall or yourself and it ends','Phone: swipe or the D-pad. PC: arrow keys, Space to pause','You cannot turn straight back the way you came','Loop wide along the edges so your body never boxes you in']},
+    ja: {t:'もぐもぐあおむし', l:['いちごを食べるほど長くなり、壁か自分の体に当たると終了','スマホ：スワイプか方向パッド。PC：矢印キー、Spaceで一時停止','進行方向の真逆にはすぐ曲がれません','外周に沿って大きく回ると、自分の体に閉じ込められません']},
+    zh: {t:'萌萌毛毛虫', l:['吃草莓就会变长，撞墙或撞到自己就结束','手机：滑动或方向键盘。电脑：方向键，Space 暂停','不能直接掉头往反方向走','沿着边缘绕大圈，就不会被自己的身体困住']},
+    es: {t:'Oruguita Glotona', l:['Come fresas para crecer; si chocas con un muro o contigo, se acaba','Móvil: desliza o usa la cruceta. PC: flechas, Espacio pausa','No puedes girar de golpe en sentido contrario','Recorre los bordes en círculos amplios para no encerrarte']},
+    pt: {t:'Lagartinha Gulosa', l:['Coma morangos para crescer; bateu na parede ou em si, acabou','Celular: deslize ou use o direcional. PC: setas, Espaço pausa','Não dá para virar direto no sentido contrário','Contorne as bordas em voltas largas para não se prender']}
   },
   'pacman': {
     ko: {t:'닷 러너', l:['미로의 점을 다 먹으면 다음 스테이지, 유령에 닿으면 목숨 −1','폰: 스와이프나 방향 패드 / PC: 방향키','파워 쿠키 → 유령이 파랗게, 연속으로 잡을수록 점수 2배','파워 쿠키는 유령 둘 이상이 다가올 때까지 아껴 두세요']},

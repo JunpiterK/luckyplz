@@ -157,7 +157,7 @@ CONTENT_3["dodge"] = {
         ("어디까지 갈 수 있나요?",
          "지구에서 출발해 31개 구간을 지나 약 20분 지점의 우주의 끝(열적 죽음)까지 이어집니다. 가는 길에 보스 구간 다섯 곳이 기다립니다."),
     ],
-    "footer": '다른 액션 게임은 <a href="/games/starship-lander/">스타십 착륙</a>·<a href="/games/snake/">스네이크</a>를 확인해 보세요.',
+    "footer": '다른 액션 게임은 <a href="/games/starship-lander/">스타십 착륙</a>·<a href="/games/snake/">냠냠 애벌레</a>를 확인해 보세요.',
 }
 
 CONTENT_3["starship-lander"] = {

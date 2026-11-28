@@ -82,7 +82,7 @@ GAMES = {
     "lotto":           dict(title="LOTTO", sub="로또 번호 생성기 — 오늘의 행운 번호", cat="LUCKY", top=(10, 22, 16), bot=(4, 9, 7), accent=(61, 214, 140)),
     "team":            dict(title="TEAM PICKER", sub="팀나누기 — 공정한 랜덤 팀 배정", cat="LUCKY", top=(10, 14, 30), bot=(5, 6, 13), accent=(93, 193, 255)),
     "dice":            dict(title="DICE ROLLER", sub="주사위 — 흔들어서 결정", cat="LUCKY", top=(18, 12, 30), bot=(8, 5, 13), accent=(167, 139, 250)),
-    "snake":           dict(title="SNAKE", sub="스네이크 — 클래식 기록 갱신", cat="RETRO", top=(8, 20, 12), bot=(3, 8, 5), accent=(61, 214, 140)),
+    "snake":           dict(title="MUNCHY CATERPILLAR", sub="냠냠 애벌레 · 딸기 한 입에 몸마디 하나", cat="ARCADE", top=(20, 31, 15), bot=(5, 12, 7), accent=(191, 235, 102)),
     "pacman":          dict(title="DOT RUNNER", sub="닷 러너 — 미로 속 추격전", cat="RETRO", top=(10, 10, 26), bot=(4, 4, 11), accent=(255, 221, 51)),
     "tetris":          dict(title="TETROMINO STACK", sub="테트로미노 쌓기 — 한 줄의 쾌감", cat="RETRO", top=(12, 10, 28), bot=(5, 4, 12), accent=(93, 193, 255)),
     "brick":           dict(title="BRICK BREAKER", sub="벽돌깨기 — 한 발의 각도 싸움", cat="RETRO", top=(24, 12, 10), bot=(10, 5, 4), accent=(255, 159, 64)),
