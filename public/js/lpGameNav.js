@@ -1,14 +1,8 @@
 /* lpGameNav.js — 게임 시작·일시정지·종료 화면 공통 이동 (2026-09-24)
  *
- * 운영자: "모든 게임은 정지 및 종료 때 해당 게임의 메인 페이지로 가는 버튼과
- *          luckyplz.com 메인으로 가는 버튼을 모두 제공해야 해 — 게임홈, 전체홈"
- *
- * 사용(각 게임에서 정지·결과 화면을 띄울 때):
- *   LpNav.mount(containerEl)                      // 버튼 줄을 container 끝에 붙인다(멱등)
- *   LpNav.mount(containerEl, {gameHome: fn})      // 게임 홈을 페이지 새로고침 대신 fn 으로
- *   LpNav.html()                                  // innerHTML 로 그리는 게임용 문자열(클릭은 위임 처리)
- * - 게임 홈 = 이 게임의 첫 화면(설정·시작). 기본은 /games/<id>/ 로 다시 연다(방·도전장 같은 쿼리는 뗀다)
- * - 전체 홈 = 사이트 메인. 고른 언어의 홈(/ko/ /ja/ /es/ /pt/, 그 밖은 /)
+ * 일시정지와 결과 카드의 마지막 줄에 게임 홈 · 전체 홈 · 모든 게임을 표시한다.
+ * LpNav.mount(card, {gameHome: fn}) 은 시작 화면으로 돌아가는 게임별 함수를 받을 수 있다.
+ * 정적 카드에 data-lp-nav-slot 을 지정하면 로드 시 미리 붙인다. LpNav.html()은 동적 카드에서도 쓸 수 있다.
  * - 캔버스 게임의 touchstart preventDefault 가 클릭을 삼키는 함정(mobile_canvas_click_trap)을 피하려고
  *   버튼은 pointerup 에서도 동작하고, 터치 이벤트 전파를 멈춘다
  */
@@ -47,7 +41,10 @@
         var l = /^en-(gb|uk)(-|$)/.test(tag) ? 'gb' : tag.split('-')[0];
         return Object.prototype.hasOwnProperty.call(L, l) ? l : 'en';
     }
-    function labels() { return L[lang()] || L.en; }
+    function labels() {
+        var l = lang();
+        return [L[l][0], L[l][1], CATALOG[l]];
+    }
     function gamePath() {
         var m = location.pathname.match(/^\/games\/[a-z0-9-]+\/?/);
         return m ? m[0].replace(/\/?$/, '/') : '/';
@@ -61,6 +58,8 @@
         return HOME[l] || '/?lang=' + l;
     }
     function goMainHome() { location.href = mainPath(); }
+    function catalogPath() { return mainPath() + '#gamesGrid'; }
+    function goCatalog() { location.href = catalogPath(); }
 
     function refreshEntry() {
         var catalog = CATALOG[lang()] || CATALOG.en;
@@ -73,7 +72,7 @@
             home.title = text;
             home.href = mainPath();
             home.setAttribute('aria-label', text);
-            list.href = mainPath() + '#gamesGrid';
+            list.href = catalogPath();
             list.title = catalog;
             list.setAttribute('aria-label', catalog);
             list.querySelector('[data-lp-list-label]').textContent = catalog;
@@ -82,9 +81,9 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshEntry);
     else refreshEntry();
-    window.addEventListener('pageshow', refreshEntry);
+    window.addEventListener('pageshow', refreshLabels);
     window.addEventListener('storage', function (event) {
-        if (event.key === 'luckyplz_lang') refreshEntry();
+        if (event.key === 'luckyplz_lang') refreshLabels();
     });
 
     var st = document.createElement('style');
@@ -101,37 +100,49 @@
         '.lp-game-entry-nav:has(>[data-lp-site-home].lp-home-obstructed)>[data-lp-game-list],body.lp-chrome-playing .lp-game-entry-nav>[data-lp-game-list]{display:none!important}' +
         '@media(min-width:900px){body.has-top-nav .lp-game-entry-nav.lp-entry-fixed{display:none}}' +
         '@media(max-width:899px){.lp-game-entry-nav [data-lp-list-label]{display:none}.lp-game-entry-nav>a:where([data-lp-site-home],[data-lp-game-list]){min-height:34px;padding-inline:6px}.lp-game-entry-nav.lp-entry-card>a{min-width:38px;min-height:38px}}' +
-        '.lp-nav2{display:flex;gap:8px;width:100%;max-width:340px;margin:12px auto 0;justify-content:center}' +
-        '.lp-nav2 button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 10px;' +
-        'border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;' +
-        'font:800 14px/1.2 "Noto Sans KR",sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
-        /* 320px·긴 언어('🎮 Inicio del juego')에서 말줄임이 났다 — 두 줄까지 허용(2026-10-01 QA) */
-        'white-space:normal;overflow-wrap:break-word;text-align:center;overflow:hidden;pointer-events:auto}' +
-        '.lp-nav2 button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,230,109,.5)}' +
-        '.lp-nav2 button:active{transform:translateY(1px)}' +
-        '.lp-nav2 .ic{font-size:15px;line-height:1}';
+        '.lp-nav2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 auto;gap:6px;box-sizing:border-box;width:100%;max-width:390px;margin:12px auto 0}' +
+        '.lp-nav2>button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:6px 5px;' +
+        'border-radius:10px;border:1px solid #ffffff42;background:#181e32;color:#f8fafc;font:750 13px/1.2 system-ui,sans-serif;letter-spacing:normal;text-transform:none;' +
+        'cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:auto}' +
+        '.lp-nav2>button:hover{background:#262d45;border-color:#ffe66d;color:#ffe66d}' +
+        '.lp-nav2>button:focus-visible{outline:2px solid #ffe66d;outline-offset:2px}' +
+        '.lp-nav2>button:active{transform:translateY(1px)}';
     (document.head || document.documentElement).appendChild(st);
 
+    var actions = ['game', 'main', 'catalog'];
     function html() {
         var t = labels();
-        return '<div class="lp-nav2" data-lp-nav2="1">' +
-            '<button type="button" data-lp-nav="game"><span class="ic">🎮</span><span>' + t[0] + '</span></button>' +
-            '<button type="button" data-lp-nav="main"><span class="ic">🏠</span><span>' + t[1] + '</span></button></div>';
+        return '<div class="lp-nav2" data-lp-nav2="1" role="group">' + actions.map(function (action, i) {
+            return '<button type="button" data-lp-nav="' + action + '"><span>' + t[i] + '</span></button>';
+        }).join('') + '</div>';
+    }
+    function localizeRow(row, t) {
+        actions.forEach(function (action, i) {
+            var label = row.querySelector('[data-lp-nav="' + action + '"] span:last-child');
+            if (label) label.textContent = t[i];
+        });
+    }
+    function refreshLabels() {
+        refreshEntry();
+        var t = labels();
+        document.querySelectorAll('[data-lp-nav2]').forEach(function (row) { localizeRow(row, t); });
     }
     /* 위임 처리 — innerHTML 로 다시 그려도 동작. click 과 pointerup 중 먼저 온 쪽 하나만 */
     var fns = new WeakMap();
     var lastAt = 0;
     function handle(e) {
         var b = e.target && e.target.closest && e.target.closest('[data-lp-nav]');
-        if (!b) return;
+        if (!b || (e.type === 'pointerup' && e.button !== 0)) return;
         var now = Date.now();
         if (now - lastAt < 400) return;
         lastAt = now;
         if (e.type === 'pointerup') window.__lpSwallowClickUntil = now + 450;
         e.preventDefault(); e.stopPropagation();
         var row = b.closest('[data-lp-nav2]');
-        if (b.getAttribute('data-lp-nav') === 'main') goMainHome();
-        else goGameHome(row && fns.get(row));
+        var action = b.getAttribute('data-lp-nav');
+        if (action === 'main') goMainHome();
+        else if (action === 'catalog') goCatalog();
+        else if (action === 'game') goGameHome(row && fns.get(row));
     }
     document.addEventListener('click', handle, true);
     document.addEventListener('pointerup', handle, true);
@@ -149,22 +160,23 @@
             row = w.firstChild;
             el.appendChild(row);
         } else {
-            var t = labels(), sp = row.querySelectorAll('button span:last-child');
-            if (sp[0]) sp[0].textContent = t[0];
-            if (sp[1]) sp[1].textContent = t[1];
+            localizeRow(row, labels());
         }
-        if (opts && typeof opts.gameHome === 'function') fns.set(row, opts.gameHome);
+        if (opts) {
+            if (typeof opts.gameHome === 'function') fns.set(row, opts.gameHome);
+            else fns.delete(row);
+        }
         return row;
     }
     document.addEventListener('lp:langchanged', function (event) {
         selectedLang = event.detail && event.detail.lang || '';
-        refreshEntry();
-        var t = labels();
-        document.querySelectorAll('[data-lp-nav2]').forEach(function (row) {
-            var sp = row.querySelectorAll('button span:last-child');
-            if (sp[0]) sp[0].textContent = t[0];
-            if (sp[1]) sp[1].textContent = t[1];
-        });
+        refreshLabels();
     });
-    window.LpNav = { mount: mount, html: html, goGameHome: goGameHome, goMainHome: goMainHome, labels: labels };
+    window.LpNav = { mount: mount, html: html, goGameHome: goGameHome, goMainHome: goMainHome, goCatalog: goCatalog, labels: labels };
+    function mountSlots() {
+        document.querySelectorAll('[data-lp-nav-slot]').forEach(function (el) { mount(el); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountSlots);
+    else mountSlots();
+    document.dispatchEvent(new Event('lp:gamenav-ready'));
 })();

@@ -54,9 +54,9 @@
     var st = document.createElement('style');
     st.textContent =
         '.lp-ap-ov{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:20px;' +
-        'background:rgba(4,5,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}' +
+        'box-sizing:border-box;overflow:auto;background:rgba(4,5,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}' +
         '.lp-ap-ov.on{display:flex}' +
-        '.lp-ap-card{width:100%;max-width:320px;text-align:center;padding:24px 20px 20px;border-radius:20px;color:#fff;' +
+        '.lp-ap-card{width:100%;box-sizing:border-box;max-width:390px;max-height:calc(100dvh - 40px);overflow:auto;text-align:center;padding:24px 20px 20px;border-radius:20px;color:#fff;' +
         'background:linear-gradient(180deg,#191b38,#0e0f24);border:1px solid rgba(255,255,255,.12);' +
         'box-shadow:0 20px 60px rgba(0,0,0,.55);font-family:"Noto Sans KR",sans-serif;animation:lpApIn .2s ease-out}' +
         '@keyframes lpApIn{from{transform:scale(.94);opacity:.4}to{transform:none;opacity:1}}' +
@@ -99,6 +99,18 @@
         }
         ov.addEventListener('click', act);
         ov.addEventListener('pointerup', act);
+        if (window.LpNav) mountNav();
+        else document.addEventListener('lp:gamenav-ready', mountNav, { once: true });
+    }
+    function mountNav() {
+        var fallback = ov.querySelector('[data-ap="quit"]');
+        fallback.hidden = true;
+        window.LpNav.mount(ov.querySelector('.lp-ap-card'), { gameHome: function () {
+            var c = pending;
+            hideDialog();
+            pending = null;
+            if (c) quit(c);
+        } });
     }
     function quit(c) {
         if (typeof c.quit === 'function') { try { c.quit(); return; } catch (_) {} }
@@ -145,7 +157,11 @@
         if (!ov || !ov.classList.contains('on')) return;
         /* 창이 떠 있는 동안 키는 게임에 넘기지 않는다 — Enter/Space 가 게임까지 가면 다시 멈추거나 조작이 된다 */
         e.stopPropagation(); e.stopImmediatePropagation();
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ov.querySelector('[data-ap="go"]').click(); }
+        if (e.key === 'Enter' || e.key === ' ') {
+            if (ov.contains(e.target) && e.target.closest('button')) return;
+            e.preventDefault();
+            ov.querySelector('[data-ap="go"]').click();
+        }
     }, true);
 
     function add(c) {

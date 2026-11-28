@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1795899028">
+<meta name="lp-build" content="1795900989">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1795899028";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1795900989";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!-- no-cache: force fresh on every visit -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -686,7 +686,7 @@
         <div id="leaderboardSection"><h3>🏆 실시간 순위</h3><div id="rankings"></div></div>
         <div id="infoPanelBtns"><button id="pauseBtn" type="button">⏸️ 일시정지</button><button id="exitBtn" type="button">🚪 종료</button></div>
     </div>
-    <div id="pauseOverlay"><div class="pause-text">⏸️ PAUSED</div></div>
+    <div id="pauseOverlay" data-lp-nav-slot><div class="pause-text">⏸️ PAUSED</div></div>
     <div id="commentary"></div>
     <div id="resultScreen">
         <h1>🏁 레이스 종료! 🏁</h1>
@@ -747,15 +747,15 @@ body.cr-ingame #soundToggle,body.cr-ingame .lang-bar{display:none!important}
     sync();
 })();
 </script>
-<script src="/js/topNav.js?v=1795899028"></script>
-<script src="/js/langBar.js?v=1795899028"></script>
-<script src="/js/participantPresets.js?v=1795899028"></script>
-<script src="/js/nextGames.js?v=1795899028"></script>
+<script src="/js/topNav.js?v=1795900989"></script>
+<script src="/js/langBar.js?v=1795900989"></script>
+<script src="/js/participantPresets.js?v=1795900989"></script>
+<script src="/js/nextGames.js?v=1795900989"></script>
 <!-- Supabase: needed so siteFooter.js dynamically loads lpRoom.js
      for Watch-Together. Without window.supabase the room-create /
      room-join flow silently no-ops. -->
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1795899028"></script>
+<script src="/js/supabase-config.js?v=1795900989"></script>
 <script>
 /* ===== I18N INTERNATIONALIZATION ===== */
 let currentLang='en';
@@ -7290,12 +7290,6 @@ function _lpNavMount(el,gameHome,tries){
     if(!window.LpNav){if((tries|0)<50)setTimeout(function(){_lpNavMount(el,gameHome,(tries|0)+1)},200);return}
     window.LpNav.mount(el,{gameHome:gameHome});
 }
-/* 방 일시정지·종료 오버레이(LpHostCtl 공용)에도 같은 짝. 종료 카드의 '🏠 홈으로'는 전체 홈과 같은 일이라 숨긴다 */
-function _lpNavHostCtl(tries){
-    if(!window.LpNav){if((tries|0)<50)setTimeout(function(){_lpNavHostCtl((tries|0)+1)},200);return}
-    document.querySelectorAll('.lp-hc-pcard,.lp-hc-ecard').forEach(function(c){window.LpNav.mount(c)});
-    document.querySelectorAll('.lp-hc-ehome').forEach(function(b){b.style.display='none'});
-}
 /* 게임 홈 = 설정 화면. 종료 버튼과 같은 정리(화면 켜짐 해제 → resetGame: BGM·루프·정지·전체화면 해제) */
 function _crGameHome(){try{if(window.LpWakeLock)LpWakeLock.release()}catch(_){}resetGame()}
 /* 정지 화면: 오른쪽 정보 패널(z95)이 정지 막(z90) 위에 있어 세로 폰에선 버튼 절반을 가린다 → 패널 왼쪽 빈 곳에 가운데 맞춤.
@@ -8508,7 +8502,7 @@ function _lpWireHostRoom(room){
        a mid-race pause would desync the RAF loops on every guest, so
        host can pause mid-race + end cleanly. */
     if(window.LpHostCtl){
-        window.LpHostCtl.install({role:'host',room:room,canPause:true,onEnd:()=>{try { if(window.LpWakeLock) LpWakeLock.release(); } catch(_){}}});_lpNavHostCtl();
+        window.LpHostCtl.install({role:'host',room:room,canPause:true,onEnd:()=>{try { if(window.LpWakeLock) LpWakeLock.release(); } catch(_){}}});
     }
 }
 /* Lightweight setup-config broadcast so a guest joining BEFORE the
@@ -8546,7 +8540,7 @@ _waitForLpRoom(()=>{
         const rb=document.getElementById('resetBtn');if(rb)rb.disabled=true;
         document.querySelectorAll('.lp-room-online-btn').forEach(b=>b.style.display='none');
         if(window.LpHostCtl){
-            window.LpHostCtl.install({role:'guest',room:g,canPause:false,onEnd:()=>{try { if(window.LpWakeLock) LpWakeLock.release(); } catch(_){}}});_lpNavHostCtl();
+            window.LpHostCtl.install({role:'guest',room:g,canPause:false,onEnd:()=>{try { if(window.LpWakeLock) LpWakeLock.release(); } catch(_){}}});
         }
         g.on('host:config',p=>{
             if(!p)return;
@@ -8789,7 +8783,7 @@ window.__crv2=(function(){
         };
         const go=()=>LpFair.cert.decode(m[1]).then(a=>verifyAtt(a).then(v=>show(v.ok,v.ok?v.fo:(a.params&&a.params.fo)))).catch(()=>show(false,[]));
         if(window.LpFair)go();
-        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1795899028';s.onload=go;document.head.appendChild(s);}
+        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1795900989';s.onload=go;document.head.appendChild(s);}
     }
     setTimeout(certMode,300);
     return V;
@@ -8800,7 +8794,7 @@ window.__crv2=(function(){
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1795899028" defer></script>
+<script src="/js/siteFooter.js?v=1795900989" defer></script>
 <!-- lp-game-guide:start -->
 <style>
 .lp-game-guide{max-width:740px;width:calc(100% - 32px);margin:36px auto 24px;padding:22px 22px 18px;border-radius:14px;background:linear-gradient(180deg,rgba(93,193,255,.05) 0%,rgba(167,139,250,.03) 100%);border:1px solid rgba(93,193,255,.2);box-sizing:border-box;position:relative;z-index:1}
