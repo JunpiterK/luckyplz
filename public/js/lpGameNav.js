@@ -185,8 +185,9 @@
         });
     }
     function markDirectorySection() {
+        var section = location.hash || '#all-games';
         document.querySelectorAll('.lp-directory-cats a').forEach(function (link) {
-            if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+            if (link.hash === section) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
         });
     }
@@ -304,13 +305,13 @@
         'display:grid;grid-template-columns:fit-content(clamp(63px,17vw,108px)) minmax(0,1fr);gap:clamp(3px,.7vw,7px);' +
         'width:100%;max-width:min(100%,820px);margin:0 auto 8px;padding:4px;background:#0e1124;border:1px solid #ffffff22;border-radius:11px}' +
         '.lp-list-home-bar.lp-directory-toolbar{max-width:none;margin-bottom:18px}' +
-        '.lp-directory-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:inherit}' +
+        '.lp-directory-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:inherit}' +
         '.lp-list-home-bar :is(.lp-list-home,.lp-section-link){display:flex;align-items:center;justify-content:center;min-height:44px;' +
         'padding:3px clamp(3px,.7vw,9px);border:1px solid #ffffff32;border-radius:9px;background:#14192c;color:#f8fafc;' +
         'font:750 clamp(.65rem,1.72vw,.8rem)/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;overflow-wrap:anywhere;touch-action:manipulation}' +
         '.lp-list-home-bar :is(a,button):hover,.lp-section-link[aria-current]{color:#ffe66d;border-color:#ffe66d}' +
         '.lp-list-home-bar :is(a,button):focus-visible{outline:2px solid #ffe66d;outline-offset:-3px}' +
-        ':is(#gamesGrid,#friendGames,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
+        ':is(#gamesGrid,#friendGames,#all-games,[data-lp-catalog-directory] h2[id]){scroll-margin-top:calc(62px + env(safe-area-inset-top,0px))}' : '') +
         '.lp-game-entry-nav{display:inline-flex;flex:0 0 auto;gap:4px;align-items:center;max-width:100%;white-space:nowrap}' +
         '.lp-game-entry-nav.lp-entry-fixed{position:fixed;z-index:1000;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}' +
         '.lp-game-entry-nav.lp-entry-inset{align-self:center;margin:0 0 8px}.lp-game-entry-nav.lp-entry-card{display:flex;width:max-content;margin:0 auto 10px}' +
