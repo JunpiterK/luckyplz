@@ -34,7 +34,7 @@
     CATALOG.gb = CATALOG.en;
     var selectedLang = '';
     var listBar = document.querySelector('.lp-list-home-bar');
-    var listHome = listBar && listBar.querySelector('[data-lp-list-home]');
+    var directory = listBar && listBar.classList.contains('lp-directory-toolbar');
     var listCards = '#gamesGrid a[href],[data-lp-catalog-directory] .grid a[href]';
     var storageKey = 'lp_game_list_trip';
     var returnParam = 'lpList';
@@ -44,9 +44,8 @@
         var requested = new URLSearchParams(location.search).get('lang');
         var saved = '';
         try { saved = localStorage.getItem('luckyplz_lang') || ''; } catch (_) {}
-        var homeLang = listHome && document.getElementById('gamesGrid') ? document.documentElement.lang : '';
-        var directoryLang = listHome ? document.documentElement.lang : '';
-        var tag = (selectedLang || homeLang || requested || saved || directoryLang || navigator.language || 'en').toLowerCase().replace(/_/g, '-');
+        var pageLang = listBar ? document.documentElement.lang : '';
+        var tag = (selectedLang || (!directory && pageLang) || requested || saved || pageLang || navigator.language || 'en').toLowerCase().replace(/_/g, '-');
         var l = /^en-(gb|uk)(-|$)/.test(tag) ? 'gb' : tag.split('-')[0];
         return Object.prototype.hasOwnProperty.call(L, l) ? l : 'en';
     }
@@ -118,7 +117,7 @@
         return y;
     }
     function captureListGame(target, card) {
-        if (!listHome) return null;
+        if (!listBar) return null;
         var game = gameSlug(target), url = listAddress(location.href);
         if (!game || !url) return null;
         var category = renderedCategory(), from = url.pathname, search = url.searchParams.get('q');
@@ -170,8 +169,8 @@
             replaceState({ lpListTrip: trip });
         }
     }
-    function updateListHome() {
-        if (!listHome) return;
+    function updateDirectoryLinks() {
+        if (!directory) return;
         var label = labels()[1];
         document.querySelectorAll('[data-lp-list-home]').forEach(function (a) {
             a.href = mainPath();
@@ -242,26 +241,17 @@
     function plainClick(event) {
         return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
     }
-    if (listHome) {
+    if (listBar) {
         document.addEventListener('click', function (event) {
             if (!plainClick(event)) return;
             var link = event.target.closest && event.target.closest('a[href]');
-            if (!link) return;
-            if (link.hasAttribute('data-lp-list-home') && document.getElementById('gamesGrid') &&
-                link.pathname === location.pathname && link.search === location.search) {
-                event.preventDefault();
-                if (location.hash) {
-                    history.pushState(null, '', link.href);
-                    window.dispatchEvent(new Event('hashchange'));
-                }
-                window.scrollTo({ top: 0, behavior: 'instant' });
-            } else if (link.matches(listCards) && !link.target) {
+            if (link && link.matches(listCards) && !link.target) {
                 if (link.hasAttribute('data-game-id')) launchTrip = captureListGame(link.href, link);
                 else rememberListGame(link.href, link);
             }
         }, true);
         window.addEventListener('pageshow', restoreListTrip);
-        if (document.querySelector('.lp-directory-cats')) {
+        if (directory) {
             markDirectorySection();
             window.addEventListener('hashchange', markDirectorySection);
         }
@@ -285,13 +275,13 @@
             list.setAttribute('aria-label', catalog);
             list.querySelector('[data-lp-list-label]').textContent = catalog;
         });
-        updateListHome();
+        updateDirectoryLinks();
         if (window.LpChrome) window.LpChrome.refresh();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refreshEntry);
     else refreshEntry();
     window.addEventListener('pageshow', function (event) {
-        if (!listHome && event.persisted) claimTrip();
+        if (!listBar && event.persisted) claimTrip();
         refreshLabels();
     });
     window.addEventListener('storage', function (event) {
@@ -300,10 +290,10 @@
 
     var st = document.createElement('style');
     st.textContent =
-        (listHome ? 'body{overflow-x:clip}.lp-list-home-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;flex:0 0 auto;' +
-        'display:grid;grid-template-columns:fit-content(clamp(63px,17vw,108px)) minmax(0,1fr) 44px;gap:clamp(3px,.7vw,7px);' +
+        (listBar ? 'body{overflow-x:clip}.lp-list-home-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;flex:0 0 auto;' +
+        'display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:clamp(3px,.7vw,7px);' +
         'width:100%;max-width:min(100%,820px);margin:0 auto 8px;padding:4px;background:#0e1124;border:1px solid #ffffff22;border-radius:11px}' +
-        '.lp-list-home-bar.lp-directory-toolbar{max-width:none;margin-bottom:18px}' +
+        '.lp-list-home-bar.lp-directory-toolbar{grid-template-columns:fit-content(clamp(63px,17vw,108px)) minmax(0,1fr) 44px;max-width:none;margin-bottom:18px}' +
         '.lp-directory-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:inherit}' +
         '.lp-list-home-bar :is(.lp-list-home,.lp-section-link,.lp-list-search-button){display:flex;align-items:center;justify-content:center;min-height:44px;' +
         'padding:3px clamp(3px,.7vw,9px);border:1px solid #ffffff32;border-radius:9px;background:#14192c;color:#f8fafc;' +
@@ -311,7 +301,8 @@
         '.lp-list-home-bar .lp-list-home{gap:4px;word-break:keep-all}' +
         '.lp-list-home-bar .lp-list-search-button{padding:0;color:#ffe66d;cursor:pointer}' +
         '.lp-list-home-bar .lp-list-search-button[hidden]{visibility:hidden}' +
-        '@media(max-width:360px){.lp-list-home-bar{grid-template-columns:44px minmax(0,1fr) 36px;gap:2px;padding-inline:3px}' +
+        '@media(max-width:360px){.lp-list-home-bar{gap:2px;padding-inline:3px}' +
+        '.lp-list-home-bar.lp-directory-toolbar{grid-template-columns:44px minmax(0,1fr) 36px}' +
         '.lp-list-home-bar .lp-list-home-arrow{display:none}}' +
         '.lp-list-home-bar :is(a,button):hover,.lp-section-link[aria-current]{color:#ffe66d;border-color:#ffe66d}' +
         '.lp-list-home-bar :is(a,button):focus-visible{outline:2px solid #ffe66d;outline-offset:-3px}' +
