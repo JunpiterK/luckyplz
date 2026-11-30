@@ -211,12 +211,12 @@ window.LP_HELP_TEXT = {
     pt: {t:'Starship Lander', l:['Pouse a nave devagar e reta na plataforma, poupando combustível','Segure ⟲ ⟳ para girar; toque em MAIN ou na tela para acelerar (PC: setas)','Tarde e forte: queime longo quando a marca STOP tocar o chão','O fim da linha pontilhada é onde você pousa se cortar o empuxo agora']}
   },
   'brick': {
-    ko: {t:'벽돌깨기', l:['패들로 공을 튕겨 벽돌을 다 깨면 다음 스테이지(총 24)','드래그로 패들 이동, 탭으로 발사 (PC: 마우스·← →)','패들 끝에 맞힐수록 공이 옆으로 크게 꺾여요','제한시간 없음 — 빨리 깨면 보너스. 축소 아이템은 함정']},
-    en: {t:'Brick Breaker', l:['Bounce the ball off your paddle and clear every brick (24 stages)','Drag to move the paddle, tap to launch (PC: mouse or ← →)','Hits near the paddle edge send the ball off at a sharp angle','No time limit, but fast clears earn a bonus. Shrink is a trap item']},
-    ja: {t:'ブロック崩し', l:['パドルでボールを跳ね返し、ブロックを全部壊すと次へ（全24ステージ）','ドラッグでパドル移動、タップで発射（PC：マウス・← →）','パドルの端に当てるほどボールが横に大きく曲がります','制限時間なし。速く壊せばボーナス。縮小アイテムは罠']},
-    zh: {t:'打砖块', l:['用挡板弹球，打掉所有砖块就进下一关（共24关）','拖动移动挡板，点击发球（电脑：鼠标或 ← →）','球打在挡板越靠边，反弹角度越斜','没有时间限制，打得快有奖励。缩小道具是陷阱']},
-    es: {t:'Rompe Ladrillos', l:['Rebota la bola con la paleta y rompe todos los ladrillos (24 fases)','Arrastra para mover la paleta, toca para lanzar (PC: ratón o ← →)','Cuanto más al borde golpea, más se abre el ángulo','Sin límite de tiempo; rápido da bonus. Encoger es una trampa']},
-    pt: {t:'Quebra-Tijolos', l:['Rebata a bola com a raquete e quebre todos os tijolos (24 fases)','Arraste para mover a raquete, toque para lançar (PC: mouse ou ← →)','Quanto mais na ponta da raquete, mais aberto sai o ângulo','Sem limite de tempo; rápido dá bônus. Encolher é armadilha']}
+    ko: {t:'벽돌깨기', l:['패들로 공을 튕겨 벽돌을 다 깨면 다음 스테이지(총 50)','드래그로 패들 이동, 탭으로 발사 (PC: 마우스·← →)','패들 끝에 맞힐수록 공이 옆으로 크게 꺾여요','제한시간 없음 — 빨리 깨면 보너스. 축소 아이템은 함정']},
+    en: {t:'Brick Breaker', l:['Bounce the ball off your paddle and clear every brick (50 stages)','Drag to move the paddle, tap to launch (PC: mouse or ← →)','Hits near the paddle edge send the ball off at a sharp angle','No time limit, but fast clears earn a bonus. Shrink is a trap item']},
+    ja: {t:'ブロック崩し', l:['パドルでボールを跳ね返し、ブロックを全部壊すと次へ（全50ステージ）','ドラッグでパドル移動、タップで発射（PC：マウス・← →）','パドルの端に当てるほどボールが横に大きく曲がります','制限時間なし。速く壊せばボーナス。縮小アイテムは罠']},
+    zh: {t:'打砖块', l:['用挡板弹球，打掉所有砖块就进下一关（共50关）','拖动移动挡板，点击发球（电脑：鼠标或 ← →）','球打在挡板越靠边，反弹角度越斜','没有时间限制，打得快有奖励。缩小道具是陷阱']},
+    es: {t:'Rompe Ladrillos', l:['Rebota la bola con la paleta y rompe todos los ladrillos (50 fases)','Arrastra para mover la paleta, toca para lanzar (PC: ratón o ← →)','Cuanto más al borde golpea, más se abre el ángulo','Sin límite de tiempo; rápido da bonus. Encoger es una trampa']},
+    pt: {t:'Quebra-Tijolos', l:['Rebata a bola com a raquete e quebre todos os tijolos (50 fases)','Arraste para mover a raquete, toque para lançar (PC: mouse ou ← →)','Quanto mais na ponta da raquete, mais aberto sai o ângulo','Sem limite de tempo; rápido dá bônus. Encolher é armadilha']}
   },
   'snake': {
     ko: {t:'냠냠 애벌레', l:['딸기를 먹을수록 몸마디가 늘어요. 벽이나 몸에 닿으면 끝','폰: 스와이프나 방향 패드 / PC: 방향키 · Space 일시정지','진행 방향의 정반대로는 바로 꺾을 수 없어요','가장자리를 따라 크게 돌면 몸에 갇히지 않아요']},
