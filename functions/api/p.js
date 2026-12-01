@@ -15,7 +15,10 @@ const SB_URL = 'https://jkrpxijybuljdxkrbsan.supabase.co';
 const SB_KEY = 'sb_publishable_Ypa1NMQCVGxFWidBOd5iEA_ECBldTAb';
 
 const BOT = /bot\b|bot\/|crawl|spider|slurp|mediapartners|adsbot|apis-google|feedfetcher|google-read-aloud|lighthouse|pagespeed|gtmetrix|pingdom|uptime|headless|phantom|puppeteer|playwright|selenium|python|curl\/|wget|go-http|java\/|okhttp|axios|node-fetch|httpclient|facebookexternalhit|preview|scanner|yandex|baiduspider|petalbot|bytespider|semrush|ahrefs/i;
-const DC = /amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai connected|vultr|choopa|oracle|alibaba|tencent|huawei cloud|contabo|scaleway|leaseweb|m247|datacamp|cdn77|kamatera|psychz|colocrossing|quadranet|zenlayer|hostinger|ionos/i;
+/* 데이터센터·호스팅 통신사. 2026-12-02 추가분(naver cloud 부터)은 11-12~12-02 수집분 전수 분석에서
+ * 세션 284건 중 사람 행동(10초 체류·2페이지·플레이)이 있던 것이 0건인 곳들이다. 링크 미리보기·보안 스캐너·
+ * 중국 클라우드(AWS 베이징 운영사 광환신망·Sinnet) 등. 가정·모바일 통신사는 넣지 말 것 — 사람이 섞인다 */
+const DC = /amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|ovh|hetzner|linode|akamai connected|vultr|choopa|oracle|alibaba|tencent|huawei (public )?cloud|contabo|scaleway|leaseweb|m247|datacamp|cdn77|kamatera|psychz|colocrossing|quadranet|zenlayer|hostinger|ionos|naver cloud|ntt america|guanghuan xinwang|sinnet|aceville|collyer quay|palo alto networks|nhn-net|hostroyale|melbikomas/i;
 
 /* 참조 호스트 → 유입 이름. 위에서부터 먼저 맞는 것 */
 const SRC = [
