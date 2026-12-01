@@ -1,0 +1,84 @@
+/* Run with node --test scripts/quiz-event-mix.test.mjs after editing the event bank. */
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const root = new URL('../public/games/quiz/', import.meta.url);
+const html = readFileSync(new URL('index.html', root), 'utf8');
+function section(start, end) {
+    const first = html.indexOf(start);
+    const last = html.indexOf(end, first);
+    assert.ok(first >= 0 && last > first, 'Quiz source section: ' + start);
+    return html.slice(first, last);
+}
+const client = section('const BANK={}', '/* ─── 화면: 처음') +
+    section('async function soloBuild(', 'function soloStop(');
+
+function game(lang = 'ko') {
+    const values = new Map();
+    const storage = {get: (key, fallback) => values.get(key) ?? fallback, set: (key, value) => values.set(key, value)};
+    const bank = JSON.parse(readFileSync(new URL('bank/event/' + lang + '.json', root), 'utf8'));
+    const questions = new Map(bank.map(q => [q.q, q]));
+    const api = runInNewContext(client + '\n;({buildQuestions, soloBuild})', {
+        LANG: lang, LS: storage, OXRE: /^O$/, document: {querySelector: () => null},
+        fetch: async path => {
+            assert.equal(path.split('?')[0], '/games/quiz/bank/event/' + lang + '.json');
+            return {ok: true, json: () => bank};
+        }
+    });
+    return {api, questions, storage};
+}
+
+function checkKoreanDeck(deck, count, questions, customCount = 0) {
+    assert.equal(deck.length, count);
+    assert.equal(new Set(deck.map(q => q.q)).size, count);
+    assert.equal(deck.filter(q => q.cat === 'trend').length, Math.ceil(count * .3));
+    assert.equal(deck.filter(q => q.cat === 'nonsense').length, Math.ceil(count * .2));
+    assert.equal(deck.filter(q => q.cat === 'mine').length, customCount);
+    const topics = new Set();
+    const stages = [];
+    for (const q of deck) {
+        if (q.cat === 'mine') continue;
+        const original = questions.get(q.q);
+        assert.equal(q.o[q.c], original.o[original.c]);
+        stages.push(original.difficulty);
+        if (original.cat === 'trend') topics.add(original.topic);
+    }
+    assert.ok(topics.has('slang') && topics.size >= 2, 'Include slang and another trend topic');
+    const bankCount = count - customCount;
+    const warm = Math.round(bankCount * .3);
+    const expected = [warm, bankCount - 2 * warm, warm];
+    assert.deepEqual(stages, expected.flatMap((n, i) => Array(n).fill(i + 1)));
+}
+
+test('Korean event decks keep their mix through redraws and every allowed host-question count', async () => {
+    const {api, questions, storage} = game();
+    for (const count of [5, 10, 15, 20, 30]) {
+        for (let custom = 0; custom <= Math.ceil(count / 3); custom++) {
+            const mine = Array.from({length: custom}, (_, i) => ({q: 'custom ' + i, o: ['a','b','c','d'], c: 0}));
+            storage.set('lp_qlive_myq', mine);
+            for (let draw = 0; draw < 20; draw++) {
+                const deck = await api.buildQuestions({pack: 'event', count, myq: custom ? 'mix' : 'none'});
+                checkKoreanDeck(deck, count, questions, custom);
+            }
+            const customOnly = await api.buildQuestions({pack: 'event', count, myq: 'only'});
+            assert.equal(customOnly.length, custom);
+            assert.ok(customOnly.every(q => q.cat === 'mine'));
+        }
+    }
+    for (const count of [10, 20]) {
+        for (let draw = 0; draw < 20; draw++) {
+            checkKoreanDeck(await api.soloBuild({cat: 'event', count}), count, questions);
+        }
+    }
+});
+
+test('other event languages still draw a full 30-question game from their own bank', async () => {
+    for (const lang of ['en', 'es', 'ja', 'pt', 'zh']) {
+        const {api, questions} = game(lang);
+        const deck = await api.buildQuestions({pack: 'event', count: 30, myq: 'none'});
+        assert.equal(new Set(deck.map(q => q.q)).size, 30);
+        assert.ok(deck.every(q => questions.has(q.q)));
+    }
+});
