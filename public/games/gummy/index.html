@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796119152">
+<meta name="lp-build" content="1796120292">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796119152";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796120292";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -149,77 +149,148 @@ canvas#cv {
   touch-action: none;
   outline: none;
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
 .ctrl {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  gap: clamp(12px,4vw,48px);
-  padding: 6px max(12px,env(safe-area-inset-right)) calc(10px + var(--sb)) max(12px,env(safe-area-inset-left));
+  align-items: center;
+  gap: clamp(12px,4vw,32px);
+  padding: 9px max(14px,env(safe-area-inset-right),calc((100% - 430px)/2)) calc(12px + var(--sb)) max(14px,env(safe-area-inset-left),calc((100% - 430px)/2));
+  border-top: 1px solid rgba(182,235,213,.16);
+  background: linear-gradient(180deg,rgba(11,48,50,.48),rgba(7,31,34,.88));
   flex-shrink: 0;
 }
-.ctrl-pair {
-  position: relative;
+.ctrl.move-right { flex-direction: row-reverse; }
+.dir-pad {
+  width: clamp(150px,44vw,186px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  touch-action: none;
+}
+.dir-lr {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-.move-pad { flex: 2 1 0; max-width: 156px; }
-.action-pad {
+.rot-pad {
+  position: relative;
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: clamp(6px,1.6vw,12px);
-  flex: 3 1 0;
-  max-width: 226px;
+  grid-template-columns: auto auto;
+  column-gap: clamp(10px,3vw,16px);
+  height: clamp(88px,11.8dvh,102px);
+  align-items: center;
+  touch-action: none;
 }
-.ctrl.move-right { flex-direction: row-reverse; }
-.move-right .action-pad { grid-template-columns: 1fr 2fr; }
-.move-right .dn { grid-column: 1; grid-row: 1; }
-.move-right .rot-pad { grid-column: 2; grid-row: 1; }
 .ctrl button {
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   min-width: 0;
-  min-height: 48px;
-  height: clamp(48px,7.2dvh,62px);
-  padding-bottom: 14px;
-  border-radius: 15px;
-  border: 1px solid #c0f3d8;
-  color: #113d3a;
-  background: linear-gradient(#ddf7d9,#9fe2c9);
-  box-shadow: inset 0 -4px #75b5a2,0 3px #072c2c;
+  border-radius: 16px;
+  border: 1px solid #c4f6dc;
+  color: #103b38;
+  background: linear-gradient(#e4fae1,#9ee2c8);
+  box-shadow: inset 0 2px 1px #ffffffb0,inset 0 -4px #70b29e,0 3px #062829;
   touch-action: none;
+  transition: transform .05s ease,filter .05s ease;
 }
-.ctrl-pair button:first-of-type { border-radius: 19px 4px 4px 19px; }
-.ctrl-pair button:last-of-type { border-radius: 4px 19px 19px 4px; border-left: 2px solid #56796b; }
-.ctrl .rot-pad button {
-  background: linear-gradient(#fffbe3,#f6e6bd);
-  box-shadow: inset 0 -4px #cab994,0 3px #072c2c;
-  border-color: #ffefc6;
+.ctrl .mv {
+  min-height: 46px;
+  height: clamp(46px,6.3dvh,54px);
 }
 .ctrl .dn {
-  background: linear-gradient(#ffe795,#ffc85f);
-  box-shadow: inset 0 -4px #dba54d,0 3px #072c2c;
-  border-color: #ffe7a1;
+  width: 82%;
+  align-self: center;
+  min-height: 42px;
+  height: clamp(42px,5.6dvh,48px);
+  gap: 5px;
+  border-radius: 15px;
+  background: linear-gradient(#ffefaa,#ffc655);
+  box-shadow: inset 0 2px 1px #fffce0c0,inset 0 -4px #d69d40,0 3px #062829;
+  border-color: #ffedb0;
+  color: #3f2806;
 }
-.ctrl button.on { box-shadow: inset 0 3px 5px #0004; filter: brightness(.90); }
-.ctrl button.on svg { transform: translateY(2px); }
-.ctrl svg { width: 24px; height: 24px; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.ctrl .pad-label {
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 5px;
-  border-radius: 8px;
-  background: #a8e5cc;
-  color: var(--ink);
-  font: 700 12px/1.1 var(--round);
+.ctrl .rot {
+  width: clamp(60px,16.8vw,70px);
+  height: clamp(60px,16.8vw,70px);
+  border-radius: 50%;
+  background: linear-gradient(#fffdf0,#f3dfb0);
+  box-shadow: inset 0 2px 2px #ffffffd8,inset 0 -5px #c4af82,0 4px #062829;
+  border-color: #fff3cf;
+  color: #163d3a;
+}
+.ctrl .rot-ccw { align-self: end; }
+.ctrl .rot-cw { align-self: start; }
+.ctrl.move-right .rot-ccw { align-self: start; }
+.ctrl.move-right .rot-cw { align-self: end; }
+.ctrl button.on {
+  transform: translateY(2px) scale(.96);
+  box-shadow: inset 0 2px 5px #0004,0 1px #062829;
+  filter: brightness(.92);
+}
+.ctrl svg {
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ctrl .dn svg { width: 20px; height: 20px; stroke-width: 2.9; }
+.ctrl .rot svg { width: 28px; height: 28px; stroke-width: 2.65; }
+.ctrl .btn-cap {
+  font: 700 13px/1 var(--round);
+  letter-spacing: -.01em;
   white-space: nowrap;
   pointer-events: none;
 }
-.rot-pad .pad-label { background: #f7e9c5; }
-.dn .pad-label { background: none; }
+.ctrl .pad-hint {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: clamp(60px,16.8vw,70px);
+  text-align: center;
+  color: #a9d5c6;
+  opacity: .78;
+  font: 700 11px/1 var(--round);
+  letter-spacing: .02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ctrl.move-right .pad-hint { left: auto; right: 0; }
+@media (max-height:700px) and (orientation:portrait) {
+  .ctrl { padding-top: 7px; padding-bottom: calc(9px + var(--sb)); }
+  .dir-pad { gap: 6px; }
+  .ctrl .mv { min-height: 43px; height: 43px; }
+  .ctrl .dn { min-height: 39px; height: 39px; }
+  .rot-pad { height: 84px; }
+  .ctrl .rot { width: 58px; height: 58px; }
+  .ctrl .pad-hint { width: 58px; top: 8px; }
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .ctrl { padding-top: 5px; padding-bottom: calc(6px + var(--sb)); }
+  .dir-pad { width: 146px; gap: 5px; }
+  .ctrl .mv { min-height: 36px; height: 36px; }
+  .ctrl .dn { min-height: 34px; height: 34px; }
+  .rot-pad { height: 74px; }
+  .ctrl .rot { width: 52px; height: 52px; }
+  .ctrl .pad-hint { display: none; }
+}
 @media (hover:hover) and (pointer:fine) {
   .ctrl { display: none; }
 }
@@ -563,18 +634,18 @@ body.lp-mp-active header.top h1 { visibility: hidden; }
     <canvas id="cv" tabindex="-1" aria-label="Gummy Chain"></canvas>
   </main>
   <div class="ctrl" id="ctrl">
-    <div class="ctrl-pair move-pad" role="group" aria-labelledby="moveLabel">
-      <button type="button" data-a="left" data-label="moveLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
-      <button type="button" data-a="right" data-label="moveRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-      <span class="pad-label" id="moveLabel" data-t="movePad"></span>
-    </div>
-    <div class="action-pad">
-      <div class="ctrl-pair rot-pad" role="group" aria-labelledby="rotateLabel">
-        <button type="button" data-a="ccw" data-label="rotateLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 17a8 8 0 0 0-13-9L4 10m0-6v6h6"/></svg></button>
-        <button type="button" data-a="cw" data-label="rotateRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 13-9l3 2m0-6v6h-6"/></svg></button>
-        <span class="pad-label" id="rotateLabel" data-t="rotatePad"></span>
+    <div class="dir-pad" role="group" aria-labelledby="moveLabel">
+      <div class="dir-lr">
+        <button type="button" class="mv mv-l" data-a="left" data-label="moveLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+        <button type="button" class="mv mv-r" data-a="right" data-label="moveRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
       </div>
-      <button type="button" class="dn" data-a="down" data-label="dropHold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l6 6 6-6m-12 8 6 6 6-6"/></svg><span class="pad-label" data-t="dropPad"></span></button>
+      <button type="button" class="dn" data-a="down" data-label="dropHold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m-6-5 6 6 6-6"/></svg><span class="btn-cap" data-t="dropPad"></span></button>
+      <span class="sr-only" id="moveLabel" data-t="movePad"></span>
+    </div>
+    <div class="rot-pad" role="group" aria-labelledby="rotateLabel">
+      <button type="button" class="rot rot-ccw" data-a="ccw" data-label="rotateLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 16a7.5 7.5 0 0 0-12.4-8.2L4.5 9.8m0-5.5v5.5H10"/></svg></button>
+      <button type="button" class="rot rot-cw" data-a="cw" data-label="rotateRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16a7.5 7.5 0 0 1 12.4-8.2l2.1 2m0-5.5v5.5H14"/></svg></button>
+      <span class="pad-hint" id="rotateLabel" data-t="rotatePad"></span>
     </div>
   </div>
 </div>
@@ -1415,12 +1486,12 @@ function layout(){
     const lay={vs:G.mode!=='solo',portrait};
     const board=(x,y,c)=>({x,y,c,w:6*c,h:12*c,tray:{x,y:y-c*.72,w:6*c,h:c*.72}});
     if(portrait){
-        const gap=14, top=60, foot=fullOpponent?14:39;
-        const c=Math.max(4,Math.floor(Math.min((LW-(fullOpponent?38:24))/(fullOpponent?8.7:6),(LH-top-foot-8)/13.1)));
+        const gap=14, top=56, foot=fullOpponent?14:36;
+        const c=Math.max(4,Math.floor(Math.min((LW-(fullOpponent?38:24))/(fullOpponent?8.7:6),(LH-top-foot-6)/12.82)));
         const oc=Math.max(3,Math.floor(c*.45));
         const groupW=6*c+(fullOpponent?gap+6*oc:0);
         const bx=Math.round((LW-groupW)/2);
-        const by=Math.round(top+(LH-top-foot-13*c)/2+c);
+        const by=Math.round(top+(LH-top-foot-12.75*c)/2+c*.78);
         lay.me=board(bx,by,c);
         if(fullOpponent) lay.opp=board(bx+6*c+gap,by+12*c-12*oc,oc);
         const panelW=Math.min(LW-22,400);
@@ -1429,7 +1500,7 @@ function layout(){
         const n=22;
         lay.next={x:panelX+panelW-64,y:6,c:n};
         lay.next2={x:panelX+panelW-30,y:12,c:17};
-        lay.stats={x:panelX,y:by+12*c+10,w:panelW};
+        lay.stats={x:panelX,y:by+12*c+8,w:panelW};
     }else{
         const gap=clamp(LW*.022,12,28), rail=clamp(LW*.175,114,183);
         const c=Math.max(5,Math.floor(Math.min((LH-28)/13.15,(LW-rail-gap*(fullOpponent?4:3))/(fullOpponent?10.8:6))));
@@ -3064,8 +3135,16 @@ function press(a,source=a){
     if(!G.players.length || G.paused || heldInputs.get(source)===a) return;
     const old=heldInputs.get(source);
     heldInputs.delete(source); heldInputs.set(source,a);
-    if(old) updateKey(old);
+    if(old){
+        updateKey(old);
+        if(old==='down' && a!=='down') syncSoft();
+        if(old===repeatDir && !isDirection(a)){
+            repeatDir=[...heldInputs.values()].filter(isDirection).pop()||null;
+            repeatIn=DAS;
+        }
+    }
     updateKey(a);
+    if(typeof source==='number') HAP.v(a==='down'?10:6);
     if(isDirection(a)){ repeatDir=a; repeatIn=DAS; moveOnce(a); }
     else if(a==='down') syncSoft(true);
     else if(canAct()) G.players[0].rotate(a==='cw'?1:-1);
@@ -3085,23 +3164,56 @@ function inputTick(dt){
     repeatIn-=dt;
     while(repeatIn<=0){ repeatIn+=ARR; moveOnce(repeatDir); }
 }
+const dirPad=controlBar.querySelector('.dir-pad');
+const dirLR=controlBar.querySelector('.dir-lr');
+const dropBtn=controlBar.querySelector('.dn');
+function nearestDirButton(x,y){
+    let best=null, bestD=144; // within 12px of any button edge inside dir-pad
+    for(const btn of dirPad.querySelectorAll('button')){
+        const r=btn.getBoundingClientRect();
+        const dx=Math.max(r.left-x,0,x-r.right), dy=Math.max(r.top-y,0,y-r.bottom);
+        const d2=dx*dx+dy*dy;
+        if(d2<bestD){ bestD=d2; best=btn; }
+    }
+    return best;
+}
 controlBar.addEventListener('pointerdown',e=>{
-    const b=e.target.closest('button'); if(!b||e.button!==0) return;
+    if(e.button!==0) return;
+    let b=e.target.closest('button');
+    if(!b && e.target.closest('.dir-pad')) b=nearestDirButton(e.clientX,e.clientY);
+    if(!b) return;
     e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.a,e.pointerId);
 });
 controlBar.addEventListener('pointermove',e=>{
     const b=e.target.closest('button');
     if(!b?.hasPointerCapture(e.pointerId) || !heldInputs.has(e.pointerId)) return;
-    const moveKey=isDirection(b.dataset.a);
-    if(!moveKey && b.dataset.a!=='down') return;
-    const pad=(moveKey?b.parentElement:b).getBoundingClientRect();
-    if(e.clientY<pad.top-10 || e.clientY>pad.bottom+10 || e.clientX<pad.left-10 || e.clientX>pad.right+10){
+    const inDir=b.closest('.dir-pad');
+    if(!inDir){
+        const r=b.getBoundingClientRect();
+        if(e.clientY<r.top-16 || e.clientY>r.bottom+16 || e.clientX<r.left-16 || e.clientX>r.right+16){
+            release(e.pointerId);
+        }
+        return;
+    }
+    const pad=dirPad.getBoundingClientRect();
+    if(e.clientY<pad.top-16 || e.clientY>pad.bottom+18 || e.clientX<pad.left-16 || e.clientX>pad.right+16){
         release(e.pointerId); return;
     }
-    if(!moveKey) return;
-    // A small neutral band prevents jitter at the seam from reversing a hold.
-    const dx=e.clientX-(pad.left+pad.width/2);
-    if(Math.abs(dx)>4) press(dx<0?'left':'right',e.pointerId);
+    const cur=heldInputs.get(e.pointerId);
+    const dn=dropBtn.getBoundingClientRect();
+    const lr=dirLR.getBoundingClientRect();
+    const inDownZone=cur==='down'
+        ? (e.clientY>=dn.top-4 && e.clientX>=dn.left-14 && e.clientX<=dn.right+14)
+        : (e.clientY>=dn.top+4 && e.clientX>=dn.left-10 && e.clientX<=dn.right+10);
+    if(inDownZone){
+        press('down',e.pointerId);
+        return;
+    }
+    if(e.clientY<=lr.bottom+4){
+        // A small neutral band prevents jitter across the center gap from reversing a hold.
+        const dx=e.clientX-(lr.left+lr.width/2);
+        if(Math.abs(dx)>5) press(dx<0?'left':'right',e.pointerId);
+    }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture']){
     controlBar.addEventListener(type,e=>release(e.pointerId));
@@ -3374,12 +3486,12 @@ function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796119152'],['LpRooms','/js/lpRoomsCore.js?v=1796119152'],['LpFair','/js/lpFair.js?v=1796119152'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796119152']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796120292'],['LpRooms','/js/lpRoomsCore.js?v=1796120292'],['LpFair','/js/lpFair.js?v=1796120292'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796120292']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796119152';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796120292';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3541,11 +3653,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796119152"></script>
+<script src="/js/supabase-config.js?v=1796120292"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796119152" defer></script>
+<script src="/js/siteFooter.js?v=1796120292" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
