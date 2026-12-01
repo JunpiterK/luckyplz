@@ -1533,20 +1533,101 @@ function buildSprites(){
     if(!baking && spriteJobs.length){ baking=true; duringIdle(bakeNext); }
 }
 
+/* 바탕 벽 (2026-12-01) — 시작 화면 그림(민트 타일 벽·창으로 드는 햇살·캔디 친구들)을 '밤의 캔디 오락실' 톤으로 옮겼다.
+   레이아웃이 바뀔 때만 한 번 그리므로(두 렌더러 공용 정적 텍스처) 프레임 비용은 없다. 무늬는 칸 좌표 해시라 다시 그려도 같다 */
+function paintWall(g){
+    const B=LAY.me, T=Math.round(clamp(B.c*1.3,32,78)), grout=Math.max(2,T*.06), rad=T*.12;
+    const hash=(i,j,s)=>{ let h=Math.imul(i*374761393+j*668265263+s*2246822519,1274126177); h^=h>>>13; h=Math.imul(h,1103515245); return ((h>>>0)%10007)/10007; };
+    /* 1) 줄눈 색 바탕 + 위아래로 살짝 어두운 깊이 */
+    const base=g.createLinearGradient(0,0,0,LH);
+    base.addColorStop(0,'#0c3436'); base.addColorStop(.5,'#123f40'); base.addColorStop(1,'#0b3133');
+    g.fillStyle=base; g.fillRect(0,0,LW,LH);
+    /* 2) 타일 — 판 테두리와 줄눈이 맞도록 판 왼쪽 위를 기준으로 깐다. 한 장씩 결이 조금씩 다르다 */
+    const ox=((B.x%T)+T)%T-T, oy=((B.y%T)+T)%T-T;
+    for(let y=oy,j=0;y<LH;y+=T,j++) for(let x=ox,i=0;x<LW;x+=T,i++){
+        const h=hash(i,j,1), tx=x+grout/2, ty=y+grout/2, ts=T-grout;
+        rrect(g,tx,ty,ts,ts,rad);
+        /* 판보다 튀지 않게 낮은 대비 — 왼쪽 위가 살짝 밝은 유약 결만 */
+        const face=g.createLinearGradient(tx,ty,tx+ts,ty+ts);
+        face.addColorStop(0,'rgba(150,222,196,'+(.075+.035*h).toFixed(3)+')');
+        face.addColorStop(1,'rgba(120,196,176,'+(.03+.02*h).toFixed(3)+')');
+        g.fillStyle=face; g.fill();
+        g.lineWidth=1; g.strokeStyle='rgba(225,255,240,.035)'; g.stroke();
+    }
+    /* 3) 창으로 비스듬히 드는 따뜻한 빛줄기 두 갈래 + 판 뒤 조명 */
+    g.save(); g.globalCompositeOperation='lighter';
+    for(const [p,wd,a] of [[.08,.22,.05],[.42,.12,.035]]){
+        const x0=LW*p, sl=LH*.55, beam=g.createLinearGradient(0,0,0,LH);
+        beam.addColorStop(0,'rgba(255,226,170,'+a+')'); beam.addColorStop(1,'rgba(255,226,170,0)');
+        g.beginPath(); g.moveTo(x0,0); g.lineTo(x0+LW*wd,0); g.lineTo(x0+LW*wd+sl,LH); g.lineTo(x0+sl,LH); g.closePath();
+        g.fillStyle=beam; g.fill();
+    }
+    const cx=B.x+B.w/2, cy=B.y+B.h*.32, R=Math.max(LW,LH)*.62;
+    const glow=g.createRadialGradient(cx,cy,B.c,cx,cy,R);
+    glow.addColorStop(0,'rgba(255,214,150,.16)'); glow.addColorStop(.45,'rgba(255,190,140,.06)'); glow.addColorStop(1,'rgba(255,190,140,0)');
+    g.fillStyle=glow; g.fillRect(0,0,LW,LH);
+    g.restore();
+    /* 4) 벽에 기대 선 캔디 친구들 — 판·HUD·다음 칸을 피해 여백에만, 흐릿한 실루엣으로 */
+    const pad=Math.max(8,T*.3), keep=[];
+    const box=(r,h)=>r&&keep.push([r.x-pad,r.y-pad,r.x+r.w+pad,r.y+(h!=null?h:r.h)+pad]);
+    for(const b of [LAY.me,LAY.opp]) if(b) box({x:b.x-10,y:b.tray.y-10,w:b.w+20,h:b.h+b.tray.h+20});
+    box(LAY.hud); for(const N of [LAY.next,LAY.next2]) if(N) box({x:N.x,y:N.y,w:N.c,h:2*N.c});
+    if(LAY.stats) box(LAY.stats,30);
+    /* 화면 밖으로 40%까지는 걸쳐도 된다 — 여백이 좁은 세로 폰에서도 가장자리에서 빼꼼 보이게 */
+    const free=(x0,y0,x1,y1)=>{ const s=(x1-x0)*.4; return x0>=-s&&y0>=T*.4&&x1<=LW+s&&y1<=LH-T*.3&&keep.every(k=>x1<k[0]||x0>k[2]||y1<k[1]||y0>k[3]); };
+    /* 후보를 넓게 모은 뒤 해시 순서로 섞어 9개까지만 — 판이 작은 가로 화면에서도 산만해지지 않게 */
+    const step=T*2.2, cand=[], placed=[], MAX_CANDY=9;
+    for(let y=step*.5,j=0;y<LH;y+=step,j++) for(let x=step*.5,i=0;x<LW;x+=step,i++){
+        if(hash(i,j,7)<.4) continue;
+        cand.push([x+(hash(i,j,4)-.5)*step*.6,y+(hash(i,j,5)-.5)*step*.6,T*(.5+.45*hash(i,j,3)),1+Math.floor(hash(i,j,6)*5),(hash(i,j,8)-.5)*.7,hash(i,j,14)]);
+    }
+    /* 여백이 좁으면(세로 폰) 판 양옆에 붙여 — 화면 밖으로 40% 넘게 나가지 않을 만큼만 크게 */
+    const boards=keep.slice(0,LAY.opp?2:1), mL=Math.min(...boards.map(k=>k[0])), mR=Math.max(...boards.map(k=>k[2]));
+    for(const side of [0,1]) for(let y=T*1.6,j=0;y<LH-T;y+=step*.85,j++){
+        if(hash(side,j,9)<.2) continue;
+        const s=Math.min(T*(.5+.4*hash(side,j,10)),(side?LW-mR:mL)/.76);
+        if(s<T*.36) continue;
+        cand.push([side?mR+s*.62:mL-s*.62,y+(hash(side,j,11)-.5)*step*.4,s,1+Math.floor(hash(side,j,12)*5),(hash(side,j,13)-.5)*.7,hash(side,j,15)]);
+    }
+    cand.sort((a,b)=>a[5]-b[5]);
+    for(const c of cand){
+        if(placed.length>=MAX_CANDY) break;
+        const [px,py,s]=c;
+        if(!free(px-s*.6,py-s*.6,px+s*.6,py+s*.6)||placed.some(([qx,qy,qs])=>Math.hypot(qx-px,qy-py)<(qs+s)*.7)) continue;
+        placed.push(c);
+    }
+    for(const [px,py,s,k,rot] of placed){
+        const P=PAL[k];
+        g.save(); g.translate(px,py); g.rotate(rot); g.scale(s/100,s/100);
+        /* 진한 본색(특히 빨강)은 청록 벽 위에서 탁한 회갈색이 된다 — 밝은 색으로 칠해 파스텔로 읽히게 */
+        g.globalAlpha=.1; candyPath(g,k); g.fillStyle=P.base; g.fill();
+        g.globalAlpha=.12; g.fillStyle=P.hi; g.fill();
+        g.globalAlpha=.26; g.lineWidth=3; g.strokeStyle=P.hi; g.stroke();
+        g.globalAlpha=.18; g.beginPath(); g.ellipse(-16,-22,11,5,-.55,0,Math.PI*2); g.fillStyle='#fff'; g.fill();
+        g.restore();
+    }
+    /* 5) 가장자리를 눌러 판으로 시선을 모으고, 위(헤더)·아래(조작 버튼) 띠와 이음매 없이 이어지게 */
+    const vig=g.createRadialGradient(cx,LH*.5,Math.min(LW,LH)*.38,cx,LH*.5,Math.hypot(LW,LH)*.62);
+    vig.addColorStop(0,'rgba(4,26,28,0)'); vig.addColorStop(1,'rgba(4,26,28,.5)');
+    g.fillStyle=vig; g.fillRect(0,0,LW,LH);
+    const edge=Math.min(28,LH*.05);
+    for(const [y0,y1] of [[0,edge],[LH,LH-edge]]){
+        const e=g.createLinearGradient(0,y0,0,y1); e.addColorStop(0,'rgba(16,63,64,.95)'); e.addColorStop(1,'rgba(16,63,64,0)');
+        g.fillStyle=e; g.fillRect(0,Math.min(y0,y1),LW,edge);
+    }
+}
 /* Both renderers use the same cabinet, grid and information panels. */
 function cabinetSurface(res){
     const surface=mkCanvas(LW*res,LH*res), g=surface.getContext('2d');
     g.scale(res,res);
     const fill=(x,y,w,h,r,color)=>{ rrect(g,x,y,w,h,r); g.fillStyle=color; g.fill(); };
-    const wall=g.createLinearGradient(0,0,LW,LH);
-    wall.addColorStop(0,'#103e40'); wall.addColorStop(.52,'#1c5250'); wall.addColorStop(1,'#103837');
-    g.fillStyle=wall; g.fillRect(0,0,LW,LH);
-    g.fillStyle='#ffffff0d';
-    for(let y=9;y<LH;y+=21) for(let x=9;x<LW;x+=21) g.fillRect(x,y,2,2);
+    paintWall(g);
     function frame(B,mini){
         const rim=mini?3:Math.max(5,Math.min(9,B.c*.17)), radius=Math.min(15,B.c*.38);
         const top=B.tray.y, h=B.h+B.tray.h, x=B.x-rim, w=B.w+2*rim;
-        fill(x,top-rim+4,w,h+2*rim,radius+rim,'#082e30');
+        /* 벽에서 떠 보이게 — 아래로 번지는 부드러운 그림자 */
+        g.save(); g.shadowColor='rgba(0,14,16,.55)'; g.shadowBlur=mini?8:Math.max(10,B.c*.7); g.shadowOffsetY=mini?3:Math.max(4,B.c*.16);
+        fill(x,top-rim+4,w,h+2*rim,radius+rim,'#082e30'); g.restore();
         const enamel=g.createLinearGradient(0,top,0,top+h);
         enamel.addColorStop(0,mini?'#e2e6cd':'#fff3cd'); enamel.addColorStop(.08,mini?'#97c6bc':'#b0e4c8');
         enamel.addColorStop(.85,mini?'#71aa9e':'#8ac9ac'); enamel.addColorStop(1,mini?'#527f78':'#e8ce9e');
