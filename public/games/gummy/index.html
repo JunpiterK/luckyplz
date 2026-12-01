@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796118190">
+<meta name="lp-build" content="1796119152">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796118190";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796119152";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -150,29 +150,49 @@ canvas#cv {
   outline: none;
 }
 .ctrl {
-  width: min(100%,660px);
-  align-self: center;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr 1fr 1fr;
-  gap: 7px;
-  padding: 6px 12px calc(10px + var(--sb));
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: clamp(12px,4vw,48px);
+  padding: 6px max(12px,env(safe-area-inset-right)) calc(10px + var(--sb)) max(12px,env(safe-area-inset-left));
   flex-shrink: 0;
 }
-.ctrl button {
+.ctrl-pair {
+  position: relative;
   display: grid;
-  place-items: center;
+  grid-template-columns: 1fr 1fr;
+}
+.move-pad { flex: 2 1 0; max-width: 156px; }
+.action-pad {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: clamp(6px,1.6vw,12px);
+  flex: 3 1 0;
+  max-width: 226px;
+}
+.ctrl.move-right { flex-direction: row-reverse; }
+.move-right .action-pad { grid-template-columns: 1fr 2fr; }
+.move-right .dn { grid-column: 1; grid-row: 1; }
+.move-right .rot-pad { grid-column: 2; grid-row: 1; }
+.ctrl button {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
   min-height: 48px;
   height: clamp(48px,7.2dvh,62px);
-  border-radius: 16px;
+  padding-bottom: 14px;
+  border-radius: 15px;
   border: 1px solid #c0f3d8;
   color: #113d3a;
   background: linear-gradient(#ddf7d9,#9fe2c9);
   box-shadow: inset 0 -4px #75b5a2,0 3px #072c2c;
   touch-action: none;
 }
-.ctrl [data-a="right"] { margin-right: 3px; }
-.ctrl [data-a="ccw"] { margin-left: 3px; }
-.ctrl .rot {
+.ctrl-pair button:first-of-type { border-radius: 19px 4px 4px 19px; }
+.ctrl-pair button:last-of-type { border-radius: 4px 19px 19px 4px; border-left: 2px solid #56796b; }
+.ctrl .rot-pad button {
   background: linear-gradient(#fffbe3,#f6e6bd);
   box-shadow: inset 0 -4px #cab994,0 3px #072c2c;
   border-color: #ffefc6;
@@ -182,10 +202,24 @@ canvas#cv {
   box-shadow: inset 0 -4px #dba54d,0 3px #072c2c;
   border-color: #ffe7a1;
 }
-.ctrl button.on { transform: translateY(3px); box-shadow: inset 0 1px 5px #778f79; }
-.ctrl svg { width: 24px; height: 24px; pointer-events: none; }
-.ctrl svg[stroke] { stroke: currentColor; }
-.ctrl svg[fill="#fff"] { fill: currentColor; }
+.ctrl button.on { box-shadow: inset 0 3px 5px #0004; filter: brightness(.90); }
+.ctrl button.on svg { transform: translateY(2px); }
+.ctrl svg { width: 24px; height: 24px; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ctrl .pad-label {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #a8e5cc;
+  color: var(--ink);
+  font: 700 12px/1.1 var(--round);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rot-pad .pad-label { background: #f7e9c5; }
+.dn .pad-label { background: none; }
 @media (hover:hover) and (pointer:fine) {
   .ctrl { display: none; }
 }
@@ -529,11 +563,19 @@ body.lp-mp-active header.top h1 { visibility: hidden; }
     <canvas id="cv" tabindex="-1" aria-label="Gummy Chain"></canvas>
   </main>
   <div class="ctrl" id="ctrl">
-    <button type="button" data-a="left" aria-label="Left"><svg viewBox="0 0 24 24" fill="#fff"><path d="M15.5 4.5 7 12l8.5 7.5z"/></svg></button>
-    <button type="button" data-a="right" aria-label="Right"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8.5 4.5 17 12l-8.5 7.5z"/></svg></button>
-    <button type="button" class="dn" data-a="down" aria-label="Soft drop"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4.5 8.5 12 17l7.5-8.5z"/></svg></button>
-    <button type="button" class="rot" data-a="ccw" aria-label="Rotate left"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3.5v4.8h4.8"/></svg></button>
-    <button type="button" class="rot" data-a="cw" aria-label="Rotate right"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v4.8h-4.8"/></svg></button>
+    <div class="ctrl-pair move-pad" role="group" aria-labelledby="moveLabel">
+      <button type="button" data-a="left" data-label="moveLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <button type="button" data-a="right" data-label="moveRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <span class="pad-label" id="moveLabel" data-t="movePad"></span>
+    </div>
+    <div class="action-pad">
+      <div class="ctrl-pair rot-pad" role="group" aria-labelledby="rotateLabel">
+        <button type="button" data-a="ccw" data-label="rotateLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 17a8 8 0 0 0-13-9L4 10m0-6v6h6"/></svg></button>
+        <button type="button" data-a="cw" data-label="rotateRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 13-9l3 2m0-6v6h-6"/></svg></button>
+        <span class="pad-label" id="rotateLabel" data-t="rotatePad"></span>
+      </div>
+      <button type="button" class="dn" data-a="down" data-label="dropHold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l6 6 6-6m-12 8 6 6 6-6"/></svg><span class="pad-label" data-t="dropPad"></span></button>
+    </div>
   </div>
 </div>
 
@@ -558,6 +600,13 @@ body.lp-mp-active header.top h1 { visibility: hidden; }
     <div class="opt" id="optColors"><span data-t="colors">색 수</span>
       <div class="seg" id="segCol"><button type="button" data-v="4" data-t="c4">4색</button><button type="button" data-v="5" data-t="c5">5색</button></div>
     </div>
+    <div id="menuGrip"><div class="opt" id="optGrip" hidden>
+      <span id="gripLabel" data-t="gripLabel"></span>
+      <div class="seg" id="segGrip" role="group" aria-labelledby="gripLabel">
+        <button type="button" data-side="left" data-t="sideLeft"></button>
+        <button type="button" data-side="right" data-t="sideRight"></button>
+      </div>
+    </div></div>
         <button class="btn pri" id="btnGo" type="button"><span id="startLabel">시작</span></button>
         <p class="hint" id="menuHint"></p>
       </div>
@@ -569,6 +618,7 @@ body.lp-mp-active header.top h1 { visibility: hidden; }
 <div class="ov" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
   <div class="card">
     <h2 id="pauseTitle" data-t="paused">일시정지</h2>
+    <div id="pauseGrip"></div>
     <div class="btn-col">
       <button class="btn pri" id="btnResume" type="button" data-t="resume">계속하기</button>
       <button class="btn" id="btnRestart" type="button" data-t="restart">처음부터</button>
@@ -617,7 +667,9 @@ ko:{home:'홈',rule:'같은 색 젤리를 4개 연결하세요. 빈자리로 떨
  paused:'일시정지',resume:'계속하기',restart:'처음부터',menu:'메뉴',gameOver:'게임 오버',newBest:'최고 기록!',retry:'다시 하기',share:'공유',copied:'링크를 복사했어요',
  win:'승리!',lose:'패배',draw:'무승부',rematch:'다시 대결',waitRematch:'상대가 준비하기를 기다리는 중…',you:'나',cpuName:'CPU',opp:'상대',
  chain:'{n} 연쇄!',allClear:'올 클리어!',acBonus:'다음 연쇄 +30',offset:'상쇄!',go:'시작!',
- hintTouch:'◀ ▶ 이동 · ↺ ↻ 회전 · ▼ 빨리 내리기 · 판을 밀거나 탭해도 조작돼요',hintKeys:'← → 이동 · ↓ 빨리 내리기 · Z / X 회전',hintPause:'P 일시정지',
+ gripLabel:'이동 버튼 위치',sideLeft:'왼쪽',sideRight:'오른쪽',
+ movePad:'이동',rotatePad:'회전',dropPad:'내리기',moveLeft:'왼쪽으로 이동',moveRight:'오른쪽으로 이동',rotateLeft:'반시계 방향 회전',rotateRight:'시계 방향 회전',dropHold:'한 칸 내리기, 길게 눌러 가속',
+ hintTouch:'판에서도 옆으로 밀면 이동, 탭하면 오른쪽 회전, 아래로 밀어 누르면 빠르게 내려요.',hintKeys:'← → 이동 · ↓ 빨리 내리기 · Z / X 회전',hintPause:'P 일시정지',
  room:'방 {code} · PIN {pin}',invite:'초대 링크',waitOpp:'상대를 기다리는 중 — 초대 링크를 보내세요',connecting:'연결 중…',noNet:'온라인 연결을 불러오지 못했어요',
  vsWho:'VS {n}',oppLeft:'상대가 나갔어요',forfeit:'상대 연결이 끊겨 기권승!',hostClosed:'방장이 방을 닫았어요',
  shareTxt:'구미 체인 1:1 한 판 붙자! 링크를 누르면 바로 들어와요',shareSolo:'구미 체인 {s}점 · 최대 {c} 연쇄',onlineNote:'두 사람은 같은 순서의 젤리로 겨뤄요',
@@ -629,7 +681,9 @@ en:{home:'Home',rule:'Connect four gummies of one color. If the falling pieces p
  paused:'Paused',resume:'Resume',restart:'Restart',menu:'Menu',gameOver:'Game Over',newBest:'New best!',retry:'Play again',share:'Share',copied:'Link copied',
  win:'You win!',lose:'You lose',draw:'Draw',rematch:'Rematch',waitRematch:'Waiting for your rival…',you:'You',cpuName:'CPU',opp:'Rival',
  chain:'{n} Chain!',allClear:'All Clear!',acBonus:'Next chain +30',offset:'Offset!',go:'GO!',
- hintTouch:'◀ ▶ move · ↺ ↻ rotate · ▼ drop faster · you can also swipe or tap the board',hintKeys:'← → move · ↓ drop faster · Z / X rotate',hintPause:'P pause',
+ gripLabel:'Move buttons',sideLeft:'Left',sideRight:'Right',
+ movePad:'Move',rotatePad:'Turn',dropPad:'Drop',moveLeft:'Move left',moveRight:'Move right',rotateLeft:'Rotate counterclockwise',rotateRight:'Rotate clockwise',dropHold:'Drop one row, hold to fall faster',
+ hintTouch:'On the board, slide sideways to move, tap to turn clockwise, or slide down and hold to drop faster.',hintKeys:'← → move · ↓ drop faster · Z / X rotate',hintPause:'P pause',
  room:'Room {code} · PIN {pin}',invite:'Invite link',waitOpp:'Waiting for a rival — send the invite link',connecting:'Connecting…',noNet:'Could not load online play',
  vsWho:'VS {n}',oppLeft:'Your rival left',forfeit:'Rival disconnected — you win!',hostClosed:'The host closed the room',
  shareTxt:'Gummy Chain 1v1 — come fight me! Tap the link to join',shareSolo:'Gummy Chain {s} pts · max {c} chain',onlineNote:'Both players get the same gummy sequence',
@@ -641,7 +695,9 @@ ja:{home:'ホーム',rule:'同じ色のグミを4つつなげよう。落ちて�
  paused:'一時停止',resume:'つづける',restart:'はじめから',menu:'メニュー',gameOver:'ゲームオーバー',newBest:'ベスト更新!',retry:'もう一度',share:'シェア',copied:'リンクをコピーしました',
  win:'勝ち!',lose:'負け',draw:'引き分け',rematch:'再戦',waitRematch:'相手の準備を待っています…',you:'あなた',cpuName:'CPU',opp:'相手',
  chain:'{n}連鎖!',allClear:'全消し!',acBonus:'次の連鎖 +30',offset:'相殺!',go:'スタート!',
- hintTouch:'◀ ▶ 移動 · ↺ ↻ 回転 · ▼ 早く落とす · 盤面のスワイプ・タップでも操作できます',hintKeys:'← → 移動 · ↓ 早く落とす · Z / X 回転',hintPause:'P 一時停止',
+ gripLabel:'移動ボタンの位置',sideLeft:'左',sideRight:'右',
+ movePad:'移動',rotatePad:'回転',dropPad:'落下',moveLeft:'左へ移動',moveRight:'右へ移動',rotateLeft:'左回転',rotateRight:'右回転',dropHold:'1段落とす、長押しで加速',
+ hintTouch:'盤面でも横にスライドで移動、タップで右回転。下にスライドして押さえると速く落ちます。',hintKeys:'← → 移動 · ↓ 早く落とす · Z / X 回転',hintPause:'P 一時停止',
  room:'部屋 {code} · PIN {pin}',invite:'招待リンク',waitOpp:'相手を待っています — 招待リンクを送ってください',connecting:'接続中…',noNet:'オンライン機能を読み込めませんでした',
  vsWho:'VS {n}',oppLeft:'相手が退出しました',forfeit:'相手の接続が切れました — 不戦勝!',hostClosed:'ホストが部屋を閉じました',
  shareTxt:'グミチェインで1対1しよう!リンクを押せばすぐ参加できます',shareSolo:'グミチェイン {s}点 · 最大{c}連鎖',onlineNote:'二人とも同じ順番のグミで対戦します',
@@ -653,7 +709,9 @@ zh:{home:'首页',rule:'连起四颗同色软糖即可消除。落下的软糖�
  paused:'暂停',resume:'继续',restart:'重新开始',menu:'菜单',gameOver:'游戏结束',newBest:'新纪录!',retry:'再来一局',share:'分享',copied:'链接已复制',
  win:'胜利!',lose:'失败',draw:'平局',rematch:'再战',waitRematch:'等待对手准备…',you:'我',cpuName:'电脑',opp:'对手',
  chain:'{n} 连锁!',allClear:'全清!',acBonus:'下次连锁 +30',offset:'抵消!',go:'开始!',
- hintTouch:'◀ ▶ 移动 · ↺ ↻ 旋转 · ▼ 加速下落 · 也可以在棋盘上滑动或点击',hintKeys:'← → 移动 · ↓ 加速 · Z / X 旋转',hintPause:'P 暂停',
+ gripLabel:'移动键位置',sideLeft:'左侧',sideRight:'右侧',
+ movePad:'移动',rotatePad:'旋转',dropPad:'下落',moveLeft:'向左移动',moveRight:'向右移动',rotateLeft:'逆时针旋转',rotateRight:'顺时针旋转',dropHold:'下降一格，长按加速',
+ hintTouch:'在棋盘上横滑可移动，轻点可顺时针旋转，下滑并按住可加速下落。',hintKeys:'← → 移动 · ↓ 加速 · Z / X 旋转',hintPause:'P 暂停',
  room:'房间 {code} · PIN {pin}',invite:'邀请链接',waitOpp:'等待对手 — 请发送邀请链接',connecting:'连接中…',noNet:'无法加载在线功能',
  vsWho:'VS {n}',oppLeft:'对手已离开',forfeit:'对手断线 — 你赢了!',hostClosed:'房主关闭了房间',
  shareTxt:'来软糖连锁 1v1 一决高下!点链接直接加入',shareSolo:'软糖连锁 {s} 分 · 最大 {c} 连锁',onlineNote:'双方使用相同顺序的软糖',
@@ -665,7 +723,9 @@ es:{home:'Inicio',rule:'Junta cuatro gominolas del mismo color. Si al caer estal
  paused:'Pausa',resume:'Seguir',restart:'Reiniciar',menu:'Menú',gameOver:'Fin del juego',newBest:'¡Nuevo récord!',retry:'Otra vez',share:'Compartir',copied:'Enlace copiado',
  win:'¡Ganaste!',lose:'Perdiste',draw:'Empate',rematch:'Revancha',waitRematch:'Esperando a tu rival…',you:'Tú',cpuName:'CPU',opp:'Rival',
  chain:'¡Cadena {n}!',allClear:'¡Tablero limpio!',acBonus:'Próxima cadena +30',offset:'¡Anulado!',go:'¡YA!',
- hintTouch:'◀ ▶ mover · ↺ ↻ girar · ▼ bajar rápido · también puedes deslizar o tocar el tablero',hintKeys:'← → mover · ↓ bajar · Z / X girar',hintPause:'P pausa',
+ gripLabel:'Botones de movimiento',sideLeft:'Izquierda',sideRight:'Derecha',
+ movePad:'Mover',rotatePad:'Girar',dropPad:'Bajar',moveLeft:'Mover a la izquierda',moveRight:'Mover a la derecha',rotateLeft:'Girar a la izquierda',rotateRight:'Girar a la derecha',dropHold:'Bajar una fila, mantener para acelerar',
+ hintTouch:'En el tablero, desliza hacia los lados para mover, toca para girar a la derecha o desliza hacia abajo y mantén para acelerar.',hintKeys:'← → mover · ↓ bajar · Z / X girar',hintPause:'P pausa',
  room:'Sala {code} · PIN {pin}',invite:'Invitar',waitOpp:'Esperando rival — envía el enlace',connecting:'Conectando…',noNet:'No se pudo cargar el modo online',
  vsWho:'VS {n}',oppLeft:'Tu rival se fue',forfeit:'Tu rival se desconectó — ¡ganas!',hostClosed:'El anfitrión cerró la sala',
  shareTxt:'¡Duelo 1 vs 1 en Gummy Chain! Toca el enlace para entrar',shareSolo:'Gummy Chain {s} pts · cadena máx. {c}',onlineNote:'Ambos reciben la misma secuencia de gominolas',
@@ -677,7 +737,9 @@ pt:{home:'Início',rule:'Junte quatro gomas da mesma cor. Se outras estourarem a
  paused:'Pausado',resume:'Continuar',restart:'Recomeçar',menu:'Menu',gameOver:'Fim de jogo',newBest:'Novo recorde!',retry:'Jogar de novo',share:'Compartilhar',copied:'Link copiado',
  win:'Você venceu!',lose:'Você perdeu',draw:'Empate',rematch:'Revanche',waitRematch:'Esperando o rival…',you:'Você',cpuName:'CPU',opp:'Rival',
  chain:'Corrente {n}!',allClear:'Tabuleiro limpo!',acBonus:'Próxima corrente +30',offset:'Anulado!',go:'JÁ!',
- hintTouch:'◀ ▶ mover · ↺ ↻ girar · ▼ descer rápido · também dá para deslizar ou tocar no tabuleiro',hintKeys:'← → mover · ↓ descer · Z / X girar',hintPause:'P pausa',
+ gripLabel:'Botões de movimento',sideLeft:'Esquerda',sideRight:'Direita',
+ movePad:'Mover',rotatePad:'Girar',dropPad:'Descer',moveLeft:'Mover para a esquerda',moveRight:'Mover para a direita',rotateLeft:'Girar para a esquerda',rotateRight:'Girar para a direita',dropHold:'Descer uma linha, segurar para acelerar',
+ hintTouch:'No tabuleiro, deslize para os lados para mover, toque para girar à direita ou deslize para baixo e segure para acelerar.',hintKeys:'← → mover · ↓ descer · Z / X girar',hintPause:'P pausa',
  room:'Sala {code} · PIN {pin}',invite:'Convidar',waitOpp:'Esperando o rival — envie o link',connecting:'Conectando…',noNet:'Não foi possível carregar o modo online',
  vsWho:'VS {n}',oppLeft:'O rival saiu',forfeit:'O rival caiu — vitória por W.O.!',hostClosed:'O anfitrião fechou a sala',
  shareTxt:'Duelo 1x1 no Gummy Chain! Toque no link para entrar',shareSolo:'Gummy Chain {s} pts · corrente máx. {c}',onlineNote:'Os dois recebem a mesma sequência de balas',
@@ -696,6 +758,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function applyLang(){
     LANG=curLang(); L=TXT[LANG];   /* <html lang> 는 ko 고정 — 색인 본문·hreflang 이 한국어(CLAUDE.md: 게임 본체 lang 은 UI 언어를 따르지 않는다) */
     document.querySelectorAll('[data-t]').forEach(el=>{ el.textContent=t(el.dataset.t); });
+    document.querySelectorAll('[data-label]').forEach(el=>{ el.setAttribute('aria-label',t(el.dataset.label)); });
     $('ttl').textContent=t('title');
     $('homeLink').textContent='← '+t('home');
     renderMenu(); renderNet(); STATIC=null; HUDK='';
@@ -2708,9 +2771,12 @@ function hud2d(){
 
 /* ════════════ 게임 흐름 ════════════ */
 const G={mode:'solo',lvl:1,nc:4,state:'menu',paused:false,T:0,countT:0,players:[],bots:[],best:0,bestChain:0,level:1,wins:[0,0],result:null,resultT:0,myKO:null,oppKO:null,round:0,t0:0};
+let moveSide='left';
 try{ G.best=parseInt(localStorage.getItem('lp_gummy_best')||'0',10)||0; G.bestChain=parseInt(localStorage.getItem('lp_gummy_bestchain')||'0',10)||0;
-    const pf=JSON.parse(localStorage.getItem('lp_gummy_prefs')||'{}'); if(pf.mode) G.mode=pf.mode; if(pf.lvl!=null) G.lvl=pf.lvl; if(pf.nc) G.nc=pf.nc; }catch(_){}
-function savePrefs(){ try{ localStorage.setItem('lp_gummy_prefs',JSON.stringify({mode:G.mode,lvl:G.lvl,nc:G.nc})); }catch(_){} }
+    const pf=JSON.parse(localStorage.getItem('lp_gummy_prefs')||'{}'); if(pf.mode) G.mode=pf.mode; if(pf.lvl!=null) G.lvl=pf.lvl; if(pf.nc) G.nc=pf.nc;
+    if(pf.moveSide==='right') moveSide='right';
+}catch(_){}
+function savePrefs(){ try{ localStorage.setItem('lp_gummy_prefs',JSON.stringify({mode:G.mode,lvl:G.lvl,nc:G.nc,moveSide})); }catch(_){} }
 function boardOf(p){ return p===G.players[0]?LAY.me:(LAY.opp||LAY.cpuMini); }
 function centroid(p,cells){ const B=boardOf(p); let sx=0,sy=0; for(const i of cells){ const [x,y]=cellXY(B,i%6,(i/6)|0); sx+=x; sy+=y; } return [sx/cells.length,sy/cells.length]; }
 function wire(p){
@@ -2888,7 +2954,10 @@ function showResult(){
 function showOv(id){
     document.querySelector('.app').inert=!!id;
     ['menuOv','pauseOv','overOv'].forEach(k=>$(k).classList.toggle('show',k===id));
-    if(isTouch) return;
+    if(isTouch){
+        if(id==='pauseOv'||id==='menuOv') $(id==='pauseOv'?'pauseGrip':'menuGrip').append($('optGrip'));
+        return;
+    }
     const focusId={menuOv:'btnGo',pauseOv:'btnResume',overOv:'btnRetry'}[id];
     const target=$(focusId||'cv');
     if(!target.hidden && !target.disabled) target.focus({preventScroll:true});
@@ -2908,6 +2977,19 @@ function toMenu(fromNav){
 }
 
 /* ════════════ 메뉴 ════════════ */
+function renderGrip(){
+    $('optGrip').hidden=!isTouch;
+    $('ctrl').classList.toggle('move-right',moveSide==='right');
+    for(const b of $('segGrip').querySelectorAll('button')){
+        const on=b.dataset.side===moveSide;
+        b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    }
+}
+$('segGrip').addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    moveSide=b.dataset.side; renderGrip(); savePrefs();
+});
+renderGrip();
 function renderMenu(){
     document.querySelectorAll('.mode').forEach(b=>{ const selected=b.dataset.mode===G.mode; b.classList.toggle('on',selected); b.setAttribute('aria-pressed',selected); });
     $('optCpu').hidden=G.mode!=='cpu'; $('optNick').hidden=G.mode!=='online';
@@ -2952,35 +3034,83 @@ $('btnShare').addEventListener('click',async()=>{
 
 /* ════════════ 입력 — 버튼·키보드·판 제스처 (touchstart preventDefault 를 쓰지 않는다) ════════════ */
 const DAS=.16, ARR=.048;
-const heldCodes=new Set();
-const inp={held:{},das:{},clear(){ heldCodes.clear(); this.held={}; this.das={}; const me=G.players[0]; if(me) me.soft=false; document.querySelectorAll('.ctrl button.on').forEach(b=>b.classList.remove('on')); }};
+const controlBar=$('ctrl');
+const heldInputs=new Map(); // Each physical key or finger owns its own hold.
+let repeatDir=null, repeatIn=DAS, dropHeld=false, gst=null;
+const inp={clear(){
+    heldInputs.clear(); repeatDir=null; dropHeld=false; gst=null;
+    const me=G.players[0]; if(me) me.soft=false;
+    controlBar.querySelectorAll('.on').forEach(b=>b.classList.remove('on'));
+}};
 function canAct(){ const me=G.players[0]; return me&&G.state==='play'&&!G.paused&&me.phase==='move'&&me.kind==='me'; }
-/* 지연 최소화(운영자 최우선 요구) — 입력은 pointerdown/keydown 에서 받아 **그 자리에서** 판 상태에 반영한다.
-   다음 틱까지 큐에 두면 최대 한 프레임(8~16ms)이 더 늦다. 처리 순서·규칙은 updPiece 의 큐 소비와 같다 */
-function drainCmds(me){ while(me.cmds.length&&me.piece){ const c=me.cmds.shift(); if(c==='L') me.move(-1); else if(c==='R') me.move(1); else if(c==='CW') me.rotate(1); else if(c==='CCW') me.rotate(-1); } }
-function press(a){
-    const me=G.players[0]; if(!me) return;
-    if(a==='left'||a==='right'){ inp.held[a]=true; inp.das[a]=DAS; if(a==='left') inp.held.right=false; else inp.held.left=false; if(canAct()){ me.cmds.push(a==='left'?'L':'R'); drainCmds(me); } }
-    else if(a==='down'){ inp.held.down=true; if(canAct()) me.soft=true; }
-    else if(a==='cw'||a==='ccw'){ if(canAct()){ me.cmds.push(a==='cw'?'CW':'CCW'); drainCmds(me); } }
-}
-function release(a){ inp.held[a]=false; }
-function inputTick(dt){
+function isDirection(a){ return a==='left'||a==='right'; }
+function moveOnce(dir){ if(canAct()) G.players[0].move(dir==='left'?-1:1); }
+function syncSoft(step=false){
     const me=G.players[0]; if(!me||me.kind!=='me') return;
-    me.soft=!!inp.held.down||!!inp.gSoft;
-    for(const a of ['left','right']){
-        if(!inp.held[a]) continue;
-        inp.das[a]-=dt;
-        while(inp.das[a]<=0){ inp.das[a]+=ARR; if(canAct()) me.cmds.push(a==='left'?'L':'R'); }
+    const wasSoft=me.soft;
+    me.soft=!!gst?.fast || dropHeld;
+    if(step && !wasSoft && me.soft && canAct()){
+        // A short tap must survive even if it starts and ends between frames.
+        me.piece.fy=1; me.updPiece(0);
     }
 }
-document.querySelectorAll('.ctrl button').forEach(b=>{
-    const a=b.dataset.a;
-    b.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(_){} b.classList.add('on'); press(a); });
-    const up=()=>{ b.classList.remove('on'); release(a); };
-    b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up); b.addEventListener('lostpointercapture',up);
-    b.addEventListener('contextmenu',e=>e.preventDefault());
+function updateKey(a){
+    const button=controlBar.querySelector('[data-a="'+a+'"]');
+    const held=[...heldInputs.values()].includes(a);
+    if(a==='down') dropHeld=held;
+    if(button) button.classList.toggle('on',held);
+}
+function press(a,source=a){
+    if(!G.players.length || G.paused || heldInputs.get(source)===a) return;
+    const old=heldInputs.get(source);
+    heldInputs.delete(source); heldInputs.set(source,a);
+    if(old) updateKey(old);
+    updateKey(a);
+    if(isDirection(a)){ repeatDir=a; repeatIn=DAS; moveOnce(a); }
+    else if(a==='down') syncSoft(true);
+    else if(canAct()) G.players[0].rotate(a==='cw'?1:-1);
+}
+function release(source){
+    const old=heldInputs.get(source); if(!old) return;
+    heldInputs.delete(source); updateKey(old);
+    if(old==='down') syncSoft();
+    if(old===repeatDir){
+        const next=[...heldInputs.values()].filter(isDirection).pop();
+        if(next!==repeatDir){ repeatDir=next; repeatIn=DAS; if(next) moveOnce(next); }
+    }
+}
+function inputTick(dt){
+    syncSoft();
+    if(!repeatDir) return;
+    repeatIn-=dt;
+    while(repeatIn<=0){ repeatIn+=ARR; moveOnce(repeatDir); }
+}
+controlBar.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('button'); if(!b||e.button!==0) return;
+    e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.a,e.pointerId);
 });
+controlBar.addEventListener('pointermove',e=>{
+    const b=e.target.closest('button');
+    if(!b?.hasPointerCapture(e.pointerId) || !heldInputs.has(e.pointerId)) return;
+    const moveKey=isDirection(b.dataset.a);
+    if(!moveKey && b.dataset.a!=='down') return;
+    const pad=(moveKey?b.parentElement:b).getBoundingClientRect();
+    if(e.clientY<pad.top-10 || e.clientY>pad.bottom+10 || e.clientX<pad.left-10 || e.clientX>pad.right+10){
+        release(e.pointerId); return;
+    }
+    if(!moveKey) return;
+    // A small neutral band prevents jitter at the seam from reversing a hold.
+    const dx=e.clientX-(pad.left+pad.width/2);
+    if(Math.abs(dx)>4) press(dx<0?'left':'right',e.pointerId);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    controlBar.addEventListener(type,e=>release(e.pointerId));
+}
+controlBar.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(b&&e.detail===0&&!e.pointerType){ press(b.dataset.a); release(b.dataset.a); } // keyboard or assistive activation
+});
+controlBar.addEventListener('contextmenu',e=>e.preventDefault());
 const KEYMAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',KeyZ:'ccw',ControlLeft:'ccw',KeyQ:'ccw',KeyX:'cw',ArrowUp:'cw',KeyW:'cw',Space:'cw',KeyE:'cw'};
 document.addEventListener('keydown',e=>{
     if(window.LpAutoPause&&window.LpAutoPause.isShowing&&window.LpAutoPause.isShowing()) return;
@@ -3007,47 +3137,49 @@ document.addEventListener('keydown',e=>{
     if(c==='KeyP'||c==='Escape'){ e.preventDefault(); if(G.mode!=='online') setPaused(!G.paused); return; }
     if(G.paused){ if(c==='Enter'||c==='Space'){ e.preventDefault(); setPaused(false); } return; }
     const a=KEYMAP[c]; if(!a) return;
-    e.preventDefault(); heldCodes.add(c); press(a);
+    e.preventDefault(); press(a,c);
 });
 document.addEventListener('keyup',e=>{
-    if(!heldCodes.delete(e.code)) return;
-    const a=KEYMAP[e.code], remaining=[...heldCodes].map(code=>KEYMAP[code]);
-    if(!remaining.includes(a)) release(a);
-    if(a==='left'||a==='right'){
-        const dir=remaining.filter(action=>action==='left'||action==='right').pop();
-        if(dir && !inp.held[dir]) press(dir);
-    }
+    release(e.code);
 });
 window.addEventListener('blur',()=>inp.clear());
-/* 판 제스처 — 좌우로 끌면 이동, 아래로 끌어 누르고 있으면 빨리 내리기, 탭은 회전(판 왼쪽 반=↺, 오른쪽 반=↻) */
-let gst=null;
+/* One board contact chooses one axis. A tap anywhere turns clockwise. */
 cv.addEventListener('pointerdown',e=>{
-    if(G.state!=='play'||G.paused) return;
-    const r=cv.getBoundingClientRect();
-    if(LAY.cpuMini){
-        const B=LAY.me, x=e.clientX-r.left, y=e.clientY-r.top;
-        if(x<B.x || x>B.x+B.w || y<B.y-B.c || y>B.y+B.h) return;
-    }
-    gst={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,acc:0,t0:now(),moved:false,lx:e.clientX-r.left};
-    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    if(gst||!canAct()||e.button!==0) return;
+    const r=cv.getBoundingClientRect(), B=LAY.me, x=e.clientX-r.left, y=e.clientY-r.top;
+    if(x<B.x || x>B.x+B.w || y<B.y-B.c || y>B.y+B.h) return;
+    gst={id:e.pointerId,x:e.clientX,y:e.clientY,lastStep:e.clientX,piece:G.players[0].piece,
+         axis:null,drag:false,fast:false,t0:now()};
+    cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointermove',e=>{
+function trackBoard(e){
     if(!gst||e.pointerId!==gst.id) return;
-    const c=LAY.me.c*.72, dx=e.clientX-gst.x, dy=e.clientY-gst.y0, tdx=e.clientX-gst.x0;
-    if(Math.abs(tdx)>8||Math.abs(dy)>8) gst.moved=true;
-    if(!inp.gSoft){
-        gst.acc+=dx; gst.x=e.clientX;
-        while(gst.acc>c){ gst.acc-=c; press('right'); release('right'); }
-        while(gst.acc<-c){ gst.acc+=c; press('left'); release('left'); }
+    const dx=Math.abs(e.clientX-gst.x), dy=e.clientY-gst.y;
+    if(Math.hypot(dx,dy)>9) gst.drag=true;
+    if(!gst.axis){
+        if(dx>=12 && dx>Math.abs(dy)*1.2) gst.axis='x';
+        else if(Math.abs(dy)>=12 && Math.abs(dy)>dx*1.2) gst.axis='y';
     }
-    if(dy>LAY.me.c*.9&&dy>Math.abs(tdx)*1.3) inp.gSoft=true;
-});
-const gEnd=e=>{
+    const step=clamp(LAY.me.c*.65,16,32);
+    if(gst.axis==='x'){
+        const steps=Math.trunc((e.clientX-gst.lastStep)/step);
+        gst.lastStep+=steps*step;
+        for(let i=0;i<Math.abs(steps);i++) moveOnce(steps<0?'left':'right');
+    }else if(gst.axis==='y'){
+        const fast=dy>(gst.fast?step/2:step);
+        if(fast!==gst.fast){ gst.fast=fast; syncSoft(fast); }
+    }
+}
+function endBoard(e){
     if(!gst||e.pointerId!==gst.id) return;
-    if(!gst.moved&&now()-gst.t0<350){ const B=LAY.me; press(gst.lx<B.x+B.w/2?'ccw':'cw'); }
-    gst=null; inp.gSoft=false;
-};
-cv.addEventListener('pointerup',gEnd); cv.addEventListener('pointercancel',gEnd);
+    if(e.type==='pointerup'){
+        trackBoard(e);
+        if(!gst.drag && now()-gst.t0<350 && canAct() && gst.piece===G.players[0].piece) G.players[0].rotate(1);
+    }
+    gst=null; syncSoft();
+}
+cv.addEventListener('pointermove',trackBoard);
+for(const type of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(type,endBoard);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{
     if(document.hidden){ inp.clear(); if(!window.LpAutoPause&&G.mode!=='online'&&G.state==='play'&&!G.paused) setPaused(true); }
@@ -3242,12 +3374,12 @@ function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796118190'],['LpRooms','/js/lpRoomsCore.js?v=1796118190'],['LpFair','/js/lpFair.js?v=1796118190'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796118190']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796119152'],['LpRooms','/js/lpRoomsCore.js?v=1796119152'],['LpFair','/js/lpFair.js?v=1796119152'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796119152']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796118190';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796119152';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3409,11 +3541,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796118190"></script>
+<script src="/js/supabase-config.js?v=1796119152"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796118190" defer></script>
+<script src="/js/siteFooter.js?v=1796119152" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
