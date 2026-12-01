@@ -50,7 +50,7 @@
     'use strict';
     if (G.LpGames && G.LpGames.version) return;
 
-    var T = function (id) { return '/assets/tiles/toy-' + id + '.webp?v=felt1'; };
+    var T = function (id) { return id === 'offroad' ? '/assets/tiles/toy-offroad.svg' : '/assets/tiles/toy-' + id + '.webp?v=felt1'; };
     /* 이름 표 — 홈(public/index.html) I18N 에서 추출(2026-09-30). 빠진 언어는 en 폴백 */
     var N = {
         'roulette': {ko:'룰렛',en:'Roulette',ja:'ルーレット',es:'Ruleta',pt:'Roleta',zh:'轮盘',de:'Roulette',fr:'Roulette',ru:'Рулетка',ar:'روليت',hi:'रूलेट',th:'รูเล็ต',id:'Roulette',vi:'Vòng quay',tr:'Rulet'},
@@ -75,6 +75,7 @@
         'orbit': {ko:'델타-브이',en:'Delta-V',ja:'デルタV'},
         'bubble': {ko:'버블 버스트',en:'Bubble Burst',ja:'バブルバースト',es:'Revienta Burbujas',pt:'Estoura Bolhas',zh:'泡泡爆破',de:'Bubble Burst',fr:'Éclate-Bulles',ru:'Лопай пузыри',ar:'انفجار الفقاعات',hi:'बबल बर्स्ट',th:'บับเบิลเบิสต์',id:'Bubble Burst',vi:'Bắn Bong Bóng',tr:'Balon Patlat'},
         'gummy': {ko:'구미 체인',en:'Gummy Chain',ja:'グミチェイン',es:'Gummy Chain',pt:'Gummy Chain',zh:'软糖连锁',de:'Gummy Chain',fr:'Gummy Chain',ru:'Мармеладная цепь',ar:'سلسلة الجيلي',hi:'गमी चेन',th:'กัมมี่เชน',id:'Gummy Chain',vi:'Gummy Chain',tr:'Gummy Chain'},
+        'offroad': {ko:'방구차 오프로드',en:'Nitro Off Road',ja:'ニトロオフロード',es:'Nitro Off Road',pt:'Nitro Off Road',zh:'氮气越野车',de:'Nitro Off Road',fr:'Nitro Off Road',ru:'Нитро Офф-Роуд',ar:'نيترو أوف رود',hi:'नाइट्रो ऑफ रोड',th:'ไนโตร ออฟโรด',id:'Nitro Off Road',vi:'Đua Xe Địa Hình',tr:'Nitro Off Road'},
         'yut': {ko:'윷놀이',en:'Yut Nori',ja:'ユンノリ',es:'Yut Nori',pt:'Yut Nori',zh:'尤茨游戏',de:'Yut Nori',fr:'Yut Nori',ru:'Yut Nori',ar:'Yut Nori',hi:'Yut Nori',th:'Yut Nori',id:'Yut Nori',vi:'Yut Nori',tr:'Yut Nori'},
         'ludo': {ko:'루도',en:'Ludo',ja:'ルドー',es:'Ludo',pt:'Ludo',zh:'鲁多棋',de:'Ludo',fr:'Ludo',ru:'Лудо',ar:'لودو',hi:'लूडो',th:'ลูโด',id:'Ludo',vi:'Ludo',tr:'Ludo'},
         'reversi': {ko:'리버시',en:'Reversi',ja:'リバーシ',es:'Reversi',pt:'Reversi',zh:'黑白棋',de:'Reversi',fr:'Reversi',ru:'Реверси',ar:'ريفيرسي',hi:'रिवर्सी',th:'รีเวอร์ซี',id:'Reversi',vi:'Cờ lật',tr:'Reversi'},
@@ -119,6 +120,7 @@
         g('burger', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
         g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true })),
         g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false })),
+        g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 8], max: 12, late: 'nextRound', migr: false })),
         /* 미션 */
         g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate' })),
         g('orbit', 'mission', null),
