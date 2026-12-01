@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796164007">
+<meta name="lp-build" content="1796165719">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796164007";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796165719";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="robots" content="noindex, nofollow">
@@ -186,6 +186,26 @@ svg{display:block;overflow:visible}
 .order-note{white-space:pre-wrap}
 .order select{color:var(--ink);background:var(--card2);border:1px solid var(--axis);border-radius:6px;padding:5px}
 .banner{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(201,133,0,.45);background:rgba(201,133,0,.08);font-size:13px;color:var(--ink2)}
+/* 일일 평가 */
+.ev{margin-top:12px}
+.ev h2{flex-wrap:wrap}
+.ev-ctl{margin-left:auto;display:flex;gap:6px;align-items:center}
+.ev-ctl select{color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;font-size:12.5px}
+.ev-ctl .refresh{padding:5px 9px;font-size:12.5px}
+.ev-sum{font-size:16px;font-weight:800;margin:2px 0 10px;line-height:1.4}
+.ev-lines{list-style:none;display:grid;gap:7px;margin-bottom:12px}
+.ev-lines li{display:grid;grid-template-columns:10px 1fr;gap:2px 9px;align-items:baseline;font-size:13.5px}
+.ev-lines li i{width:9px;height:9px;border-radius:50%;background:var(--muted);transform:translateY(1px)}
+.ev-lines li small{grid-column:2;color:var(--muted);font-size:12px}
+.ev-lines .up i{background:var(--good)}.ev-lines .down i{background:var(--bad)}
+.ev-lines .maybe-up i,.ev-lines .maybe-down i,.ev-lines .warn i{background:var(--s4)}
+.ev-lines .info i{background:var(--s1)}
+.ev-more{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.ev-more>summary{cursor:pointer;font-size:13px;color:var(--ink2);font-weight:700}
+.ev-more h3{font-size:12.5px;color:var(--ink2);margin:14px 0 6px}
+.ev-more p{font-size:12.5px;color:var(--ink2);margin:4px 0}
+.ev-hit{fill:transparent}
+.ev-hit.on{fill:rgba(255,255,255,.05)}
 .foot{margin-top:16px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px}
 .foot button{color:#9ec5f4;text-decoration:underline}
 
@@ -222,6 +242,12 @@ svg{display:block;overflow:visible}
   </div>
 
   <div id="banner"></div>
+  <section class="card ev" id="evalCard">
+    <h2>일일 평가 <small id="evalSub">매일 06:00(한국 시간) 기준 · 지난 28일 · 위 기간 선택과 무관</small>
+      <span class="ev-ctl"><select id="evalDate" aria-label="평가 기준일"></select><button type="button" class="refresh" id="evalRe">다시 계산</button></span>
+    </h2>
+    <div id="evalBody"><div class="empty">평가를 계산하는 중…</div></div>
+  </section>
   <details class="card orders" id="packageInbox">
     <summary>기업 퀴즈 패키지 신청 <span id="packageCount"></span></summary>
     <p class="note">신청 담당자에게 이메일로 행사 일정과 준비 범위를 확인한 뒤 처리 상태를 기록하세요.</p>
@@ -341,7 +367,8 @@ svg{display:block;overflow:visible}
 <div id="tip" hidden></div>
 
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796164007"></script>
+<script src="/js/supabase-config.js?v=1796165719"></script>
+<script src="/js/opsEval.js?v=1796165719"></script>
 <script>
 (function(){
 'use strict';
@@ -752,6 +779,99 @@ function drawFoot(b){
 function isMe(){try{return localStorage.getItem('lp_stat_me')==='1'}catch(e){return false}}
 function setMe(v){try{v?localStorage.setItem('lp_stat_me','1'):localStorage.removeItem('lp_stat_me')}catch(e){}}
 
+/* ---------- 일일 평가 — 계산은 /js/opsEval.js (scripts/ops-eval.mjs 와 같은 계산) ----------
+   매일 06:00(KST)이 지나면 '그 전날까지 28일'로 새 평가가 된다. 최신 평가는 이 브라우저에
+   저장해 두고 같은 날 다시 열면 바로 보여 준다(28일 방문 전부를 받는 데 몇 초 걸리므로) */
+const EV=window.LpOpsEval||null,EV_KEY='lp_ops_eval';
+const EVC={human:'var(--s3)',event:'var(--s1)',cohort:'var(--s4)',unsure:'#6b6b78',bot:'#44444f'};
+const EVN={human:'사람',event:'단체 접속',cohort:'단골 묶음',unsure:'판별 불가(10초 미만)',bot:'봇'};
+let evalVer=0;
+const md=d=>(+d.slice(5,7))+'/'+(+d.slice(8,10));
+function evalLatest(){return EV.kday(EV.asOfFor(Date.now()))}
+function fillEvalDates(sel){
+  const el=$('evalDate'),t=evalLatest(),cur=sel||el.value||t,L=[];
+  for(let i=0;i<14;i++)L.push(EV.addDays(t,-i));
+  el.innerHTML=L.map((d,i)=>`<option value="${d}">${md(d)} 06:00${i?'':' (최신)'}</option>`).join('');
+  el.value=L.indexOf(cur)>=0?cur:t;
+}
+async function fetchEvalRows(date){
+  const R=EV.fetchRange(date),f={inc_me:true,inc_dc:true};
+  const get=off=>rpc('lp_ops_sessions',{p_from:R.from,p_to:R.to,p_f:f,p_limit:200,p_offset:off});
+  const first=await get(0),offs=[];let rows=first.rows;
+  for(let o=200;o<first.total;o+=200)offs.push(o);
+  for(let i=0;i<offs.length;i+=4)(await Promise.all(offs.slice(i,i+4).map(get))).forEach(g=>{rows=rows.concat(g.rows)});
+  return rows;
+}
+async function loadEval(force){
+  if(!EV){$('evalBody').innerHTML='<div class="empty">평가 계산기(/js/opsEval.js)를 불러오지 못했어요. 새로 고침해 보세요.</div>';return}
+  const my=++evalVer,date=$('evalDate').value||evalLatest(),latest=date===evalLatest();
+  if(latest&&!force){
+    try{const c=JSON.parse(localStorage.getItem(EV_KEY)||'null');if(c&&c.ver===EV.VERSION&&c.date===date&&c.res){drawEval(c.res,c.at);return}}catch(e){}
+  }
+  $('evalBody').innerHTML='<div class="empty">'+md(date)+' 06:00 기준 평가를 계산하는 중… (지난 28일 방문을 모두 받아 나눕니다)</div>';
+  try{
+    const rows=await fetchEvalRows(date);if(my!==evalVer)return;
+    const res=EV.evaluate(rows,{evalDate:date}),at=Date.now();
+    if(latest){try{localStorage.setItem(EV_KEY,JSON.stringify({ver:EV.VERSION,date,at,res}))}catch(e){}}
+    drawEval(res,at);
+  }catch(e){if(my===evalVer)$('evalBody').innerHTML='<div class="empty">평가를 계산하지 못했어요: '+esc(e&&(e.message||e.code)||e)+'</div>'}
+}
+function drawEval(R,at){
+  const el=$('evalBody');
+  if(!R.days.length){el.innerHTML='<div class="empty">아직 평가할 날이 없어요</div>';return}
+  const rng=a=>a.length?md(a[0])+'~'+md(a[a.length-1]):'—',pr=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+  const keys=['human','event','cohort','unsure','bot'].filter(k=>R.days.some(d=>R.daily[k][d]));
+  const q=R.quality,ch=R.channels.filter(c=>c.prev||c.recent),hm=t=>esc(fKhm.format(new Date(t)));
+  el.innerHTML=`<p class="ev-sum">${esc(R.summary)}</p>
+    <p class="note" style="margin:-4px 0 10px">하루 평균 · 앞 7일(${rng(R.prev)}) → 최근 7일(${rng(R.recent)})</p>
+    <ul class="ev-lines">${R.lines.map(l=>`<li class="${esc(l.k)}"><i></i><b>${esc(l.t)}</b><small>${esc(l.s)}</small></li>`).join('')}</ul>
+    <div class="leg">${keys.map(k=>`<span><i style="background:${EVC[k]}"></i>${EVN[k]}</span>`).join('')}</div>
+    <div class="chart" id="evChart"></div>
+    <p class="note">막대 = 하루 상황판 방문(운영자·서버 IP 제외)을 성격별로 나눈 것. 밝은 구간 최근 7일(${rng(R.recent)})과 앞 7일(${rng(R.prev)})의 하루 평균을 비교하고, p 는 날 단위 순열검정입니다.${at?' 계산 '+hm(at):''}</p>
+    <details class="ev-more"><summary>자세히 — 유입 경로 · 질 · 재방문 · 단골 묶음 · 단체 접속</summary>
+      <h3>사람 방문은 어디서 왔나 <small class="muted">7일 합계 · 단골 묶음 제외</small></h3>
+      <div class="tbl-wrap"><table class="tbl"><tr><th>경로</th><th>앞 7일</th><th>최근 7일</th></tr>${ch.map(c=>`<tr><td>${esc(c.n)}</td><td>${nf(c.prev)}</td><td>${nf(c.recent)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">없음</td></tr>'}</table></div>
+      ${R.newRefs.length?`<p>최근 7일에 처음 나타난 사이트: ${R.newRefs.slice(0,6).map(x=>esc(x[0])+' '+x[1]+'회').join(' · ')}</p>`:''}
+      <h3>방문의 질 <small class="muted">사람 방문 · 단체 접속·묶음 제외 · 앞 → 최근</small></h3>
+      <p>게임까지 한 방문 ${pr(q.prev.played,q.prev.n)} → ${pr(q.recent.played,q.recent.n)}${q.playP!=null?' (p='+q.playP.toFixed(2)+')':''} · 체류 중앙값 ${dfmt(q.prev.med*1000)} → ${dfmt(q.recent.med*1000)} · 페이지 ${q.prev.pages.toFixed(1)} → ${q.recent.pages.toFixed(1)}쪽</p>
+      <h3>다시 온 사람</h3>
+      <p>최근 7일 사람 방문자 ${nf(R.returning.recentVids)}명 중 전에 온 적 있는 사람 ${nf(R.returning.returning)}명(${pr(R.returning.returning,R.returning.recentVids)}) · ${R.days.length}일 동안 이틀 이상 온 사람 ${nf(R.returning.multiDay)}/${nf(R.returning.windowVids)}명</p>
+      <h3>단골 묶음 <small class="muted">같은 회선에서 여러 명이 같은 시각에 반복 방문(회사·학교망 등) · 사람 방문 추이에서 뺌</small></h3>
+      ${R.cohorts.length?R.cohorts.map(c=>`<p><b>${esc(c.org)}</b> ${esc(c.cities.join('·'))} · 방문자 ${c.vids}명 · ${c.days}일 옴 · 최근 7일 ${c.recentSessions}회 ${c.recentPlays}판${c.hours?' · 주로 '+c.hours[0]+'~'+c.hours[1]+'시':''}${c.games.length?' · '+esc(c.games.map(g=>GN[g]||g).join(', ')):''}</p>`).join(''):'<p class="muted">없음</p>'}
+      <h3>단체 접속 <small class="muted">같은 나라·같은 첫 페이지로 1시간 안에 8명 이상(QR·단톡방 공유 등)</small></h3>
+      ${R.events.length?R.events.map(e=>`<p><b>${md(e.day)} ${hm(e.t0)}~${hm(e.t1)}</b> ${esc(cname(e.country))} · ${esc(plabel(e.entry))} · 방문자 ${e.vids}명 · 플레이 ${e.plays}판 · ${esc(e.src.map(sname).join(', '))}</p>`).join(''):'<p class="muted">없음</p>'}
+      <h3>나누는 기준</h3>
+      <p>봇 — 서버 IP, 클라우드 회선의 무반응 단일 페이지, 같은 기기의 0초 반복, 같은 나라 0초 방문 몰림, 3초 안 새로고침 반복. 사람 — 10초 이상 머묾·2페이지 이상·게임 중 하나라도 있는 방문. 판별 불가 — 10초 미만 단일 페이지 이탈. 운영자 기기 방문은 모두 뺍니다. 판정: p&lt;0.05 늘었음/줄었음, p&lt;0.15 '~한 듯', 그 밖은 변화 없음.</p>
+    </details>`;
+  st.evalRes=R;st.evalKeys=keys;
+  stackCols($('evChart'),R,keys);
+  /* 스크롤바가 생기는 등 resize 이벤트 없이 폭이 바뀌어도 다시 그린다 */
+  if(window.ResizeObserver&&!st.evalRO){st.evalRO=new ResizeObserver(()=>{const c=$('evChart');if(st.evalRes&&c&&Math.abs(c.clientWidth-(+c.dataset.w||0))>4)stackCols(c,st.evalRes,st.evalKeys)});st.evalRO.observe($('evalBody'))}
+}
+function stackCols(el,R,keys){
+  const days=R.days,W=Math.max(240,el.clientWidth||600),H=180,ml=34,mr=6,mt=8,mb=22;
+  const tot=days.map(d=>keys.reduce((a,k)=>a+(R.daily[k][d]||0),0)),top=Math.max(...tot,0)||1;
+  const step=niceStep(top/4,1),tk=Math.max(2,Math.ceil(top/step)),max=step*tk;   /* 97 → 0·50·100 (200 까지 비우지 않게) */
+  const iw=W-ml-mr,ih=H-mt-mb,n=days.length,band=iw/Math.max(1,n);
+  el.dataset.w=W;
+  const bw=Math.max(1,Math.min(26,band-2>4?band*.72:band-1)),rs=days.indexOf(R.recent[0]);
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  if(rs>=0)s+=`<rect x="${ml+rs*band}" y="${mt}" width="${(n-rs)*band}" height="${ih}" fill="rgba(255,255,255,.04)"/>`;
+  for(let i=0;i<=tk;i++){const y=mt+ih-ih*i/tk;if(i)s+=`<line class="gl" x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}"/>`;s+=`<text class="ax" x="${ml-6}" y="${y+4}" text-anchor="end">${nf(max*i/tk)}</text>`}
+  s+=`<line class="base" x1="${ml}" x2="${W-mr}" y1="${mt+ih}" y2="${mt+ih}"/>`;
+  const stride=Math.ceil(n/Math.max(1,Math.floor(iw/40)));
+  days.forEach((d,i)=>{
+    let y=mt+ih;const x=ml+i*band+(band-bw)/2;
+    keys.forEach(k=>{const v=R.daily[k][d]||0;if(!v)return;const h=ih*v/max;y-=h;s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${EVC[k]}"/>`});
+    if(i%stride===0)s+=`<text class="ax" x="${ml+i*band+band/2}" y="${H-6}" text-anchor="middle">${md(d)}</text>`;
+  });
+  days.forEach((d,i)=>{s+=`<rect class="ev-hit" data-i="${i}" x="${ml+i*band}" y="${mt}" width="${band}" height="${ih}"/>`});
+  el.innerHTML=s+'</svg>';
+  hover(el,'.ev-hit',h=>{const d=days[+h.dataset.i],D=R.daily;
+    return `<b>${bucketLabel(d+'T00:00','day',true)}</b>`+rows([['상황판 방문',nf(D.board[d])]].concat(keys.map(k=>[EVN[k],nf(D[k][d])]),
+      [['서버 IP(이미 빠짐)',nf(D.dcBot[d])],['플레이(묶음 외 / 묶음)',nf(D.playsOther[d])+' / '+nf(D.playsCohort[d])]]))});
+}
+
 /* ---------- 불러오기 ---------- */
 let busy=0;
 function setupMsg(e){
@@ -857,7 +977,11 @@ function wire(){
   $('incDc').addEventListener('change',e=>{st.incDc=e.target.checked;loadAll()});
   $('refresh').addEventListener('click',()=>{loadAll();loadLive();loadDays();if($('packageInbox').open)loadOrders()});
   $('livePill').addEventListener('click',()=>$('liveList').scrollIntoView({behavior:'smooth',block:'center'}));
-  let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const b=st.board;if(!b)return;drawTrend(b);drawMap(b.countries);drawDist(b);if(st.live)drawLive(st.live);if(st.days)drawLong(st.days)},200)});
+  $('evalDate').addEventListener('change',()=>loadEval());
+  $('evalRe').addEventListener('click',()=>loadEval(true));
+  /* 06:00 이 지나면 새 평가로 바꾼다(화면이 보일 때 1분마다 확인) */
+  setInterval(()=>{if(!EV||document.visibilityState!=='visible')return;const t=evalLatest();if(t!==st.evalLatest){st.evalLatest=t;fillEvalDates(t);loadEval()}},60000);
+  let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(st.evalRes&&$('evChart'))stackCols($('evChart'),st.evalRes,st.evalKeys);const b=st.board;if(!b)return;drawTrend(b);drawMap(b.countries);drawDist(b);if(st.live)drawLive(st.live);if(st.days)drawLong(st.days)},200)});
   /* 지금 접속은 30초, 전체는 5분마다(화면이 보일 때만) */
   setInterval(()=>{if(document.visibilityState==='visible')loadLive()},30000);
   setInterval(()=>{if(document.visibilityState==='visible'&&st.r!=='yesterday')loadAll()},300000);
@@ -917,7 +1041,7 @@ async function init(){
     if(!isMe())setMe(true);   /* 운영자 기기는 기본으로 통계에서 뺀다(하단에서 해제 가능) */
   }
   $('gate').hidden=true;$('app').hidden=false;
-  wire();loadAll();loadLive();loadDays();
+  wire();if(EV){st.evalLatest=evalLatest();fillEvalDates()}loadEval();loadAll();loadLive();loadDays();
   if(location.hash==='#packageInbox')$('packageInbox').open=true;
 }
 init();

@@ -241,6 +241,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 랜딩 iframe 속 게임은 페이지뷰를 만들지 않고 이벤트만 부모 페이지뷰에 붙인다. 로컬은 `?lp_stat=1` 로 켜고 `server.py` 가 `/api/p` 내용을 찍기만 한다
 - 원본 400일 + 200만 행 상한, 일별 요약 `lp_stat_days` 는 영구. 청소는 수집 호출 0.4% 확률(pg_cron 불필요)
 - **상관 서브쿼리 금지** — 페이지별 플레이 수를 상관 서브쿼리로 썼다가 30일 조회가 23초 걸렸다(조인으로 0.13초)
+- **일일 평가 (2026-12-02)** — `/ops/` 맨 위 카드. 매일 06:00(KST) 기준 지난 28일 방문을 봇·단골 묶음(같은 회선 여러 명이 같은 시각 반복 — 회사망 등)·단체 접속(QR·단톡방 1시간 8명+)·사람·판별 불가로 나누고 최근 7일 vs 앞 7일을 날 단위 순열검정으로 판정한다. 계산은 `public/js/opsEval.js` 한 곳뿐이고 화면과 `node scripts/ops-eval.mjs`(읽기 키 CLI)가 같은 결과를 낸다. 상황판 기본 숫자는 첫 진단 때 34%가 봇이었다 — **추이 판단은 기본 KPI 가 아니라 이 카드의 '사람 방문'으로 할 것**
 
 **Analytics.** GA4 measurement ID 는 `G-NZDPE3H3DQ` (property: LuckyPlz). 이전 `notmeplz.com` ID `G-W91WWVNLD6` 는 어디에도 남아 있으면 안 된다 — 커밋 전 grep 할 것.
 
