@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796152645">
+<meta name="lp-build" content="1796154189">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796152645";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796154189";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -1478,22 +1478,32 @@ function layout(){
     if(cv.width!==bw) cv.width=bw;
     if(cv.height!==bh) cv.height=bh;
     cv.style.width=LW+'px'; cv.style.height=LH+'px';
-    // On touch devices the CPU lives in the status strip. The playable board,
-    // previews and touch targets use exactly the same geometry as a solo round.
-    const compactCpu=G.mode==='cpu' && isTouch;
-    const fullOpponent=G.mode!=='solo' && !compactCpu;
+    // 대결 모드(CPU·온라인)는 모바일에서도 상대 실시간 보드를 오른쪽 상단에 크게 표시한다.
+    const compactCpu=false;
+    const fullOpponent=G.mode!=='solo';
     const portrait=LW<550 || LH>LW;
     const lay={vs:G.mode!=='solo',portrait};
     const board=(x,y,c)=>({x,y,c,w:6*c,h:12*c,tray:{x,y:y-c*.72,w:6*c,h:c*.72}});
     if(portrait){
-        const gap=14, top=56, foot=fullOpponent?14:36;
-        const c=Math.max(4,Math.floor(Math.min((LW-(fullOpponent?38:24))/(fullOpponent?8.7:6),(LH-top-foot-6)/12.82)));
-        const oc=Math.max(3,Math.floor(c*.45));
+        const gap=fullOpponent?10:14, top=56, foot=fullOpponent?12:36;
+        const padX=fullOpponent?18:24;
+        /* 내 보드 크기를 최우선(혼자 하기와 동일 높이 기준)으로 확보하고,
+           남는 오른쪽 상단 여백에 상대 보드(최소 13px~최대 18px/칸)를 맞춘다. */
+        const minOppW=fullOpponent?6*13:0;
+        const maxMeW=LW-padX-(fullOpponent?gap+minOppW:0);
+        const c=Math.max(4,Math.floor(Math.min(maxMeW/6,(LH-top-foot-6)/12.82)));
+        const oc=fullOpponent?Math.max(11,Math.min(18,Math.floor(c*.45),Math.floor((LW-padX-gap-6*c)/6))):0;
         const groupW=6*c+(fullOpponent?gap+6*oc:0);
         const bx=Math.round((LW-groupW)/2);
-        const by=Math.round(top+(LH-top-foot-12.75*c)/2+c*.78);
+        const slack=Math.max(0,LH-top-foot-12.75*c);
+        const topOff=fullOpponent?Math.min(16,Math.round(slack*.35)):Math.round(slack/2);
+        const by=Math.round(top+topOff+c*.78);
         lay.me=board(bx,by,c);
-        if(fullOpponent) lay.opp=board(bx+6*c+gap,by+12*c-12*oc,oc);
+        if(fullOpponent){
+            /* 모바일 세로 대결: 상대 보드를 내 보드 상단선과 맞춰 오른쪽 상단에 배치 */
+            const oy=Math.round(by-c*.72+oc*.72);
+            lay.opp=board(bx+6*c+gap,oy,oc);
+        }
         const panelW=Math.min(LW-22,400);
         const panelX=(LW-panelW)/2;
         lay.hud={x:panelX,y:3,w:panelW,h:50};
@@ -1715,6 +1725,7 @@ function paintWall(g){
     for(const b of [LAY.me,LAY.opp]) if(b) box({x:b.x-10,y:b.tray.y-10,w:b.w+20,h:b.h+b.tray.h+20});
     box(LAY.hud); for(const N of [LAY.next,LAY.next2]) if(N) box({x:N.x,y:N.y,w:N.c,h:2*N.c});
     if(LAY.stats) box(LAY.stats,30);
+    if(LAY.opp && LAY.portrait) box({x:LAY.opp.x-4,y:LAY.opp.y+LAY.opp.h+8,w:LAY.opp.w+8,h:78});
     if(LAY.cpuMini) box(LAY.cpuMini);
     /* 화면 밖으로 40%까지는 걸쳐도 된다 — 여백이 좁은 세로 폰에서도 가장자리에서 빼꼼 보이게 */
     const free=(x0,y0,x1,y1)=>{ const s=(x1-x0)*.4; return x0>=-s&&y0>=T*.4&&x1<=LW+s&&y1<=LH-T*.3&&keep.every(k=>x1<k[0]||x0>k[2]||y1<k[1]||y0>k[3]); };
@@ -2041,12 +2052,29 @@ function drawHud(){
         }
     }
     if(LAY.opp){
-        const O=LAY.opp, op=G.players[1], x=O.x+O.w/2, y=O.tray.y;
+        const O=LAY.opp, op=G.players[1], x=O.x+O.w/2;
         const name=G.mode==='cpu'?t('cpuName')+' · '+t(['easy','normal','hard'][G.lvl]):(NET.oppName||t('opp'));
-        ctx.save();ctx.beginPath();ctx.rect(O.x-4,0,O.w+8,LH);ctx.clip();
-        label(name,x,y-27,fitText(name,O.w,13),soft,'center');
-        label(op?op.score.toLocaleString():'0',x,y-9,16,light,'center');
-        if(small) label(G.wins.join(' : '),x,y-49,14,gold,'center');ctx.restore();
+        if(small){
+            /* 모바일 세로: 상대 보드가 오른쪽 상단이므로 이름·점수·전적 카드를 보드 바로 아래에 표시 */
+            const cardY=O.y+O.h+12, cardH=72;
+            const sc=op?op.score.toLocaleString():'0';
+            const rec=t('wins')+' '+G.wins.join(' : ');
+            ctx.save();
+            rrect(ctx,O.x-2,cardY,O.w+4,cardH,12);
+            ctx.fillStyle='rgba(10,48,52,.78)'; ctx.fill();
+            ctx.strokeStyle='rgba(167,213,198,.34)'; ctx.lineWidth=1; ctx.stroke();
+            ctx.beginPath(); ctx.rect(O.x,cardY,O.w,cardH); ctx.clip();
+            label(name,x,cardY+19,fitText(name,O.w-8,12),soft,'center');
+            label(sc,x,cardY+42,fitText(sc,O.w-8,17),light,'center');
+            label(rec,x,cardY+61,fitText(rec,O.w-8,11),gold,'center');
+            ctx.restore();
+        }else{
+            const y=O.tray.y;
+            ctx.save();ctx.beginPath();ctx.rect(O.x-4,0,O.w+8,LH);ctx.clip();
+            label(name,x,y-27,fitText(name,O.w,13),soft,'center');
+            label(op?op.score.toLocaleString():'0',x,y-9,16,light,'center');
+            ctx.restore();
+        }
     }
 }
 function updFx(dt){
@@ -3486,12 +3514,12 @@ function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796152645'],['LpRooms','/js/lpRoomsCore.js?v=1796152645'],['LpFair','/js/lpFair.js?v=1796152645'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796152645']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796154189'],['LpRooms','/js/lpRoomsCore.js?v=1796154189'],['LpFair','/js/lpFair.js?v=1796154189'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796154189']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796152645';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796154189';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3653,11 +3681,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796152645"></script>
+<script src="/js/supabase-config.js?v=1796154189"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796152645" defer></script>
+<script src="/js/siteFooter.js?v=1796154189" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
