@@ -134,6 +134,11 @@
             clearTimeout(flushT);flushT=setTimeout(function(){send(false)},4000);
         }
     };
+    /* 앞 페이지가 추적기 없이 떠나며 남긴 이벤트(로그인 결과 등)를 이 페이지 첫 신호에 붙인다 */
+    try{
+        var pe=JSON.parse(get('lp_ev_pending')||'null');
+        if(pe&&pe.length){ls.removeItem('lp_ev_pending');pe.slice(0,5).forEach(function(e){if(e&&/^[a-z_]{1,32}$/.test(e.n||''))Q.push({n:e.n,g:String(e.g||'').slice(0,32)})})}
+    }catch(e){}
     begin();
 })();
 (function(){
