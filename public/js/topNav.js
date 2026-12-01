@@ -180,23 +180,62 @@ body.lp-chrome-scrolling .lp-sw-fab{opacity:0;pointer-events:none}
         document.body.prepend(nav);
         document.body.classList.add('has-top-nav');
 
-        /* When a host room is active, intercept nav link clicks and use
-           room.transferTo() so the Supabase channel persists across
-           navigation (lp_hostTransit + host:navigate broadcast). Without
-           this, any click on the top nav drops the room entirely. */
+        /* When a host/guest room is active (v2 LpRooms or legacy v1 LpMultiplayer),
+           intercept nav clicks so hosts switch games in-room (switchGame / transferTo)
+           and leaving to Home or as a guest asks for confirmation first. */
+        function v2Room(){
+            try{const r=window.LpRooms&&typeof window.LpRooms.current==='function'?window.LpRooms.current():null;return (r&&!r._left)?r:null}catch(_){return null}
+        }
+        function handleV2Nav(e,gameId,href,isHome){
+            const v2=v2Room();
+            if(!v2)return false;
+            const ko=(localStorage.getItem('luckyplz_lang')||'en').startsWith('ko');
+            if(!isHome&&gameId){
+                if(v2.isHost&&typeof v2.switchGame==='function'&&window.LpGames&&typeof window.LpGames.get==='function'&&window.LpGames.get(gameId)){
+                    e.preventDefault();
+                    try{v2.switchGame(gameId)}catch(_){location.href=href}
+                    return true;
+                }
+                e.preventDefault();
+                const msg=v2.isHost
+                    ?(ko?'이 게임으로 이동하면 멀티플레이 방이 닫힙니다.\n계속하시겠어요?':'Switching to this game will close the multiplayer room.\nContinue?')
+                    :(ko?'멀티플레이 방을 나가고 다른 게임으로 이동할까요?':'Leave the multiplayer room and switch games?');
+                if(confirm(msg)){
+                    Promise.resolve(v2.leave&&v2.leave()).catch(()=>{}).finally(()=>{location.href=href});
+                }
+                return true;
+            }
+            if(isHome){
+                e.preventDefault();
+                const msg=v2.isHost
+                    ?(ko?'홈으로 이동하면 멀티플레이 방이 닫힙니다.\n계속하시겠어요?':'Going home will close the multiplayer room.\nContinue?')
+                    :(ko?'홈으로 이동하면 멀티플레이 방에서 나가게 됩니다.\n계속하시겠어요?':'Going home will leave the multiplayer room.\nContinue?');
+                if(confirm(msg)){
+                    Promise.resolve(v2.leave&&v2.leave()).catch(()=>{}).finally(()=>{location.href=href});
+                }
+                return true;
+            }
+            return false;
+        }
         nav.addEventListener('click',function(e){
+            const gameLink=e.target.closest('a[data-game-id]');
+            const brandLink=e.target.closest('.nav-brand,[data-lp-site-home],[data-lp-game-list]');
+            if(gameLink&&!gameLink.classList.contains('active')){
+                if(handleV2Nav(e,gameLink.dataset.gameId,gameLink.href,false))return;
+            }else if(brandLink){
+                if(handleV2Nav(e,null,brandLink.href,true))return;
+            }
+
             const cur=window.LpMultiplayer&&window.LpMultiplayer._current();
             if(!cur||cur.mode!=='host')return;
             const room=cur.api;
             if(!room||typeof room.transferTo!=='function')return;
 
-            const gameLink=e.target.closest('a[data-game-id]');
             if(gameLink&&!gameLink.classList.contains('active')){
                 e.preventDefault();
                 room.transferTo(gameLink.href);
                 return;
             }
-            const brandLink=e.target.closest('.nav-brand,[data-lp-site-home],[data-lp-game-list]');
             if(brandLink){
                 e.preventDefault();
                 const ko=(localStorage.getItem('luckyplz_lang')||'en').startsWith('ko');
@@ -288,12 +327,24 @@ body.lp-chrome-scrolling .lp-sw-fab{opacity:0;pointer-events:none}
         Array.prototype.forEach.call(modal.querySelectorAll('.lp-sw-card'),function(card){
             card.addEventListener('click',function(){
                 if(card.classList.contains('active')){close();return}
-                /* Host branch was intentionally removed — when a host
-                   room is live the FAB is hidden via body.lp-host-active,
-                   so any click here means this is a guest / solo /
-                   pre-room visitor and a plain navigation is correct. */
+                const gid=card.getAttribute('data-game-id');
                 const url=card.getAttribute('data-url');
                 close();
+                try{
+                    const v2=window.LpRooms&&typeof window.LpRooms.current==='function'?window.LpRooms.current():null;
+                    if(v2&&!v2._left){
+                        if(v2.isHost&&typeof v2.switchGame==='function'&&window.LpGames&&typeof window.LpGames.get==='function'&&window.LpGames.get(gid)){
+                            v2.switchGame(gid);
+                            return;
+                        }
+                        const msg=v2.isHost
+                            ?(ko?'이 게임으로 이동하면 멀티플레이 방이 닫힙니다.\n계속하시겠어요?':'Switching to this game will close the multiplayer room.\nContinue?')
+                            :(ko?'멀티플레이 방을 나가고 다른 게임으로 이동할까요?':'Leave the multiplayer room and switch games?');
+                        if(!confirm(msg))return;
+                        Promise.resolve(v2.leave&&v2.leave()).catch(()=>{}).finally(()=>{location.href=url});
+                        return;
+                    }
+                }catch(_){}
                 location.href=url;
             });
         });

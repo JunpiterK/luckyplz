@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796165719">
+<meta name="lp-build" content="1796166182">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796165719";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796166182";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -3417,7 +3417,7 @@ function collapsePanel(){ try{ const s=JSON.parse(sessionStorage.getItem('lp_mp_
     if(!s.pos&&window.innerWidth>640){ s.pos={x:Math.max(8,window.innerWidth-360),y:Math.max(8,window.innerHeight-64)}; ch=true; }
     if(ch) sessionStorage.setItem('lp_mp_panel_state',JSON.stringify(s)); }catch(_){} }
 function netSend(ev){ if(!NET.on) return; ev.q=NET.nq++; NET.oq.push(ev); netFlushSoon(0); }
-function netDirty(){ if(NET.on){ NET.dirty=true; netFlushSoon(0); } }
+function netDirty(){ if(NET.on){ NET.dirty=true; netFlushSoon(0); if(V2on()) v2SaveSnap(false); } }
 function netFlushSoon(d){ if(NET.flushT) return; const w=Math.max(d||0,125-(now()-NET.lastSend)); NET.flushT=setTimeout(netFlush,Math.max(0,w)); }
 function myState(){
     const me=G.players[0]; if(!me||G.mode!=='online'||!(G.state==='play'||G.state==='ko'||G.state==='count')) return null;
@@ -3540,6 +3540,7 @@ setInterval(()=>{
     if(NET.oq.length&&n-NET.lastSend>450) netFlush();
     /* v2: 판 밖(대기실·결과)에선 주기 전송을 하지 않는다 — 생존 신호는 커널 hb 1종(게임 자체 하트비트 0) */
     else if((n-NET.lastSend>1500||NET.dirty)&&(!V2on()||G.state==='play'||G.state==='count'||G.state==='ko')) netFlush();
+    if(V2on()&&v2IsPlayer()&&G.state==='play') v2SaveSnap(false);
     /* 상대 무소식 → 기권승. 9초는 카톡 답장 한 번에 지는 길이라(감사 재현 10) 25초로 (P0 2026-09-30) */
     if(V2on()){ if(K.isHost) v2Watch(n); }
     else if(NET.peerSid&&(G.state==='play'||G.state==='count')&&n-NET.lastRecv>FORFEIT_MS){
@@ -3579,19 +3580,80 @@ $('netInvite').addEventListener('click',()=>{
 const LPV2=(function(){try{const q=new URLSearchParams(location.search);if(q.get('rooms')==='v1')return false;
   if(q.get('rooms')==='v2'||/^[2-9A-HJKMNP-TV-Z]{6}$/i.test(q.get('r')||''))return true;
   const a=JSON.parse(sessionStorage.getItem('lpr_active')||'null');if(a&&a.gameId===GAME_ID&&Date.now()-(a.t||0)<864e5)return true;
+  const rc=JSON.parse(localStorage.getItem('lpr_recovery')||'null');if(rc&&rc.gameId===GAME_ID&&Date.now()-(rc.t||0)<6e5)return true;
   if(localStorage.getItem('lpRoomsV')==='2')return true;return !!(window.LpGames&&LpGames.v&&LpGames.v(GAME_ID)==='v2')}catch(_){return false}})();
-let v2BgT=0,v2PzLocal=0;
+let v2BgT=0,v2PzLocal=0,v2SnapT=0;
 let K=null,v2P=null,v2Self=false,v2Round=0,v2Starting=false,v2Res=null,v2KoT=0,v2Bound=null,v2PzT=0;const v2LastPk={};
+function v2SnapKey(){ return K&&K.room&&K.room.code?('lp_gummy_snap_'+K.room.code):null; }
+function v2SaveSnap(force){
+  try{
+    if(!V2on()||!v2IsPlayer()||G.mode!=='online') return;
+    if(G.state!=='play'&&G.state!=='count') return;
+    const S=K.S(); if(!S||!S.game||S.game.res||S.phase!=='playing') return;
+    const t0=now(); if(!force&&t0-v2SnapT<600) return; v2SnapT=t0;
+    const key=v2SnapKey(), me=G.players[0], op=G.players[1]; if(!key||!me) return;
+    const p=me.piece;
+    const snap={
+      r:G.round, s:G.seed>>>0, nc:G.nc, pid:K.me.pid, t:Date.now(),
+      wins:[G.wins[0]|0,G.wins[1]|0],
+      nq:NET.nq|0, oq:NET.oq.slice(0,24),
+      me:{bd:boardStr(me.b),n:me.n|0,sc:me.score|0,pc:me.pc|0,pl:me.pl|0,mc:me.maxChain|0,left:me.left|0,ac:!!me.ac,pcs:me.pieces|0,dead:!!me.dead,
+        pz:p?[p.x,p.y,p.r,p.c1,p.c2,p.id]:null},
+      opp:op?{bd:boardStr(op.b),sc:op.score|0,pc:op.pc|0,pl:op.pl|0,ch:op.chain|0,
+        pz:op.piece?[op.piece.x,op.piece.ry!=null?op.piece.ry:op.piece.y,op.piece.r,op.piece.c1,op.piece.c2,op.piece.id]:0}:null
+    };
+    localStorage.setItem(key,JSON.stringify(snap));
+  }catch(_){}
+}
+function v2LoadSnap(g){
+  try{
+    const key=v2SnapKey(); if(!key||!g) return null;
+    const sn=JSON.parse(localStorage.getItem(key)||'null');
+    if(!sn||!sn.me||typeof sn.me.bd!=='string'||sn.me.bd.length<78) return null;
+    if(Date.now()-(sn.t||0)>6e5) return null;
+    if(sn.r!==g.r||(sn.s>>>0)!==(g.s>>>0)) return null;
+    if(sn.pid&&K&&K.me&&sn.pid!==K.me.pid) return null;
+    return sn;
+  }catch(_){ return null; }
+}
+function v2ClearSnap(){ try{ const key=v2SnapKey(); if(key) localStorage.removeItem(key); }catch(_){} }
+function v2RestoreMatch(g,sn){
+  inp.clear();
+  G.seed=g.s>>>0; G.T0=now(); G.t0=now();
+  parts=[]; texts=[]; shots=[];
+  const seq=makeSeq(G.seed,G.nc);
+  const me=new Player('me',t('you')); wire(me); me.reset(seq); me.vs=true; me.fall=1.6;
+  const bd=sn.me.bd;
+  for(let i=0;i<78;i++){ const v=bd.charCodeAt(i)-48; me.b[i]=(v>=0&&v<=6)?v:0; }
+  gravity(me.b); me.off.fill(0); me.vel.fill(0);
+  me.n=Math.max(0,sn.me.n|0); me.score=sn.me.sc|0; me.pc=sn.me.pc|0; me.pl=sn.me.pl|0;
+  me.maxChain=sn.me.mc|0; me.left=sn.me.left|0; me.ac=!!sn.me.ac; me.pieces=sn.me.pcs|0;
+  const pz=sn.me.pz;
+  if(sn.me.dead){ me.dead=true; me.phase='dead'; me.piece=null; }
+  else if(Array.isArray(pz)&&pz.length>=6&&valid(me.b,pz[0],pz[1],pz[2])){
+    me.piece={x:pz[0],y:pz[1],r:pz[2],fy:0,c1:pz[3],c2:pz[4],dx:pz[0],ang:pz[2]*Math.PI/2,angT:pz[2]*Math.PI/2,angV:0,qt:false,lockT:0,resets:0,sq:0,sqv:0,id:pz[5]};
+    me.phase='move';
+  }else{ me.phase='wait'; me.phT=.12; }
+  const op=new Player('remote',NET.oppName||t('opp')); wire(op); op.reset(null); op.vs=true;
+  if(sn.opp&&sn.opp.bd&&sn.opp.bd.length>=78){ op.applyRemote(sn.opp); op.off.fill(0); op.vel.fill(0); }
+  G.players=[me,op]; G.bots=[]; G.level=1;
+  if(Array.isArray(sn.wins)&&sn.wins.length>=2) G.wins=[sn.wins[0]|0,sn.wins[1]|0];
+  if(Array.isArray(sn.oq)&&sn.oq.length){ NET.oq=sn.oq.slice(0,24); NET.nq=Math.max(NET.nq,(sn.nq|0)||1); }
+  G.state=me.dead?'ko':'play'; G.countT=0; G.paused=false; G.result=null; G.myKO=null; G.oppKO=null; G.lastCount=0;
+  layout(); showOv(null); kick();
+  netDirty(); netFlush();
+  if(!document.hidden&&g.pz&&g.pz.on&&g.pz.who===K.me.pid) setTimeout(()=>v2Bg(false),120);
+}
 function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796165719'],['LpRooms','/js/lpRoomsCore.js?v=1796165719'],['LpFair','/js/lpFair.js?v=1796165719'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796165719']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796166182'],['LpRooms','/js/lpRoomsCore.js?v=1796166182'],['LpFair','/js/lpFair.js?v=1796166182'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796166182']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796165719';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796166182';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3653,7 +3715,9 @@ function v2Bg(on){if(!V2on()||!v2IsPlayer()||!(G.state==='play'||G.state==='coun
   /* 복귀 알림은 돌아온 직후 소켓이 다시 붙는 중이라 잃기 쉽다 — 방장이 받을 때까지 1초마다 다시 */
   clearInterval(v2BgT);if(!on){let n=0;v2BgT=setInterval(()=>{const S=K.S(),pz=S&&S.game&&S.game.pz;
     if(!V2on()||document.hidden||++n>15||!(pz&&pz.on&&pz.who===K.me.pid)){clearInterval(v2BgT);return}K.room.x('bg',{r:G.round,on:false})},1000)}}
-document.addEventListener('visibilitychange',()=>{if(V2on())v2Bg(document.hidden)});
+document.addEventListener('visibilitychange',()=>{if(V2on()){if(document.hidden)v2SaveSnap(true);v2Bg(document.hidden)}});
+window.addEventListener('pagehide',()=>{if(V2on())v2SaveSnap(true)});
+window.addEventListener('beforeunload',()=>{if(V2on())v2SaveSnap(true)});
 /* 온라인 대전은 멈추면 안 된다 — 얼렸다 깨어난 탭·일부 인앱 브라우저는 rAF 가 안 돌기도 해서,
    화면이 보이는데 루프가 120ms 넘게 멈춰 있으면 타이머로 한 틱씩 대신 돌린다(루도와 같은 방식) */
 setInterval(()=>{if(G.mode==='online'&&V2on()&&!document.hidden){const d=now()-last;if(d>120){raf=0;last=now()-Math.min(d,50);loop(now())}}},50);
@@ -3675,18 +3739,18 @@ function v2Render(Sk){
   if(v2Bound!==K.room){v2Bound=K.room;netReset(NET.role);v2Round=0}
   const lobby=Sk.phase==='lobby'||!Sk.game;
   K.lobbyOv(lobby);
-  if(lobby){if(G.state!=='lobby'){enterLobby()}renderNet();return}
+  if(lobby){v2ClearSnap();if(G.state!=='lobby'){enterLobby()}renderNet();return}
   const g=Sk.game;
   if(g.r!==v2Round){v2Round=g.r;v2Res=null;G.nc=g.nc;G.round=g.r;NET.ready={me:false,opp:false};NET.oppName=v2NameOf(v2IsPlayer()?v2Opp():g.a[1]);NET.hello=true;
     clearTimeout(v2KoT);v2KoT=0;
-    if(v2IsPlayer())startMatch(g.s);else v2SpecStart(g)}
+    if(v2IsPlayer()){const sn=v2LoadSnap(g);if(sn){v2RestoreMatch(g,sn)}else{v2ClearSnap();startMatch(g.s)}}else v2SpecStart(g)}
   /* 일시정지(방장 결정) */
   clearTimeout(v2PzT);
   if(g.pz&&g.pz.on&&!g.res){G.paused=true;inp.clear();v2PzUi(g.pz)}
   else if(g.pz&&!g.pz.on&&G.paused&&!g.res){const ms=Math.max(0,g.pz.at-K.room.clock());v2PzUi(null,ms);v2PzT=setTimeout(()=>{G.paused=false;v2PzUi(null);kick()},ms)}
   else if(!g.pz&&G.paused&&!document.hidden){G.paused=false;v2PzUi(null)}
   /* 결과(방장 확정) — 한 번만 */
-  if(g.res&&g.res.r===G.round&&!v2Res){v2Res=g.res;const me=K.me.pid,pl=v2IsPlayer();
+  if(g.res&&g.res.r===G.round&&!v2Res){v2Res=g.res;v2ClearSnap();const me=K.me.pid,pl=v2IsPlayer();
     G.paused=false;v2PzUi(null);
     G.result=!pl?'spec':g.res.w==null?'draw':(g.res.w===me?'win':'lose');
     if(G.result==='win'){G.wins[0]++;const m=G.players[0];if(m){m.fx.big=t('win');m.fx.bigCol='#FFD76A';m.fx.bigT=0}SND.win();celebrate()}
@@ -3703,7 +3767,7 @@ function v2PzUi(pz,resumeMs){
   const draw=()=>{if(pz){const sec=Math.max(0,Math.ceil((pz.dl-K.room.clock())/1000));const mine=pz.who===K.me.pid;
       v2PzEl.textContent=(mine?'⏸ ':'📶 ')+(mine?'…':(v2NameOf(pz.who)||t('opp')))+' · '+sec+'s'}else v2PzEl.textContent='▶ '+Math.max(1,Math.ceil(resumeMs/1000))};
   draw();if(pz)v2PzEl._t=setInterval(draw,500)}
-function v2OnLeave(why,o){const self=v2Self;v2Self=false;v2Bound=null;v2Round=0;v2Res=null;NET.on=false;v2PzUi(null);clearTimeout(v2PzT);
+function v2OnLeave(why,o){v2ClearSnap();const self=v2Self;v2Self=false;v2Bound=null;v2Round=0;v2Res=null;NET.on=false;v2PzUi(null);clearTimeout(v2PzT);
   try{const u=new URL(location.href);if(u.searchParams.has('r')){u.searchParams.delete('r');history.replaceState(null,'',u.pathname+u.search)}}catch(_){}
   G.mode='online';G.state='menu';G.paused=false;G.players=[];G.bots=[];showOv('menuOv');renderMenu();renderNet();layout();
   if(o&&o.shown){/* 공통 UI 가 떠남 카드를 이미 띄웠다 */}else if(why==='kicked')toast(LpRoomsTurn.tt('kicked'),2400);else if(why==='closed'&&!self)toast(t('hostClosed'),2400)}
@@ -3734,7 +3798,7 @@ layout();
 (function boot(){
     let auto=null;
     try{ const q=new URLSearchParams(location.search); if(q.get('room')) auto={code:q.get('room'),pin:q.get('pin'),nick:q.get('nick')}; }catch(_){}
-    if(LPV2){ v2Boot(); kick(); let hot=!!auto; try{ hot=hot||!!(new URLSearchParams(location.search).get('r')||sessionStorage.getItem('lpr_active')); }catch(_){} if(hot) setTimeout(()=>GL.start(),0); else GL.soon(); return; }
+    if(LPV2){ v2Boot(); kick(); let hot=!!auto; try{ hot=hot||!!(new URLSearchParams(location.search).get('r')||sessionStorage.getItem('lpr_active')||localStorage.getItem('lpr_recovery')); }catch(_){} if(hot) setTimeout(()=>GL.start(),0); else GL.soon(); return; }
     if(auto){
         G.mode='online'; showOv(null); G.state='lobby'; renderNet();
         collapsePanel();
@@ -3753,11 +3817,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796165719"></script>
+<script src="/js/supabase-config.js?v=1796166182"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796165719" defer></script>
+<script src="/js/siteFooter.js?v=1796166182" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
