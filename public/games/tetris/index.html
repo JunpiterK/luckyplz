@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796120292">
+<meta name="lp-build" content="1796122304">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796120292";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796122304";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>테트로미노 쌓기 · Tetromino Stack | Lucky Please</title>
@@ -82,16 +82,11 @@ body{
    canvas 가 다시 flex:1 로 남는 공간 다 먹음. */
 .wrap{
     flex:1 1 0;min-height:0;
-    /* 하단 padding 을 5vh 로 키워 컨트롤(특히 HARD DROP)이 화면 맨
-       끝에서 떨어지도록. canvas 는 flex:1 이라 자동으로 5vh 만큼
-       줄어들어 셀 크기 약 5% 축소 (한 폰 기준 800dvh × 5% = 40px,
-       canvas 600px → 560px, 셀 30 → 28px 수준). 효과:
-         · HARD 버튼이 손가락 그립 아치 안쪽으로 들어와 누르기 편함
-         · 폰 무게중심 아래쪽이 비어 들고 있을 때 안정감
-         · 안전영역(safe-area-inset-bottom) 위에 추가 여백이라
-           기종 무관하게 일관된 시각적 마진. */
+    /* 2026-12 모바일 세로 인체공학 개편: HARD DROP 을 D-Pad 상단으로 올려
+       화면 최하단 과잉 공백(5vh)을 줄이고 보드 높이를 키웠다. safe-area 위에
+       12px 쿠션을 유지해 제스처 바와 충돌하지 않게 한다. */
     display:flex;flex-direction:column;align-items:center;gap:6px;
-    padding:6px 10px calc(var(--sb-bottom) + 5vh);
+    padding:6px 10px calc(var(--sb-bottom) + 12px);
     max-width:460px;margin:0 auto;width:100%
 }
 .left-col{
@@ -300,194 +295,220 @@ body{
     box-shadow:0 8px 24px -6px rgba(255,154,60,.45),inset 0 1px 0 rgba(255,255,255,.32)
 }
 
-/* ---- Controls (mobile-first 양손 대칭 레이아웃) ----
-   flex-shrink:0 — canvas 줄어드는 게 우선, 컨트롤은 항상 동일 높이.
-   Row 1: ◀ ↺ ↻ ▶ — 4개 버튼 양쪽 대칭. 회전 양쪽 (CCW/CW) 가
-          정중앙에 모이고, 좌우 이동이 양 끝 (양 엄지 도달 영역 자연).
-   Row 2:    [ ▼ DROP ]   — CCW/CW 정중앙 아래, 더블탭=하드/홀드=소프트
-*/
+/* ---- Controls (2026-12 모바일 세로 인체공학 게임패드 레이아웃) ----
+   왼손 엄지: 4방향 크로스 D-Pad (상=HARD, 좌=◀, 우=▶, 하=SOFT)
+     - ◀ ↔ ▶ ↔ SOFT 부드러운 슬라이드 지원, HARD 는 의도적 직접 탭만 허용(오타 하드드롭 방지)
+   오른손 엄지: 엄지 궤적 대각선 원형 회전 2버튼 (좌하=↺ CCW, 우상=↻ CW) + 상단 ⇄ HOLD 알약 버튼
+   .controls.grip-right 시 좌우 및 회전 아크 각도까지 대칭 반전. */
 .controls{
     flex-shrink:0;
-    width:100%;display:flex;flex-direction:column;gap:6px;
-    padding:0
+    width:100%;
+    display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+    gap:10px;
+    padding:9px 8px 6px;
+    border-radius:18px;
+    background:linear-gradient(180deg,rgba(18,20,46,.52),rgba(8,9,24,.82));
+    border:1px solid rgba(0,217,255,.14);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px -10px rgba(0,0,0,.65);
+    touch-action:none;
 }
-/* 4 버튼 모두 64×64 정사각형 (CCW/CW 원의 bounding box 와 동일 사이즈).
-   row 마다 flex 로 가운데 정렬. row-drop 은 LEFT 와 같이 1개만. */
-.ctrl-row{display:flex;gap:8px;align-items:center;justify-content:center}
-/* 회전 동그라미 — 보라 네온, 64×64 원형. 시각은 원이지만 실제
-   터치 hit area 는 원 안에 inscribed 된 정사각형 (JS isInsideInscribedSquare).
-   corner-bulge 부분 dead — LEFT/RIGHT 옆 버튼 오인식 방지. */
-.cbtn.rot-circle{
-    width:64px;height:64px;min-height:0;
-    border-radius:50%;padding:0;flex-shrink:0;
-    background:radial-gradient(circle at 35% 25%,
-        rgba(180,110,255,0.45) 0%,
-        rgba(120,55,190,0.30) 40%,
-        rgba(60,20,110,0.40) 100%);
-    border-color:rgba(168,85,247,0.55);
-    --btn-glow: rgba(168,85,247,0.8);
-    display:flex;align-items:center;justify-content:center
+.controls.grip-right{flex-direction:row-reverse}
+.dir-cross{
+    position:relative;
+    width:clamp(164px,46vw,190px);
+    height:clamp(128px,16dvh,144px);
+    flex-shrink:0;
+    touch-action:none;
 }
-/* 동그라미 위 글로시 하이라이트 — radial 로 빛 받는 느낌 */
-.cbtn.rot-circle::before{
-    border-radius:50%;
-    height:50%;
-    background:radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.18), transparent 70%);
+.dpad-hub{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:18px;height:18px;border-radius:50%;
+    background:radial-gradient(circle,rgba(0,217,255,.22),rgba(10,12,30,.9) 70%);
+    border:1px solid rgba(0,217,255,.22);
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.7);
+    pointer-events:none;
 }
-.cbtn.rot-circle .lab{display:none}
-/* SVG 회전 화살표 — viewBox 정중앙(16,16) 기준 270° 호 + 화살촉.
-   45% 사이즈 = 이전 90% 대비 절반 (사용자 요청 "직경 절반").
-   SVG 비례 축소이므로 stroke 굵기도 자동 절반 됨. 작아진 만큼
-   "원의 정확한 중심에서 회전한다" 시각 인상 강화. */
-.cbtn.rot-circle .rot-svg{
-    width:45%;height:45%;
-    color:#D5B0FF;
-    filter:drop-shadow(0 0 6px rgba(168,85,247,0.5));
-    pointer-events:none
+.act-cluster{
+    position:relative;
+    width:clamp(146px,41vw,172px);
+    height:clamp(128px,16dvh,144px);
+    flex-shrink:0;
+    touch-action:none;
 }
-/* ---- 3D dimensional buttons with neon press effect ----
-   Multi-layer shadows + glossy highlight + per-type neon glow on
-   active. CSS variable --btn-glow used per type so the press effect
-   color matches each button's identity. */
+/* ---- 3D dimensional buttons with neon press effect ---- */
 .cbtn{
     position:relative;
-    /* L/R/DROP 도 64×64 정사각형 (CCW/CW 원 bounding 과 동일).
-       모든 4 버튼이 row 1 에 같은 사이즈로 정렬, DROP 은 row 2 정중앙. */
-    width:64px;height:64px;min-height:0;flex-shrink:0;
+    min-height:0;flex-shrink:0;
     background:linear-gradient(180deg,
         rgba(40,40,62,0.92) 0%,
         rgba(22,22,42,0.88) 45%,
         rgba(10,10,24,0.95) 100%);
-    border:1px solid rgba(255,255,255,0.10);border-radius:12px;
+    border:1px solid rgba(255,255,255,0.12);border-radius:14px;
     color:#fff;font-family:inherit;font-weight:800;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:2px;padding:0;
-    /* Multi-layer shadows for raised 3D feel */
+    display:flex;align-items:center;justify-content:center;
+    gap:4px;padding:0;
     box-shadow:
-        0 6px 14px -3px rgba(0,0,0,0.55),         /* drop shadow far */
-        0 2px 4px -1px rgba(0,0,0,0.45),          /* drop shadow close */
-        inset 0 1px 0 rgba(255,255,255,0.18),     /* top highlight (lit from above) */
-        inset 0 -2px 4px rgba(0,0,0,0.35);        /* bottom inner shadow (recessed bottom) */
-    transition:transform .1s ease, box-shadow .15s ease, background .15s ease;
+        0 5px 12px -3px rgba(0,0,0,0.55),
+        0 2px 4px -1px rgba(0,0,0,0.45),
+        inset 0 1px 0 rgba(255,255,255,0.18),
+        inset 0 -3px 4px rgba(0,0,0,0.38);
+    transition:transform .07s ease, box-shadow .12s ease, filter .12s ease;
     -webkit-tap-highlight-color:transparent;
     overflow:hidden;
-    /* Per-button glow color, defaults to neutral; overridden per type */
+    touch-action:none;
     --btn-glow: rgba(255,255,255,0.4);
 }
-/* Glossy highlight strip on top half — adds shine/3D depth */
 .cbtn::before{
-    content:'';position:absolute;top:1px;left:1px;right:1px;height:42%;
-    background:linear-gradient(180deg, rgba(255,255,255,0.08), transparent);
-    border-radius:11px 11px 0 0;pointer-events:none;
+    content:'';position:absolute;top:1px;left:1px;right:1px;height:44%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.10), transparent);
+    border-radius:13px 13px 0 0;pointer-events:none;
 }
-/* Pressed state — neon glow + button "sinks" into surface */
-.cbtn:active{
-    transform:translateY(2px) scale(.97);
+.cbtn:active,.cbtn.held{
+    transform:translateY(2px) scale(.95);
     box-shadow:
-        0 1px 2px -1px rgba(0,0,0,0.5),                  /* reduced drop */
-        inset 0 2px 6px rgba(0,0,0,0.5),                 /* deeper inner shadow */
-        0 0 0 2px var(--btn-glow),                       /* solid neon ring */
-        0 0 18px 2px var(--btn-glow),                    /* outer neon glow */
-        inset 0 0 12px var(--btn-glow);                  /* inner neon halo */
+        0 1px 2px -1px rgba(0,0,0,0.5),
+        inset 0 2px 6px rgba(0,0,0,0.5),
+        0 0 0 2px var(--btn-glow),
+        0 0 18px 2px var(--btn-glow),
+        inset 0 0 12px var(--btn-glow);
 }
-/* Press flash — 버튼 누른 순간 전체가 테마 색깔로 한번 "번쩍".
-   :active 는 누른 동안만 유지되는 정적 효과인 반면, 이 .flash 는
-   매 press 마다 짧게(280ms) 켜졌다 페이드 아웃되는 애니메이션이라
-   탭의 즉각적인 응답감을 강조. inset box-shadow 로 버튼 전체 내부
-   를 테마 색으로 가득 채우면서, brightness/saturate 살짝만 올림.
-   AMOLED pixel burn 우려해서 풀백색 · 풀화이트 절대 안 쓰고 테마
-   색의 alpha 만 키우는 방식. 280ms 동안 빠르게 가라앉아 시각 잔상
-   안 남음. */
+/* D-pad positioning inside .dir-cross */
+.dir-cross .cbtn{position:absolute}
+.dir-cross .cbtn.move{
+    top:50%;transform:translateY(-50%);
+    width:37%;height:39%;min-width:58px;min-height:48px;
+    border-radius:15px;
+    background:linear-gradient(180deg,
+        rgba(46,195,235,0.22) 0%,
+        rgba(0,145,190,0.15) 55%,
+        rgba(0,75,120,0.26) 100%);
+    border-color:rgba(0,217,255,0.42);
+    --btn-glow: rgba(0,217,255,0.78);
+    color:#00E5FF;
+}
+.dir-cross .cbtn.move:active,.dir-cross .cbtn.move.held{
+    transform:translateY(calc(-50% + 2px)) scale(.95);
+}
+.dir-cross .cbtn.move[data-act="left"]{left:0}
+.dir-cross .cbtn.move[data-act="right"]{right:0}
+.dir-cross .cbtn.drop{
+    top:0;left:50%;transform:translateX(-50%);
+    width:48%;height:30%;min-width:76px;min-height:38px;
+    border-radius:13px;
+    background:linear-gradient(180deg,
+        rgba(255,75,125,0.26) 0%,
+        rgba(215,35,90,0.18) 55%,
+        rgba(120,16,52,0.32) 100%);
+    border-color:rgba(255,68,120,0.55);
+    --btn-glow: rgba(255,51,102,0.85);
+    color:#FF739A;
+}
+.dir-cross .cbtn.drop:active,.dir-cross .cbtn.drop.held{
+    transform:translate(-50%,2px) scale(.95);
+}
+.dir-cross .cbtn.soft{
+    bottom:0;left:50%;transform:translateX(-50%);
+    width:48%;height:30%;min-width:76px;min-height:38px;
+    border-radius:13px;
+    background:linear-gradient(180deg,
+        rgba(255,175,90,0.22) 0%,
+        rgba(210,115,30,0.15) 55%,
+        rgba(120,60,12,0.28) 100%);
+    border-color:rgba(255,154,60,0.48);
+    --btn-glow: rgba(255,154,60,0.8);
+    color:#FFB866;
+}
+.dir-cross .cbtn.soft:active,.dir-cross .cbtn.soft.held{
+    transform:translate(-50%,2px) scale(.95);
+}
+/* Action buttons inside .act-cluster */
+.act-cluster .cbtn{position:absolute}
+.act-cluster .cbtn.hold{
+    top:2px;left:0;
+    width:clamp(74px,21vw,86px);height:34px;
+    border-radius:999px;
+    background:linear-gradient(180deg,
+        rgba(140,125,255,0.24) 0%,
+        rgba(90,65,195,0.18) 55%,
+        rgba(48,26,115,0.30) 100%);
+    border-color:rgba(168,140,255,0.48);
+    --btn-glow: rgba(168,125,255,0.8);
+    color:#D7C4FF;
+}
+.controls.grip-right .act-cluster .cbtn.hold{left:auto;right:0}
+.cbtn.hold.locked{opacity:.42}
+.cbtn.rot-circle{
+    width:clamp(60px,16.8vw,68px);
+    height:clamp(60px,16.8vw,68px);
+    border-radius:50%;padding:0;
+    background:radial-gradient(circle at 35% 25%,
+        rgba(185,115,255,0.48) 0%,
+        rgba(120,55,195,0.30) 44%,
+        rgba(56,18,105,0.45) 100%);
+    border-color:rgba(176,100,255,0.58);
+    --btn-glow: rgba(168,85,247,0.85);
+    color:#E2C6FF;
+}
+.cbtn.rot-circle.rot-cw{
+    top:30px;right:0;
+    border-color:rgba(195,130,255,0.72);
+    box-shadow:
+        0 5px 14px -3px rgba(0,0,0,0.55),
+        0 0 12px -4px rgba(168,85,247,0.5),
+        inset 0 1px 0 rgba(255,255,255,0.24),
+        inset 0 -3px 5px rgba(0,0,0,0.4);
+}
+.cbtn.rot-circle.rot-ccw{bottom:4px;left:4px}
+.controls.grip-right .cbtn.rot-circle.rot-ccw{bottom:auto;top:30px;left:0}
+.controls.grip-right .cbtn.rot-circle.rot-cw{top:auto;bottom:4px;right:4px}
+.cbtn.rot-circle::before{
+    border-radius:50%;height:48%;
+    background:radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.20), transparent 70%);
+}
+.cbtn.rot-circle .rot-svg{
+    width:54%;height:54%;
+    color:inherit;
+    filter:drop-shadow(0 0 6px rgba(168,85,247,0.55));
+    pointer-events:none;
+}
+.cbtn .btn-svg{
+    width:24px;height:24px;flex-shrink:0;
+    fill:none;stroke:currentColor;stroke-width:2.7;
+    stroke-linecap:round;stroke-linejoin:round;
+    filter:drop-shadow(0 0 6px currentColor);
+    pointer-events:none;
+}
+.cbtn.drop .btn-svg,.cbtn.soft .btn-svg{width:17px;height:17px;stroke-width:2.9}
+.cbtn.hold .btn-svg{width:15px;height:15px;stroke-width:2.5}
+.cbtn .cap{
+    font-family:'Orbitron','Noto Sans KR',sans-serif;
+    font-size:.66em;font-weight:900;letter-spacing:.06em;
+    line-height:1;text-transform:uppercase;
+    pointer-events:none;white-space:nowrap;
+}
 @keyframes cbtn-flash{
     0%{filter:brightness(1) saturate(1)}
     18%{
         box-shadow:
             0 0 0 2px var(--btn-glow),
             0 0 28px 6px var(--btn-glow),
-            inset 0 0 30px 4px var(--btn-glow),
-            0 4px 10px -2px rgba(0,0,0,0.4);
-        filter:brightness(1.22) saturate(1.18)
+            inset 0 0 26px 4px var(--btn-glow);
+        filter:brightness(1.25) saturate(1.2)
     }
     100%{filter:brightness(1) saturate(1)}
 }
-.cbtn.flash{animation:cbtn-flash 280ms ease-out}
-/* rot-circle 동그라미는 inset box-shadow 가 원형 컷 아웃이라
-   잘 안 보임 → background 톤도 같이 살짝 키움 */
-@keyframes cbtn-flash-circle{
-    0%,100%{filter:brightness(1) saturate(1)}
-    18%{
-        box-shadow:
-            0 0 0 2px var(--btn-glow),
-            0 0 32px 8px var(--btn-glow),
-            inset 0 0 22px 6px var(--btn-glow);
-        filter:brightness(1.35) saturate(1.25)
-    }
+.cbtn.flash{animation:cbtn-flash 260ms ease-out}
+@media(max-height:700px) and (orientation:portrait){
+    .controls{padding:7px 7px 5px}
+    .dir-cross{width:clamp(152px,44vw,174px);height:118px}
+    .act-cluster{width:clamp(138px,40vw,158px);height:118px}
+    .dir-cross .cbtn.move{min-width:52px;min-height:44px}
+    .dir-cross .cbtn.drop,.dir-cross .cbtn.soft{min-width:68px;min-height:34px}
+    .cbtn.rot-circle{width:56px;height:56px}
+    .cbtn.rot-circle.rot-cw{top:24px}
+    .controls.grip-right .cbtn.rot-circle.rot-ccw{top:24px}
+    .act-cluster .cbtn.hold{height:30px}
 }
-.cbtn.rot-circle.flash{animation:cbtn-flash-circle 280ms ease-out}
-/* L/R/DROP/HOLD 의 .ico 는 버튼 정중앙에 absolute 위치 →
-   삼각형이 정확히 한가운데. .lab 는 absolute bottom 으로 살짝
-   아래쪽에 작은 텍스트로 위치. flex 가 아닌 absolute 라 .ico 가
-   .lab 의 영향 없이 (50%, 50%) 에 정렬됨. */
-.cbtn .ico{
-    position:absolute;top:50%;left:50%;
-    transform:translate(-50%, -50%);
-    font-size:1.7em;line-height:1;font-family:'Orbitron',sans-serif;font-weight:900;
-    text-shadow: 0 0 8px currentColor;
-    pointer-events:none
-}
-.cbtn .lab{
-    position:absolute;left:0;right:0;bottom:5px;
-    font-size:.5em;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2);
-    text-align:center;line-height:1;pointer-events:none
-}
-
-/* Per-type colored backgrounds + glow colors */
-.cbtn.move{
-    background:linear-gradient(180deg,
-        rgba(60,180,220,0.18) 0%,
-        rgba(0,140,180,0.14) 55%,
-        rgba(0,80,120,0.22) 100%);
-    border-color:rgba(0,217,255,0.35);
-    --btn-glow: rgba(0,217,255,0.7);
-}
-.cbtn.move .ico{color:#00D9FF}
-.cbtn.rot .ico{color:#C893F9}
-/* DROP 버튼 — 좌우 이동 (move) 과 동일한 시안 톤. 2026-09-27 부터 누르는 즉시 hard drop
-   (soft drop 은 옆 SOFT 버튼). 아래 .soft-active 는 예전 길게 누르기 표시 — 지금은 쓰지 않는다
-   로 주황 빛 살짝 띠도록. */
-.cbtn.drop{
-    background:linear-gradient(180deg,
-        rgba(60,180,220,0.18) 0%,
-        rgba(0,140,180,0.14) 55%,
-        rgba(0,80,120,0.22) 100%);
-    border-color:rgba(0,217,255,0.35);
-    --btn-glow: rgba(0,217,255,0.7);
-}
-.cbtn.drop .ico{color:#00D9FF;font-size:1.7em;line-height:.9}
-.cbtn.drop.soft-active{
-    border-color:rgba(255,154,60,0.55);
-    --btn-glow: rgba(255,154,60,0.75);
-    box-shadow:
-        0 4px 10px -2px rgba(0,0,0,0.45),
-        inset 0 1px 0 rgba(255,255,255,0.18),
-        0 0 14px -2px rgba(255,154,60,0.5),
-        inset 0 0 10px rgba(255,154,60,0.2);
-}
-.cbtn.drop.soft-active .ico{color:#FFB050}
-/* HOLD — 보라 톤 (HOLD slot 색깔 매칭). 단일 버튼 swap 동작 (modern
-   Tetris 표준). 이전 HOLD/RELEASE 2개 분리 형태에서 통합됨. */
-.cbtn.hold{
-    background:linear-gradient(180deg,
-        rgba(180,110,255,0.22) 0%,
-        rgba(120,55,190,0.16) 55%,
-        rgba(60,20,110,0.26) 100%);
-    border-color:rgba(168,85,247,0.45);
-    --btn-glow: rgba(168,85,247,0.75);
-}
-.cbtn.hold .ico{color:#D5B0FF}
-/* canHold=false (이번 piece 이미 hold 사용) 일 때 회색 톤. JS 가
-   .locked 클래스 토글해서 시각적 피드백 제공. */
-.cbtn.hold.locked{opacity:.45}
 
 /* ---- NEXT queue panel (5 pieces vertical, right of canvas) ----
    playfield 옆 슬림 panel 에 다음 5개 piece 미리보기. 위에서 아래로
@@ -659,12 +680,7 @@ body{
    ================================================================ */
 @media(min-width:768px) and (max-width:1023px){
     .wrap{max-width:560px}
-    .cbtn{padding:14px 8px;min-height:64px}
-    .cbtn .ico{font-size:1.7em}
-    .cbtn .lab{font-size:.65em}
-    /* 회전 동그라미 태블릿 사이즈도 같이 키움 */
-    .cbtn.rot-circle{width:64px;height:64px;min-height:64px;padding:0}
-    .cbtn.rot-circle .ico{font-size:2em}
+    .controls{padding:11px 16px 8px}
     /* 큰 화면에선 hint 다시 보이게 — 공간 여유 있음 */
     .hint{display:block}
 }
@@ -807,9 +823,16 @@ body{
     .left-col{align-items:stretch}
     .game-row{grid-area:row}
     .next-queue{max-height:100%;overflow:hidden}
-    .controls{grid-area:ctl;align-self:center}
-    .ctrl-row{gap:6px}
-    .cbtn,.cbtn.rot-circle{width:58px;height:58px}
+    .controls{grid-area:ctl;align-self:center;flex-direction:column;gap:8px;padding:8px}
+    .controls.grip-right{flex-direction:column-reverse}
+    .dir-cross{width:176px;height:118px}
+    .act-cluster{width:176px;height:106px}
+    .dir-cross .cbtn.move{min-width:54px;min-height:42px}
+    .dir-cross .cbtn.drop,.dir-cross .cbtn.soft{min-width:70px;min-height:34px}
+    .cbtn.rot-circle{width:56px;height:56px}
+    .cbtn.rot-circle.rot-cw{top:18px}
+    .controls.grip-right .cbtn.rot-circle.rot-ccw{top:18px}
+    .act-cluster .cbtn.hold{height:30px}
     .hint{display:none}
 }
 @media(orientation:landscape) and (max-height:380px) and (max-width:1023px){
@@ -845,17 +868,12 @@ body.lp-playing .lp-help-fab{display:none}
     filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));flex-shrink:0}
 .ov-panda.bob{animation:ov-bob 1.6s ease-in-out infinite}
 @keyframes ov-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-/* 소프트 드롭 전용 버튼 — HOLD 는 ↺ 아래, DROP 은 ↻ 아래, SOFT 는 ▶ 아래 (오른손이 아래로 쓸 듯 누른다) */
-.ctrl-row.row-drop{padding-left:72px}
-.cbtn.soft{background:linear-gradient(180deg,rgba(255,170,90,.16) 0%,rgba(200,110,30,.12) 55%,rgba(120,60,10,.22) 100%);
-    border-color:rgba(255,154,60,.4);--btn-glow:rgba(255,154,60,.75)}
-.cbtn.soft .ico{color:#FFB050}
-.cbtn.soft.held{box-shadow:0 1px 2px -1px rgba(0,0,0,.5),inset 0 2px 6px rgba(0,0,0,.5),0 0 0 2px var(--btn-glow),0 0 18px 2px var(--btn-glow)}
-@media(orientation:landscape) and (max-height:500px) and (max-width:1023px){.ctrl-row.row-drop{padding-left:64px}}
+/* 시작·결과 카드의 소리·진동·그립 반전 토글 */
 .ov-toggles{display:flex;gap:8px;justify-content:center}
 .ov-tg{min-width:44px;height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--panel-br);background:rgba(255,255,255,.05);
     color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
 .ov-tg.off{opacity:.45;filter:grayscale(1)}
+@media(min-width:1024px){.ov-tg[data-tg="grip"]{display:none}}
 @media(max-width:767px) and (max-height:700px){.ov-panda{display:none}}
 @media(prefers-reduced-motion:reduce){.ov-panda.bob,.hold-slot.pop,.nq-canvas.pop,.ss .v.pop{animation:none}}
     @media(min-width:1024px) and (orientation:landscape){
@@ -952,7 +970,7 @@ body.lp-playing .lp-help-fab{display:none}
                     </div>
                     <div class="mode-desc" id="modeDesc">레벨업 + 무한 도전. 점수 + 라인 + 레벨 기록.</div>
                     <button class="btn" id="ovBtn">시작</button>
-                    <div class="ov-toggles"><button class="ov-tg" type="button" data-tg="sound" aria-label="Sound">🔊</button><button class="ov-tg" type="button" data-tg="haptic" aria-label="Vibration">📳</button></div>
+                    <div class="ov-toggles"><button class="ov-tg" type="button" data-tg="sound" aria-label="Sound">🔊</button><button class="ov-tg" type="button" data-tg="haptic" aria-label="Vibration">📳</button><button class="ov-tg" type="button" data-tg="grip" aria-label="Swap left/right controls">⇄</button></div>
                     <div class="kbd-hint"><kbd>← →</kbd> <span data-i18n="move">이동</span> · <kbd>↑</kbd>/<kbd>X</kbd> CW · <kbd>Z</kbd> CCW · <kbd>C</kbd> <span data-i18n="hold">홀드</span> · <kbd>↓</kbd> <span data-i18n="soft">소프트</span> · <kbd>Space</kbd> <span data-i18n="hard">하드드롭</span></div>
                 </div>
                 <div class="lp-pause-nav" id="lpPauseNav" data-lp-nav-slot></div>
@@ -968,46 +986,43 @@ body.lp-playing .lp-help-fab{display:none}
             </aside>
         </div>
 
-        <!-- Mobile controls — 양손 대칭 레이아웃:
-             Row 1: [◀ LEFT] [↺ CCW] [↻ CW] [▶ RIGHT]
-             Row 2:      [⇄ HOLD] [▼ DROP] [▽ SOFT]  (↺ · ↻ · ▶ 아래)
-                          DROP = 누르는 즉시 하드드롭, SOFT = 누르는 동안 소프트드롭 (2026-09-27) -->
+        <!-- Mobile controls (2026-12 인체공학 게임패드 레이아웃):
+             왼손 D-Pad: 상=⇊ HARD (직접 탭 전용), 좌/우=◀ ▶, 하=↓ SOFT (◀↔▶↔SOFT 슬라이드 지원)
+             오른손 액션: 대각선 원형 회전(좌하 ↺ CCW, 우상 ↻ CW) + 상단 ⇄ HOLD 알약 -->
         <div class="controls" id="controls">
-            <div class="ctrl-row row-main">
+            <div class="dir-cross" id="dirCross" role="group" aria-label="이동 및 드롭">
+                <span class="dpad-hub" aria-hidden="true"></span>
+                <button class="cbtn drop" data-act="drop" type="button" aria-label="하드 드롭">
+                    <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l6 6 6-6m-12 8 6 6 6-6"/></svg>
+                    <span class="cap">HARD</span>
+                </button>
                 <button class="cbtn move" data-act="left" type="button" aria-label="왼쪽">
-                    <span class="ico">◀</span><span class="lab">LEFT</span>
-                </button>
-                <button class="cbtn rot rot-circle" data-act="ccw" type="button" aria-label="회전 (반시계)">
-                    <!-- CCW: 270° arc 9시→6시→3시→12시 + 화살촉 left 방향. viewBox 정중앙(16,16) 기준. -->
-                    <svg class="rot-svg" viewBox="0 0 32 32" aria-hidden="true">
-                        <path d="M 4 16 A 12 12 0 1 0 16 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
-                        <polygon points="9,4 18,1 18,7" fill="currentColor"/>
-                    </svg>
-                </button>
-                <button class="cbtn rot rot-circle" data-act="cw" type="button" aria-label="회전 (시계)">
-                    <!-- CW: mirror image of CCW. 270° arc 3시→6시→9시→12시 + 화살촉 right. -->
-                    <svg class="rot-svg" viewBox="0 0 32 32" aria-hidden="true">
-                        <path d="M 28 16 A 12 12 0 1 1 16 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
-                        <polygon points="23,4 14,1 14,7" fill="currentColor"/>
-                    </svg>
+                    <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
                 </button>
                 <button class="cbtn move" data-act="right" type="button" aria-label="오른쪽">
-                    <span class="ico">▶</span><span class="lab">RIGHT</span>
+                    <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                </button>
+                <button class="cbtn soft" data-act="soft" type="button" aria-label="소프트 드롭 (누르는 동안)">
+                    <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13m-6-5 6 6 6-6"/></svg>
+                    <span class="cap">SOFT</span>
                 </button>
             </div>
-            <div class="ctrl-row row-drop">
-                <!-- HOLD: 현재 piece 를 슬롯에 보관 (또는 슬롯 piece 와 swap).
-                     모던 Tetris 표준 — 단일 버튼으로 swap 동작. 이전엔 HOLD/RELEASE
-                     2개 였으나 둘 다 동일 동작이라 통합. -->
+            <div class="act-cluster" id="actCluster" role="group" aria-label="회전 및 홀드">
                 <button class="cbtn hold" data-act="hold" type="button" aria-label="홀드 (swap)">
-                    <span class="ico">⇄</span><span class="lab">HOLD</span>
+                    <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12m-3-3 3 3-3 3M17 17H5m3-3-3 3 3 3"/></svg>
+                    <span class="cap">HOLD</span>
                 </button>
-                <button class="cbtn drop" data-act="drop" type="button" aria-label="하드 드롭">
-                    <span class="ico">▼</span><span class="lab">DROP</span>
+                <button class="cbtn rot rot-circle rot-ccw" data-act="ccw" type="button" aria-label="회전 (반시계)">
+                    <svg class="rot-svg" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M 4 16 A 12 12 0 1 0 16 4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+                        <polygon points="8,4 18,0.5 18,7.5" fill="currentColor"/>
+                    </svg>
                 </button>
-                <!-- 2026-09-27: 소프트 드롭 전용 버튼. DROP 을 누르는 즉시 하드드롭(예전엔 손을 뗄 때 발동 — 탭 길이만큼 늦었다) -->
-                <button class="cbtn soft" data-act="soft" type="button" aria-label="소프트 드롭 (누르는 동안)">
-                    <span class="ico">▽</span><span class="lab">SOFT</span>
+                <button class="cbtn rot rot-circle rot-cw" data-act="cw" type="button" aria-label="회전 (시계)">
+                    <svg class="rot-svg" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M 28 16 A 12 12 0 1 1 16 4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+                        <polygon points="24,4 14,0.5 14,7.5" fill="currentColor"/>
+                    </svg>
                 </button>
             </div>
         </div>
@@ -1035,9 +1050,9 @@ body.lp-playing .lp-help-fab{display:none}
         </aside>
     </div>
 </main>
-<script src="/js/supabase-config.js?v=1796120292"></script>
-<script src="/js/lpI18n.js?v=1796120292"></script>
-<script src="/js/lpRankSheet.js?v=1796120292"></script>
+<script src="/js/supabase-config.js?v=1796122304"></script>
+<script src="/js/lpI18n.js?v=1796122304"></script>
+<script src="/js/lpRankSheet.js?v=1796122304"></script>
 <script>
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1326,12 +1341,17 @@ async function loadMyStats(){
 const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(_) { return false; } })();
 /* 소리·진동 설정 — 시작/결과 카드의 🔊 · 📳 토글. 새 키만 쓴다(기존 tetris-mode · tetris-sprint-pb 그대로) */
 const Prefs = (() => {
-    let snd = true, hap = true;
-    try { snd = localStorage.getItem('tetris-sound') !== '0'; hap = localStorage.getItem('tetris-haptic') !== '0'; } catch(_) {}
+    let snd = true, hap = true, grip = 'left';
+    try {
+        snd = localStorage.getItem('tetris-sound') !== '0';
+        hap = localStorage.getItem('tetris-haptic') !== '0';
+        if(localStorage.getItem('tetris-grip') === 'right') grip = 'right';
+    } catch(_) {}
     return {
-        get sound(){ return snd; }, get haptic(){ return hap; },
+        get sound(){ return snd; }, get haptic(){ return hap; }, get grip(){ return grip; },
         setSound(v){ snd = !!v; try { localStorage.setItem('tetris-sound', snd ? '1' : '0'); } catch(_) {} },
-        setHaptic(v){ hap = !!v; try { localStorage.setItem('tetris-haptic', hap ? '1' : '0'); } catch(_) {} }
+        setHaptic(v){ hap = !!v; try { localStorage.setItem('tetris-haptic', hap ? '1' : '0'); } catch(_) {} },
+        setGrip(v){ grip = v === 'right' ? 'right' : 'left'; try { localStorage.setItem('tetris-grip', grip); } catch(_) {} }
     };
 })();
 function buzz(p){
@@ -4164,18 +4184,33 @@ const Panda = (() => {
     };
 })();
 
-/* 시작·결과 카드의 판다(CSS 스프라이트) + 🔊 · 📳 토글 */
+/* 시작·결과 카드의 판다(CSS 스프라이트) + 🔊 · 📳 · ⇄(좌우반전) 토글 */
 const TOGGLES_HTML = '<div class="ov-toggles"><button class="ov-tg" type="button" data-tg="sound" aria-label="Sound">🔊</button>'
-                   + '<button class="ov-tg" type="button" data-tg="haptic" aria-label="Vibration">📳</button></div>';
+                   + '<button class="ov-tg" type="button" data-tg="haptic" aria-label="Vibration">📳</button>'
+                   + '<button class="ov-tg" type="button" data-tg="grip" aria-label="Swap left/right controls">⇄</button></div>';
+function syncGripUI(){
+    const ctl = $('controls');
+    if(ctl) ctl.classList.toggle('grip-right', Prefs.grip === 'right');
+}
+syncGripUI();
 function decorateOverlay(){
+    syncGripUI();
     document.querySelectorAll('.ov-panda').forEach(el => {
         const f = TP[el.getAttribute('data-pf')] || TP.stand;
         el.style.backgroundPosition = ((f.i % TP_COLS) / (TP_COLS - 1) * 100) + '% ' + (Math.floor(f.i / TP_COLS) / (TP_ROWS - 1) * 100) + '%';
     });
     document.querySelectorAll('.ov-tg').forEach(b => {
-        const on = b.dataset.tg === 'sound' ? Prefs.sound : Prefs.haptic;
+        const k = b.dataset.tg;
+        if(k === 'grip'){
+            const swapped = Prefs.grip === 'right';
+            b.classList.toggle('off', !swapped);
+            b.textContent = swapped ? '⇄R' : '⇄L';
+            b.setAttribute('aria-pressed', swapped ? 'true' : 'false');
+            return;
+        }
+        const on = k === 'sound' ? Prefs.sound : Prefs.haptic;
         b.classList.toggle('off', !on);
-        b.textContent = b.dataset.tg === 'sound' ? (on ? '🔊' : '🔇') : (on ? '📳' : '📴');
+        b.textContent = k === 'sound' ? (on ? '🔊' : '🔇') : (on ? '📳' : '📴');
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 }
@@ -4187,6 +4222,9 @@ $('overlay').addEventListener('click', (e) => {
         Prefs.setSound(!Prefs.sound);
         try { TetrisBGM.setEnabled(Prefs.sound); } catch(_){}
         if(Prefs.sound) Sfx.start();
+    } else if(b.dataset.tg === 'grip'){
+        Prefs.setGrip(Prefs.grip === 'right' ? 'left' : 'right');
+        buzz(18);
     } else {
         Prefs.setHaptic(!Prefs.haptic);
         buzz(25);
@@ -4996,94 +5034,140 @@ function onSoftRelease(b){
     if(b) b.classList.remove('held');
 }
 
-/* 동그라미 회전 버튼의 inscribed 정사각형 hit-test.
-   원 안에 내접한 정사각형 반쪽 변 길이 = D / (2√2) ≈ 0.354D.
-   터치 좌표가 버튼 중심에서 (halfSide, halfSide) 박스 안이면 valid.
-   원의 corner-bulge (대각선 모서리) 부분은 dead zone — 옆 LEFT/RIGHT
-   tap 이 회전으로 잘못 인식되는 일 방지. */
-function isInsideInscribedSquare(btn, clientX, clientY){
-    const rect = btn.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const halfSide = Math.min(rect.width, rect.height) / (2 * Math.sqrt(2));
-    return Math.abs(clientX - cx) <= halfSide && Math.abs(clientY - cy) <= halfSide;
-}
-/* Trigger neon flash animation on a button. Removes any in-flight
-   .flash class first so the keyframe restarts even on rapid double-
-   tap (browsers don't restart animations on same-frame class re-add
-   without a reflow read). */
+/* ---- 통합 포인터 캡처 게임패드 입력 (2026-12 인체공학 개편) ----
+   - 멀티터치: pointerId 별로 독립 추적 (왼손 ◀/▶/SOFT 누른 채 오른손 ↺/↻/HOLD 즉시 입력)
+   - D-Pad 슬라이드: ◀ ↔ ▶ ↔ SOFT 사이를 손 떼지 않고 자연스럽게 이동 전환
+   - HARD 안전장치: HARD DROP 은 의도적 직접 탭(pointerdown)으로만 발동, 슬라이드로는 절대 진입 불가
+   - 원형 회전 버튼: 전체 원형 영역 인식 (이전 내접 정사각형 데드존 제거) */
 function flashBtn(b){
-    /* 2026-09-27: 강제 레이아웃(offsetWidth) 대신 Web Animations — 누를 때마다 레이아웃을 다시 계산하지 않는다 */
-    if(!b.animate || RM) return;
+    if(!b || !b.animate || RM) return;
     try {
         if(b._fl) b._fl.cancel();
-        b._fl = b.animate([{ filter: 'brightness(1) saturate(1)' }, { filter: 'brightness(1.35) saturate(1.25)', offset: 0.18 }, { filter: 'brightness(1) saturate(1)' }], { duration: 280, easing: 'ease-out' });
+        b._fl = b.animate([{ filter: 'brightness(1) saturate(1)' }, { filter: 'brightness(1.35) saturate(1.25)', offset: 0.18 }, { filter: 'brightness(1) saturate(1)' }], { duration: 240, easing: 'ease-out' });
     } catch(_) {}
 }
-/* Cleanup on animation end so the class doesn't accumulate. */
-document.addEventListener('animationend', (e) => {
-    if(e.target.classList && e.target.classList.contains('cbtn')
-       && (e.animationName === 'cbtn-flash' || e.animationName === 'cbtn-flash-circle')){
-        e.target.classList.remove('flash');
-    }
-}, true);
+const controlsEl = $('controls');
+const dirCrossEl = $('dirCross');
+const btnByAct = {};
+controlsEl.querySelectorAll('.cbtn').forEach(b => { btnByAct[b.dataset.act] = b; });
+const activePtrs = new Map(); // pointerId -> { act, isDir, capEl }
 
-document.querySelectorAll('.cbtn').forEach(b => {
+function syncHeldVisual(act){
+    const b = btnByAct[act]; if(!b) return;
+    let on = false;
+    for(const v of activePtrs.values()){ if(v.act === act){ on = true; break; } }
+    b.classList.toggle('held', on);
+}
+function clearAllCtrlPtrs(){
+    const acts = new Set();
+    for(const v of activePtrs.values()) acts.add(v.act);
+    activePtrs.clear();
+    acts.forEach(syncHeldVisual);
+    stopAutoShift(-1); stopAutoShift(1);
+    softDropping = false;
+    inputState.cw = false; inputState.cwConsumed = false;
+    inputState.ccw = false; inputState.ccwConsumed = false;
+    inputState.hold = false; inputState.holdConsumed = false;
+}
+function activateCtrl(act, pid, capEl, isDir){
+    const prev = activePtrs.get(pid);
+    if(prev && prev.act === act) return;
+    if(prev){
+        const old = prev.act;
+        if(old === 'left') stopAutoShift(-1);
+        else if(old === 'right') stopAutoShift(1);
+        else if(old === 'soft') onSoftRelease(btnByAct.soft);
+        activePtrs.set(pid, { act, isDir, capEl });
+        syncHeldVisual(old);
+    } else {
+        activePtrs.set(pid, { act, isDir, capEl });
+    }
+    const b = btnByAct[act];
+    syncHeldVisual(act);
+    if(b) flashBtn(b);
+    buzz(act === 'drop' ? 14 : 7);
+    if(act === 'drop'){
+        hardDrop();
+        return;
+    }
+    if(act === 'soft'){
+        onSoftPress(b);
+        return;
+    }
+    onCtrlPress(act);
+    if(act === 'left') startAutoShift(-1, 'touch');
+    else if(act === 'right') startAutoShift(1, 'touch');
+    else if(act === 'cw'){ inputState.cw = true; inputState.cwConsumed = false; }
+    else if(act === 'ccw'){ inputState.ccw = true; inputState.ccwConsumed = false; }
+    else if(act === 'hold'){ inputState.hold = true; inputState.holdConsumed = false; }
+}
+function releaseCtrl(pid){
+    const prev = activePtrs.get(pid);
+    if(!prev) return;
+    const act = prev.act;
+    activePtrs.delete(pid);
+    syncHeldVisual(act);
+    if(act === 'left') stopAutoShift(-1);
+    else if(act === 'right') stopAutoShift(1);
+    else if(act === 'cw'){ inputState.cw = false; inputState.cwConsumed = false; }
+    else if(act === 'ccw'){ inputState.ccw = false; inputState.ccwConsumed = false; }
+    else if(act === 'hold'){ inputState.hold = false; inputState.holdConsumed = false; }
+    else if(act === 'soft'){
+        let stillSoft = false;
+        for(const v of activePtrs.values()) if(v.act === 'soft'){ stillSoft = true; break; }
+        if(!stillSoft) onSoftRelease(btnByAct.soft);
+    }
+}
+controlsEl.addEventListener('pointerdown', (e) => {
+    if(e.button !== 0) return;
+    const b = e.target.closest && e.target.closest('.cbtn');
+    if(!b) return;
+    e.preventDefault();
+    if(!running) return;
+    if(paused){
+        paused = false; syncPauseUI();
+        try { TetrisBGM.resume(); } catch(_){}
+    }
     const act = b.dataset.act;
-    const isCircle = b.classList.contains('rot-circle');
-    const isDrop = act === 'drop';
-    /* press = touchstart or mousedown; we wire both for desktop testing.
-       {passive:false} on touchstart so preventDefault() blocks page scroll. */
-    const press = (e) => {
-        e.preventDefault();
-        if(!running) return;
-        /* 회전 동그라미 — 내접 정사각형 안에 들어온 터치만 인식.
-           corner 영역은 dead zone (옆 버튼 오인식 방지). */
-        if(isCircle){
-            const t = e.touches ? e.touches[0] : e;
-            if(t && !isInsideInscribedSquare(b, t.clientX, t.clientY)){
-                return;
-            }
-        }
-        if(paused){
-            paused = false; syncPauseUI();
-            try { TetrisBGM.resume(); } catch(_){}
-        }
-        flashBtn(b);   /* 매 press 마다 네온 flash */
-        if(isDrop){
-            hardDrop();            /* 누르는 즉시 — 손 뗄 때까지 기다리지 않는다 */
-            return;
-        }
-        if(act === 'soft'){
-            onSoftPress(b);
-            return;
-        }
-        onCtrlPress(act);
-        /* DAS/ARR — 좌우 long-press 시 자동 반복. 첫 이동은 위 onCtrlPress
-           가 처리, 여기선 DAS 후 ARR setup 만. */
-        if(act === 'left'){ startAutoShift(-1, 'touch'); }
-        else if(act === 'right'){ startAutoShift(1, 'touch'); }
-        /* IRS/IHS state — 회전/홀드 버튼 누르고 있는 동안 spawn 시 적용. */
-        else if(act === 'cw'){ inputState.cw = true; inputState.cwConsumed = false; }
-        else if(act === 'ccw'){ inputState.ccw = true; inputState.ccwConsumed = false; }
-        else if(act === 'hold'){ inputState.hold = true; inputState.holdConsumed = false; }
-    };
-    const release = (e) => {
-        if(act === 'left'){ stopAutoShift(-1); }
-        else if(act === 'right'){ stopAutoShift(1); }
-        else if(act === 'cw'){ inputState.cw = false; inputState.cwConsumed = false; }
-        else if(act === 'ccw'){ inputState.ccw = false; inputState.ccwConsumed = false; }
-        else if(act === 'hold'){ inputState.hold = false; inputState.holdConsumed = false; }
-        if(act === 'soft') onSoftRelease(b);
-        else if(!isDrop) onCtrlRelease(act);
-    };
-    b.addEventListener('touchstart', press, {passive: false});
-    b.addEventListener('touchend', release, {passive: true});
-    b.addEventListener('touchcancel', release, {passive: true});
-    b.addEventListener('mousedown', press);
-    b.addEventListener('mouseup', release);
-    b.addEventListener('mouseleave', release);
+    const isDir = (act === 'left' || act === 'right' || act === 'soft');
+    try { b.setPointerCapture(e.pointerId); } catch(_){}
+    activateCtrl(act, e.pointerId, b, isDir);
 });
+controlsEl.addEventListener('pointermove', (e) => {
+    const info = activePtrs.get(e.pointerId);
+    if(!info) return;
+    if(!info.isDir){
+        /* 회전·홀드·하드드롭은 슬라이드 전환 없이 영역 크게 벗어나면 눌림만 해제 */
+        const r = info.capEl.getBoundingClientRect();
+        if(e.clientX < r.left - 18 || e.clientX > r.right + 18 || e.clientY < r.top - 18 || e.clientY > r.bottom + 18){
+            releaseCtrl(e.pointerId);
+        }
+        return;
+    }
+    /* D-Pad 내부 슬라이드: ◀ ↔ ▶ ↔ SOFT 만 전환, HARD 로는 절대 슬라이드 진입 안 함 */
+    const pad = dirCrossEl.getBoundingClientRect();
+    if(e.clientX < pad.left - 18 || e.clientX > pad.right + 18 || e.clientY < pad.top - 14 || e.clientY > pad.bottom + 20){
+        releaseCtrl(e.pointerId);
+        return;
+    }
+    const sr = btnByAct.soft.getBoundingClientRect();
+    const lr = btnByAct.left.getBoundingClientRect();
+    const inSoft = info.act === 'soft'
+        ? (e.clientY >= sr.top - 4 && e.clientX >= sr.left - 14 && e.clientX <= sr.right + 14)
+        : (e.clientY >= sr.top + 4 && e.clientX >= sr.left - 10 && e.clientX <= sr.right + 10);
+    if(inSoft){
+        activateCtrl('soft', e.pointerId, info.capEl, true);
+        return;
+    }
+    if(e.clientY >= lr.top - 6 && e.clientY <= lr.bottom + 4){
+        const dx = e.clientX - (pad.left + pad.width / 2);
+        if(Math.abs(dx) > 10) activateCtrl(dx < 0 ? 'left' : 'right', e.pointerId, info.capEl, true);
+    }
+});
+for(const ev of ['pointerup', 'pointercancel', 'lostpointercapture']){
+    controlsEl.addEventListener(ev, (e) => releaseCtrl(e.pointerId));
+}
+controlsEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* Pause button */
 /* 모바일에서 알림·앱 전환이 오면 자동 일시정지. 없으면 복귀 시
@@ -5096,8 +5180,7 @@ document.addEventListener('visibilitychange', () => {
             try{ syncPauseUI(); }catch(_){}
             try{ TetrisBGM.pause(); }catch(_){}
         }
-        stopAutoShift(-1); stopAutoShift(1);
-        softDropping = false;
+        clearAllCtrlPtrs();
     } else {
         lastDrop = performance.now();   /* 복귀 순간 기준점 재설정 */
         lastTickT = 0;
@@ -5427,14 +5510,14 @@ if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).cat
         LpRooms.adapter({ gameId: RACE.gameId, kind: 'race', seats: [2, 8], max: 12, lateJoin: 'nextRound', migratable: true, options: RACE.options, race: RACE });
         UI.config({ onStart: function(room){ if(window.LpRoomsRace) window.LpRoomsRace.hostStart(room); return false; } });
         if(window.LpRoomsRace){ window.LpRoomsRace.register(RACE); return; }
-        const s = document.createElement('script'); s.src = '/js/lpRoomsRace.js?v=1796120292';
+        const s = document.createElement('script'); s.src = '/js/lpRoomsRace.js?v=1796122304';
         s.onload = function(){ if(window.LpRoomsRace) window.LpRoomsRace.register(RACE); };
         document.body.appendChild(s);
     });
 })();
 /*</lp-race:hook>*/
 </script>
-<script src="/js/siteFooter.js?v=1796120292" defer></script>
+<script src="/js/siteFooter.js?v=1796122304" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
