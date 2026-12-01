@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796093974">
+<meta name="lp-build" content="1796118190">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796093974";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796118190";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -1344,19 +1344,22 @@ function layout(){
     if(cv.width!==bw) cv.width=bw;
     if(cv.height!==bh) cv.height=bh;
     cv.style.width=LW+'px'; cv.style.height=LH+'px';
-    const vs=G.mode!=='solo';
+    // On touch devices the CPU lives in the status strip. The playable board,
+    // previews and touch targets use exactly the same geometry as a solo round.
+    const compactCpu=G.mode==='cpu' && isTouch;
+    const fullOpponent=G.mode!=='solo' && !compactCpu;
     const portrait=LW<550 || LH>LW;
-    const lay={vs,portrait};
+    const lay={vs:G.mode!=='solo',portrait};
     const board=(x,y,c)=>({x,y,c,w:6*c,h:12*c,tray:{x,y:y-c*.72,w:6*c,h:c*.72}});
     if(portrait){
-        const gap=14, top=60, foot=vs?14:39;
-        const c=Math.max(4,Math.floor(Math.min((LW-(vs?38:24))/(vs?8.7:6),(LH-top-foot-8)/13.1)));
+        const gap=14, top=60, foot=fullOpponent?14:39;
+        const c=Math.max(4,Math.floor(Math.min((LW-(fullOpponent?38:24))/(fullOpponent?8.7:6),(LH-top-foot-8)/13.1)));
         const oc=Math.max(3,Math.floor(c*.45));
-        const groupW=6*c+(vs?gap+6*oc:0);
+        const groupW=6*c+(fullOpponent?gap+6*oc:0);
         const bx=Math.round((LW-groupW)/2);
         const by=Math.round(top+(LH-top-foot-13*c)/2+c);
         lay.me=board(bx,by,c);
-        if(vs) lay.opp=board(bx+6*c+gap,by+12*c-12*oc,oc);
+        if(fullOpponent) lay.opp=board(bx+6*c+gap,by+12*c-12*oc,oc);
         const panelW=Math.min(LW-22,400);
         const panelX=(LW-panelW)/2;
         lay.hud={x:panelX,y:3,w:panelW,h:50};
@@ -1366,9 +1369,9 @@ function layout(){
         lay.stats={x:panelX,y:by+12*c+10,w:panelW};
     }else{
         const gap=clamp(LW*.022,12,28), rail=clamp(LW*.175,114,183);
-        const c=Math.max(5,Math.floor(Math.min((LH-28)/13.15,(LW-rail-gap*(vs?4:3))/(vs?10.8:6))));
+        const c=Math.max(5,Math.floor(Math.min((LH-28)/13.15,(LW-rail-gap*(fullOpponent?4:3))/(fullOpponent?10.8:6))));
         const oc=Math.max(3,Math.floor(c*.8));
-        const groupW=6*c+rail+gap+(vs?6*oc+gap:0);
+        const groupW=6*c+rail+gap+(fullOpponent?6*oc+gap:0);
         const bx=Math.round((LW-groupW)/2), by=Math.round((LH-13*c)/2+c);
         lay.me=board(bx,by,c);
         const x=bx+6*c+gap;
@@ -1377,7 +1380,12 @@ function layout(){
         lay.next={x:x+rail*.35-n/2,y:ny,c:n};
         lay.next2={x:x+rail*.7-n*.36,y:ny+n*.42,c:Math.round(n*.72)};
         lay.stats={x,y:ny+n*2+24,w:rail};
-        if(vs) lay.opp=board(x+rail+gap,by+12*c-12*oc,oc);
+        if(fullOpponent) lay.opp=board(x+rail+gap,by+12*c-12*oc,oc);
+    }
+    if(compactCpu){
+        const S=lay.stats;
+        const y=Math.min(LH-27,S.y+(portrait?1:28));
+        lay.cpuMini=board(Math.round(S.x+S.w-16),Math.round(y),2);
     }
     LAY=lay; STATIC=null; HUDK='';
     buildSprites();
@@ -1573,6 +1581,7 @@ function paintWall(g){
     for(const b of [LAY.me,LAY.opp]) if(b) box({x:b.x-10,y:b.tray.y-10,w:b.w+20,h:b.h+b.tray.h+20});
     box(LAY.hud); for(const N of [LAY.next,LAY.next2]) if(N) box({x:N.x,y:N.y,w:N.c,h:2*N.c});
     if(LAY.stats) box(LAY.stats,30);
+    if(LAY.cpuMini) box(LAY.cpuMini);
     /* 화면 밖으로 40%까지는 걸쳐도 된다 — 여백이 좁은 세로 폰에서도 가장자리에서 빼꼼 보이게 */
     const free=(x0,y0,x1,y1)=>{ const s=(x1-x0)*.4; return x0>=-s&&y0>=T*.4&&x1<=LW+s&&y1<=LH-T*.3&&keep.every(k=>x1<k[0]||x0>k[2]||y1<k[1]||y0>k[3]); };
     /* 후보를 넓게 모은 뒤 해시 순서로 섞어 9개까지만 — 판이 작은 가로 화면에서도 산만해지지 않게 */
@@ -1830,6 +1839,34 @@ function label(s,x,y,size,col,align,weight){
     ctx.font=(weight||700)+' '+size+'px Fredoka, Jua, "Noto Sans KR", sans-serif'; ctx.textAlign=align||'left'; ctx.fillStyle=col; ctx.fillText(s,x,y);
 }
 function fitText(s,maxW,size){ ctx.font='700 '+size+'px Fredoka, sans-serif'; const w=ctx.measureText(s).width; return w>maxW?Math.max(9,Math.floor(size*maxW/w)):size; }
+function drawCpuStatus(op){
+    const B=LAY.cpuMini, S=LAY.stats, small=LAY.portrait;
+    const baseline=B.y+B.h/2+4;
+    const wins=G.wins.join(' : ');
+    if(small){
+        label(t('wins')+'  '+wins,S.x+8,baseline,12,'#b8d9ce');
+    }else{
+        label(t('wins'),S.x+2,S.y+16,12,'#b8d9ce');
+        label(wins,S.x+S.w-2,S.y+16,14,'#ffda88','right');
+    }
+    label(t('cpuName')+'  '+op.score.toLocaleString(),B.x-7,baseline,11,'#b8d9ce','right');
+    rrect(ctx,B.x-2,B.y-2,B.w+4,B.h+4,3);
+    ctx.fillStyle='#0a3034'; ctx.fill();
+    ctx.strokeStyle='#507772'; ctx.lineWidth=1; ctx.stroke();
+    function dot(x,y,k){
+        if(y<0 || y>=VIS || x<0 || x>=COLS) return;
+        ctx.fillStyle=PAL[k].hi;
+        ctx.fillRect(B.x+x*B.c,B.y+(VIS-1-y)*B.c,B.c,B.c);
+    }
+    for(let i=0;i<COLS*VIS;i++){
+        if(op.b[i] && !op.gone[i]) dot(i%COLS,Math.floor(i/COLS),op.b[i]);
+    }
+    const pc=op.piece;
+    if(pc && !op.dead){
+        dot(pc.x,pc.y,pc.c1);
+        dot(pc.x+DX[pc.r],pc.y+DY[pc.r],pc.c2);
+    }
+}
 function drawHud(){
     const H=LAY.hud, me=G.players[0]; if(!me) return;
     const light='#fff7df', soft='#b8d9ce', gold='#ffda88', small=LAY.portrait;
@@ -1846,6 +1883,10 @@ function drawHud(){
         label(t('next'),LAY.next.x-9,H.y+29,12,soft,'right');
     }else{
         label(t('next'),H.x+13,H.y+H.h+24,12,soft);
+    }
+    if(LAY.cpuMini){
+        if(G.players[1]) drawCpuStatus(G.players[1]);
+        return;
     }
     const stats=G.mode==='solo'?
         [[t('maxChain'),String(me.maxChain)],[t('level'),String(G.level)],[t('best'),Math.max(G.best,me.score).toLocaleString()]]:
@@ -1950,7 +1991,7 @@ function drawShots(){
 /* Show which neighbours triggered the clear, then keep the chain count in the tray. */
 function drawChainSignals(){
     for(const p of G.players){
-        const B=boardOf(p); if(!B) continue;
+        const B=boardOf(p); if(!B || B===LAY.cpuMini) continue;
         ctx.save();
         if(p.popList&&!p.snapped){
             const progress=reducedFx.matches?1:clamp(p.popU*POP_T/SNAP*1.7,0,1);
@@ -2473,7 +2514,7 @@ void main(){
     let layKey='';
     function relayout(force){
         if(!R||!LAY) return;
-        const k=LW+'x'+LH+'@'+S.res+'|'+JSON.stringify([LAY.me,LAY.opp||0,LAY.next,LAY.next2]);
+        const k=LW+'x'+LH+'@'+S.res+'|'+JSON.stringify([LAY.me,LAY.opp||0,LAY.next,LAY.next2,LAY.cpuMini||0]);
         if(!force&&k===layKey) return; layKey=k;
         if(R.width!==LW||R.height!==LH||R.resolution!==S.res) R.resize(LW,LH,S.res);
         buildBg();
@@ -2655,7 +2696,8 @@ void main(){
 let HUDK='';
 function hud2d(){
     const me=G.players[0], op=G.players[1];
-    const k=[LW,LH,DPR,G.state,G.mode,LANG,me?me.score:'',me&&me.formT>0?me.formula+'|'+Math.round(Math.min(1,me.formT)*12):'',me?me.maxChain:'',G.level,G.best,op?op.score:'',NET.oppName,G.wins.join(),G.lvl,NET.peerSid?1:0,LAY.opp?1:0].join('~');
+    const miniFrame=LAY.cpuMini && G.state==='play'?Math.floor(G.T*8):0;
+    const k=[LW,LH,DPR,G.state,G.mode,LANG,me?me.score:'',me&&me.formT>0?me.formula+'|'+Math.round(Math.min(1,me.formT)*12):'',me?me.maxChain:'',G.level,G.best,op?op.score:'',NET.oppName,G.wins.join(),G.lvl,NET.peerSid?1:0,LAY.opp?1:0,miniFrame].join('~');
     const signals=G.players.some(p=>(p.popList&&!p.snapped)||(p.chainBadge&&p.chainBadge.until>G.T));
     if(!signals&&k===HUDK) return; HUDK=signals?'':k;
     ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
@@ -2669,13 +2711,14 @@ const G={mode:'solo',lvl:1,nc:4,state:'menu',paused:false,T:0,countT:0,players:[
 try{ G.best=parseInt(localStorage.getItem('lp_gummy_best')||'0',10)||0; G.bestChain=parseInt(localStorage.getItem('lp_gummy_bestchain')||'0',10)||0;
     const pf=JSON.parse(localStorage.getItem('lp_gummy_prefs')||'{}'); if(pf.mode) G.mode=pf.mode; if(pf.lvl!=null) G.lvl=pf.lvl; if(pf.nc) G.nc=pf.nc; }catch(_){}
 function savePrefs(){ try{ localStorage.setItem('lp_gummy_prefs',JSON.stringify({mode:G.mode,lvl:G.lvl,nc:G.nc})); }catch(_){} }
-function boardOf(p){ return p===G.players[0]?LAY.me:LAY.opp; }
+function boardOf(p){ return p===G.players[0]?LAY.me:(LAY.opp||LAY.cpuMini); }
 function centroid(p,cells){ const B=boardOf(p); let sx=0,sy=0; for(const i of cells){ const [x,y]=cellXY(B,i%6,(i/6)|0); sx+=x; sy+=y; } return [sx/cells.length,sy/cells.length]; }
 function wire(p){
     p.hooks={
         move:()=>{ if(p.kind==='me') SND.move(); },
         rot:()=>{ if(p.kind==='me') SND.rot(); if(p.piece){ p.piece.sqv+=5; } },
         land:(pp,heavy,n)=>{
+            if(p.kind==='cpu' && LAY.cpuMini) return;
             if(heavy){ if(p.kind!=='remote'){ SND.thud(); } if(p.kind==='me'){ HAP.v(45); p.fx.flash=.55; p.fx.flashCol='200,205,230'; }
                 /* 설탕 가루 — 판 바닥 쪽에서 무겁게 퍼진다(GL 전용) */
                 const B=boardOf(p); if(GL.on&&B&&(!p._dustT||G.T-p._dustT>.25)){ p._dustT=G.T; for(let q=0;q<(B.c>24?14:6);q++){ const x=B.x+Math.random()*B.w, y=B.y+B.h*(.35+Math.random()*.6); addPart({t:'dust',x,y,vx:(Math.random()-.5)*B.c*3,vy:-B.c*(.5+Math.random()*1.5),g:B.c*3,drag:.2,r:B.c*(.18+Math.random()*.2),life:0,max:.5+Math.random()*.3}); } }
@@ -2685,7 +2728,7 @@ function wire(p){
         lock:()=>{ if(G.mode==='solo'){ const lv=1+Math.floor(p.pieces/30); if(lv!==G.level){ G.level=Math.min(12,lv); } p.fall=Math.min(7,1.15+(G.level-1)*.45); } if(p.kind==='me') netDirty(); },
         link:(pp,P,info)=>onLink(p,P,info),
         snap:(pp,list)=>{
-            const B=boardOf(p); if(!B) return;
+            const B=boardOf(p); if(!B || B===LAY.cpuMini) return;
             for(const i of list){ const [x,y]=cellXY(B,i%6,(i/6)|0); burst(x,y,p.b[i],B.c,p.b[i]===GARB?5:9,false); }
         },
         settle:()=>{ if(p.kind==='me') netDirty(); },
@@ -2695,7 +2738,7 @@ function wire(p){
             if(p.kind==='me'&&ch>G.bestChain&&G.mode==='solo'){ G.bestChain=ch; try{ localStorage.setItem('lp_gummy_bestchain',String(ch)); }catch(_){} }
         },
         allClear:()=>{
-            const B=boardOf(p); if(!B) return;
+            const B=boardOf(p); if(!B || B===LAY.cpuMini) return;
             floatText(t('allClear'),B.x+B.w/2,B.y+B.h*.45,B.c*.9,'#7CF0C8',1.8,'ac');
             if(p.vs) floatText(t('acBonus'),B.x+B.w/2,B.y+B.h*.45+B.c*1.1,B.c*.42,'#FFD76A',1.8);
             const count=Math.min(partRoom(),[12,32,60][fxTier]);
@@ -2712,16 +2755,18 @@ function wire(p){
 function onLink(p,P,info){
     const B=boardOf(p), [cx,cy]=centroid(p,P.all);
     const col=PAL[P.groups[0].c];
-    if(info.chain>=2 || info.popped>=6) chainCrystals(p,P.groups);
-    SND.pop(info.chain); if(info.chain>=2) SND.chime(info.chain);
-    if(p.kind==='me') HAP.v(info.chain>=3?[18,30,28]:14);
-    if(info.chain>=2) p.chainBadge={count:info.chain,until:G.T+1.3};
-    floatText('+'+info.score.toLocaleString(),clamp(cx,B.x+B.w*.25,B.x+B.w*.75),clamp(cy-B.c*.65,B.y+B.c,B.y+B.h-B.c),Math.max(11,B.c*.46),'#ffdf9b',.72);
-    p.fx.flash=reducedFx.matches?0:Math.min(.48,.15+info.chain*.06); p.fx.flashCol=col.rgb.join(',');
-    if(info.chain>=5&&p.kind!=='remote') SND.cutin();
+    if(B!==LAY.cpuMini){
+        if(info.chain>=2 || info.popped>=6) chainCrystals(p,P.groups);
+        SND.pop(info.chain); if(info.chain>=2) SND.chime(info.chain);
+        if(p.kind==='me') HAP.v(info.chain>=3?[18,30,28]:14);
+        if(info.chain>=2) p.chainBadge={count:info.chain,until:G.T+1.3};
+        floatText('+'+info.score.toLocaleString(),clamp(cx,B.x+B.w*.25,B.x+B.w*.75),clamp(cy-B.c*.65,B.y+B.c,B.y+B.h-B.c),Math.max(11,B.c*.46),'#ffdf9b',.72);
+        p.fx.flash=reducedFx.matches?0:Math.min(.48,.15+info.chain*.06); p.fx.flashCol=col.rgb.join(',');
+        if(info.chain>=5&&p.kind!=='remote') SND.cutin();
+    }
     if(!p.vs) return;
     /* 상쇄 — 내 예고 트레이로 흰 구슬 */
-    if(info.offset>0){
+    if(info.offset>0 && B!==LAY.cpuMini){
         shoot(cx,cy,B.tray.x+B.tray.w*.3,B.tray.y+B.tray.h/2,'rgba(255,255,255,.95)',()=>{ p.fx.trayBump=1; SND.offset(); floatText(t('offset'),B.tray.x+B.tray.w/2,B.tray.y+B.tray.h+B.c*.5,B.c*.5,'#ffffff',.9); },false);
     }
     if(info.sent>0){
@@ -2730,6 +2775,7 @@ function onLink(p,P,info){
         if(G.mode==='cpu'&&o) o.recv(n);
         if(G.mode==='online'&&p.kind==='me'){ netSend({t:'atk',r:G.round,n,ch:info.chain}); if(o) o.pl+=n; }
         SND.send();
+        if(OB===LAY.cpuMini) return;
         const tx=OB.tray.x+OB.tray.w*.35, ty=OB.tray.y+OB.tray.h/2;
         shoot(cx,cy,tx,ty,col.base,()=>{ if(o) o.fx.trayBump=1; SND.hit(); if(o===G.players[0]){ HAP.v(22); o.fx.flash=.5; o.fx.flashCol='255,70,110'; } },n>=30);
     }
@@ -2978,6 +3024,10 @@ let gst=null;
 cv.addEventListener('pointerdown',e=>{
     if(G.state!=='play'||G.paused) return;
     const r=cv.getBoundingClientRect();
+    if(LAY.cpuMini){
+        const B=LAY.me, x=e.clientX-r.left, y=e.clientY-r.top;
+        if(x<B.x || x>B.x+B.w || y<B.y-B.c || y>B.y+B.h) return;
+    }
     gst={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,acc:0,t0:now(),moved:false,lx:e.clientX-r.left};
     try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 });
@@ -3192,12 +3242,12 @@ function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796093974'],['LpRooms','/js/lpRoomsCore.js?v=1796093974'],['LpFair','/js/lpFair.js?v=1796093974'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796093974']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796118190'],['LpRooms','/js/lpRoomsCore.js?v=1796118190'],['LpFair','/js/lpFair.js?v=1796118190'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796118190']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796093974';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796118190';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3359,11 +3409,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796093974"></script>
+<script src="/js/supabase-config.js?v=1796118190"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796093974" defer></script>
+<script src="/js/siteFooter.js?v=1796118190" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
