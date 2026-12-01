@@ -465,7 +465,15 @@
         if (room.gameId && room.gameId !== SPEC.gameId) return;
         if (ROOM) unbind();
         ROOM = room;
-        offs.push(room.on('state', function () { sync(); }));
+        var lastEp = room.ep;
+        function resendOnHostChange() {
+            BOARD = null;
+            if (RUN && RUN.fin) { RUN.sent = 0; sendFinal(); }
+        }
+        offs.push(room.on('state', function () {
+            if (room.ep !== lastEp) { lastEp = room.ep; resendOnHostChange(); }
+            sync();
+        }));
         offs.push(room.on('phase', function (ph) {
             if (ph === 'lobby') {
                 cdHide(); cardHide(); if (chipEl) { chipEl.remove(); chipEl = null; }
@@ -495,7 +503,7 @@
                 var f2 = FAIR[ev.round] || (FAIR[ev.round] = {}); f2.wok = ev.ok; f2.wbad = ev.bad;
             }
         }));
-        offs.push(room.on('takeover', function () { if (RUN && RUN.fin) { RUN.sent = 0; sendFinal(); } }));
+        offs.push(room.on('takeover', function () { lastEp = room.ep; resendOnHostChange(); }));
         tick = setInterval(function () {
             if (!ROOM) return;
             if (RUN && RUN.st === 'play') poll();

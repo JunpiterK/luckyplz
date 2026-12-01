@@ -196,14 +196,30 @@
         var on = function (ev, fn) { self._subs.push(r.on(ev, fn)); };
         on('state', function (S, prev) { self._onState(S, prev); });
         on('roster', function (ro, d) { self._onRoster(ro, d); });
-        on('phase', function (ph) { self._render('phase'); if (self.isHost) self._sched(); });
+        on('phase', function (ph) {
+            if (self.isHost) {
+                var S0 = r.state();
+                if (ph === 'paused' && S0 && S0.tk && !S0.tk.pz) {
+                    r.setState(function (S) { if (S.tk) S.tk.pz = now(); });
+                } else if (ph === 'playing' && S0 && S0.tk && S0.tk.pz) {
+                    var dtPz = Math.max(0, now() - S0.tk.pz);
+                    r.setState(function (S) {
+                        if (S.turn && S.turn.deadline) S.turn.deadline += dtPz;
+                        if (S.tk) S.tk.pz = 0;
+                    });
+                }
+                self._sched();
+            }
+            if (ph !== 'playing') { try { if (G.LpWakeLock && G.LpWakeLock.release) G.LpWakeLock.release(); } catch (_) {} }
+            self._render('phase');
+        });
         on('priv', function (d, e) { if (e === '_view' && self.spec.client && self.spec.client.priv) { try { self.spec.client.priv(d); } catch (x) { dbg(x); } } });
         on('fair', function (ev) { self._onFair(ev); });
         on('hostlost', function (x) { self._hostLost = x.level; self._banner(); });
         on('hostback', function () { if (self._hostLost) { self._hostLost = 0; self._banner(); } });
         on('takeover', function (x) {
             self.isHost = r.isHost; self._hostLost = 0; self._banner();
-            var m = member(r.state(), x.pid); self.toast(tt('took', { n: m ? m.n : '?' }), 2400);
+            if (!UI()) { var m = member(r.state(), x.pid); self.toast(tt('took', { n: m ? m.n : '?' }), 2400); }
             if (r.isHost) self._hostOn(); self._render('takeover');
         });
         on('demoted', function () { self.isHost = false; self._hostOff(); self._render('demoted'); });
@@ -221,6 +237,7 @@
     P._unbind = function () {
         this._subs.forEach(function (f) { try { f(); } catch (_) {} }); this._subs = [];
         this._hostOff();
+        try { if (G.LpWakeLock && G.LpWakeLock.release) G.LpWakeLock.release(); } catch (_) {}
         this.room = null; this.isHost = false; this._hostLost = 0; this._offAt = {};
         this._fair = { ok: 0, bad: 0, c0: null, i: 0, s: null, last: null, log: [] };
         if (this._ui.lov) this._ui.lov.classList.add('hide');
@@ -307,8 +324,9 @@
     P._sched = function () {
         var self = this, r = this.room, S = this.S();
         clearTimeout(this._tm); this._tm = 0;
-        if (!r || !r.isHost || !S || S.phase !== 'playing' || !S.turn || this.spec.drive === 'game') return;
+        if (!r || !r.isHost || !S || S.phase !== 'playing') return;
         if (S.tk) this._autoReturn(S);
+        if (!S.turn || this.spec.drive === 'game') return;
         var T = S.turn, si = this.seatInfo(T.seat, S);
         if (!si) return;
         var t = now(), due = null, kind = null, H = this.spec.host, fa = null;
@@ -810,10 +828,7 @@
                 w2.appendChild(btn('', '🔓 ' + tt('release') + ' · ' + si.n, function () { self.release(i); close(); }));
             });
         }
-        if (this.isHost && S.bans && S.bans.length) {
-            var w3 = row(); w3.appendChild(el('span', 'lpr-hint', '⛔'));
-            S.bans.forEach(function (p) { n++; w3.appendChild(btn('', tt('unban') + ' ' + p.slice(1, 7), function () { self.unban(p); close(); })); });
-        }
+        /* 차단 해제 목록은 공통 lpRoomsUI.openRoom() 이 닉네임과 함께 표시한다 */
         return n ? box : null;
     };
     P.leave = async function (noAsk) {

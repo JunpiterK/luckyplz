@@ -171,7 +171,7 @@
         '🍓', '🍉', '🍒', '🍇', '🥝', '🍄', '🌵', '🌻', '🌙', '☀️', '⚡', '🔥', '❄️', '🌈', '💎', '🎁',
         '🎸', '🎺', '🥁', '🎯', '🏀', '⚽', '🎳', '🛼', '🚗', '🚲', '⛵', '✈️', '🛸', '🏰', '🗿', '🎡',
         '🍕', '🍔', '🌮', '🍣', '🍦', '🧁', '🍪', '🥨', '🐙', '🦋', '🐢', '🐳', '🦉', '🐝', '🦖', '🐞'];
-    var HOST_EV = { hello: 1, welcome: 1, deny: 1, roster: 1, state: 1, delta: 1, priv: 1, nack: 1, ack: 1, hb: 1, tick: 1, phase: 1, 'switch': 1, kicked: 1, rekey: 1, close: 1, fair: 1, x: 1, react: 1, th: 1, refuse: 1 };
+    var HOST_EV = { hello: 1, welcome: 1, deny: 1, roster: 1, state: 1, delta: 1, priv: 1, nack: 1, ack: 1, hb: 1, tick: 1, phase: 1, 'switch': 1, kicked: 1, rekey: 1, close: 1, fair: 1, x: 1, react: 1, chat: 1, th: 1, refuse: 1 };
     var PLAIN_H = { hello: 1, deny: 1, welcome: 1, rekey: 1 };
     var T_EV = { hb: 1, hello: 1, tick: 1 };
 
@@ -409,16 +409,56 @@
         if (!T) {
             var sb = sbClient();
             if (!sb) { var e = new Error('no_client'); e.reason = 'unsupported'; throw e; }
-            T = _topics[topic] = { topic: topic, refs: 0, hs: [], gs: [], sts: [], ok: false, extra: {} };
-            var ch = T.ch = sb.channel(topic, { config: { broadcast: { self: false, ack: false } } });
-            ch.on('broadcast', { event: 'h' }, function (m) { statTick('recv'); var p = m && m.payload; T.hs.slice().forEach(function (f) { f(p); }); });
-            ch.on('broadcast', { event: 'g' }, function (m) { statTick('recv'); var p = m && m.payload; T.gs.slice().forEach(function (f) { f(p); }); });
-            T.ready = new Promise(function (res) {
+            T = _topics[topic] = { topic: topic, refs: 0, hs: [], gs: [], sts: [], ok: false, extra: {}, recT: 0, recTry: 0, rebuilding: false };
+            function wireCh(ch, onFirst) {
+                ch.on('broadcast', { event: 'h' }, function (m) { statTick('recv'); var p = m && m.payload; T.hs.slice().forEach(function (f) { f(p); }); });
+                ch.on('broadcast', { event: 'g' }, function (m) { statTick('recv'); var p = m && m.payload; T.gs.slice().forEach(function (f) { f(p); }); });
                 ch.subscribe(function (status) {
-                    if (status === 'SUBSCRIBED') { var was = T.ok; T.ok = true; res(true); if (!was) T.sts.slice().forEach(function (f) { f(true); }); }
-                    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { var was2 = T.ok; T.ok = false; if (was2) T.sts.slice().forEach(function (f) { f(false); }); }
+                    if (T.ch !== ch) return;
+                    if (status === 'SUBSCRIBED') {
+                        var was = T.ok; T.ok = true; T.recTry = 0; clearTimeout(T.recT); T.recT = 0;
+                        if (onFirst) onFirst(true);
+                        if (!was) T.sts.slice().forEach(function (f) { f(true); });
+                    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                        var was2 = T.ok; T.ok = false;
+                        if (was2) T.sts.slice().forEach(function (f) { f(false); });
+                        scheduleRecover();
+                    }
                 });
-                setTimeout(function () { res(T.ok); }, 10000);
+            }
+            function scheduleRecover(immediate) {
+                if (T.refs <= 0 || T.closing || T.ok || T.rebuilding) return;
+                clearTimeout(T.recT);
+                var delay = immediate ? 150 : Math.min(10000, 1200 * Math.pow(1.8, Math.min(T.recTry, 5)));
+                T.recT = setTimeout(function () {
+                    T.recT = 0;
+                    if (T.refs <= 0 || T.closing || T.ok || T.rebuilding) return;
+                    if (G.navigator && G.navigator.onLine === false) { scheduleRecover(false); return; }
+                    T.recTry++;
+                    T.rebuilding = true;
+                    var sb2 = sbClient();
+                    try { if (sb2 && sb2.realtime && typeof sb2.realtime.connect === 'function') sb2.realtime.connect(); } catch (_) {}
+                    var oldCh = T.ch;
+                    Promise.resolve().then(function () { return sb2 && oldCh && sb2.removeChannel(oldCh); }).catch(function () {}).then(function () {
+                        T.rebuilding = false;
+                        if (T.refs <= 0 || T.closing || T.ok) return;
+                        var sb3 = sbClient(); if (!sb3) return;
+                        var ch2 = T.ch = sb3.channel(topic, { config: { broadcast: { self: false, ack: false } } });
+                        wireCh(ch2, null);
+                    });
+                }, delay);
+            }
+            T.nudge = function () {
+                if (T.refs <= 0 || T.closing) return;
+                var sb2 = sbClient();
+                try { if (sb2 && sb2.realtime && typeof sb2.realtime.connect === 'function') sb2.realtime.connect(); } catch (_) {}
+                if (!T.ok) { T.recTry = 0; scheduleRecover(true); }
+            };
+            T.ch = sb.channel(topic, { config: { broadcast: { self: false, ack: false } } });
+            T.ready = new Promise(function (res) {
+                var done = false;
+                wireCh(T.ch, function (ok) { if (!done) { done = true; res(ok); } });
+                setTimeout(function () { if (!done) { done = true; res(T.ok); } }, 10000);
             });
         }
         T.refs++;
@@ -429,6 +469,7 @@
             onG: function (f) { T.gs.push(f); mine.g.push(f); },
             onStatus: function (f) { T.sts.push(f); mine.s.push(f); },
             ok: function () { return T.ok; },
+            nudge: function () { if (!closed && T.nudge) T.nudge(); },
             send: function (ev, payload) {
                 if (closed || !T.ok) return false;
                 statTick('sent');
@@ -441,6 +482,7 @@
                 mine.g.forEach(function (f) { var i = T.gs.indexOf(f); if (i >= 0) T.gs.splice(i, 1); });
                 mine.s.forEach(function (f) { var i = T.sts.indexOf(f); if (i >= 0) T.sts.splice(i, 1); });
                 if (--T.refs <= 0) {
+                    clearTimeout(T.recT); T.recT = 0;
                     var sb2 = sbClient();
                     T.closing = Promise.resolve().then(function () { return sb2 && sb2.removeChannel(T.ch); }).catch(function () {}).then(function () { if (_topics[topic] === T) delete _topics[topic]; T.closing = null; });
                 }
@@ -637,18 +679,21 @@
     Room.prototype._attach = function (T) {
         var self = this;
         this._T = T;
+        this._netOk = T.ok();
         T.onH(function (env) { self._rxH(env); });
         T.onG(function (env) { self._rxG(env); });
         T.onStatus(function (ok) {
+            self._netOk = ok;
             self.emit('net', { ok: ok });
             /* [+ 2026-10-01] 소켓이 다시 붙은 시각 — 그 전까지 아무것도 못 들었으니 방장 감시 시계를 여기서 다시 잰다 */
             if (ok) self._netOkAt = now(); else self._netDownAt = now();
             if (ok && self._state === 'member') {
-                if (self.isHost) self._flushState(true);
-                else self._snapReq(true);
+                if (self.isHost) { self._flushState(true); self._sendHostHb(); }
+                else { self._snapReq(true); self._sendGHb(); }
             }
         });
     };
+    Room.prototype._nudge = function () { if (this._T && this._T.nudge) this._T.nudge(); };
     /* ── 검증 대기열 한도 (S6, 2026-09-30 실전 보강) ────────────────────────
        처리량 한도(토큰 버킷)는 **서명 검증 뒤에** 차감한다. 예전엔 검증 전에 "봉투가 주장하는 pid" 의 버킷을 깎아서,
        외부인이 남의 pid 를 적은 위조 봉투를 퍼부으면 그 사람의 진짜 메시지가 버려졌다(서명은 틀려도 허용량은 소진).
@@ -689,7 +734,15 @@
             if (env.e === 'join') { key = '#join'; cap = VQ.join; }
             else {
                 var mb = H.members[env.p];
-                if (!mb) { STATS.bad++; return; }
+                if (!mb) {
+                    /* 오래 끊겨 명단에서 정리된 게스트가 돌아와 snap_req·hb·intent 를 보낸 경우 —
+                       침묵(좀비 상태) 대신 재입장 안내(deny:rejoin)를 3초에 한 번 보내 자동 복구시킨다. */
+                    if (!H.bans[env.p] && (env.e === 'snap_req' || env.e === 'hb' || env.e === 'intent' || env.e === 'chat')) {
+                        var rp = H.rejoinPing || (H.rejoinPing = {}), rt = now();
+                        if (!rp[env.p] || rt - rp[env.p] > 3000) { rp[env.p] = rt; this._deny(env.p, 'rejoin'); }
+                    }
+                    STATS.bad++; return;
+                }
                 /* ② 이미 본 c — 검증 없이 버린다. 단 의도 재전송(응답 유실)은 저장된 응답을 다시 보내야 하므로 검증 경로로 */
                 if (replaySeen(mb, env.c) && !(env.e === 'intent' && mb.ic[env.c])) return;
             }
@@ -719,7 +772,7 @@
             this.ep = env.ep; this._lastS = null; this._lastT = 0; this._buf = {}; this._gaps = [];
         }
         this._lastHostAt = now();
-        if (this._wd) { this._wd = 0; this.emit('hostback'); }
+        if (this._wd) { this._wd = 0; this._deadCand = {}; this._waitCand = null; this.emit('hostback'); }
         var d;
         try { d = await this._openBody(env, 'c'); }
         catch (e) { if (e && e.nokey) this._snapReq(true, true); STATS.bad++; return; }
@@ -782,6 +835,8 @@
         this.emit('state', S, prev);
         if (!prev || prev.phase !== S.phase) this.emit('phase', S.phase, S);
         this._acks(acks);
+        /* 오래 끊겼다 돌아왔는데 명단에서 이미 빠져 있으면 자동으로 재입장 */
+        if (!this.isHost && this._state === 'member' && !this._member(this.me.pid)) this._rejoin();
     };
     Room.prototype._rosterDelta = function (a, b, force) {
         var A = {}, B = {}, d = { join: [], left: [], back: [] }, changed = !!force;
@@ -797,7 +852,7 @@
         acks.forEach(function (a) { if (a && a[0] === self.me.pid) self._resolveIntent(a[1], { ok: true, seq: self._S ? self._S.seq : 0 }); });
     };
     /* 재전송 id 기억(최근 256개) — 같은 사건을 두 번 적용하지 않게 */
-    var LATE_OK = { 'switch': 1, kicked: 1, close: 1, fair: 1, x: 1, rekey: 1, th: 1, priv: 1, welcome: 1 };
+    var LATE_OK = { 'switch': 1, kicked: 1, close: 1, fair: 1, x: 1, rekey: 1, th: 1, priv: 1, welcome: 1, chat: 1 };
     Room.prototype._inGap = function (x) { var g = this._gaps || []; for (var i = 0; i < g.length; i++) if (x > g[i][0] && x < g[i][1]) return true; return false; };
     Room.prototype._seen = function (id) {
         var S = this._ids || (this._ids = { set: {}, q: [] });
@@ -848,6 +903,8 @@
             case 'fair': this._fair(null, d, rxOf(env)); break;
             case 'x': if (d && typeof d.k === 'string') this.emit('x', d.k, d.d, null); break;
             case 'react': if (d) { var hm = this._hostMember(); this.emit('react', d.i | 0, hm ? hm.p : null); } break;
+            case 'chat': if (d && typeof d.txt === 'string') this._pushChat(d); break;
+            case 'deny': if (me && d && d.r === 'rejoin') this._rejoin(); break;
             case 'th': if (me && d) this._becomeHost({ transfer: d }); break;
             case 'welcome':
                 if (!me || !d || !d.x) break;
@@ -986,13 +1043,18 @@
         var t = now();
         var gap = this._tickAt ? t - this._tickAt : 0; this._tickAt = t;
         if (gap > TM.wakeGap) this._noteWake('timer', gap);
+        var netOk = !this._T || this._T.ok();
+        if (!netOk) {
+            /* 내 소켓이 끊겨 있는 동안은 방장 탓으로 오인하거나 방을 강제 종료하지 않는다 */
+            this._netDownAt = t;
+            return;
+        }
         if (t - this._lastGHb >= this._hbInterval() || (this._hbSoon && t >= this._hbSoon)) this._sendGHb();
         var base = Math.max(this._lastHostAt, this._wakeAt || 0, this._netDownAt ? (this._netOkAt || 0) : 0);
-        var netOk = !this._T || this._T.ok();
         var mult = this._hostHidden ? 2 : 1, dt = t - base;
         if (dt >= TM.wd1 * mult && this._wd < 1) { this._wd = 1; this.emit('hostlost', { level: 1 }); this._snapReq(true); }
         if (dt >= TM.wd2 * mult && this._wd < 2) { this._wd = 2; this.emit('hostlost', { level: 2 }); }
-        if (dt >= TM.wd3 * mult && this._wd >= 2 && netOk) {
+        if (dt >= TM.wd3 * mult && this._wd >= 2) {
             if (this._migratable()) this._tryTakeover();
             else if (this._wd < 3) { this._wd = 3; this.emit('hostlost', { level: 3 }); }
         }
@@ -1055,6 +1117,41 @@
         if (this.isHost) this._hsend('x', { k: k, d: d }, { reliable: k === 'result' || k === 'board' });
         else this._gsend('x', { k: k, d: d });
     };
+    function cleanChatText(s) {
+        return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    }
+    Room.prototype.chats = function () { return (this._S && Array.isArray(this._S.chat)) ? this._S.chat.slice() : []; };
+    Room.prototype._pushChat = function (msg) {
+        if (!msg || typeof msg.txt !== 'string' || !msg.txt) return;
+        if (this._S) {
+            if (!Array.isArray(this._S.chat)) this._S.chat = [];
+            if (msg.id && this._S.chat.some(function (x) { return x && x.id === msg.id; })) return;
+            this._S.chat.push(msg);
+            if (this._S.chat.length > 30) this._S.chat = this._S.chat.slice(-30);
+        }
+        this.emit('chat', msg);
+    };
+    Room.prototype._hostChat = function (p, d) {
+        var H = this._H, S = this._S; if (!H || !S || !d) return;
+        var m = this._member(p); if (!m) return;
+        var mb = p === this.me.pid ? null : H.members[p];
+        if (mb) { if (!mb.cb) mb.cb = new Bucket(1.5, 4); if (!mb.cb.take()) return; }
+        var txt = cleanChatText(d.txt); if (!txt) return;
+        var msg = { id: rid(4), p: m.p, n: m.n || '?', av: m.av || 0, t: now(), txt: txt };
+        this._pushChat(msg);
+        this._hsend('chat', msg, { reliable: true });
+        this._dirty();
+    };
+    Room.prototype.chat = function (text) {
+        var S = this._S, t = now();
+        if (!S || this._left || this._state !== 'member') return false;
+        if (this._chatAt && t - this._chatAt < 600) return false;
+        var txt = cleanChatText(text); if (!txt) return false;
+        this._chatAt = t;
+        if (this.isHost) { this._hostChat(this.me.pid, { txt: txt }); return true; }
+        this._gsend('chat', { txt: txt });
+        return true;
+    };
     Room.prototype.react = function (i) {
         var S = this._S, t = now();
         if (!S || t - this._reactAt < 1200) return;
@@ -1103,12 +1200,17 @@
         if (this._left) return;
         this._left = true; this._state = 'left';
         this._clearTimers();
+        clearTimeout(this._rejoinT); this._rejoinT = 0; this._rejoinGen = (this._rejoinGen || 0) + 1;
         var self = this;
         Object.keys(this._pend).forEach(function (c) { self._resolveIntent(c, { ok: false, reason: 'left' }); });
         try { if (this._T) this._T.close(); } catch (_) {}
         if (this._seatRel) { try { this._seatRel(); } catch (_) {} }
         if (this._hostRel) { try { this._hostRel(); } catch (_) {} }
-        if (clearActive) { var a = getActive(); if (a && a.code === this.code) setActive(null); }
+        if (clearActive) {
+            var a = getActive(); if (a && a.code === this.code) setActive(null);
+            clearHostBackup(this.code);
+            if (why === 'left' || why === 'closed' || why === 'kicked' || why === 'host' || why === 'host_gone') syncUrlCode(null);
+        }
         if (_current === this) _current = null;
         GLOBAL.emit('left', { code: this.code, reason: why });
     };
@@ -1119,7 +1221,7 @@
     function newH(o) {
         return {
             sk: o.sk, dk: o.dk, s: o.s || 0, t: o.t || 0, tok: o.tok, pin: o.pin || null, pinReq: !!o.pinReq, max: Math.min(ROOM_MAX, o.max || ROOM_MAX),
-            members: {}, known: o.known || {}, bans: o.bans || {}, banNicks: o.banNicks || {}, pending: {}, bad: [], cool: 0,
+            members: {}, known: o.known || {}, bans: o.bans || {}, banNicks: o.banNicks || {}, banInfo: o.banInfo || {}, pending: {}, bad: [], cool: 0,
             apprAuto: o.apprAuto || 0, helloN: [], helloT: 0, helloAt: 0, joinB: new Bucket(20, 20), rosterT: 0, flushQ: false,
             ackQ: [], snapT: 0, snapPer: {}, lastB: null, nB: 0, privH: {}, lastHb: 0, mem: {}, fs: o.fs || {}, saveT: 0, dirty: false,
             intentCb: null, tickAt: 0, curI: null, stateDirty: false
@@ -1218,6 +1320,7 @@
             case 'fair': this._fair(env.p, d, rxOf(env)); break;
             case 'x': if (d && typeof d.k === 'string') this.emit('x', d.k, d.d, env.p); break;
             case 'react': if (d && this._reactOk(env.p)) this.emit('react', d.i | 0, env.p); break;
+            case 'chat': if (d && typeof d.txt === 'string') this._hostChat(env.p, d); break;
             case 'takeover': this._onTakeover(env.p, d); break;
             case 'state_offer': this._stateOffer(env.p, d); break;
             default: break;
@@ -1399,6 +1502,7 @@
         if (v) S.game = v.pub;
         S.inv = this.sealed ? this._H.tok : undefined;
         S.bans = Object.keys(this._H.bans);
+        S.banInfo = clone(this._H.banInfo || {});
         S.pinReq = !!this._H.pinReq;
         return S;
     };
@@ -1602,6 +1706,24 @@
         if (ch) this._rosterDirty();
     };
     Room.prototype._dirty = function () { if (this._H) this._H.dirty = true; };
+    function clearHostBackup(code) {
+        if (!code) return;
+        ssSet('lpr_host_' + code, null);
+        lsSet('lpr_host_bak_' + code, null);
+    }
+    function pruneHostBackups() {
+        try {
+            var t = now(), rm = [];
+            for (var i = 0; i < G.localStorage.length; i++) {
+                var k = G.localStorage.key(i);
+                if (k && k.indexOf('lpr_host_bak_') === 0) {
+                    var b = jparse(lsGet(k), null);
+                    if (!b || !b.saved || t - b.saved > 2 * 3600e3) rm.push(k);
+                }
+            }
+            rm.forEach(function (k) { lsSet(k, null); });
+        } catch (_) {}
+    }
     Room.prototype._save = function () {
         var H = this._H; if (!H) return;
         H.dirty = false; H.saveT = now();
@@ -1609,9 +1731,12 @@
         Object.keys(H.members).forEach(function (p) { mem[p] = { k: H.members[p].k, lastC: H.members[p].lastC }; });
         var mk = {}; Object.keys(H.mkRaw).forEach(function (k) { mk[k] = b64u(H.mkRaw[k]); });
         var blob = { v: 2, code: this.code, ep: this.ep, s: H.s, t: H.t, S: this._S, mk: mk, kv: this._kv, tok: H.tok, pin: H.pin, pinReq: H.pinReq,
-            max: H.max, sealed: this.sealed, members: mem, known: H.known, bans: H.bans, banNicks: H.banNicks, apprAuto: H.apprAuto, fs: H.fs,
+            max: H.max, sealed: this.sealed, members: mem, known: H.known, bans: H.bans, banNicks: H.banNicks, banInfo: H.banInfo || {}, apprAuto: H.apprAuto, fs: H.fs,
             rpk: this._rpk, chain: this._chain, devHost: !!H.devHost, prevPk: this._prevHostPk || null, saved: now() };
-        ssSet('lpr_host_' + this.code, JSON.stringify(blob));
+        var raw = JSON.stringify(blob);
+        ssSet('lpr_host_' + this.code, raw);
+        /* 비상 크래시·탭 강제종료 복구용 localStorage 백업 (2시간 유효, 정상 종료 시 즉시 삭제) */
+        lsSet('lpr_host_bak_' + this.code, raw);
         setActive({ code: this.code, role: 'host', gameId: this._S.gameId, t: now() });
     };
 
@@ -1683,12 +1808,24 @@
         this._hsend('kicked', { ban: ban }, { to: pid, reliable: true });
         S.roster = S.roster.filter(function (x) { return x.p !== pid; });
         delete H.members[pid]; delete H.known[pid]; delete H.pending[pid];
-        if (ban) { H.bans[pid] = 1; H.banNicks[nickKey(m.n)] = 1; H.apprAuto = now() + 600000; }
+        if (ban) {
+            H.bans[pid] = 1; H.banNicks[nickKey(m.n)] = 1;
+            (H.banInfo || (H.banInfo = {}))[pid] = m.n || pid.slice(0, 7);
+            H.apprAuto = now() + 600000;
+            S.bans = Object.keys(H.bans); S.banInfo = clone(H.banInfo);
+        }
         this._rekey();
         this._rosterDirty();
         if (ban) this.setState(null);
     };
-    Room.prototype.unban = function (pid) { hostOnly(this); delete this._H.bans[pid]; this.setState(null); };
+    Room.prototype.unban = function (pid) {
+        hostOnly(this);
+        var H = this._H, S = this._S;
+        delete H.bans[pid];
+        if (H.banInfo) { var bn = H.banInfo[pid]; delete H.banInfo[pid]; if (bn && H.banNicks) delete H.banNicks[nickKey(bn)]; }
+        S.bans = Object.keys(H.bans); S.banInfo = clone(H.banInfo || {});
+        this.setState(null);
+    };
     Room.prototype._rekey = async function () {
         if (!this.sealed) return;
         var H = this._H, raw = rand(32), kv = this._kv + 1, self = this;
@@ -1735,6 +1872,7 @@
     Room.prototype._hostHealthy = function (exceptP) {
         var H = this._H, t = now(); if (!H) return false;
         if (this._wakeAt && t - this._wakeAt < TM.wd3) return false;
+        if (this._netDownAt && this._netOkAt && t - this._netOkAt < TM.wd3) return false;
         if (this._T && !this._T.ok()) return false;
         return Object.keys(H.members).some(function (q) { var mb = H.members[q]; return q !== exceptP && !mb.bye && t - mb.seen < TM.wd2; });
     };
@@ -1783,12 +1921,16 @@
         this._chain = (this._chain || []).concat([link]);
         var tk = { ep2: ep2, fromSeq: fromSeq, sh: hex(await sha256(canon(S))).slice(0, 16), link: link };
         /* 방장 모드로 전환 — 같은 Room 객체 */
-        var H = this._H = newH({ sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {} });
+        var H = this._H = newH({ sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {}, banInfo: clone(S.banInfo || {}) });
         H.devHost = true;
         (S.bans || []).forEach(function (p) { H.bans[p] = 1; });
         H.mkRaw = {}; this._mkRawFromGuest(H);
         this.isHost = true; this._hostPk = dev.sig.pub; this._hostDh = dev.dh.pub;
         this.ep = ep2; this._lastS = null;
+        acquireLock('lpr-host-' + this.code, true, true).then(function (hl) {
+            if (!self.isHost || self._left) { try { hl.release(); } catch (_) {} return; }
+            self._hostRel = hl.release;
+        }).catch(function () {});
         S.roster.forEach(function (m) {
             if (m.r === 'host') { m.r = 'player'; m.c = 'off'; }
             if (m.p === self.me.pid) { m.r = 'host'; m.c = 'on'; }
@@ -1814,9 +1956,11 @@
     Room.prototype._stateOffer = function (p, d) {
         if (!this.isHost || !this._offerUntil || now() > this._offerUntil || !d || !d.S || d.S.v !== 2) return;
         if (d.S.seq > this._S.seq) {
-            var me = this.me.pid, roster = this._S.roster;
+            var roster = this._S.roster;
             var S2 = d.S; S2.roster = roster; this._S = S2;
             dbg('adopted state_offer from', p, S2.seq);
+            /* 이전 방장이 서명한 succ 가 덮어씌워지지 않도록 새 방장 키로 다시 서명 */
+            this._recalcSucc();
             this.setState(null, { full: true });
         }
     };
@@ -1873,7 +2017,7 @@
         this._acceptHost(p, d);
         this._wd = 0; this._takeBy = p;
         this._guestLoops();
-        ssSet('lpr_host_' + this.code, null);
+        clearHostBackup(this.code);
         /* 새 방장에게 알려진 pid 로 다시 인사(복귀) */
         this._rejoin();
     };
@@ -1893,7 +2037,7 @@
         if (wasHost) {
             this._clearTimers();
             this.isHost = false; this._H = null; this._offerUntil = 0; this._prevHostPk = null;
-            ssSet('lpr_host_' + this.code, null);
+            clearHostBackup(this.code);
         }
         this._hostPk = P.pk; this._hostDh = P.dh; this.ep = P.ep;
         this._chain = (this._chain || []).slice(0, P.chainLen); if (!this._chain.length) this._chain = null;
@@ -1938,11 +2082,24 @@
         }
     };
     Room.prototype._rejoin = async function () {
-        var self = this;
-        try {
-            var env = await this._genv('join', await this._joinPayload({}), { plain: true });
-            this._rawSend('g', env);
-        } catch (e) { dbg('rejoin', e); }
+        if (this.isHost || this._left) return;
+        var self = this, t = now();
+        if (this._rejoinAt && t - this._rejoinAt < 1200) return;
+        this._rejoinAt = t;
+        var gen = (this._rejoinGen = (this._rejoinGen || 0) + 1);
+        clearTimeout(this._rejoinT);
+        async function attempt(n) {
+            if (self.isHost || self._left || self._rejoinGen !== gen) return;
+            try {
+                var tok = self._inv && self._inv.tok;
+                var env = await self._genv('join', await self._joinPayload({ tok: tok }), { plain: true });
+                self._rawSend('g', env);
+            } catch (e) { dbg('rejoin', e); }
+            if (n < 2 && !self._left && self._rejoinGen === gen) {
+                self._rejoinT = setTimeout(function () { attempt(n + 1); }, n === 0 ? 1800 : 3200);
+            }
+        }
+        attempt(0);
     };
     Room.prototype._joinPayload = async function (o) {
         var prof = profile.get(), x = { nick: prof.nick, av: prof.av };
@@ -1954,6 +2111,7 @@
 
     /* 멤버: welcome 적용 (최초 참가·재참가 공용) */
     Room.prototype._onWelcome = async function (env, inner) {
+        clearTimeout(this._rejoinT); this._rejoinT = 0; this._rejoinGen = (this._rejoinGen || 0) + 1;
         this.ep = env.ep; this._lastS = env.s; this._buf = {}; this._gaps = [];
         if (inner.mk) {
             var raw = ub64u(inner.mk), kv = inner.kv | 0;
@@ -2053,17 +2211,55 @@
         this._teardown('detached', false);   /* bye 안 보냄 — 같은 pid 라 방장 쪽 좌석 그대로 */
     };
 
-    /* ── 세션 저장 키 (§8.5) ─────────────────────────────────────── */
+    /* ── 세션 저장 키 (§8.5) + 비상 크래시·탭 종료 복구(localStorage 미러) ─── */
+    var REC_TTL = 2 * 3600e3;
     function getActive() { return jparse(ssGet('lpr_active'), null); }
-    function setActive(a) { if (!a) ssSet('lpr_active', null); else { a.t = now(); ssSet('lpr_active', JSON.stringify(a)); } }
-    function addRecent(code, gid, host) {
+    function getRecovery() {
+        var r = jparse(lsGet('lpr_recovery'), null);
+        if (!r || !r.code || now() - (r.t || 0) > REC_TTL) return null;
+        return r;
+    }
+    function setActive(a) {
+        if (!a) { ssSet('lpr_active', null); lsSet('lpr_recovery', null); }
+        else { a.t = now(); var raw = JSON.stringify(a); ssSet('lpr_active', raw); lsSet('lpr_recovery', raw); }
+    }
+    function syncUrlCode(code) {
+        try {
+            if (!G.history || !G.history.replaceState || !G.location) return;
+            var p = G.location.pathname || '';
+            if (!/^\/(games\/[^\/]+\/|lobby\/)/.test(p)) return;
+            var u = new URL(G.location.href);
+            if (code) {
+                if (u.searchParams.get('r') === code) return;
+                u.searchParams.set('r', code);
+                u.searchParams.delete('room');
+            } else {
+                if (!u.searchParams.has('r')) return;
+                u.searchParams.delete('r');
+            }
+            G.history.replaceState(G.history.state, '', u.pathname + (u.search ? u.search : '') + (u.hash || ''));
+        } catch (_) {}
+    }
+    function addRecent(code, gid, host, inv) {
         var list = jparse(lsGet('lpr_recent'), []);
         if (!Array.isArray(list)) list = [];
+        var prev = list.filter(function (x) { return x && x.code === code; })[0];
         list = list.filter(function (x) { return x && x.code !== code; });
-        list.unshift({ code: code, g: gid, h: host || '', t: now() });
+        var item = { code: code, g: gid, h: host || (prev && prev.h) || '', t: now() };
+        var iv = (inv && inv.fp) ? { fp: inv.fp, tok: inv.tok } : (prev && prev.inv);
+        if (iv) item.inv = iv;
+        list.unshift(item);
         lsSet('lpr_recent', JSON.stringify(list.slice(0, 5)));
     }
-    function invFromSession(code) { var v = jparse(ssGet('lpr_inv'), null); return v && v.code === code && v.fp ? { fp: v.fp, tok: v.tok } : null; }
+    function invFromSession(code) {
+        var v = jparse(ssGet('lpr_inv'), null);
+        if (v && v.code === code && v.fp) return { fp: v.fp, tok: v.tok };
+        var list = jparse(lsGet('lpr_recent'), []);
+        if (Array.isArray(list)) {
+            for (var i = 0; i < list.length; i++) if (list[i] && list[i].code === code && list[i].inv && list[i].inv.fp) return list[i].inv;
+        }
+        return null;
+    }
     /* 인앱 브라우저가 곧 외부 브라우저로 탈출할 예정이면 신원·핸드셰이크를 만들지 않는다(§2.3) — 신원이 한 번만 생기게 */
     function inAppEscaping() { try { return !!(G.LpInApp && typeof G.LpInApp.willEscape === 'function' && G.LpInApp.willEscape()); } catch (_) { return false; } }
     function err(reason, extra) { var e = new Error('LpRooms: ' + reason); e.reason = reason; if (extra) for (var k in extra) e[k] = extra[k]; return e; }
@@ -2186,8 +2382,10 @@
         room._lastRoster = clone(room._S.roster);
         room.setState(null);
         room._save();
+        pruneHostBackups();
         _current = room;
-        addRecent(code, gid, prof.nick);
+        syncUrlCode(code);
+        addRecent(code, gid, prof.nick, { fp: room.fp, tok: H.tok });
         wireLifecycle();
         GLOBAL.emit('room', room);
         dbg('created', code, gid);
@@ -2241,8 +2439,10 @@
             throw e.reason ? e : err('error', { cause: e });
         }
         _current = room;
-        setActive({ code: code, role: 'guest', gameId: room.gameId, want: room._want, inv: inv });
-        var hm = room._hostMember(); addRecent(code, room.gameId, hm ? hm.n : '');
+        syncUrlCode(code);
+        var savedInv = (inv && inv.fp) ? inv : { fp: room.fp, tok: (room._S && room._S.inv) || undefined };
+        setActive({ code: code, role: 'guest', gameId: room.gameId, want: room._want, inv: savedInv });
+        var hm = room._hostMember(); addRecent(code, room.gameId, hm ? hm.n : '', savedInv);
         wireLifecycle();
         GLOBAL.emit('room', room);
         dbg('joined', code, room.me);
@@ -2284,18 +2484,42 @@
        resume — 새로고침·게임 전환 후 이 탭의 방 복구 (§6.0.6)
        ================================================================ */
     function urlRoomCode() { try { var q = new URLSearchParams(G.location.search); return normCode(q.get('r') || q.get('room') || ''); } catch (_) { return null; } }
-    async function resume() {
+    async function resume(o) {
+        o = o || {};
+        var fromRec = false;
         var a = getActive();
+        if (!a || !a.code) {
+            a = getRecovery();
+            if (a) fromRec = true;
+        }
         if (!a || !a.code || inAppEscaping()) return null;
-        if (now() - (a.t || 0) > 24 * 3600e3) { setActive(null); return null; }
+        if (now() - (a.t || 0) > (fromRec ? REC_TTL : 24 * 3600e3)) { setActive(null); return null; }
         var q = urlRoomCode(); if (q && q !== a.code) return null;
         if (_current && _current.code === a.code && !_current._left) return _current;
-        if (a.role === 'host') { try { var r = await resumeHost(a); if (r) return r; } catch (e) { dbg('resumeHost', e); } }
-        try { return await join({ code: a.code, inv: a.inv, want: a.want, anyGame: true }); }
-        catch (e) { if (e && /^(closed|banned|not_found|denied|bad_fp|host_conflict)$/.test(e.reason)) setActive(null); dbg('resume join failed', e && e.reason); return null; }
+        if (a.role === 'host') {
+            try {
+                var r = await resumeHost(a);
+                if (r) return r;
+            } catch (e) {
+                dbg('resumeHost', e);
+                if (e && e.reason === 'network') return null; /* 일시 네트워크 끊김 시 복구 정보 유지 */
+            }
+        }
+        try { return await join({ code: a.code, inv: a.inv || invFromSession(a.code), want: a.want, anyGame: true, steal: !!o.steal }); }
+        catch (e) {
+            if (e && /^(closed|banned|denied|bad_fp|host_conflict)$/.test(e.reason)) setActive(null);
+            else if (e && e.reason === 'not_found' && !(G.navigator && G.navigator.onLine === false)) setActive(null);
+            dbg('resume join failed', e && e.reason);
+            return null;
+        }
     }
     async function resumeHost(a) {
-        var code = a.code, blob = jparse(ssGet('lpr_host_' + code), null);
+        var code = a.code;
+        var blob = jparse(ssGet('lpr_host_' + code), null);
+        if (!blob || blob.v !== 2 || !blob.S) {
+            var bak = jparse(lsGet('lpr_host_bak_' + code), null);
+            if (bak && bak.v === 2 && bak.S && (!bak.saved || now() - bak.saved <= REC_TTL)) blob = bak;
+        }
         if (!blob || blob.v !== 2 || !blob.S) return null;
         await ready();
         var dev = await loadDevice(), keys = null;
@@ -2305,7 +2529,7 @@
         if (!hl.ok) return null;
         var rpk = blob.rpk, F = await roomF(rpk);
         var P = await openTopic(PFX + code);
-        if (!(await P.ready)) { P.close(); hl.release(); return null; }
+        if (!(await P.ready)) { P.close(); hl.release(); throw err('network'); }
         /* 누가 이미 방장인가? (승계됐거나 다른 탭) */
         var pr = await probeHello(P, code, null, 1200);
         if (pr && pr.h && pr.h.hk && pr.h.hk.sig !== keys.sig.pub) { P.close(); hl.release(); dbg('resume: another host is live'); return null; }
@@ -2317,13 +2541,14 @@
         room._prevHostPk = blob.prevPk || null;
         room._hostRel = hl.release; room._seatRel = sl.release; sl.lost = function () { room._detach(); };
         var H = room._H = newH({ sk: keys.sig.priv, dk: keys.dh.priv, s: blob.s, t: blob.t, tok: blob.tok, pin: blob.pin, pinReq: blob.pinReq, max: blob.max,
-            known: blob.known, bans: blob.bans, banNicks: blob.banNicks, apprAuto: blob.apprAuto, fs: blob.fs });
+            known: blob.known, bans: blob.bans, banNicks: blob.banNicks, banInfo: blob.banInfo || {}, apprAuto: blob.apprAuto, fs: blob.fs });
         H.devHost = !!blob.devHost; H.mkRaw = {};
         var ks = Object.keys(blob.mk || {});
         for (var i = 0; i < ks.length; i++) { H.mkRaw[ks[i]] = ub64u(blob.mk[ks[i]]); room._mk[ks[i]] = await aesKey(H.mkRaw[ks[i]]); }
         room._kv = blob.kv | 0;
         Object.keys(blob.members || {}).forEach(function (p) { H.members[p] = memRec(blob.members[p].k, blob.members[p].lastC); });
         room._S = blob.S; room.gameId = blob.S.gameId; room.pin = H.pin || undefined;
+        room._S.bans = Object.keys(H.bans); room._S.banInfo = clone(H.banInfo || {});
         room._S.roster.forEach(function (m) { if (m.p === dev.pid) { m.c = 'on'; } });
         room._state = 'member';
         room._attach(await openTopic(PFX + code));
@@ -2332,9 +2557,16 @@
         room._hostLoops();
         room._lastRoster = clone(room._S.roster);
         room._recalcSucc(); await room._succP;
+        /* starting 카운트다운 중 새로고침했다면 남은 타이머를 다시 걸어 방이 멈추지 않게 한다 */
+        if (room._S.phase === 'starting') {
+            var rem = Math.max(0, (room._S.startAt || 0) - now());
+            var stAt = room._S.startAt || (now() + rem);
+            room._startT = setTimeout(function () { if (!room._left && room.isHost && room._S.phase === 'starting') room._phase('playing', stAt); }, rem);
+        }
         room.setState(null, { full: true });   /* 새 epoch 첫 방송 = 전체 state */
         room._sendHello();
         room._save();
+        syncUrlCode(code);
         _current = room;
         wireLifecycle();
         GLOBAL.emit('room', room);
@@ -2342,7 +2574,7 @@
         return room;
     }
 
-    /* 페이지 수명: 숨김·이탈 (§6.0.3) */
+    /* 페이지 수명: 숨김·이탈·네트워크 복구·bfcache 복귀 (§6.0.3) */
     var _wired = false;
     function wireLifecycle() {
         if (_wired || !G.document) return; _wired = true;
@@ -2353,9 +2585,32 @@
             var r = _current; if (!r || r._left || r._state !== 'member') return;
             var hidMs = vis && hidAt ? now() - hidAt : 0;
             if (vis && hidMs > TM.wakeGap) r._wakeAt = now();      /* [+] 오래 숨었다 돌아옴 = 깨어남(감시 시계 다시) */
+            if (vis) r._nudge();
             if (r.isHost) { r._sendHostHb(); r._save(); }
             else if (vis) r._resync(hidMs);   /* 복귀 = 시계 다시 맞추기(§6.0.3) */
             else r._sendGHb();
+        });
+        G.addEventListener('online', function () {
+            var r = _current; if (!r || r._left) return;
+            r._wakeAt = now();
+            r._nudge();
+            if (r._state === 'member') {
+                if (r.isHost) { r._flushState(true); r._sendHostHb(); }
+                else { r._resync(0); r._snapReq(true); }
+            }
+        });
+        G.addEventListener('offline', function () {
+            var r = _current; if (!r || r._left) return;
+            r._netDownAt = now();
+            if (r._netOk !== false) { r._netOk = false; r.emit('net', { ok: false }); }
+        });
+        G.addEventListener('pageshow', function (e) {
+            if (!e || !e.persisted) return;
+            var r = _current; if (!r || r._left) return;
+            r._wakeAt = now();
+            r._nudge();
+            if (r.isHost) { r._flushState(true); r._sendHostHb(); }
+            else if (r._state === 'member') { r._rejoin(); r._snapReq(true); }
         });
         G.addEventListener('pagehide', function () {
             var r = _current; if (!r || r._left) return;
@@ -2534,6 +2789,8 @@
         resolve: resolve,
         parseInvite: parseInvite,
         resume: resume,
+        recovery: getRecovery,
+        clearRecovery: function () { setActive(null); },
         current: function () { return _current && !_current._left ? _current : null; },
         adapter: function (spec) { if (spec && typeof spec.gameId === 'string') _adapter = spec; },
         getAdapter: function () { return _adapter; },

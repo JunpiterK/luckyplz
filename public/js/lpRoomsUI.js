@@ -125,7 +125,10 @@
             fairT: '공정 추첨', replay: '다시 보기', sealHint: '모두 같은 그림이면 같은 방', paused: '일시정지', myTurn: '내 차례', pinFlood: 'PIN 시도 많음',
             askIn: '{n} 입장 요청', players: '{n}명', addMe: '내 이름 넣기', choose: '고르기', taken: '이미 골랐어요', rooms: '같이 하기',
             shareTxt: '🎲 {g} 같이 해요 · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: '코드 입력자만',
-            char: '캐릭터', color: '색', side: '자리', turnSec: '턴 시간', mode: '모드', seat: '자리'
+            char: '캐릭터', color: '색', side: '자리', turnSec: '턴 시간', mode: '모드', seat: '자리',
+            chat: '채팅', chatPh: '메시지 입력…', send: '보내기', chatEmpty: '참가자들과 채팅해 보세요',
+            readyWait: '대기', allReady: '전원 준비 완료!', manage: '관리', banList: '차단 목록 ({n})', unban: '해제',
+            netLost: '네트워크 재연결 중…', netBack: '다시 연결됐어요', rejoin: '방으로 복귀', rejoinBanner: '진행 중인 방'
         },
         en: {
             create: 'Create room', join: 'Join', joinCode: 'Join by code', code: 'Room code', nick: 'Nickname', codePh: '6-letter code or link',
@@ -149,7 +152,10 @@
             fairT: 'Fair draw', replay: 'Replay', sealHint: 'Same pictures = same room', paused: 'Paused', myTurn: 'Your turn', pinFlood: 'Many PIN tries',
             askIn: '{n} wants in', players: '{n}', addMe: 'Add me', choose: 'Pick', taken: 'Already taken', rooms: 'Play together',
             shareTxt: '🎲 Play {g} with me · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: 'code only',
-            char: 'Character', color: 'Color', side: 'Side', turnSec: 'Turn time', mode: 'Mode', seat: 'Seat'
+            char: 'Character', color: 'Color', side: 'Side', turnSec: 'Turn time', mode: 'Mode', seat: 'Seat',
+            chat: 'Chat', chatPh: 'Type a message…', send: 'Send', chatEmpty: 'Say hi to the room',
+            readyWait: 'Wait', allReady: 'All ready!', manage: 'Manage', banList: 'Blocked ({n})', unban: 'Unblock',
+            netLost: 'Reconnecting…', netBack: 'Back online', rejoin: 'Rejoin room', rejoinBanner: 'Active room'
         },
         ja: {
             create: 'ルーム作成', join: '参加', joinCode: 'コードで参加', code: 'ルームコード', nick: 'ニックネーム', codePh: '6文字コードかリンク',
@@ -173,7 +179,10 @@
             fairT: '公正抽選', replay: 'もう一度見る', sealHint: '同じ絵なら同じルーム', paused: '一時停止中', myTurn: 'あなたの番', pinFlood: 'PIN 試行多数',
             askIn: '{n} が参加希望', players: '{n}人', addMe: '自分を追加', choose: '選ぶ', taken: '選択済み', rooms: 'みんなで遊ぶ',
             shareTxt: '🎲 {g} 一緒にやろう · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: 'コード入力のみ',
-            char: 'キャラ', color: '色', side: '手番', turnSec: '持ち時間', mode: 'モード', seat: '席'
+            char: 'キャラ', color: '色', side: '手番', turnSec: '持ち時間', mode: 'モード', seat: '席',
+            chat: 'チャット', chatPh: 'メッセージを入力…', send: '送信', chatEmpty: 'チャットしてみよう',
+            readyWait: '待機', allReady: '全員準備OK!', manage: '管理', banList: 'ブロック中 ({n})', unban: '解除',
+            netLost: '再接続中…', netBack: '再接続しました', rejoin: 'ルームに戻る', rejoinBanner: '参加中のルーム'
         },
         zh: {
             create: '创建房间', join: '加入', joinCode: '输入房间码', code: '房间码', nick: '昵称', codePh: '6位房间码或链接',
@@ -197,7 +206,10 @@
             fairT: '公平抽签', replay: '重播', sealHint: '图案相同=同一房间', paused: '已暂停', myTurn: '轮到你了', pinFlood: 'PIN 尝试过多',
             askIn: '{n} 请求加入', players: '{n}人', addMe: '加上我', choose: '选择', taken: '已被选', rooms: '一起玩',
             shareTxt: '🎲 一起玩{g} · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: '仅输入码时',
-            char: '角色', color: '颜色', side: '执子', turnSec: '回合时间', mode: '模式', seat: '座位'
+            char: '角色', color: '颜色', side: '执子', turnSec: '回合时间', mode: '模式', seat: '座位',
+            chat: '聊天', chatPh: '输入消息…', send: '发送', chatEmpty: '和大家打个招呼吧',
+            readyWait: '等待', allReady: '全员已准备!', manage: '管理', banList: '黑名单 ({n})', unban: '解封',
+            netLost: '重新连接中…', netBack: '已重新连接', rejoin: '回到房间', rejoinBanner: '进行中的房间'
         },
         es: {
             create: 'Crear sala', join: 'Entrar', joinCode: 'Entrar con código', code: 'Código', nick: 'Apodo', codePh: 'Código de 6 o enlace',
@@ -221,7 +233,10 @@
             fairT: 'Sorteo justo', replay: 'Ver de nuevo', sealHint: 'Mismos dibujos = misma sala', paused: 'En pausa', myTurn: 'Tu turno', pinFlood: 'Muchos intentos de PIN',
             askIn: '{n} quiere entrar', players: '{n}', addMe: 'Añadirme', choose: 'Elegir', taken: 'Ya elegido', rooms: 'Jugar juntos',
             shareTxt: '🎲 Juguemos {g} · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: 'solo con código',
-            char: 'Personaje', color: 'Color', side: 'Lado', turnSec: 'Tiempo', mode: 'Modo', seat: 'Asiento'
+            char: 'Personaje', color: 'Color', side: 'Lado', turnSec: 'Tiempo', mode: 'Modo', seat: 'Asiento',
+            chat: 'Chat', chatPh: 'Escribe un mensaje…', send: 'Enviar', chatEmpty: 'Saluda en el chat',
+            readyWait: 'Espera', allReady: '¡Todos listos!', manage: 'Gestionar', banList: 'Bloqueados ({n})', unban: 'Quitar',
+            netLost: 'Reconectando…', netBack: 'Conectado', rejoin: 'Volver a la sala', rejoinBanner: 'Sala activa'
         },
         pt: {
             create: 'Criar sala', join: 'Entrar', joinCode: 'Entrar com código', code: 'Código', nick: 'Apelido', codePh: 'Código de 6 ou link',
@@ -245,7 +260,10 @@
             fairT: 'Sorteio justo', replay: 'Ver de novo', sealHint: 'Mesmos desenhos = mesma sala', paused: 'Pausado', myTurn: 'Sua vez', pinFlood: 'Muitas tentativas de PIN',
             askIn: '{n} quer entrar', players: '{n}', addMe: 'Me incluir', choose: 'Escolher', taken: 'Já escolhido', rooms: 'Jogar juntos',
             shareTxt: '🎲 Bora jogar {g} · {c}', pinOnly: 'PIN {p}', inviteOnlyHint: 'só com código',
-            char: 'Personagem', color: 'Cor', side: 'Lado', turnSec: 'Tempo', mode: 'Modo', seat: 'Lugar'
+            char: 'Personagem', color: 'Cor', side: 'Lado', turnSec: 'Tempo', mode: 'Modo', seat: 'Lugar',
+            chat: 'Chat', chatPh: 'Digite uma mensagem…', send: 'Enviar', chatEmpty: 'Mande um oi no chat',
+            readyWait: 'Espera', allReady: 'Todos prontos!', manage: 'Gerenciar', banList: 'Bloqueados ({n})', unban: 'Desbloquear',
+            netLost: 'Reconectando…', netBack: 'Reconectado', rejoin: 'Voltar à sala', rejoinBanner: 'Sala ativa'
         },
         /* 그 밖의 언어 — 눈에 가장 많이 띄는 키만. 나머지는 en */
         de: { create: 'Raum erstellen', join: 'Beitreten', joinCode: 'Mit Code beitreten', code: 'Raumcode', nick: 'Spitzname', invite: 'Einladen', inviteMsg: 'Per Chat einladen', copy: 'Kopieren', copied: 'Kopiert', ready: 'Bereit', readyOn: 'Bereit!', start: 'Start', host: 'Host', watch: 'Zuschauen', play: 'Spielen', leave: 'Verlassen', closeRoom: 'Raum schließen', switchG: 'Spiel wechseln', lock: 'Sperren', ok: 'OK', cancel: 'Abbrechen', notFound: 'Raum nicht gefunden', hostLost: 'Host getrennt', finding: 'Suche Raum…', joining: 'Trete bei…', pickGame: 'Spiel wählen', home: 'Start', retry: 'Nochmal' },
@@ -402,6 +420,38 @@
         '.lpr-pk{font-size:20px;min-width:24px;text-align:center}' +
         '.lpr-ask{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 8px;border-radius:12px;background:rgba(255,230,109,.1);border:1px solid rgba(255,230,109,.35)}' +
         '.lpr-ask .lpr-mn{font-size:14px}.lpr-ask .lpr-btn{min-width:44px;padding:0 10px}' +
+        /* 배틀넷 스타일 준비 배지 · 방장 관리 버튼 · 채팅 · 차단 목록 · 비상 복귀 바 */
+        '.lpr-rtag{font-size:11px;font-weight:800;padding:3px 7px;border-radius:999px;white-space:nowrap;flex:0 0 auto;letter-spacing:.01em}' +
+        '.lpr-rtag.ok{background:rgba(76,217,100,.18);border:1px solid rgba(76,217,100,.45);color:#6ef084}' +
+        '.lpr-rtag.wait{background:rgba(255,210,63,.12);border:1px solid rgba(255,210,63,.3);color:#FFD23F}' +
+        '.lpr-rtag.host{background:rgba(0,217,255,.14);border:1px solid rgba(0,217,255,.35);color:#7ae9ff}' +
+        '.lpr-rtag.off{background:rgba(255,90,79,.14);border:1px solid rgba(255,90,79,.35);color:#ff9b94}' +
+        '.lpr-act{min-width:30px;height:30px;padding:0 6px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:rgba(255,255,255,.8);font:700 14px system-ui,sans-serif;cursor:pointer;flex:0 0 auto}' +
+        '.lpr-act:hover{background:rgba(255,255,255,.14)}' +
+        '.lpr-chat{display:flex;flex-direction:column;gap:6px;border:1px solid rgba(0,217,255,.18);border-radius:14px;background:rgba(8,10,24,.72);padding:8px;margin-top:6px}' +
+        '.lpr-chat-log{height:96px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.35;padding-right:2px}' +
+        '.lpr-chat-empty{color:rgba(255,255,255,.4);text-align:center;margin:auto 0;font-size:12px}' +
+        '.lpr-chat-msg{display:flex;align-items:baseline;gap:5px;word-break:break-word;padding:3px 6px;border-radius:8px;background:rgba(255,255,255,.04)}' +
+        '.lpr-chat-msg.me{background:rgba(0,217,255,.10)}' +
+        '.lpr-chat-msg .cn{font-weight:800;color:#9eeeff;white-space:nowrap;flex:0 0 auto;font-size:12px}' +
+        '.lpr-chat-msg.me .cn{color:#FFE66D}' +
+        '.lpr-chat-msg .ct{color:#fff;flex:1;min-width:0}' +
+        '.lpr-chat-form{display:flex;gap:6px;align-items:center}' +
+        '.lpr-chat-in{flex:1;min-width:0;min-height:38px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:500 14px "Noto Sans KR",system-ui,sans-serif;outline:none}' +
+        '.lpr-chat-in:focus{border-color:#00D9FF}' +
+        '.lpr-chat-form .lpr-btn{min-height:38px;padding:0 12px;font-size:13px}' +
+        '.lpr-banbox{display:flex;flex-direction:column;gap:4px;border:1px solid rgba(255,90,79,.28);border-radius:12px;background:rgba(80,14,14,.25);padding:8px}' +
+        '.lpr-bant{font-size:12px;font-weight:800;color:#ff9b94;margin-bottom:2px}' +
+        '.lpr-banrow{display:flex;align-items:center;gap:8px;font-size:13px}' +
+        '.lpr-banrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '.lpr-banrow .lpr-btn{min-height:32px;padding:0 10px;font-size:12px}' +
+        '.lpr-hud .u{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ff3366;color:#fff;font-size:11px;font-weight:900;display:none;align-items:center;justify-content:center}' +
+        '.lpr-hud .u.on{display:inline-flex}' +
+        '.lpr-recbar{position:fixed;z-index:9060;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 20px);width:max-content;' +
+        'display:flex;align-items:center;gap:8px;padding:7px 8px 7px 14px;border-radius:16px;background:rgba(16,20,46,.96);border:1.5px solid rgba(0,217,255,.55);' +
+        'box-shadow:0 12px 32px rgba(0,0,0,.55);color:#fff;font:700 13px "Noto Sans KR",system-ui,sans-serif}' +
+        '.lpr-recbar .rc{font-family:"Orbitron",ui-monospace,monospace;color:#00D9FF;letter-spacing:.05em}' +
+        '.lpr-recbar .lpr-btn{min-height:36px;padding:0 11px;font-size:13px}' +
         /* 풀 대기실 */
         '.lpr-lobby{position:fixed;inset:0;z-index:9200;background:radial-gradient(ellipse at 50% 0%,rgba(0,217,255,.1),transparent 60%),#0A0A1A;display:flex;justify-content:center}' +
         '.lpr-lb{width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px))}' +
@@ -500,7 +550,8 @@
     var CFG = {};
     var cur = null;               /* 붙은 방 */
     var offs = [];                /* 방 리스너 해제 */
-    var H = { lobby: null, hud: null, strip: null, band: null, pause: null, card: null };
+    var H = { lobby: null, hud: null, strip: null, band: null, netBand: null, recBar: null, pause: null, card: null };
+    var unreadChat = 0, chatOpen = false, wasNetOff = false;
     var bindAt = 0, lastNames = {}, lastTurnN = -1, blockSince = 0;
 
     /* ── 공용 층: 시트·확인창·토스트·aria-live ─────────────────────── */
@@ -770,6 +821,42 @@
         body.appendChild(ci.el);
         if (prof) body.appendChild(prof.el);
         body.appendChild(msg); body.appendChild(go); body.appendChild(extra);
+        /* 최근 방 목록 — 홈·게임 어디서든 1탭 재입장(튕김 복귀용) */
+        var rec = jparse(lsGet('lpr_recent'), []);
+        if (Array.isArray(rec) && rec.length) {
+            body.appendChild(E('div', 'lpr-mut lpr-rect', t('recent')));
+            var rlist = E('div', 'lpr-list');
+            rec.slice(0, 4).forEach(function (x) {
+                if (!x || !x.code) return;
+                var row = E('div', 'lpr-m tap'); row.tabIndex = 0; row.setAttribute('role', 'button');
+                var dot = E('span', 'lpr-dot off'); dot.setAttribute('aria-label', t('off'));
+                row.appendChild(iconEl(x.g));
+                row.appendChild(E('span', 'lpr-mn', gname(x.g) + (x.h ? ' · ' + x.h : '')));
+                var cc = E('span', 'lpr-code', fmtCode(x.code)); cc.style.fontSize = '13px'; row.appendChild(cc);
+                row.appendChild(dot);
+                var rejoin = function () {
+                    if (prof) prof.save();
+                    if (x.inv && x.inv.fp) saveInv({ code: x.code, inv: x.inv });
+                    route(x.code, { inv: x.inv }, ui);
+                };
+                row.addEventListener('click', rejoin);
+                row.addEventListener('keydown', function (e) { if (e.key === 'Enter') rejoin(); });
+                row._x = x; row._dot = dot;
+                rlist.appendChild(row);
+            });
+            body.appendChild(rlist);
+            var rRows = [].slice.call(rlist.children), rQi = 0;
+            function probeNext() {
+                var rr = rRows[rQi++]; if (!rr || !rr.isConnected) return;
+                G.LpRooms.resolve(rr._x.code).then(function (v) {
+                    if (!rr.isConnected) return;
+                    var alive = v && (v.kind === 'rooms' || v.kind === 'rooms-v1');
+                    rr._dot.className = 'lpr-dot' + (alive ? '' : ' off');
+                    rr._dot.setAttribute('aria-label', t(alive ? 'on' : 'off'));
+                }).catch(function () {}).then(probeNext);
+            }
+            setTimeout(function () { probeNext(); probeNext(); }, 180);
+        }
         var s = sheet({ title: '🔑 ' + t('joinCode'), body: body });
         ui.done = function () { s.close(); };
         function submit() {
@@ -947,8 +1034,19 @@
         r.appendChild(nm);
         var pk = m.pick || {};
         Object.keys(pk).slice(0, 2).forEach(function (k) { r.appendChild(valFill(E('span', 'lpr-pk'), room, k, pk[k], 'row')); });
+        /* 배틀넷 스타일 준비 상태 배지(대기실) */
+        var ph0 = room.state() && room.state().phase;
+        if (ph0 === 'lobby' && m.r !== 'spec' && m.r !== 'bot') {
+            if (m.r === 'host') r.appendChild(E('span', 'lpr-rtag host', t('host')));
+            else if (m.c === 'off') r.appendChild(E('span', 'lpr-rtag off', t('off')));
+            else if (m.rd) r.appendChild(E('span', 'lpr-rtag ok', '✓ ' + t('readyOn')));
+            else r.appendChild(E('span', 'lpr-rtag wait', t('readyWait')));
+        }
         r.appendChild(connEl(m));
         if (o.tap && room.isHost && !me) {
+            var mg = E('button', 'lpr-act', '⋯'); mg.type = 'button'; mg.setAttribute('aria-label', t('manage') + ' ' + (m.n || ''));
+            mg.addEventListener('click', function (e) { e.stopPropagation(); memberSheet(room, m); });
+            r.appendChild(mg);
             r.classList.add('tap'); r.tabIndex = 0; r.setAttribute('role', 'button');
             r.addEventListener('click', function () { memberSheet(room, m); });
             r.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); memberSheet(room, m); } });
@@ -1066,6 +1164,49 @@
         return any ? w : null;
     }
 
+    /* ── 실시간 로비·방 채팅 (배틀넷 스타일) ─────────────────────────── */
+    function renderChatMsg(room, msg) {
+        var isMe = !!(room && room.me && msg.p === room.me.pid);
+        var row = E('div', 'lpr-chat-msg' + (isMe ? ' me' : ''));
+        row.appendChild(E('span', 'cn', avOf(msg.av) + ' ' + (msg.n || '?')));
+        row.appendChild(E('span', 'ct', msg.txt || ''));
+        return row;
+    }
+    function createChatBox(room, o) {
+        o = o || {};
+        var wrap = E('div', 'lpr-chat');
+        var log = E('div', 'lpr-chat-log');
+        if (o.height) log.style.height = o.height + 'px';
+        log.setAttribute('role', 'log'); log.setAttribute('aria-live', 'polite');
+        var form = E('form', 'lpr-chat-form');
+        var inp = E('input', 'lpr-chat-in'); inp.type = 'text'; inp.maxLength = 160; inp.placeholder = t('chatPh'); inp.autocomplete = 'off';
+        var sendBtn = B('pri', t('send'), function () { submit(); });
+        sendBtn.type = 'submit';
+        form.appendChild(inp); form.appendChild(sendBtn);
+        form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+        function submit() {
+            var v = inp.value.trim(); if (!v) return;
+            if (room.chat && room.chat(v)) { inp.value = ''; }
+            inp.focus();
+        }
+        function fill() {
+            log.innerHTML = '';
+            var list = room.chats ? room.chats() : [];
+            if (!list.length) { log.appendChild(E('div', 'lpr-chat-empty', t('chatEmpty'))); return; }
+            list.forEach(function (m) { log.appendChild(renderChatMsg(room, m)); });
+            log.scrollTop = log.scrollHeight;
+        }
+        function append(m) {
+            var emp = log.querySelector('.lpr-chat-empty'); if (emp) emp.remove();
+            log.appendChild(renderChatMsg(room, m));
+            while (log.children.length > 30) log.firstChild.remove();
+            log.scrollTop = log.scrollHeight;
+        }
+        fill();
+        wrap.appendChild(log); wrap.appendChild(form);
+        return { el: wrap, fill: fill, append: append, input: inp };
+    }
+
     /* ── 리액션 ───────────────────────────────────────────────── */
     function reactRow(room) {
         var w = E('div', 'lpr-reacts');
@@ -1119,10 +1260,15 @@
         root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', gname(room.gameId));
         root.appendChild(lb);
         var specOpen = false;
+        /* 로비 채팅 위젯은 DOM 을 유지해 명단 갱신 시에도 입력 중인 텍스트·모바일 키보드 포커스가 끊기지 않게 한다 */
+        var chat = createChatBox(room, { height: 88 });
+        var topSlot = E('div'), bodySlot = E('div', 'lpr-body'), chSlot = E('div'), ftSlot = E('div', 'lpr-ft');
+        lb.appendChild(topSlot); lb.appendChild(bodySlot); lb.appendChild(chSlot); lb.appendChild(chat.el); lb.appendChild(ftSlot);
+        unreadChat = 0; if (H.hud) H.hud.refresh();
         function render() {
             var S = room.state(); if (!S) return;
-            var oldB = lb.querySelector('.lpr-body'), keep = oldB ? oldB.scrollTop : 0;
-            lb.innerHTML = '';
+            var keep = bodySlot.scrollTop;
+            topSlot.innerHTML = ''; bodySlot.innerHTML = ''; chSlot.innerHTML = ''; ftSlot.innerHTML = '';
             /* 머리: 게임 · 코드 · 봉인 이모지 */
             var hd = E('div', 'lpr-hd');
             hd.appendChild(iconEl(S.gameId));
@@ -1133,7 +1279,7 @@
             var sb = E('button', 'lpr-seal', room.seal || ''); sb.type = 'button'; sb.setAttribute('aria-label', t('sealHint'));
             sb.addEventListener('click', function () { toast(room.seal + ' · ' + t('sealHint'), 2400); });
             hd.appendChild(sb);
-            lb.appendChild(hd);
+            topSlot.appendChild(hd);
             /* 도구: 초대 · QR · 상태 깃발 · ⋯ */
             var tools = E('div', 'lpr-tools');
             tools.appendChild(B('pri', '💬 ' + t('invite'), function () { openInvite(room); }));
@@ -1146,52 +1292,49 @@
             tools.appendChild(flags);
             tools.appendChild(E('span', 'sp'));
             tools.appendChild(B('', '⋯', function () { openRoom(room); }, room.isHost ? t('host') : t('leave')));
-            lb.appendChild(tools);
+            topSlot.appendChild(tools);
             /* 몸통: 명단 + 선택 칸 */
-            var body = E('div', 'lpr-body');
-            body.appendChild(rosterEl(room, { specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
+            bodySlot.appendChild(rosterEl(room, { specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
+            if (keep) bodySlot.scrollTop = keep;
             var ch = S.gameId !== 'lobby' ? choicesEl(room) : null;
-            lb.appendChild(body);
-            if (keep) body.scrollTop = keep;
-            if (ch) lb.appendChild(ch);
+            if (ch) chSlot.appendChild(ch);
             /* 발: 리액션 · 준비/시작 */
-            var ft = E('div', 'lpr-ft');
-            ft.appendChild(reactRow(room));
+            ftSlot.appendChild(reactRow(room));
             var me = room.roster().filter(function (m) { return m.p === room.me.pid; })[0] || {};
             var hint = E('div', 'lpr-hint');
             if (S.gameId === 'lobby') {
-                if (room.isHost) ft.appendChild(B('go wide', '🎮 ' + t('pickGame'), function () { openSwitch(room); }));
+                if (room.isHost) ftSlot.appendChild(B('go wide', '🎮 ' + t('pickGame'), function () { openSwitch(room); }));
                 else hint.textContent = '⏳ ' + t('pickingGame');
             } else if (room.isHost) {
                 var g = gateInfo(room);
                 var sbtn = B('go wide', '▶ ' + t('start'), function () { hostStart(room); });
                 sbtn.disabled = !g.ok;
                 if (g.need > 0) hint.textContent = '👥 ' + t('needN', { n: g.need });
-                else if (!g.ok && !g.total) hint.textContent = '👥 ' + t('needN', { n: 1 });   /* [+] 게스트가 있어야 시작하는 어댑터(턴제) */
+                else if (!g.ok && !g.total) hint.textContent = '👥 ' + t('needN', { n: 1 });
                 else if (!g.ok) hint.textContent = '⏳ ' + t('needReady', { a: g.ready, b: g.total });
+                else if (g.total > 0) { hint.textContent = '✓ ' + t('allReady'); hint.style.color = '#6ef084'; }
                 if (!g.ok && g.need === 0 && g.notReady.length && g.ready > 0 && blockSince && Date.now() - blockSince > 20000) {
                     var row = E('div', 'lpr-row');
                     row.appendChild(B('', '👀▶ ' + t('startAny'), function () { toWatch(room, g.notReady); setTimeout(function () { if (room.canStart()) hostStart(room); }, 250); }));
-                    ft.appendChild(row);
+                    ftSlot.appendChild(row);
                 }
-                ft.appendChild(sbtn);
+                ftSlot.appendChild(sbtn);
             } else if (me.r === 'spec') {
-                ft.appendChild(B('wide', '🙋 ' + t('play'), function () { playReq(room); }));
+                ftSlot.appendChild(B('wide', '🙋 ' + t('play'), function () { playReq(room); }));
             } else {
                 var rd = !!me.rd;
                 var rb = B((rd ? 'ok' : 'go') + ' wide', rd ? '✓ ' + t('readyOn') : t('ready'), function () { room.intent('ready', !rd); });
                 rb.setAttribute('aria-pressed', rd ? 'true' : 'false');
-                ft.appendChild(rb);
+                ftSlot.appendChild(rb);
                 hint.textContent = '▶ ' + t('waitHost');
             }
-            ft.appendChild(hint);
+            ftSlot.appendChild(hint);
             /* [+] CFG.lobbyNote(room) — 게임 고지 한 줄(예: 마작 '방장 기기가 패를 나눠요') */
-            if (typeof CFG.lobbyNote === 'function') { try { var nt = CFG.lobbyNote(room); if (nt) ft.appendChild(E('div', 'lpr-hint', String(nt))); } catch (_) {} }
-            lb.appendChild(ft);
+            if (typeof CFG.lobbyNote === 'function') { try { var nt = CFG.lobbyNote(room); if (nt) ftSlot.appendChild(E('div', 'lpr-hint', String(nt))); } catch (_) {} }
         }
         render();
         (o.into || D.body).appendChild(root);
-        var hdl = { el: root, refresh: render, remove: function () { root.remove(); if (H.lobby === hdl) H.lobby = null; } };
+        var hdl = { el: root, refresh: render, onChat: function (m) { chat.append(m); }, remove: function () { root.remove(); if (H.lobby === hdl) H.lobby = null; } };
         H.lobby = hdl;
         emit('lobby');
         return hdl;
@@ -1207,14 +1350,16 @@
         var into = null; try { into = typeof CFG.hudInto === 'function' ? CFG.hudInto() : CFG.hudInto; } catch (_) {}
         if (into && into.nodeType === 1) b.classList.add('inl');
         else if (CFG.hudPos) ['top', 'right', 'left', 'bottom'].forEach(function (k) { if (CFG.hudPos[k] != null) b.style[k] = CFG.hudPos[k]; });
-        var c = E('span', 'c'), n = E('span', 'n'), d = E('span', 'lpr-dot');
-        b.appendChild(c); b.appendChild(n); b.appendChild(d);
+        var c = E('span', 'c'), n = E('span', 'n'), u = E('span', 'u'), d = E('span', 'lpr-dot');
+        b.appendChild(c); b.appendChild(n); b.appendChild(u); b.appendChild(d);
         b.addEventListener('click', function (e) { e.preventDefault(); openRoom(room); });
         var lvl = 0;
         function render() {
             if (!room.state()) return;
             c.textContent = fmtCode(room.code);
             n.textContent = '👥' + humans(room).length;
+            u.textContent = unreadChat > 9 ? '9+' : String(unreadChat || '');
+            u.classList.toggle('on', unreadChat > 0);
             d.className = 'lpr-dot' + (lvl === 1 ? ' warn' : lvl >= 2 ? ' bad' : '');
             b.setAttribute('aria-label', t('code') + ' ' + room.code + ', ' + humans(room).length);
             var playing = G.LpChrome && G.LpChrome.isPlaying && G.LpChrome.isPlaying();
@@ -1351,32 +1496,49 @@
     function setAppr(room, on) { if (typeof room.setApproval === 'function') room.setApproval(on); else room.approval(on); }
     function openRoom(room) {
         room = room || cur; if (!room) return;
-        var body = E('div', 'lpr-col'), s;
+        var wrap = E('div', 'lpr-col'), topBox = E('div', 'lpr-col'), botBox = E('div', 'lpr-col'), s;
+        var chat = createChatBox(room, { height: 92 });
+        wrap.appendChild(topBox); wrap.appendChild(chat.el); wrap.appendChild(botBox);
+        chatOpen = true; unreadChat = 0; if (H.hud) H.hud.refresh();
         function render() {
             var S = room.state(); if (!S) return;
-            body.innerHTML = '';
+            topBox.innerHTML = ''; botBox.innerHTML = '';
             s && (s.title.textContent = fmtCode(room.code) + '  ' + (room.seal || ''));
-            body.appendChild(rosterEl(room));
+            topBox.appendChild(rosterEl(room));
             /* [+] CFG.roomExtra(room, close) — 게임 전용 줄(턴제: 봇 자리 이어받기 · 내가 할게요 · 자리 넘기기 · 차단 풀기) */
-            if (typeof CFG.roomExtra === 'function') { try { var ex = CFG.roomExtra(room, function () { if (s) s.close(); }); if (ex && ex.nodeType === 1) body.appendChild(ex); } catch (e) { if (G.console) console.error(e); } }
+            if (typeof CFG.roomExtra === 'function') { try { var ex = CFG.roomExtra(room, function () { if (s) s.close(); }); if (ex && ex.nodeType === 1) topBox.appendChild(ex); } catch (e) { if (G.console) console.error(e); } }
             var r1 = E('div', 'lpr-row');
             r1.appendChild(B('pri', '💬 ' + t('invite'), function () { openInvite(room); }));
-            body.appendChild(r1);
+            botBox.appendChild(r1);
             if (room.isHost) {
                 var g = E('div', 'lpr-row'); g.style.flexWrap = 'wrap';
                 function tg(icon, key, onv, fn) { var b = B(onv ? 'on' : '', icon + ' ' + t(key), function () { fn(!onv); setTimeout(render, 30); }); b.setAttribute('aria-pressed', onv ? 'true' : 'false'); b.style.flex = '1 1 30%'; return b; }
                 g.appendChild(tg('🔒', 'lock', !!S.lock, function (v) { room.lock(v); }));
                 g.appendChild(tg('✋', 'appr', !!S.appr, function (v) { setAppr(room, v); }));
                 g.appendChild(tg('🔑', 'pin', !!S.pinReq, function (v) { setPin(room, v); if (v && room.pin) toast(t('pinOnly', { p: room.pin }), 2600); }));
-                body.appendChild(g);
+                botBox.appendChild(g);
+                /* 차단 목록 & 원클릭 차단 해제 */
+                var bans = Array.isArray(S.bans) ? S.bans : [];
+                if (bans.length) {
+                    var bb = E('div', 'lpr-banbox');
+                    bb.appendChild(E('div', 'lpr-bant', '⛔ ' + t('banList', { n: bans.length })));
+                    bans.forEach(function (pid) {
+                        var nm = (S.banInfo && S.banInfo[pid]) || pid.slice(0, 7);
+                        var br = E('div', 'lpr-banrow');
+                        br.appendChild(E('span', null, nm));
+                        br.appendChild(B('', t('unban'), function () { room.unban(pid); setTimeout(render, 40); }));
+                        bb.appendChild(br);
+                    });
+                    botBox.appendChild(bb);
+                }
                 var g2 = E('div', 'lpr-row'); g2.style.flexWrap = 'wrap';
                 if (S.phase === 'playing') g2.appendChild(B('', '⏸ ' + t('pause'), function () { room.pause(); s.close(); }));
                 if (S.phase === 'paused') g2.appendChild(B('', '▶ ' + t('resume'), function () { room.resume(); s.close(); }));
                 if (S.phase !== 'lobby') g2.appendChild(B('', '⏹ ' + t('toLobby'), function () { room.toLobby(); s.close(); }));
                 if (gameList(true).length) g2.appendChild(B('', '🎮 ' + t('switchG'), function () { s.close(); openSwitch(room); }));
                 [].forEach.call(g2.children, function (b) { b.style.flex = '1 1 40%'; });
-                if (g2.children.length) body.appendChild(g2);
-                body.appendChild(B('danger wide', '✕ ' + t('closeRoom'), function () { confirmBox(t('closeQ'), { danger: true, ok: t('closeRoom') }).then(function (ok) { if (ok) { s.close(); room.close(); } }); }));
+                if (g2.children.length) botBox.appendChild(g2);
+                botBox.appendChild(B('danger wide', '✕ ' + t('closeRoom'), function () { confirmBox(t('closeQ'), { danger: true, ok: t('closeRoom') }).then(function (ok) { if (ok) { s.close(); room.close(); } }); }));
             } else {
                 var me = room.roster().filter(function (m) { return m.p === room.me.pid; })[0] || {};
                 var r2 = E('div', 'lpr-row');
@@ -1384,12 +1546,13 @@
                 if (me.r === 'spec') { if (!noSw) r2.appendChild(B('', '🙋 ' + t('play'), function () { playReq(room); s.close(); })); }
                 else if (!noSw) r2.appendChild(B('', '👀 ' + t('watch'), function () { room.intent('role', 'watch'); s.close(); }));
                 r2.appendChild(B('danger', '🚪 ' + t('leave'), function () { confirmBox(t('leaveQ'), { danger: true, ok: t('leave') }).then(function (ok) { if (ok) { s.close(); leaveReq(room); } }); }));
-                body.appendChild(r2);
+                botBox.appendChild(r2);
             }
         }
-        s = sheet({ title: fmtCode(room.code), body: body, onClose: function () { off1(); off2(); off3(); } });
+        s = sheet({ title: fmtCode(room.code), body: wrap, onClose: function () { chatOpen = false; off1(); off2(); off3(); off4(); } });
         var off1 = room.on('roster', function () { render(); }), off2 = room.on('pending', function () { render(); });
-        var off3 = room.on('state', function () { if (typeof CFG.roomExtra === 'function') render(); });   /* [+] 게임 단계·좌석 변화 */
+        var off3 = room.on('state', function () { render(); });
+        var off4 = room.on('chat', function (m) { chat.append(m); });
         render();
         return s;
     }
@@ -1455,6 +1618,37 @@
         }
         D.body.appendChild(b); H.band = b;
     }
+    function netBand(offline) {
+        if (H.netBand) { H.netBand.remove(); H.netBand = null; }
+        if (H.hud) H.hud.level(offline ? 2 : 0);
+        if (!offline) return;
+        injectCss();
+        var b = shield(E('div', 'lpr-root lpr-band bad')); b.setAttribute('role', 'alert');
+        b.appendChild(E('span', null, '📡 ' + t('netLost')));
+        b.appendChild(B('', t('retry'), function () { if (cur && cur._nudge) cur._nudge(); }));
+        D.body.appendChild(b); H.netBand = b;
+    }
+    function hideRecBar() { if (H.recBar) { H.recBar.remove(); H.recBar = null; } }
+    function showRecBar(rec) {
+        hideRecBar();
+        if (!rec || !rec.code || cur) return;
+        injectCss();
+        var b = shield(E('div', 'lpr-root lpr-recbar')); b.setAttribute('role', 'region'); b.setAttribute('aria-label', t('rejoinBanner'));
+        b.appendChild(E('span', null, '⚡ ' + (rec.gameId ? gname(rec.gameId) : t('rejoinBanner'))));
+        b.appendChild(E('span', 'rc', fmtCode(rec.code)));
+        b.appendChild(B('pri', t('rejoin'), function () {
+            hideRecBar();
+            if (rec.inv && rec.inv.fp) saveInv({ code: rec.code, inv: rec.inv });
+            var pg0 = pageGid();
+            if (pg0 && rec.gameId && pg0 === rec.gameId) {
+                G.LpRooms.resume({ steal: true }).then(function (r) { if (r) bind(r); else joinHere(rec.code, { inv: rec.inv, steal: true }); });
+            } else {
+                route(rec.code, { inv: rec.inv }, statusCard());
+            }
+        }));
+        b.appendChild(B('ghost', '✕', function () { hideRecBar(); if (G.LpRooms && G.LpRooms.clearRecovery) G.LpRooms.clearRecovery(); }, t('cancel')));
+        D.body.appendChild(b); H.recBar = b;
+    }
     function pauseOverlay(on) {
         if (H.pause) { H.pause.remove(); H.pause = null; }
         if (!on || !cur) return;
@@ -1465,7 +1659,9 @@
     }
     function teardownUI() {
         ['lobby', 'hud', 'strip'].forEach(function (k) { if (H[k]) H[k].remove(); });
-        band(0); pauseOverlay(false);
+        band(0); netBand(false); pauseOverlay(false);
+        unreadChat = 0; chatOpen = false; wasNetOff = false;
+        try { if (G.LpWakeLock && G.LpWakeLock.release) G.LpWakeLock.release(); } catch (_) {}
         closeSheets();
         roomBtnState();
     }
@@ -1510,6 +1706,12 @@
             if (H.strip && H.strip.el.classList.contains('fixed')) H.strip.remove();
             emit('play', ph);
         }
+        try {
+            if (G.LpWakeLock) {
+                if (ph === 'playing' && G.LpWakeLock.acquire) G.LpWakeLock.acquire();
+                else if (ph !== 'playing' && G.LpWakeLock.release) G.LpWakeLock.release();
+            }
+        } catch (_) {}
         pauseOverlay(ph === 'paused');
         if (CFG.hud !== false && !H.hud) mountHud(room);
         refreshAll();
@@ -1517,7 +1719,8 @@
     function bind(room) {
         if (!room || cur === room) return;
         if (cur) { teardownUI(); unbind(); }
-        cur = room; bindAt = Date.now(); lastNames = {}; lastTurnN = -1;
+        hideRecBar();
+        cur = room; bindAt = Date.now(); lastNames = {}; lastTurnN = -1; unreadChat = 0; wasNetOff = false;
         injectCss();
         room.roster().forEach(function (m) { lastNames[m.p] = m.n; });
         offs.push(room.on('roster', function (ros, d) {
@@ -1538,6 +1741,20 @@
         offs.push(room.on('pending', function (list) { if (list && list.length) { say(t('askIn', { n: list[list.length - 1].n })); } refreshAll(); }));
         offs.push(room.on('pinflood', function (x) { room._pinFlood = x && x.until; toast('⚠ ' + t('pinFlood')); refreshAll(); }));
         offs.push(room.on('react', function (i, from) { floatReact(i, from); }));
+        offs.push(room.on('chat', function (msg) {
+            if (!msg) return;
+            if (H.lobby && H.lobby.onChat) H.lobby.onChat(msg);
+            if (!H.lobby && !chatOpen && msg.p !== room.me.pid) {
+                unreadChat++;
+                if (H.hud) H.hud.refresh();
+                toast('💬 ' + (msg.n || '?') + ': ' + String(msg.txt || '').slice(0, 48), 2600);
+            }
+        }));
+        offs.push(room.on('net', function (x) {
+            var ok = !!(x && x.ok);
+            if (!ok) { wasNetOff = true; netBand(true); }
+            else { netBand(false); if (wasNetOff) { wasNetOff = false; toast('✓ ' + t('netBack'), 2000); } }
+        }));
         offs.push(room.on('hostlost', function (x) { var l = x && x.level || 1; band(l); if (l >= 2) say(t('hostLost')); }));
         offs.push(room.on('hostback', function () { band(0); }));
         offs.push(room.on('takeover', function (x) {
@@ -1650,7 +1867,12 @@
             try { if (/[#&]k=/.test(href0) || /\/r\//.test(href0) || /[?&]r=/.test(href0)) p = G.LpRooms.parseInvite(href0); } catch (_) {}
             if (p && p.inv) saveInv(p);
             if (/#.*\bk=/.test(location.href) && G.history && history.replaceState) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {} }
-            if (!pg) return null;                                   /* 홈 등: 버튼 동작만 */
+            if (!pg) {
+                /* 홈 등에서도 튕겼던 진행 중인 방이 있으면 1탭 복귀 바를 띄운다 */
+                var homeRec = G.LpRooms.recovery && G.LpRooms.recovery();
+                if (homeRec && homeRec.code) setTimeout(function () { if (!cur) showRecBar(homeRec); }, 450);
+                return null;
+            }
             /* 게임 어댑터 대기열 — 게임 인라인 스크립트는 이 모듈보다 먼저 돈다:
                window.LpRoomsQ=(window.LpRoomsQ||[]); LpRoomsQ.push(function(LpRooms,UI){ LpRooms.adapter({...}); UI.config({...}); }) */
             /* [+] 콜백이 Promise 를 돌려주면(게임 어댑터가 커널 스크립트를 싣는 중) 자동 참가·resume 전에 기다린다(최대 8초) —
@@ -1667,7 +1889,7 @@
             /* 자동 참가·resume 은 한 곳만 — 게임 어댑터가 먼저 맡았으면(__lprBoot) 건너뛰고, 아니면 UI 가 맡았다고 표시 */
             if (G.__lprBoot && G.__lprBoot !== 'ui') return null;
             G.__lprBoot = 'ui';
-            var room = null, act = jparse(ssGet('lpr_active'), null);
+            var room = null, act = jparse(ssGet('lpr_active'), null) || (G.LpRooms.recovery && G.LpRooms.recovery());
             /* 허브에서는 '먼저 모이기' 방만 이어받는다 — 다른 게임 방은 HUD·최근 방으로 돌아간다 */
             var skipResume = pg === 'lobby' && act && act.gameId && act.gameId !== 'lobby' && !/[?&]r=/.test(location.search);
             /* 게임 페이지에서는 '그 게임의 방'만 이어받는다(2026-11-26 버그: 루도 방을 열어 둔 탭에서 윷놀이로 가면 윷놀이 화면에
@@ -1680,6 +1902,9 @@
             }
             if (!skipResume) { try { room = await G.LpRooms.resume(); } catch (_) {} }
             if (room) { bind(room); return room; }
+            /* 자동 복귀하지 못한 진행 중 방(다른 게임 방이거나 일시 오프라인)이 남아 있으면 1탭 복귀 바 표시 */
+            var remRec = G.LpRooms.recovery && G.LpRooms.recovery();
+            if (remRec && remRec.code && !/[?&]r=/.test(location.search)) setTimeout(function () { if (!cur) showRecBar(remRec); }, 400);
             var q = null; try { q = new URLSearchParams(location.search); } catch (_) {}
             var code = q && G.LpRooms.util.normCode(q.get('r') || '');
             if (q && q.get('lpr') === 'new') {
