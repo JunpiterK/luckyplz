@@ -5,9 +5,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796155615">
+<meta name="lp-build" content="1796158532">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796155615";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796158532";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -1480,11 +1480,12 @@ function layout(){
     if(cv.height!==bh) cv.height=bh;
     cv.style.width=LW+'px'; cv.style.height=LH+'px';
     const portrait=LW<550 || LH>LW;
-    /* 세로 화면 CPU 대전(2026-12-02 운영자): 내 판은 '혼자 하기'와 같은 식으로 계산해 크기·위치가 한 픽셀도
-       다르지 않게 두고, CPU 판은 오른쪽 위 여백에 아주 작은 미니 판(cpuMini)으로만 보여 준다.
-       온라인 대전·가로 화면은 지금처럼 상대 판을 크게 둔다 */
-    const compactCpu=G.mode==='cpu' && portrait;
-    const fullOpponent=G.mode!=='solo' && !compactCpu;
+    /* 세로 화면 대결(2026-12-02 운영자 — CPU, 이어서 온라인도): 내 판은 '혼자 하기'와 같은 식으로 계산해
+       크기·위치가 한 픽셀도 다르지 않게 두고, 상대 판은 오른쪽 위 여백에 아주 작은 미니 판(oppMini)으로만 보여 준다.
+       가로 화면과 온라인 관전(두 선수 모두 원격 — 두 판을 같은 무게로 봐야 함)은 상대 판을 크게 둔다 */
+    const spectating=G.mode==='online' && !!G.players[0] && G.players[0].kind==='remote';
+    const compactOpp=portrait && (G.mode==='cpu' || (G.mode==='online' && !spectating));
+    const fullOpponent=G.mode!=='solo' && !compactOpp;
     const lay={vs:G.mode!=='solo',portrait};
     const board=(x,y,c)=>({x,y,c,w:6*c,h:12*c,tray:{x,y:y-c*.72,w:6*c,h:c*.72}});
     if(portrait){
@@ -1529,7 +1530,7 @@ function layout(){
         lay.stats={x,y:ny+n*2+24,w:rail};
         if(fullOpponent) lay.opp=board(x+rail+gap,by+12*c-12*oc,oc);
     }
-    if(compactCpu){
+    if(compactOpp){
         /* 내 판 테두리(rim)와 화면 오른쪽 끝 사이 여백에 맞춘다 — 칸 3~9px 이면서 내 칸의 30% 이하. 미니 판 테두리는 3px */
         const M=lay.me, rimMe=Math.max(5,Math.min(9,M.c*.17));
         const left=M.x+M.w+rimMe+5, right=LW-5;
@@ -1538,11 +1539,11 @@ function layout(){
             const mx=Math.round((left+right)/2-3*mc);
             /* 미니 판 테두리 위쪽을 내 판 테두리 위쪽과 맞춘다 */
             const my=Math.round(M.tray.y-rimMe+3+mc*.72);
-            lay.cpuMini=board(mx,my,mc); lay.cpuMini.dock='corner';
+            lay.oppMini=board(mx,my,mc); lay.oppMini.dock='corner';
         }else{
             /* 여백이 거의 없는 화면(폴더블 커버 등) — 예전처럼 판 아래 정보 줄 오른쪽 끝에 점 지도로 */
             const S=lay.stats;
-            lay.cpuMini=board(Math.round(S.x+S.w-16),Math.round(Math.min(LH-27,S.y+1)),2); lay.cpuMini.dock='strip';
+            lay.oppMini=board(Math.round(S.x+S.w-16),Math.round(Math.min(LH-27,S.y+1)),2); lay.oppMini.dock='strip';
         }
     }
     LAY=lay; STATIC=null; HUDK='';
@@ -1740,7 +1741,7 @@ function paintWall(g){
     box(LAY.hud); for(const N of [LAY.next,LAY.next2]) if(N) box({x:N.x,y:N.y,w:N.c,h:2*N.c});
     if(LAY.stats) box(LAY.stats,30);
     if(LAY.opp && LAY.portrait) box({x:LAY.opp.x-4,y:LAY.opp.y+LAY.opp.h+8,w:LAY.opp.w+8,h:78});
-    if(LAY.cpuMini) box(LAY.cpuMini.dock==='corner'?{x:LAY.cpuMini.x-6,y:LAY.cpuMini.tray.y-6,w:LAY.cpuMini.w+12,h:LAY.cpuMini.h+LAY.cpuMini.tray.h+34}:LAY.cpuMini);
+    if(LAY.oppMini) box(LAY.oppMini.dock==='corner'?{x:LAY.oppMini.x-6,y:LAY.oppMini.tray.y-6,w:LAY.oppMini.w+12,h:LAY.oppMini.h+LAY.oppMini.tray.h+34}:LAY.oppMini);
     /* 화면 밖으로 40%까지는 걸쳐도 된다 — 여백이 좁은 세로 폰에서도 가장자리에서 빼꼼 보이게 */
     const free=(x0,y0,x1,y1)=>{ const s=(x1-x0)*.4; return x0>=-s&&y0>=T*.4&&x1<=LW+s&&y1<=LH-T*.3&&keep.every(k=>x1<k[0]||x0>k[2]||y1<k[1]||y0>k[3]); };
     /* 후보를 넓게 모은 뒤 해시 순서로 섞어 9개까지만 — 판이 작은 가로 화면에서도 산만해지지 않게 */
@@ -1821,7 +1822,7 @@ function cabinetSurface(res){
         for(let i=0;i<6;i++) fill(T.x+T.w*(i+.5)/6-T.h*.12,T.y+T.h*.47,T.h*.24,2,1,'#8ac7af4d');
     }
     frame(LAY.me,false); if(LAY.opp) frame(LAY.opp,true);
-    if(LAY.cpuMini&&LAY.cpuMini.dock==='corner') frame(LAY.cpuMini,true);
+    if(LAY.oppMini&&LAY.oppMini.dock==='corner') frame(LAY.oppMini,true);
     const H=LAY.hud;
     fill(H.x,H.y,H.w,H.h,12,'#0d3435');rrect(g,H.x+.5,H.y+.5,H.w-1,H.h-1,12);g.strokeStyle='#58817a';g.lineWidth=1;g.stroke();
     if(!LAY.portrait){
@@ -2002,8 +2003,16 @@ function label(s,x,y,size,col,align,weight){
     ctx.font=(weight||700)+' '+size+'px Fredoka, Jua, "Noto Sans KR", sans-serif'; ctx.textAlign=align||'left'; ctx.fillStyle=col; ctx.fillText(s,x,y);
 }
 function fitText(s,maxW,size){ ctx.font='700 '+size+'px Fredoka, sans-serif'; const w=ctx.measureText(s).width; return w>maxW?Math.max(9,Math.floor(size*maxW/w)):size; }
-/* 세로 CPU 대전의 오른쪽 위 미니 판 — 판 테두리는 정적 배경(cabinetSurface)이 그리고, 여기선 칸·예고·이름만 */
-function drawCpuCorner(op,B){
+/* 세로 대결(CPU·온라인)의 상대 이름 — CPU 는 '이름 · 난이도', 온라인은 닉네임. 폭 w 에 9px 로도 안 들어가면 줄인다 */
+function oppLabel(w){
+    const wide=s=>{ ctx.font='700 9px Fredoka, Jua, "Noto Sans KR", sans-serif'; return ctx.measureText(s).width>w; };
+    if(G.mode==='cpu'){ const s=t('cpuName')+' · '+t(['easy','normal','hard'][G.lvl]); return wide(s)?t('cpuName'):s; }
+    let s=String(NET.oppName||t('opp'));
+    if(wide(s)){ while(s.length>1&&wide(s+'…')) s=s.slice(0,-1); s+='…'; }
+    return s;
+}
+/* 세로 대결의 오른쪽 위 미니 판 — 판 테두리는 정적 배경(cabinetSurface)이 그리고, 여기선 칸·예고·이름만 */
+function drawOppCorner(op,B){
     const c=B.c, r=Math.max(1,c*.3);
     const tot=op.pc+op.pl;
     if(tot>0){
@@ -2021,7 +2030,8 @@ function drawCpuCorner(op,B){
     };
     for(let i=0;i<COLS*VIS;i++) if(op.b[i]&&!op.gone[i]) cell(i%COLS,Math.floor(i/COLS),op.b[i]);
     const pc=op.piece;
-    if(pc&&!op.dead){ const y=pc.y-(pc.fy||0); cell(pc.x,y,pc.c1); cell(pc.x+DX[pc.r],y+DY[pc.r],pc.c2); }
+    /* 원격 상대의 조각은 첫 remoteStep 전까지 y 가 없고 ry(받은 위치)만 있다 */
+    if(pc&&!op.dead){ const y=(pc.y!==undefined?pc.y:pc.ry)-(pc.fy||0); cell(pc.x,y,pc.c1); cell(pc.x+DX[pc.r],y+DY[pc.r],pc.c2); }
     if(op.fx.big){
         ctx.fillStyle='rgba(6,30,32,.55)'; ctx.fillRect(B.x,B.y,B.w,B.h);
         const s=String(op.fx.big), fs=fitText(s,B.w-2,Math.max(10,c*1.6));
@@ -2030,20 +2040,18 @@ function drawCpuCorner(op,B){
         ctx.fillStyle=op.fx.bigCol||'#FFD76A'; ctx.fillText(s,B.x+B.w/2,B.y+B.h*.42); ctx.textBaseline='alphabetic';
     }
     ctx.restore();
-    /* 판 아래: 이름(난이도)·점수 — 내 판 테두리와 화면 끝 사이 여백 안에서만. 9px 로도 안 들어가면 난이도를 빼고,
+    /* 판 아래: 이름·점수 — 내 판 테두리와 화면 끝 사이 여백 안에서만. 9px 로도 안 들어가면 줄이고(oppLabel),
        그래도 넘치는 글자는 여백 밖으로 못 나가게 자른다(내 판 테두리 위로 겹치지 않게) */
     const M=LAY.me, L=M.x+M.w+Math.max(5,Math.min(9,M.c*.17))+3, Rr=LW-3, w=Math.max(10,Rr-L), x=(L+Rr)/2, y0=B.y+B.h+3;
-    const wide=s=>{ ctx.font='700 9px Fredoka, Jua, "Noto Sans KR", sans-serif'; return ctx.measureText(s).width>w; };
-    let name=t('cpuName')+' · '+t(['easy','normal','hard'][G.lvl]); if(wide(name)) name=t('cpuName');
-    const sc=op.score.toLocaleString();
+    const name=oppLabel(w), sc=op.score.toLocaleString();
     ctx.save(); ctx.beginPath(); ctx.rect(L,y0,w,32); ctx.clip();
     label(name,x,y0+11,fitText(name,w,10),'#b8d9ce','center');
     label(sc,x,y0+26,fitText(sc,w,13),'#fff7df','center');
     ctx.restore();
 }
-function drawCpuStatus(op){
-    const B=LAY.cpuMini, S=LAY.stats, small=LAY.portrait;
-    if(B.dock==='corner'){ drawCpuCorner(op,B); return; }
+function drawOppStatus(op){
+    const B=LAY.oppMini, S=LAY.stats, small=LAY.portrait;
+    if(B.dock==='corner'){ drawOppCorner(op,B); return; }
     const baseline=B.y+B.h/2+4;
     const wins=G.wins.join(' : ');
     if(small){
@@ -2052,7 +2060,7 @@ function drawCpuStatus(op){
         label(t('wins'),S.x+2,S.y+16,12,'#b8d9ce');
         label(wins,S.x+S.w-2,S.y+16,14,'#ffda88','right');
     }
-    label(t('cpuName')+'  '+op.score.toLocaleString(),B.x-7,baseline,11,'#b8d9ce','right');
+    label(oppLabel(90)+'  '+op.score.toLocaleString(),B.x-7,baseline,11,'#b8d9ce','right');
     rrect(ctx,B.x-2,B.y-2,B.w+4,B.h+4,3);
     ctx.fillStyle='#0a3034'; ctx.fill();
     ctx.strokeStyle='#507772'; ctx.lineWidth=1; ctx.stroke();
@@ -2087,9 +2095,10 @@ function drawHud(){
     }else{
         label(t('next'),H.x+13,H.y+H.h+24,12,soft);
     }
-    const corner=LAY.cpuMini&&LAY.cpuMini.dock==='corner';
-    if(LAY.cpuMini){
-        if(G.players[1]) drawCpuStatus(G.players[1]);
+    const corner=LAY.oppMini&&LAY.oppMini.dock==='corner';
+    if(LAY.oppMini){
+        if(G.players[1]) drawOppStatus(G.players[1]);
+        else if(corner&&G.mode==='online'){ const B=LAY.oppMini; label(NET.peerSid?'…':'?',B.x+B.w/2,B.y+B.h/2+5,14,'rgba(255,255,255,.3)','center'); }
         if(!corner) return;
     }
     const stats=G.mode==='solo'?
@@ -2097,7 +2106,7 @@ function drawHud(){
         corner?[[t('maxChain'),String(me.maxChain)],[t('wins'),G.wins.join(' : ')]]:
         [[t('wins'),G.wins.join(' : ')]];
     const S=LAY.stats;
-    /* 세로 CPU 대전(corner)도 혼자 하기와 같은 판 아래 정보 줄 — 최대 연쇄 · 전적 */
+    /* 세로 대결(corner — CPU·온라인)도 혼자 하기와 같은 판 아래 정보 줄 — 최대 연쇄 · 전적 */
     if(small && (G.mode==='solo'||corner)){
         for(let i=0;i<stats.length;i++){
             const mid=S.x+S.w*(i+.5)/stats.length;
@@ -2214,7 +2223,7 @@ function drawShots(){
 /* Show which neighbours triggered the clear, then keep the chain count in the tray. */
 function drawChainSignals(){
     for(const p of G.players){
-        const B=boardOf(p); if(!B || B===LAY.cpuMini) continue;
+        const B=boardOf(p); if(!B || B===LAY.oppMini) continue;
         ctx.save();
         if(p.popList&&!p.snapped){
             const progress=reducedFx.matches?1:clamp(p.popU*POP_T/SNAP*1.7,0,1);
@@ -2737,7 +2746,7 @@ void main(){
     let layKey='';
     function relayout(force){
         if(!R||!LAY) return;
-        const k=LW+'x'+LH+'@'+S.res+'|'+JSON.stringify([LAY.me,LAY.opp||0,LAY.next,LAY.next2,LAY.cpuMini||0]);
+        const k=LW+'x'+LH+'@'+S.res+'|'+JSON.stringify([LAY.me,LAY.opp||0,LAY.next,LAY.next2,LAY.oppMini||0]);
         if(!force&&k===layKey) return; layKey=k;
         if(R.width!==LW||R.height!==LH||R.resolution!==S.res) R.resize(LW,LH,S.res);
         buildBg();
@@ -2919,7 +2928,7 @@ void main(){
 let HUDK='';
 function hud2d(){
     const me=G.players[0], op=G.players[1];
-    const miniFrame=LAY.cpuMini && G.state==='play'?Math.floor(G.T*8):0;
+    const miniFrame=LAY.oppMini && G.state==='play'?Math.floor(G.T*8):0;
     const k=[LW,LH,DPR,G.state,G.mode,LANG,me?me.score:'',me&&me.formT>0?me.formula+'|'+Math.round(Math.min(1,me.formT)*12):'',me?me.maxChain:'',G.level,G.best,op?op.score:'',NET.oppName,G.wins.join(),G.lvl,NET.peerSid?1:0,LAY.opp?1:0,miniFrame].join('~');
     const signals=G.players.some(p=>(p.popList&&!p.snapped)||(p.chainBadge&&p.chainBadge.until>G.T));
     if(!signals&&k===HUDK) return; HUDK=signals?'':k;
@@ -2937,14 +2946,14 @@ try{ G.best=parseInt(localStorage.getItem('lp_gummy_best')||'0',10)||0; G.bestCh
     if(pf.moveSide==='right') moveSide='right';
 }catch(_){}
 function savePrefs(){ try{ localStorage.setItem('lp_gummy_prefs',JSON.stringify({mode:G.mode,lvl:G.lvl,nc:G.nc,moveSide})); }catch(_){} }
-function boardOf(p){ return p===G.players[0]?LAY.me:(LAY.opp||LAY.cpuMini); }
+function boardOf(p){ return p===G.players[0]?LAY.me:(LAY.opp||LAY.oppMini); }
 function centroid(p,cells){ const B=boardOf(p); let sx=0,sy=0; for(const i of cells){ const [x,y]=cellXY(B,i%6,(i/6)|0); sx+=x; sy+=y; } return [sx/cells.length,sy/cells.length]; }
 function wire(p){
     p.hooks={
         move:()=>{ if(p.kind==='me') SND.move(); },
         rot:()=>{ if(p.kind==='me') SND.rot(); if(p.piece){ p.piece.sqv+=5; } },
         land:(pp,heavy,n)=>{
-            if(p.kind==='cpu' && LAY.cpuMini) return;
+            if(p!==G.players[0] && LAY.oppMini) return;
             if(heavy){ if(p.kind!=='remote'){ SND.thud(); } if(p.kind==='me'){ HAP.v(45); p.fx.flash=.55; p.fx.flashCol='200,205,230'; }
                 /* 설탕 가루 — 판 바닥 쪽에서 무겁게 퍼진다(GL 전용) */
                 const B=boardOf(p); if(GL.on&&B&&(!p._dustT||G.T-p._dustT>.25)){ p._dustT=G.T; for(let q=0;q<(B.c>24?14:6);q++){ const x=B.x+Math.random()*B.w, y=B.y+B.h*(.35+Math.random()*.6); addPart({t:'dust',x,y,vx:(Math.random()-.5)*B.c*3,vy:-B.c*(.5+Math.random()*1.5),g:B.c*3,drag:.2,r:B.c*(.18+Math.random()*.2),life:0,max:.5+Math.random()*.3}); } }
@@ -2954,7 +2963,7 @@ function wire(p){
         lock:()=>{ if(G.mode==='solo'){ const lv=1+Math.floor(p.pieces/30); if(lv!==G.level){ G.level=Math.min(12,lv); } p.fall=Math.min(7,1.15+(G.level-1)*.45); } if(p.kind==='me') netDirty(); },
         link:(pp,P,info)=>onLink(p,P,info),
         snap:(pp,list)=>{
-            const B=boardOf(p); if(!B || B===LAY.cpuMini) return;
+            const B=boardOf(p); if(!B || B===LAY.oppMini) return;
             for(const i of list){ const [x,y]=cellXY(B,i%6,(i/6)|0); burst(x,y,p.b[i],B.c,p.b[i]===GARB?5:9,false); }
         },
         settle:()=>{ if(p.kind==='me') netDirty(); },
@@ -2964,7 +2973,7 @@ function wire(p){
             if(p.kind==='me'&&ch>G.bestChain&&G.mode==='solo'){ G.bestChain=ch; try{ localStorage.setItem('lp_gummy_bestchain',String(ch)); }catch(_){} }
         },
         allClear:()=>{
-            const B=boardOf(p); if(!B || B===LAY.cpuMini) return;
+            const B=boardOf(p); if(!B || B===LAY.oppMini) return;
             floatText(t('allClear'),B.x+B.w/2,B.y+B.h*.45,B.c*.9,'#7CF0C8',1.8,'ac');
             if(p.vs) floatText(t('acBonus'),B.x+B.w/2,B.y+B.h*.45+B.c*1.1,B.c*.42,'#FFD76A',1.8);
             const count=Math.min(partRoom(),[12,32,60][fxTier]);
@@ -2981,7 +2990,7 @@ function wire(p){
 function onLink(p,P,info){
     const B=boardOf(p), [cx,cy]=centroid(p,P.all);
     const col=PAL[P.groups[0].c];
-    if(B!==LAY.cpuMini){
+    if(B!==LAY.oppMini){
         if(info.chain>=2 || info.popped>=6) chainCrystals(p,P.groups);
         SND.pop(info.chain); if(info.chain>=2) SND.chime(info.chain);
         if(p.kind==='me') HAP.v(info.chain>=3?[18,30,28]:14);
@@ -2992,7 +3001,7 @@ function onLink(p,P,info){
     }
     if(!p.vs) return;
     /* 상쇄 — 내 예고 트레이로 흰 구슬 */
-    if(info.offset>0 && B!==LAY.cpuMini){
+    if(info.offset>0 && B!==LAY.oppMini){
         shoot(cx,cy,B.tray.x+B.tray.w*.3,B.tray.y+B.tray.h/2,'rgba(255,255,255,.95)',()=>{ p.fx.trayBump=1; SND.offset(); floatText(t('offset'),B.tray.x+B.tray.w/2,B.tray.y+B.tray.h+B.c*.5,B.c*.5,'#ffffff',.9); },false);
     }
     if(info.sent>0){
@@ -3002,7 +3011,7 @@ function onLink(p,P,info){
         if(G.mode==='online'&&p.kind==='me'){ netSend({t:'atk',r:G.round,n,ch:info.chain}); if(o) o.pl+=n; }
         SND.send();
         /* 오른쪽 위 미니 판(corner)은 화면에 보이므로 공격 구슬이 거기까지 날아간다 */
-        if(OB===LAY.cpuMini&&OB.dock!=='corner') return;
+        if(OB===LAY.oppMini&&OB.dock!=='corner') return;
         const tx=OB.tray.x+OB.tray.w*.35, ty=OB.tray.y+OB.tray.h/2;
         shoot(cx,cy,tx,ty,col.base,()=>{ if(o) o.fx.trayBump=1; SND.hit(); if(o===G.players[0]){ HAP.v(22); o.fx.flash=.5; o.fx.flashCol='255,70,110'; } },n>=30);
     }
@@ -3448,8 +3457,9 @@ function handleEv(e){
             renderNet(); break;
         case 'start': if(NET.role==='guest'){ G.nc=e.nc; G.round=e.r; NET.ready.me=NET.ready.opp=false; startMatch(e.seed); } break;
         case 'atk': if(e.r===G.round&&G.players[0]&&G.state==='play'){
-                const me=G.players[0], OB=LAY.opp; me.recv(e.n);
-                if(OB){ shoot(OB.x+OB.w/2,OB.y+OB.h*.55,LAY.me.tray.x+LAY.me.tray.w*.35,LAY.me.tray.y+LAY.me.tray.h/2,'#ff8fb8',()=>{ me.fx.trayBump=1; SND.hit(); HAP.v(22); me.fx.flash=.5; me.fx.flashCol='255,70,110'; },e.n>=30); floatText(t('chain',{n:e.ch}),OB.x+OB.w/2,OB.y+OB.h*.4,Math.max(12,OB.c*1.1),'#ffd76a',1); }
+                /* 세로 화면에선 상대가 오른쪽 위 미니 판 — 공격 구슬이 거기서 날아온다 */
+                const me=G.players[0], OB=LAY.opp||(LAY.oppMini&&LAY.oppMini.dock==='corner'?LAY.oppMini:null); me.recv(e.n);
+                if(OB){ shoot(OB.x+OB.w/2,OB.y+OB.h*.55,LAY.me.tray.x+LAY.me.tray.w*.35,LAY.me.tray.y+LAY.me.tray.h/2,'#ff8fb8',()=>{ me.fx.trayBump=1; SND.hit(); HAP.v(22); me.fx.flash=.5; me.fx.flashCol='255,70,110'; },e.n>=30); floatText(t('chain',{n:e.ch}),OB.x+OB.w/2,OB.y+OB.h*.4,OB===LAY.oppMini?10:Math.max(12,OB.c*1.1),'#ffd76a',1); }
                 SND.send();
             } break;
         case 'ce': if(e.r===G.round&&G.players[0]) G.players[0].confirm(); break;
@@ -3576,12 +3586,12 @@ function V2on(){ return !!(K&&K.room); }
 function P2on(){ return !!(window.LpRoomsUI&&LpRoomsUI.mountLobby&&!String(LpRoomsUI.version||'').includes('stub')); }
 /* 공통 UI(lpRoomsUI)가 부팅할 때 커널을 먼저 세운다(UI 👥 로 방을 만들어도 이 게임이 그린다) — v1 페이지에선 아무도 안 부른다 */
 (window.LpRoomsQ=window.LpRoomsQ||[]).push(()=>v2Ready().catch(()=>{}));
-function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796155615'],['LpRooms','/js/lpRoomsCore.js?v=1796155615'],['LpFair','/js/lpFair.js?v=1796155615'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796155615']];
+function lpV2Load(cb){const L=[['LpGames','/js/lpGames.js?v=1796158532'],['LpRooms','/js/lpRoomsCore.js?v=1796158532'],['LpFair','/js/lpFair.js?v=1796158532'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796158532']];
   let i=0;(function nx(){while(i<L.length&&window[L[i][0]]&&!String(window[L[i][0]].version||'').includes('stub'))i++;if(i>=L.length)return cb();
     const s=document.createElement('script');s.src=L[i][1];s.onload=()=>{i++;nx()};s.onerror=()=>{i=L.length;cb()};document.head.appendChild(s)})()}
 function lpV2Want(cb){if(LPV2)return cb(true);try{if(localStorage.getItem('lpRoomsV')==='1'||new URLSearchParams(location.search).get('rooms')==='v1')return cb(false)}catch(_){}
   if(window.LpGames)return cb(LpGames.v(GAME_ID)==='v2');
-  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796155615';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
+  const s=document.createElement('script');s.src='/js/lpGames.js?v=1796158532';s.onload=()=>cb(!!(window.LpGames&&LpGames.v(GAME_ID)==='v2'));s.onerror=()=>cb(false);document.head.appendChild(s)}
 function v2Ready(){return v2P||(v2P=new Promise((res,rej)=>lpV2Load(()=>{if(!window.LpRooms||!window.LpRoomsTurn){v2P=null;rej(new Error('load'));return}
   if(!K){K=LpRoomsTurn.mount(gmSpec());/* 방 알약(폴백 HUD) 자리 — 이 게임의 위쪽 버튼을 가리지 않게. P2 HUD 가 오면 그쪽이 대신한다 */const ds=document.documentElement.style;ds.setProperty('--lpt-hud-top','calc(env(safe-area-inset-top) + 50px)');ds.setProperty('--lpt-hud-right','8px');ds.setProperty('--lpt-hud-left','auto')}res(K)})))}
 function askLocal(q){return new Promise(res=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9080;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
@@ -3743,11 +3753,11 @@ layout();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796155615"></script>
+<script src="/js/supabase-config.js?v=1796158532"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1796155615" defer></script>
+<script src="/js/siteFooter.js?v=1796158532" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
