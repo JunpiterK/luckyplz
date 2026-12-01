@@ -40,8 +40,30 @@ def glow(img, cx, cy, r, color, alpha):
     img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(r // 2)))
 
 
-def draw_game_art(img, slug):
-    with Image.open(TILES / f"toy-{slug}.webp") as source:
+def draw_photo_art(img, path):
+    """Place a full-scene illustration as a rounded, cream-framed picture card."""
+    with Image.open(path) as source:
+        photo = source.convert("RGBA")
+    box_w, box_h, border, radius = ART_WIDTH, ART_HEIGHT - 20, 8, 30
+    photo = ImageOps.fit(photo, (box_w - 2 * border, box_h - 2 * border), Image.Resampling.LANCZOS, centering=(0.54, 0.5))
+    x, y = ART_LEFT, ART_TOP + 10
+    shadow = Image.new("RGBA", img.size)
+    ImageDraw.Draw(shadow).rounded_rectangle([x, y + 12, x + box_w, y + box_h + 12], radius, fill=(0, 0, 0, 120))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(14)))
+    ImageDraw.Draw(img).rounded_rectangle([x, y, x + box_w, y + box_h], radius, fill=(255, 249, 233, 255))
+    mask = Image.new("L", photo.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, photo.width - 1, photo.height - 1], radius - border, fill=255)
+    img.paste(photo, (x + border, y + border), mask)
+
+
+def draw_game_art(img, slug, cfg=None):
+    cfg = cfg or {}
+    if cfg.get("photo"):
+        draw_photo_art(img, ROOT / cfg["photo"])
+        return
+    # 기본은 홈 타일 그림. 게임 화면과 그림체가 다르면 cfg["art"] 로 따로 렌더한 투명 PNG 를 쓴다
+    source_path = ROOT / cfg["art"] if cfg.get("art") else TILES / f"toy-{slug}.webp"
+    with Image.open(source_path) as source:
         tile = source.convert("RGBA")
     tile = tile.crop(tile.getchannel("A").getbbox())
     tile = ImageOps.contain(tile, (ART_WIDTH, ART_HEIGHT), Image.Resampling.LANCZOS)
@@ -70,7 +92,9 @@ GAMES = {
     "mahjong-tw":      dict(title="TAIWAN MAHJONG", sub="대만 마작 台灣麻將 — 16장, 친구와 각자 폰으로", cat="BOARD", top=(52, 8, 12), bot=(16, 3, 4), accent=(233, 196, 106)),
     "mahjong-solitaire": dict(title="MAHJONG", sub="마작 솔리테어 — 같은 패 짝지어 144장 치우기", cat="SOLITAIRE", top=(40, 10, 12), bot=(14, 4, 5), accent=(233, 196, 106)),
     "prism-hex":       dict(title="PRISM HEX", sub="프리즘 헥스 — 보석 블록을 꼭짓점으로 잇기", cat="BOARD", top=(22, 12, 38), bot=(8, 5, 16), accent=(246, 211, 138)),
-    "gummy":           dict(title="GUMMY CHAIN", sub="구미 체인 — 쫀득한 연쇄로 1:1 대결", cat="PUZZLE", top=(30, 12, 40), bot=(12, 5, 18), accent=(255, 111, 168)),
+    # 2026-12-01 캔디 오락실 리디자인 — 그림은 게임 코드로 렌더(scripts/render-gummy-og-art.py), 색은 게임 화면의 청록·노랑
+    "gummy":           dict(title="GUMMY CHAIN", sub="구미 체인 — 쫀득한 연쇄 퍼즐", cat="PUZZLE", top=(20, 78, 76), bot=(7, 36, 38), accent=(255, 207, 112),
+                            art="scripts/og-assets/gummy-candies.png", dim=(196, 222, 212), chip_bg=(8, 44, 45), chip_bd=(78, 130, 120)),
     "yut":             dict(title="YUT NORI", sub="윷놀이 — 여럿이 함께, 최대 4팀", cat="BOARD", top=(30, 18, 12), bot=(12, 7, 5), accent=(244, 195, 90)),
     "reversi":         dict(title="REVERSI", sub="리버시 — AI·친구와 한 판, 모서리를 잡아라", cat="BOARD", top=(8, 26, 18), bot=(3, 10, 7), accent=(232, 200, 114)),
     "yacht":           dict(title="YACHT DICE", sub="요트 다이스 — 주사위 5개, 세 번의 기회", cat="BOARD", top=(10, 26, 40), bot=(4, 10, 18), accent=(246, 200, 95)),
@@ -105,8 +129,10 @@ def build(slug, cfg):
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 6], fill=cfg["accent"])
 
-    draw_game_art(img, slug)
+    draw_game_art(img, slug, cfg)
     d = ImageDraw.Draw(img)
+    dim = cfg.get("dim", DIM)
+    chip_bg, chip_bd = cfg.get("chip_bg", CHIP_BG), cfg.get("chip_bd", CHIP_BD)
 
     f_eyebrow = font("arialbd.ttf", 24)
     d.text((TEXT_LEFT, 96), f"LUCKY PLEASE · {cfg['cat']} GAME", font=f_eyebrow, fill=cfg["accent"])
@@ -115,7 +141,7 @@ def build(slug, cfg):
     d.text((TEXT_LEFT, 142), cfg["title"], font=f_big, fill=WHITE)
 
     f_sub = fitted_font("malgunbd.ttf", cfg["sub"], 31)
-    d.text((TEXT_LEFT, 268), cfg["sub"], font=f_sub, fill=DIM)
+    d.text((TEXT_LEFT, 268), cfg["sub"], font=f_sub, fill=dim)
 
     f_chip = font("arialbd.ttf", 23)
     chips = ["PLAY FREE", "NO LOGIN", "MOBILE · PC"]
@@ -124,7 +150,7 @@ def build(slug, cfg):
         tb = d.textbbox((0, 0), c, font=f_chip)
         w = tb[2] - tb[0] + 50
         h = tb[3] - tb[1] + 20
-        d.rounded_rectangle([cx, cy, cx + w, cy + h], h // 2, fill=CHIP_BG, outline=CHIP_BD, width=1)
+        d.rounded_rectangle([cx, cy, cx + w, cy + h], h // 2, fill=chip_bg, outline=chip_bd, width=1)
         r = 5
         d.ellipse([cx + 16 - r + 5, cy + h // 2 - r, cx + 16 + r + 5, cy + h // 2 + r], fill=cfg["accent"])
         d.text((cx + 34, cy + 10 - tb[1]), c, font=f_chip, fill=WHITE)
@@ -133,7 +159,7 @@ def build(slug, cfg):
     f_brand = font("arialbd.ttf", 26)
     f_meta = font("arial.ttf", 21)
     d.text((TEXT_LEFT, H - 76), "luckyplz.com", font=f_brand, fill=WHITE)
-    d.text((TEXT_LEFT, H - 44), "games that settle the bet", font=f_meta, fill=DIM)
+    d.text((TEXT_LEFT, H - 44), "games that settle the bet", font=f_meta, fill=dim)
 
     out = OUT / f"{slug}.png"
     img.convert("RGB").save(out, "PNG", optimize=True)
