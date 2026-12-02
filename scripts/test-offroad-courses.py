@@ -80,7 +80,7 @@ def exercise(refresh=False):
                 assert row['airborne']>0 and row['outerRise']>8,row
                 assert row['railIntersections']==0 and row['hidden'][0]>0,row
                 pg.evaluate(FRAME,i)
-            print('Portrait overview',pg.evaluate(VIEW),flush=True)
+            print('Landscape overview on portrait phone',pg.evaluate(VIEW),flush=True)
             before=pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             pg.set_viewport_size({'width':844,'height':390})
             pg.wait_for_function('__offroad.CAM.w===844 && __offroad.G.track.off.width>__offroad.G.track.off.height')
@@ -127,7 +127,7 @@ ADHESION = """()=>{const t=__offroad,tr=t.buildCourse(0),out=[];
 LAP = """i=>{
  const t=__offroad,g=t.G,tr=t.buildCourse(i),sp=tr.sp,N=tr.N;
  const require=(ok,text)=>{if(!ok)throw Error(tr.id+' '+text);};
- g.track=tr;g.trackIdx=i;g.lapsTotal=3;g.raceStartAt=0;g.pickups=[];g.parts=[];
+ g.track=tr;g.botLevel=10;g.trackIdx=i;g.lapsTotal=3;g.raceStartAt=0;g.pickups=[];g.parts=[];
  const cars=Array.from({length:12},(_,j)=>t.makeCar(j,{isBot:true}));
  g.cars=cars;t.placeGrid(tr,cars);
  require(cars.every((c,i)=>cars.slice(i+1).every(b=>Math.hypot(c.x-b.x,c.y-b.y)>=30)),'overlapping start slots');
@@ -238,10 +238,12 @@ VIEW = """()=>{
  const t=__offroad,tr=t.G.track,wall=tr.walls,pts=wall.map(w=>t.proj(w.x1,w.y1,w.h1));
  const w=tr.off.width,h=tr.off.height,span=a=>Math.max(...a)-Math.min(...a);
  const fx=span(pts.map(p=>p[0]))/w,fy=span(pts.map(p=>p[1]))/h;
- if(w>=h||fx<.85||fy<.84||t.G.zoomCam)throw Error('portrait arena margins '+[fx,fy]);
+ if(w<=h||t.CAM.w<=t.CAM.h||fx<.82||fy<.79||t.G.zoomCam)throw Error('portrait arena margins '+[fx,fy]);
  const s=tr.sp[0],p=t.proj(s.x,s.y,0),up=t.proj(s.x,s.y,35);
  if(Math.abs(up[0]-p[0])>.001||p[1]-up[1]<35)throw Error('height projection');
  return [w,h,fx,fy];}"""
 
 if __name__=='__main__':
+    if '--novice' in sys.argv:
+        LAP=LAP.replace('g.botLevel=10','g.botLevel=1').replace('tick<240*60','tick<640*60')
     exercise('--refresh-previews' in sys.argv)

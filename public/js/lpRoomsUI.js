@@ -938,7 +938,8 @@
             if (!complete) { ci.bad(); ui.msg(t('codePh'), true); return; }
             extra.replaceChildren();
             if (prof) prof.save();
-            route(ci.raw(), {}, ui);
+            if (oc && ci.raw()===oc && o.inv && o.inv.fp && o.gameId===pageGid()) joinHere(oc,{inv:o.inv},ui);
+            else route(ci.raw(), {}, ui);
         }
         return Promise.resolve();
     }
@@ -950,7 +951,7 @@
         /* [+] CFG.createOpts() → {opts?, max?} — 이 페이지 게임으로 만들 때 게임 옵션(턴 시간 등 기억값)을 방에 싣는다 */
         var co = {};
         if (typeof CFG.createOpts === 'function' && gid === (CFG.gameId || pageGid())) { try { co = CFG.createOpts() || {}; } catch (_) { co = {}; } }
-        return G.LpRooms.create({ gameId: gid, pinReq: !!o.pinReq, opts: co.opts, max: co.max }).then(function (room) {
+        return G.LpRooms.create({ gameId: gid, pinReq: !!o.pinReq, pin:o.pin, opts: Object.assign({},co.opts||{},o.roomSetup||{}), max: co.max }).then(function (room) {
             bind(room);
             if (ui && ui.done) ui.done();
             return room;
@@ -969,14 +970,14 @@
         if (o.pick || !gid) return new Promise(function (res) { gameGrid({ title: '＋ ' + t('create'), withGather: true, onPick: function (id) { res(null); goCreate(id); } }); });
         return new Promise(function (res) {
             var body = E('div', 'lpr-col'), prof = profEditor(), msg = E('div', 'lpr-msg');
-            var pinOn = false;
+            var custom = gid === 'offroad' && o.roomSetup, pinOn = custom ? custom.access === 'named' : false;
             var pinB = B('', '🔑 ' + t('pin'), function () { pinOn = !pinOn; pinB.classList.toggle('on', pinOn); pinB.setAttribute('aria-pressed', pinOn ? 'true' : 'false'); });
             pinB.setAttribute('aria-pressed', 'false'); pinB.style.flex = '0 0 auto';
-            var go = B('go', '＋ ' + t('create'), function () { prof.save(); doCreate(gid, { pinReq: pinOn, ui: ui }).then(function (r) { if (r) res(r); }); });
+            var go = B('go', '＋ ' + t('create'), function () { prof.save(); doCreate(gid, { pinReq: pinOn, pin:custom ? o.pin : undefined, roomSetup:custom || undefined, ui: ui }).then(function (r) { if (r) res(r); }); });
             go.setAttribute('data-focus', '');
             var ui = sheetUI(msg, go, null);
             body.appendChild(prof.el);
-            var row = E('div', 'lpr-row'); row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
+            var row = E('div', 'lpr-row'); if(!custom)row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
             var jr = E('div', 'lpr-row'); jr.appendChild(B('ghost', '🔑 ' + t('joinCode'), function () { s.close(); openJoin(); })); body.appendChild(jr);
             var s = sheet({ title: gname(gid), icon: iconEl(gid), body: body, onClose: function () { res(cur); } });
             ui.done = function () { s.close(); };
@@ -1590,7 +1591,7 @@
                 function tg(icon, key, onv, fn) { var b = B(onv ? 'on' : '', icon + ' ' + t(key), function () { fn(!onv); setTimeout(render, 30); }); b.setAttribute('aria-pressed', onv ? 'true' : 'false'); b.style.flex = '1 1 30%'; return b; }
                 g.appendChild(tg('🔒', 'lock', !!S.lock, function (v) { room.lock(v); }));
                 g.appendChild(tg('✋', 'appr', !!S.appr, function (v) { setAppr(room, v); }));
-                g.appendChild(tg('🔑', 'pin', !!S.pinReq, function (v) { setPin(room, v); if (v && room.pin) toast(t('pinOnly', { p: room.pin }), 2600); }));
+                if(!(S.gameId==='offroad' && S.opts && S.opts.access))g.appendChild(tg('🔑', 'pin', !!S.pinReq, function (v) { setPin(room, v); if (v && room.pin) toast(t('pinOnly', { p: room.pin }), 2600); }));
                 botBox.appendChild(g);
                 /* 차단 목록 & 원클릭 차단 해제 */
                 var bans = Array.isArray(S.bans) ? S.bans : [];

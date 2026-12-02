@@ -1370,6 +1370,7 @@
         if (this._humans().length >= H.max) return this._deny(p, 'full');
         if (typeof d.g === 'string' && d.g && d.g !== S.gameId && S.gameId !== 'lobby') return this._deny(p, 'wrong_game', { gameId: S.gameId });
         var tokOk = typeof x.tok === 'string' && !!H.tok && x.tok === H.tok;                  /* 6 증명 */
+        if (S.gameId==='offroad' && S.opts && S.opts.access==='named') tokOk=false;
         if (H.pinReq && !tokOk) {
             if (now() < H.cool) return this._deny(p, 'rate');                                  /* 3 레이트리밋 */
             if (!H.pin) { /* 승계 방장: PIN 을 모른다 → 승인 대기로 */ }
@@ -1848,6 +1849,12 @@
     Room.prototype.approval = function (on) { hostOnly(this); this._S.appr = !!on; if (!on) this._H.apprAuto = 0; this.setState(null); };
     /* [+] 방장 도구 공개 API — UI 가 room._H 를 직접 만지지 않게 (2026-09-30 통합) */
     Room.prototype.setApproval = function (on) { this.approval(on); return !!this._S.appr; };
+    // Domain-separated signature for the offroad waiting-room directory.
+    Room.prototype.offroadListing = async function(card) {
+        hostOnly(this);
+        if(this.gameId!=='offroad'||!this._S||this._S.phase!=='lobby'||card.code!==this.code||this._S.opts.access==='hidden')return null;
+        return {card:card,pk:this._rpk,chain:this._chain||[],sig:await signStr(this._H.sk,'offroad/list/1/'+canon(card))};
+    };
     Room.prototype.setPin = function (on, pin) {
         hostOnly(this);
         var H = this._H;
@@ -1922,6 +1929,9 @@
         var tk = { ep2: ep2, fromSeq: fromSeq, sh: hex(await sha256(canon(S))).slice(0, 16), link: link };
         /* 방장 모드로 전환 — 같은 Room 객체 */
         var H = this._H = newH({ sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {}, banInfo: clone(S.banInfo || {}) });
+        // A successor never receives the old host's private PIN. Rotate it for
+        // named offroad rooms so new arrivals still have to prove a PIN.
+        if(S.gameId==='offroad' && S.opts && S.opts.access==='named'){H.pinReq=true;this.pin=H.pin=pin4();}
         H.devHost = true;
         (S.bans || []).forEach(function (p) { H.bans[p] = 1; });
         H.mkRaw = {}; this._mkRawFromGuest(H);
@@ -2802,7 +2812,7 @@
         },
         util: {
             b64u: b64u, ub64u: ub64u, hex: hex, sha256: sha256, canon: canon, fmtCode: fmtCode, normCode: normCode,
-            cleanNick: cleanNick, seal: sealOfF, verify: verifyStr, pidOf: pidOf, codeOfF: codeOfF, fpOfF: fpOfF, roomF: roomF
+            cleanNick: cleanNick, seal: sealOfF, verify: verifyStr, pidOf: pidOf, codeOfF: codeOfF, fpOfF: fpOfF, roomF: roomF, listingKey:chainKey
         },
         stats: function () { return { sent: STATS.sent, recv: STATS.recv, bad: STATS.bad, estPerSec: STATS.win.length / 60, shed: STATS.shed || 0, rate: STATS.rate || 0 }; },
         _t: { TM: TM, Room: Room, diffOps: diffOps, applyOps: applyOps, chainKey: chainKey, VQ: VQ, CLK: CLK, clkEstimate: clkEstimate, memRec: memRec, replayOk: replayOk, replaySeen: replaySeen,
