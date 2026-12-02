@@ -23,7 +23,7 @@ def visit(b,land=False):
  ctx=b.new_context(viewport={'width':844 if land else 390,'height':390 if land else 844},is_mobile=True,has_touch=True,locale='ko-KR',reduced_motion='reduce')
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
-  src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},leases:()=>leases},')
+  src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.lastUseRev])]},leases:()=>leases},')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -54,11 +54,49 @@ def local(b):
    for(const k of ['flip','oil','stun','cage','seal','spike','spin'])t.grantPickup(c,{kind:k,x:c.x,y:c.y,k:c.spIdx});
    ok(c.bag.length===6&&c.bag[5]==='spike','six slots');
    t.chooseItem(0);ok(document.querySelector('.item-arc .aim'),'target UI');
-   ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.shots[0].end=now;t.raceTick(.016);ok(v.hit.flip>now,'impact');
-   c.useAt=0;ok(t.useGear(c,0,'oil',-1),'trap');let trap=t.traps[0];v.x=trap.x;v.y=trap.y;v.z=0;v.guardUntil=0;trap.arm=0;t.raceTick(.016);ok(v.hit.oil-now>=9900,'10s oil');
-   t.grantPickup(v,{kind:'tread'});v.useAt=0;t.useGear(v,v.bag.indexOf('tread'),'tread',-1);ok(!v.hit.oil,'oil cured');t.impact(v,'oil',now);ok(!v.hit.oil,'oil blocked');
-   for(const [a,sh] of [['stun','ground'],['spike','seal'],['spin','cage'],['flip','cage']]){v.shield={};v.guardUntil=0;t.impact(v,a,now);ok(v.hit[a]>=now+(a==='spike'?10000:1300),'status');v.bag=[sh];v.useAt=0;t.useGear(v,0,sh,-1);ok(!v.hit[a],'cure '+a);}
-   return 'capacity, targeting, projectile, traps, four counters';}"""))
+   const cars=g.cars,shieldPairs=[['flip','cage'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
+   const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
+   ok(Object.keys(t.art.sprites).length===10&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'ten loaded sprites');
+   ok(document.querySelectorAll('.item-arc button svg').length===6,'six actual HUD icons');
+   ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
+   ok(v.hit.flip-v.hit.flipAt===10000,'missile clock');const until=v.hit.flip;
+   const before=[v.x,v.y,v.ang];v.inL=v.inGas=true;t.stepCarPhysics(v,g.track,1/30,now+60);
+   ok(before.every((n,i)=>n===[v.x,v.y,v.ang][i])&&!v.vx&&!v.vy,'immobilizes steering and propulsion');
+   ok(!t.impact(v,'stun',until-1)&&!t.impact(v,'stun',until+1999)&&v.hit.flip===until,'no overlap or immediate chain');
+   ok(t.creditStop(v,until+500,now-18000,now)===now-18000+10000,'idle exemption');
+   for(const z of cars)reset(z);
+   for(const [attack,counter] of shieldPairs){
+     reset(v);v.bag=[counter];ok(t.useGear(v,0,counter,-1),'armed '+counter);
+     ok(!t.impact(v,attack,now)&&!v.hit[attack],'blocked '+attack);
+     ok(t.impact(v,attack,now+1),'consumed shield '+counter);
+   }
+   for(const z of cars)reset(z);
+   c.bag=['spin'];ok(t.useGear(c,0,'spin',1),'water mount');let w=t.shots.find(m=>m.k==='spin');
+   t.drawItemFlight(g.track,w.at+100);w.end=now;t.raceTick(.016);
+   ok(v.hit.spin-v.hit.spinAt===5000&&w.done&&t.shots.includes(w),'water jet persists after hit');
+   c.useAt=0;c.bag=['oil'];ok(t.useGear(c,0,'oil',-1),'trap');let trap=t.traps[0];trap.arm=0;
+   cars.forEach((z,j)=>{reset(z);z.x=trap.x+200+j*70;z.y=trap.y;});
+   v.x=trap.x;t.drawTraps(g.track);t.raceTick(.016);const oilEnd=v.hit.oil;
+   t.raceTick(.016);ok(trap.victims.length===1&&v.hit.oil===oilEnd,'same wheels do not consume twice');
+   const v2=cars[2];v2.x=trap.x;t.raceTick(.016);
+   ok(!t.traps.includes(trap)&&oilEnd-v.hit.oilAt===10000&&v2.hit.oil-v2.hit.oilAt===10000,'two oil victims');
+   reset(c);c.bag=['spike'];t.useGear(c,0,'spike',-1);trap=t.traps[0];trap.arm=0;v.x=v2.x=trap.x;v.y=v2.y=trap.y;t.drawTraps(g.track);t.raceTick(.016);
+   ok(!t.traps.includes(trap)&&[v,v2].filter(z=>z.hit.spike>now).length===1,'one punctured victim');
+   const original=cars.map(z=>[z.x,z.y]);for(const z of cars)reset(z);
+   c.x=v.x=500;c.y=v.y=500;v2.x=700;v2.y=500;
+   t.detonate({k:'stun',src:0,dst:1},now);const burst=t.bursts.at(-1);
+   ok(burst.r>90&&burst.r<120&&burst.struck.includes(0)&&burst.struck.includes(1)&&!burst.struck.includes(2),'EMP target and shooter, outside unaffected');
+   cars.forEach(z=>reset(z));v2.x=v.x+burst.r;v2.y=v.y;
+   v.bag=['ground'];t.useGear(v,0,'ground',-1);t.detonate({k:'stun',src:0,dst:1},now+1);
+   const last=t.bursts.at(-1);ok(!v.hit.stun&&last.struck.includes(2)&&last.struck.includes(0),'insulated target propagates to radius boundary');
+   for(const z of [c,v2]){const d=z.hit.stun-z.hit.stunAt;ok(d>=5000&&d<=10000,'bounded independent EMP duration');}
+   t.drawTraps(g.track);t.drawItemFlight(g.track,now+200);t.drawTruck3D(c,g.track,now/1000);
+   cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
+   for(const [k,duration] of [['spike',10000],['spin',5000],['oil',10000]]){
+     const states=[3,4].map(id=>{const z=t.makeCar(id,{vIdx:id});t.impact(z,k,now);ok(z.hit[k]-z.hit[k+'At']===duration,'fixed timer');return t.raceEffects(z,.01);});
+     ok(k==='oil'?states[0].grip>states[1].grip:states[0].speed>states[1].speed,'class resistance '+k);
+   }
+   return 'ten graphics, six slots, water jet, missile stop, EMP boundary and shielding, oil two victims, spikes, five counters, chassis resistance';}"""))
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
@@ -115,13 +153,25 @@ def rooms(b):
    for p in [h,g]:p.wait_for_function("__offroad.G.screen==='race' && __offroad.G.rule==='items'",timeout=30000)
    if access=='public':
     if not args.live:
+     h.evaluate("()=>{const {G:g,test:t}=__offroad;g.cars[0].bag=['spin'];g.cars[1].bag=['baffle'];t.gearSave();}")
+     g.wait_for_function("__offroad.G.cars[1].bag[0]==='baffle'");g.locator('[data-slot="0"]').click()
+     h.wait_for_function("__offroad.G.cars[1].shield.water>__offroad.test.raceClock()")
+     assert h.evaluate("__offroad.test.useGear(__offroad.G.cars[0],0,'spin',1)")
+     for page in [h,g]:
+      page.wait_for_function("__offroad.G.cars[1].hit.blockAt>0&&!__offroad.G.cars[1].shield.water")
+      assert not page.evaluate("Boolean(__offroad.G.cars[1].hit.spin)")
+     print('Water cannon was intercepted once on host and guest.',flush=True)
+     g.wait_for_timeout(550)
      h.evaluate("""()=>{const {G:g,test:t}=__offroad;g.cars[1].bag=['stun'];t.gearSave();}""")
-     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click()
+     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click();g.wait_for_selector('.item-arc button.aim')
      g.evaluate("""()=>{const {G:g,CAM,proj}=__offroad,c=g.cars[0],p=proj(c.x,c.y,g.track.surfaceH(c.x,c.y,c.spIdx)+15);
       const cv=document.getElementById('cv'),r=cv.getBoundingClientRect(),x=CAM.ox+(p[0]-CAM.cx)*CAM.scale,y=CAM.oy+(p[1]-CAM.cy)*CAM.scale,rot=innerHeight>innerWidth;cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));}""")
-     for p in [h,g]:p.wait_for_function("__offroad.G.cars[0].hit.stun>0 && __offroad.G.cars[1].bag.length===0",timeout=5500)
+     for p in [h,g]:p.wait_for_function("__offroad.G.cars[0].hit.stun>0 && !__offroad.G.cars[1].bag.includes('stun')",timeout=10000)
+     clocks=lambda p:p.evaluate("__offroad.G.cars.map(c=>[c.hit.stunAt||0,c.hit.stun||0,c.guardUntil||0])")
+     assert clocks(h)==clocks(g),'Every client must receive the same EMP draw and immunity deadlines'
+     print('Host and guest agree on the EMP outcomes.',flush=True)
     # Keep the host active; the guest's auto-gas is not human input.
-    for _ in range(8):h.keyboard.press('ArrowLeft');h.wait_for_timeout(2850)
+    for _ in range(11):h.keyboard.press('ArrowLeft');h.wait_for_timeout(2850)
     h.wait_for_function('__offroad.G.cars[1].retired===true');assert not h.evaluate('__offroad.G.cars[0].retired')
     g.wait_for_function('__offroad.G.cars[1].retired')
     if not args.live:
@@ -145,7 +195,7 @@ def rooms(b):
    print('PASS room',access,flush=True)
   except Exception:
    if not args.live:
-    for page in [h,g]:print('Room diagnostic',page.evaluate('__offroad.test.dirs()'),page.locator('.lpr-sheet').all_inner_texts(),page.url,flush=True)
+    for page in [h,g]:print('Room diagnostic',page.evaluate('[__offroad.test.dirs(),__offroad.test.gearStatus]'),page.locator('.lpr-sheet').all_inner_texts(),page.url,flush=True)
    raise
   finally:
    for p in [g,h]:
