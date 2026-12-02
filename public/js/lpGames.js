@@ -120,7 +120,7 @@
         g('burger', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
         g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true })),
         g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false })),
-        g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 8], max: 12, late: 'nextRound', migr: false })),
+        g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 12], max: 12, late: 'nextRound', migr: false })),
         /* 미션 */
         g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate' })),
         g('orbit', 'mission', null),
