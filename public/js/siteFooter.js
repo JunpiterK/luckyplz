@@ -112,7 +112,7 @@ try{
             if(!window.LpGames)list.push('/js/lpGames.js?v=1796218797');
             if(!(window.LpRooms&&window.LpRooms.version&&window.LpRooms.version.indexOf('stub')<0))list.push('/js/lpRoomsCore.js?v=1796218797');
             if(!(window.LpFair&&window.LpFair.version&&window.LpFair.version.indexOf('stub')<0))list.push('/js/lpFair.js?v=1796218797');
-            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796218797&rev=2');
+            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796218797&rev=3');
             if(!list.length){res(window.LpRoomsUI);return}
             var last=null,failed=false;
             list.forEach(function(u){last=lprAdd(u);last.onerror=function(){failed=true;rej(new Error('load '+u))}});

@@ -780,7 +780,7 @@
             var r = e && e.reason || 'error';
             /* Joining immediately after switching browsers can miss the host's
                first reply. Retry once with this same invite and player identity. */
-            if (inv && !o.retried && (r === 'network' || r === 'not_found')) {
+            if ((inv || o.manualOffroad) && !o.retried && (r === 'network' || r === 'not_found')) {
                 return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(function () {
                     if (ui.isOpen && !ui.isOpen()) return null;
                     return joinHere(code, Object.assign({}, o, { inv: inv, retried: true }), ui);
@@ -789,6 +789,11 @@
             if(pageGid()==='offroad'&&((inv&&inv.fp)||o.waitStart)&&(r==='network'||r==='not_found')){var waiting=waitForOffroad(code,o,ui,inv);if(waiting)return waiting;}
             ui.busy(false);
             if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)); return null; }
+            if(o.manualOffroad&&!o.waitStart&&(r==='not_found'||r==='network')){
+                ui.msg(t(REASON[r]||'network'),true);
+                if(ui.action)ui.action(offText('방장 복귀 기다리기','Wait for the host','ホストの復帰を待つ','等待房主返回'),function(){waitForOffroad(code,o,ui,inv);});
+                return null;
+            }
             if (r === 'pin_required' || r === 'bad_proof') {
                 return ui.pin ? ui.pin(r === 'bad_proof').then(function (pin) { return pin ? joinHere(code, Object.assign({}, o, { pin: pin }), ui) : null; }) : (ui.msg(t('pinNeed'), true), null);
             }
@@ -982,6 +987,9 @@
             extra.replaceChildren();
             if (prof) prof.save();
             if (oc && ci.raw()===oc && o.inv && o.inv.fp && o.gameId===pageGid()) joinHere(oc,{inv:o.inv},ui);
+            // A driver already chose Offroad. The join handshake verifies the game,
+            // room identity and any PIN without a separate, short discovery probe.
+            else if(pageGid()==='offroad' && /^[2-9A-HJKMNP-TV-Z]{6}$/.test(ci.raw()) && /[A-Z]/.test(ci.raw())) joinHere(ci.raw(),{manualOffroad:true},ui);
             else route(ci.raw(), {}, ui);
         }
         return Promise.resolve();

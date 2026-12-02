@@ -99,12 +99,16 @@ def rooms(b):
     g.fill('#searchTitle',title);g.click('#findPrivate')
    else:
     g.wait_for_timeout(1000);g.locator('#raceRooms .room-close').click();g.click('#btnMpJoin');g.locator('.lpr-cells input').fill(code)
+    if not args.live:
+     # A slow lobby discovery must never block direct six-character admission.
+     g.evaluate("()=>{window.discoveryCalls=0;LpRooms.resolve=async()=>{discoveryCalls++;return {kind:'none'};};}")
    if access!='hidden':g.locator('#roomRows button',has_text=title).click(timeout=22000)
    g.locator('.lpr-prof input').fill('Test Guest');g.locator('.lpr-sheet .lpr-btn.pri.wide').click()
    if access=='named':
     pin=g.locator('.lpr-sheet .lpr-cells input').last;pin.fill('1111');g.wait_for_timeout(1300);assert not g.evaluate("!!window.LpRoomsUI?.room()")
     g.locator('.lpr-sheet .lpr-cells input').last.fill('7542')
    g.wait_for_function("!!window.LpRoomsUI?.room()?.me",timeout=18000)
+   if access=='hidden' and not args.live:assert g.evaluate('discoveryCalls===0 && LpRoomsUI.room().code')==code
    for w,hgt in [(844,390),(390,844)]:
     g.set_viewport_size({'width':w,'height':hgt});g.wait_for_function('code=>__offroad.CAM.w>__offroad.CAM.h && LpRoomsUI.room()?.code===code',arg=code)
    g.locator('.lpr-ft .lpr-btn.go').click();h.locator('.lpr-ft .lpr-btn.go:enabled').click()
