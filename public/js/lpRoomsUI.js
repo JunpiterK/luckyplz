@@ -25,6 +25,9 @@
      hud?: boolean;                           // 기본 true — 플레이 중 알약 1개
      auto?: boolean;                          // 기본 true — ?r= 링크·새로고침 복귀 자동 참가
      confirmJoinCode?: boolean;               // 수동 코드 입력 시 닉네임 저장 여부와 관계없이 입장 버튼/Enter로 확인
+     lobbyBoard?: undefined | false | { reactions(): string, roster(): string, settings(): string, accessory(): HTMLElement | null };
+                                              // [+] 풀 대기실 판. undefined(기본) = 일반 배틀넷 판(루트 .lpr-board · 명단 '참가자 n/max' · 설정 select · 채팅 · 리액션,
+                                              //     세로 폰 = 쌓기, 가로·폭 720px 이상 = 2단) · 객체 = 게임 판(오프로드: 그 게임 CSS, 일반 클래스 없음) · false = 예전 모양
      lang?: () => string;                     // 현재 게임에서 선택한 언어
      // ── [+] 통합 2차(턴제 커널 lpRoomsTurn 이 쓴다 — 전부 선택, 없으면 예전 그대로) ──
      //   choices.picks/options 항목의 label?(val, where:'chip'|'row') → HTML(게임 코드가 만든 것: 캐릭터 스프라이트 등) · title?() → 칸 이름
@@ -50,7 +53,14 @@
      room(): Room | null;
      on(ev: 'room' | 'left' | 'lobby' | 'play', cb: (x?: any) => void): () => void;
           // room(Room) 방이 붙음 · left({reason}) 방을 떠남 · lobby() 대기실 표시 · play(phase) 대기실이 닫히고 게임 화면으로
-     openCreate(o?: { gameId?: string, pick?: boolean }): Promise<Room | null>;
+     openHub(o?: { gameId?: string }): Sheet | null;
+          // [+] 2026-12-03 '👥 같이 하기' 시트: [🔍 대기실 찾기] [🔑 코드로 참가] [＋ 방 만들기]. 이미 방이면 방 시트. 게임 도크 👥 가 연다(오프로드 페이지 제외)
+     openBrowse(o?: { gameId?: string }): Sheet | null;
+          // [+] 공개 대기실 목록(제목 · n/max) + '제목으로 찾기'(제목+비밀번호 방) + [방 만들기] [코드로 참가]. 행 → openJoin({gameId, code, sheet:true, inv:{fp}}).
+          //     채널 lpr-dir-<gid>-v1 · 서명 카드 'lpr/list/1/' (room.listing) — 오프로드 페이지는 자체 구현이라 쓰지 않는다
+     openCreate(o?: { gameId?: string, pick?: boolean, roomSetup?: object, pin?: string }): Promise<Room | null>;
+          // [+] roomSetup 을 직접 주면(오프로드) 예전 그대로. 안 주면 닉·아바타 아래에 공개 범위(초대 전용 / 공개 대기실 / 제목+비밀번호) · 방 제목 · PIN(제목+비밀번호일 때 필수).
+          //     마지막 선택은 localStorage lpr_access, 처음 기본값 = 레지스트리 kind 'draw' 면 초대 전용, 아니면 공개 대기실. 초대 전용은 roomSetup 없이(예전 그대로) 만든다
           // 닉·아바타 확인 후 방 생성. pick=true → 게임 그리드부터(허브). 이미 방이면 그 방
      openJoin(o?: { code?: string, gameId?: string, inv?: {fp, tok?}, sheet?: boolean }): Promise<void>;
           // 코드/링크 입력 → LpRooms.resolve → 같은 게임이면 여기서 참가, 아니면 그 게임 페이지로 이동
@@ -303,6 +313,34 @@
     };
     Object.keys(I2).forEach(function (k) { Object.keys(I2[k]).forEach(function (l) { if (I[l] && I[l][k] == null) I[l][k] = I2[k][l]; }); });
 
+    /* [+] 2026-12-03 배틀넷 일반화 문구 — 키(언어). ko/en/ja/zh/es/pt, 나머지 언어는 en */
+    var I3 = {
+        waitHostMsg: { ko: '방장 응답 대기 중 · 메신저에서 돌아오면 자동으로 연결합니다.', en: 'Waiting for the host to return from sharing. Reconnecting automatically.',
+            ja: '招待中のホストの復帰を待っています。自動で再接続します。', zh: '正在等待房主返回，随后自动连接。',
+            es: 'Esperando al anfitrión. Se reconecta solo.', pt: 'Aguardando o anfitrião. Reconecta sozinho.' },
+        waitHostBtn: { ko: '방장 복귀 기다리기', en: 'Wait for the host', ja: 'ホストの復帰を待つ', zh: '等待房主返回', es: 'Esperar al anfitrión', pt: 'Esperar o anfitrião' },
+        findRooms: { ko: '대기실 찾기', en: 'Find rooms', ja: 'ルームを探す', zh: '找房间', es: 'Buscar salas', pt: 'Buscar salas' },
+        access: { ko: '공개 범위', en: 'Visibility', ja: '公開範囲', zh: '公开范围', es: 'Visibilidad', pt: 'Visibilidade' },
+        accInvite: { ko: '초대 전용', en: 'Invite only', ja: '招待のみ', zh: '仅邀请', es: 'Solo invitación', pt: 'Só convite' },
+        accPublic: { ko: '공개 대기실', en: 'Public lobby', ja: '公開ロビー', zh: '公开大厅', es: 'Sala pública', pt: 'Sala pública' },
+        accNamed: { ko: '제목+비밀번호', en: 'Title + PIN', ja: 'タイトル+PIN', zh: '标题+PIN', es: 'Título + PIN', pt: 'Título + PIN' },
+        roomTitle: { ko: '방 제목', en: 'Room title', ja: 'ルーム名', zh: '房间名', es: 'Título de sala', pt: 'Título da sala' },
+        roomTitlePh: { ko: '{n}의 {g}', en: '{n}\u2019s {g}', ja: '{n}の{g}', zh: '{n}的{g}', es: '{g} de {n}', pt: '{g} de {n}' },
+        needTitlePin: { ko: '제목과 PIN 4자리', en: 'Title and 4-digit PIN', ja: 'タイトルとPIN4桁', zh: '标题和4位PIN', es: 'Título y PIN de 4', pt: 'Título e PIN de 4' },
+        searching: { ko: '확인 중…', en: 'Checking…', ja: '確認中…', zh: '确认中…', es: 'Comprobando…', pt: 'Verificando…' },
+        noRooms: { ko: '참가 가능한 방이 없어요', en: 'No open rooms', ja: '参加できるルームがありません', zh: '没有可加入的房间', es: 'No hay salas abiertas', pt: 'Nenhuma sala aberta' },
+        dirFail: { ko: '연결 실패 · 다시 시도 중', en: 'Connection failed · retrying', ja: '接続失敗・再試行中', zh: '连接失败 · 重试中', es: 'Sin conexión · reintentando', pt: 'Falha · tentando de novo' },
+        findByTitle: { ko: '제목으로 찾기', en: 'Find by title', ja: 'タイトルで探す', zh: '按标题查找', es: 'Buscar por título', pt: 'Buscar por título' },
+        findGo: { ko: '찾기', en: 'Find', ja: '探す', zh: '查找', es: 'Buscar', pt: 'Buscar' },
+        leaseAway: { ko: '초대하러 다녀와도 5분 유지', en: 'Share an invite \u00b7 room kept 5 min', ja: '招待中は5分間ルームを維持', zh: '离开分享邀请后房间保留5分钟', es: 'Invita con calma \u00b7 5 min', pt: 'Convide com calma \u00b7 5 min' },
+        leaseWait: { ko: '방장 응답 대기 · {n}초', en: 'Waiting for host \u00b7 {n}s', ja: 'ホストの応答待ち \u00b7 {n}秒', zh: '等待房主响应 \u00b7 {n}秒', es: 'Esperando anfitrión \u00b7 {n}s', pt: 'Aguardando anfitrião \u00b7 {n}s' },
+        leaseKeep: { ko: '계속 대기', en: 'Keep waiting', ja: '待機を続ける', zh: '继续等待', es: 'Seguir esperando', pt: 'Continuar esperando' },
+        boardRoster: { ko: '참가자', en: 'Players', ja: '参加者', zh: '玩家', es: 'Jugadores', pt: 'Jogadores' },
+        boardSettings: { ko: '설정', en: 'Settings', ja: '設定', zh: '设置', es: 'Ajustes', pt: 'Ajustes' },
+        boardReact: { ko: '리액션', en: 'Reactions', ja: 'リアクション', zh: '表情', es: 'Reacciones', pt: 'Reações' }
+    };
+    Object.keys(I3).forEach(function (k) { Object.keys(I3[k]).forEach(function (l) { if (I[l] && I[l][k] == null) I[l][k] = I3[k][l]; }); });
+
     function lsGet(k) { try { return G.localStorage.getItem(k); } catch (_) { return null; } }
     function lsSet(k, v) { try { if (v == null) G.localStorage.removeItem(k); else G.localStorage.setItem(k, v); } catch (_) {} }
     function ssGet(k) { try { return G.sessionStorage.getItem(k); } catch (_) { return null; } }
@@ -358,6 +396,9 @@
         if (/^\/(lobby|r)(\/|$)/.test(location.pathname)) return 'lobby';
         return null;
     }
+
+    /* 게임 페이지(허브 /lobby/ 제외) — 방장 복귀 기다리기·수동 코드 입장·초대 복원이 일반화되는 범위 */
+    function hostPage() { var g = pageGid(); return g && g !== 'lobby' ? g : null; }
 
     /* ── CSS ─────────────────────────────────────────────────── */
     var CSS =
@@ -537,6 +578,34 @@
         '.lp-rooms-btn{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(10,10,26,.55);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:fixed;left:10px;top:200px;z-index:9040}' +
         '.lp-rooms-btn.in{border-color:#00D9FF;box-shadow:0 0 0 2px rgba(0,217,255,.3)}' +
         '.lp-rooms-btn::before{content:"";position:absolute;inset:-4px;border-radius:50%}' +
+        /* [+] 일반 배틀넷 판(.lpr-board) — 세로 폰 = 위에서 아래로 쌓기, 가로·폭 720px 이상 = 2단. 특이도는 낮게(오프로드는 이 클래스를 쓰지 않는다) */
+        '.lpr-board .lpr-lobby-head{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}.lpr-board .lpr-lobby-head .lpr-hd{flex:1 1 auto;min-width:0}.lpr-board .lpr-tools{margin:0}' +
+        '.lpr-board .lpr-lobby-status{flex:0 0 100%;min-height:0;font-size:12px;color:rgba(255,255,255,.6)}.lpr-board .lpr-lobby-status:empty{display:none}' +
+        '.lpr-board .lpr-lease{display:flex;align-items:center;gap:8px;font:600 12px/1.3 system-ui,sans-serif;color:#9eeeff;margin:0 0 4px}.lpr-board .lpr-lease.warn{color:#FFE66D}' +
+        '.lpr-board .lpr-lease .lpr-btn{min-height:36px;padding:0 10px;font-size:12px}' +
+        '.lpr-board .lpr-body,.lpr-board .lpr-settings,.lpr-board .lpr-chat{min-width:0;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.03);padding:6px 8px}' +
+        '.lpr-board .lpr-body{flex:1 1 96px;display:block}.lpr-board .lpr-settings{flex:0 0 auto;max-height:36%;overflow-y:auto;overscroll-behavior:contain}' +
+        '.lpr-board .lpr-chat{margin-top:0;flex:0 0 auto}' +
+        '.lpr-board .lpr-panel-title{margin:0 0 5px;font:750 12px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.65)}' +
+        '.lpr-board .lpr-ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;border-top:0;padding-top:0}.lpr-board .lpr-ch>.lpr-chr{grid-column:1/-1}' +
+        '.lpr-board .lpr-field{display:flex;flex-direction:column;gap:2px;min-width:0}.lpr-board .lpr-field span{font:650 12px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.65)}' +
+        '.lpr-board .lpr-field select{width:100%;min-width:0;height:44px;padding:0 6px;font:700 14px system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);border-radius:10px;color-scheme:dark}' +
+        '.lpr-board .lpr-field select:disabled{opacity:1;-webkit-text-fill-color:#e4e8f0}' +
+        '.lpr-board .lpr-ft{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);grid-auto-flow:row dense;align-items:center;gap:4px 6px;padding-top:4px}' +
+        '.lpr-board .lpr-ft>.lpr-btn{grid-column:2;grid-row:1}.lpr-board .lpr-ft>.lpr-emotes{grid-column:1;grid-row:1;position:relative;min-width:0}' +
+        '.lpr-board .lpr-ft>.lpr-row{grid-column:1/-1;grid-row:2;margin:0}.lpr-board .lpr-ft>.lpr-hint{grid-column:1/-1;min-height:0}.lpr-board .lpr-ft>.lpr-hint:empty{display:none}' +
+        '.lpr-board .lpr-emotes>summary{display:flex;justify-content:center;align-items:center;gap:5px;min-height:44px;font:700 14px system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;cursor:pointer;list-style:none}' +
+        '.lpr-board .lpr-emotes>summary::-webkit-details-marker{display:none}.lpr-board .lpr-emotes>summary::after{content:"\\25B4";font-size:10px}.lpr-board .lpr-emotes[open]>summary::after{content:"\\25BE"}' +
+        '.lpr-board .lpr-emotes[open] .lpr-reacts{position:absolute;bottom:calc(100% + 4px);left:0;z-index:4;display:grid;grid-template-columns:repeat(3,48px);gap:3px;padding:6px;border-radius:12px;background:#1c1c40;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.5)}' +
+        '@media(max-height:700px){.lpr-board .lpr-chat-log{height:56px!important}}' +
+        '@media(min-width:720px),(orientation:landscape) and (max-height:560px){.lpr-board .lpr-lb{display:grid;width:100%;max-width:1100px;overflow:hidden;grid-template-columns:minmax(0,1fr) minmax(0,1fr);' +
+        'grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "roster settings" "chat settings" "foot foot";gap:6px 12px}' +
+        '.lpr-board .lpr-lobby-head{grid-area:head}.lpr-board .lpr-body{grid-area:roster;min-height:0;overflow-y:auto}.lpr-board .lpr-settings{grid-area:settings;max-height:none;min-height:0}' +
+        '.lpr-board .lpr-chat{grid-area:chat;min-height:0}.lpr-board .lpr-chat-log{height:clamp(40px,14dvh,110px)!important}.lpr-board .lpr-ft{grid-area:foot;position:static;background:none;padding:2px 0 0}}' +
+        /* 같이 하기 시트 · 방 만들기(공개 범위) · 대기실 찾기 */
+        '.lpr-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lpr-seg .lpr-btn{white-space:normal;line-height:1.15;min-height:52px;padding:0 6px;font-size:13px;flex-direction:column;gap:2px}' +
+        '.lpr-big{min-height:58px;font-size:16px}.lpr-dirq{display:flex;gap:6px}.lpr-dirq .lpr-in{flex:1;min-width:0}.lpr-dirq>.lpr-btn{flex:0 0 auto}' +
+        '.lpr-dirlist{max-height:40vh;max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}.lpr-dirlist .lpr-mn{font-size:15px}' +
         '@media(prefers-reduced-motion:reduce){.lpr-bd,.lpr-sheet,.lpr-float,.lpr-toast{animation:none!important}}' +
         '@media(max-width:340px){.lpr-cell{width:38px;height:48px;font-size:20px}.lpr-chl{width:56px;flex-basis:56px}.lpr-gn{font-size:15px}}';
     function injectCss() {
@@ -737,11 +806,11 @@
     function offText(ko,en,ja,zh){return ({ko:ko,ja:ja,zh:zh})[lang()]||en;}
     // A suspended phone has no running JS to answer a new admission. Keep the
     // signed invite intact and retry only while this join screen is visible.
-    function waitForOffroad(code,o,ui,inv){
+    function waitForHost(code,o,ui,inv){
         var start=o.waitStart||Date.now(),step=o.waitStep||0;
         if(Date.now()-start>=300000)return false;
         var gate=ui.waitGate=(ui.waitGate||0)+1;
-        var msg=offText('방장 응답 대기 중 · 메신저에서 돌아오면 자동으로 연결합니다.','Waiting for the host to return from sharing. Reconnecting automatically.','招待中のホストの復帰を待っています。自動で再接続します。','正在等待房主返回，随后自动连接。');
+        var msg=t('waitHostMsg');
         ui.busy(true);ui.msg(msg);
         if(ui.action)ui.action(t('cancel'),function(){ui.waitGate++;if(cur)return;
             var u=new URL(location.href);u.searchParams.delete('r');u.searchParams.delete('room');u.hash='';location.replace(u.href);});
@@ -755,6 +824,7 @@
         setTimeout(retry,[5000,10000,18000,25000][Math.min(step,3)]);
         });
     }
+    var waitForOffroad = waitForHost;     /* 별칭(하위 호환) */
     function joinHere(code, o, ui) {
         o = o || {};
         ui = ui || statusCard();ui.waitGate=(ui.waitGate||0)+1;
@@ -786,12 +856,12 @@
                     return joinHere(code, Object.assign({}, o, { inv: inv, retried: true }), ui);
                 });
             }
-            if(pageGid()==='offroad'&&((inv&&inv.fp)||o.waitStart)&&(r==='network'||r==='not_found')){var waiting=waitForOffroad(code,o,ui,inv);if(waiting)return waiting;}
+            if(hostPage()&&((inv&&inv.fp)||o.waitStart)&&(r==='network'||r==='not_found')){var waiting=waitForHost(code,o,ui,inv);if(waiting)return waiting;}
             ui.busy(false);
             if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)); return null; }
             if(o.manualOffroad&&!o.waitStart&&(r==='not_found'||r==='network')){
                 ui.msg(t(REASON[r]||'network'),true);
-                if(ui.action)ui.action(offText('방장 복귀 기다리기','Wait for the host','ホストの復帰を待つ','等待房主返回'),function(){waitForOffroad(code,o,ui,inv);});
+                if(ui.action)ui.action(t('waitHostBtn'),function(){waitForHost(code,o,ui,inv);});
                 return null;
             }
             if (r === 'pin_required' || r === 'bad_proof') {
@@ -862,7 +932,7 @@
         var p = G.LpRooms.parseInvite(input);
         // The first-timer profile form submits a plain code after the landing
         // page has deliberately removed the private invite fragment.
-        if(p&&!p.inv&&pageGid()==='offroad'&&invFor(p.code)){
+        if(p&&!p.inv&&hostPage()&&invFor(p.code)){
             p.inv=invFor(p.code);p.hint='v2';
             input='/r/'+p.code+'#k='+p.inv.fp+(p.inv.tok?'.'+p.inv.tok:'');
         }
@@ -870,9 +940,10 @@
         /* A signed invite identifies one Rooms v2 host. A legacy room with the
            same short code must never win the lookup. */
         var signed = p && p.hint === 'v2' && p.inv && p.inv.fp;
-        if(signed && pageGid()==='lobby' && /^\/r\//.test(location.pathname) && new URL(location.href).searchParams.get('g')==='offroad'){
-            // This fixed same-origin path is only a routing hint. join() still checks the fingerprint, proof and PIN.
-            location.replace('/games/offroad/?r='+encodeURIComponent(p.code));return Promise.resolve(null);
+        if(signed && pageGid()==='lobby' && /^\/r\//.test(location.pathname)){
+            // ?g=<gameId> is only a routing hint (registered games only). join() still checks the fingerprint, proof and PIN.
+            var gq=new URL(location.href).searchParams.get('g');
+            if(gq&&gq!=='lobby'&&G.LpGames&&G.LpGames.isId(gq)){var gu=G.LpGames.url(gq,p.code);if(gu){location.replace(gu);return Promise.resolve(null);}}
         }
         var lookup = signed ? { v2Only: true, ms: 4000 } : undefined;
         return G.LpRooms.resolve(input, lookup).then(function (r) {
@@ -886,9 +957,9 @@
             if (ui.isOpen && !ui.isOpen()) return null;
             ui.busy(false);
             if (!r || r.kind === 'none') {
-                if(p&&pageGid()==='offroad'&&!(r&&r.reason==='host_conflict')){
-                    if(signed){var waiting=waitForOffroad(p.code,o,ui,p.inv);if(waiting)return waiting;}
-                    if(ui.action)ui.action(offText('방장 복귀 기다리기','Wait for the host','ホストの復帰を待つ','等待房主返回'),function(){waitForOffroad(p.code,o,ui,null);});
+                if(p&&hostPage()&&!(r&&r.reason==='host_conflict')){
+                    if(signed){var waiting=waitForHost(p.code,o,ui,p.inv);if(waiting)return waiting;}
+                    if(ui.action)ui.action(t('waitHostBtn'),function(){waitForHost(p.code,o,ui,null);});
                 }
                 ui.msg(t(r && r.reason === 'host_conflict' ? 'conflict' : 'notFound'), true); return null;
             }
@@ -989,7 +1060,7 @@
             if (oc && ci.raw()===oc && o.inv && o.inv.fp && o.gameId===pageGid()) joinHere(oc,{inv:o.inv},ui);
             // A driver already chose Offroad. The join handshake verifies the game,
             // room identity and any PIN without a separate, short discovery probe.
-            else if(pageGid()==='offroad' && /^[2-9A-HJKMNP-TV-Z]{6}$/.test(ci.raw()) && /[A-Z]/.test(ci.raw())) joinHere(ci.raw(),{manualOffroad:true},ui);
+            else if(hostPage() && (hostPage()==='offroad' || (v2ok(hostPage()) && !v1Has(hostPage()))) && /^[2-9A-HJKMNP-TV-Z]{6}$/.test(ci.raw()) && /[A-Z]/.test(ci.raw())) joinHere(ci.raw(),{manualOffroad:true},ui);
             else route(ci.raw(), {}, ui);
         }
         return Promise.resolve();
@@ -1013,6 +1084,13 @@
             return null;
         });
     }
+    function kindOf(gid) {
+        if (gid === 'lobby') return 'lobby';
+        var ad = G.LpRooms && G.LpRooms.getAdapter && G.LpRooms.getAdapter();
+        return ad && ad.gameId === gid ? ad.kind : (reg(gid) && reg(gid).mp ? reg(gid).mp.kind : 'turn');
+    }
+    /* 방 만들기 시트. 오프로드처럼 o.roomSetup 을 직접 주면 일반 선택 UI(공개 범위·제목·PIN)는 숨긴다.
+       일반판: 초대 전용(= roomSetup 없음, 예전과 같다) · 공개 대기실({access:'public',title}) · 제목+비밀번호({access:'named',title}+PIN 필수) */
     function openCreate(o) {
         o = o || {};
         if (!G.LpRooms) return Promise.resolve(null);
@@ -1021,17 +1099,62 @@
         if (o.pick || !gid) return new Promise(function (res) { gameGrid({ title: '＋ ' + t('create'), withGather: true, onPick: function (id) { res(null); goCreate(id); } }); });
         return new Promise(function (res) {
             var body = E('div', 'lpr-col'), prof = profEditor(), msg = E('div', 'lpr-msg');
-            var custom = gid === 'offroad' && o.roomSetup, pinOn = custom ? custom.access === 'named' : false;
+            var custom = o.roomSetup || null, pinOn = custom ? custom.access === 'named' : false;
+            var gen = !custom && gid !== 'lobby' && gid !== 'offroad';
+            var acc = 'hidden', titleIn = null, pinCi = null, titleRow = null, pinRow = null, segs = {};
+            var accKey = kindOf(gid) === 'draw' ? 'lpr_access_draw' : 'lpr_access';
+            if (gen) { var sv = lsGet(accKey); acc = (sv === 'hidden' || sv === 'public' || sv === 'named') ? sv : (kindOf(gid) === 'draw' ? 'hidden' : 'public'); }
             var pinB = B('', '🔑 ' + t('pin'), function () { pinOn = !pinOn; pinB.classList.toggle('on', pinOn); pinB.setAttribute('aria-pressed', pinOn ? 'true' : 'false'); });
             pinB.setAttribute('aria-pressed', 'false'); pinB.style.flex = '0 0 auto';
-            var go = B('go', '＋ ' + t('create'), function () { prof.save(); doCreate(gid, { pinReq: pinOn, pin:custom ? o.pin : undefined, roomSetup:custom || undefined, ui: ui }).then(function (r) { if (r) res(r); }); });
+            function typedTitle() { return titleIn ? dirTidy(titleIn.value) : ''; }
+            var go = B('go', '＋ ' + t('create'), function () {
+                var v = prof.save(), setup = custom || undefined, pin, pinReq = pinOn;
+                if (custom) { pin = o.pin; }
+                else if (gen) {
+                    if (acc === 'public') { setup = { access: 'public', title: typedTitle() || dirTidy(t('roomTitlePh', { n: v.nick, g: gname(gid) })) }; pinReq = false; }
+                    else if (acc === 'named') {
+                        var ttl = typedTitle(), pn = pinCi.raw();
+                        if (!ttl || !/^\d{4}$/.test(pn)) { ui.msg(t('needTitlePin'), true); if (!ttl) titleIn.focus(); else pinCi.bad(); return; }
+                        setup = { access: 'named', title: ttl }; pin = pn; pinReq = true;
+                    }
+                    lsSet(accKey, acc);
+                }
+                doCreate(gid, { pinReq: pinReq, pin: pin, roomSetup: setup, ui: ui }).then(function (r) { if (r) res(r); });
+            });
             go.setAttribute('data-focus', '');
             var ui = sheetUI(msg, go, null);
             body.appendChild(prof.el);
-            var row = E('div', 'lpr-row'); if(!custom)row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
+            if (gen) {
+                var seg = E('div', 'lpr-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', t('access'));
+                [['hidden', '🔒', 'accInvite'], ['public', '🌐', 'accPublic'], ['named', '🔑', 'accNamed']].forEach(function (x) {
+                    var b = B('', '', function () { acc = x[0]; sync(); });
+                    b.appendChild(E('span', 'lpr-ico', x[1])); b.appendChild(E('span', null, t(x[2])));
+                    b.setAttribute('role', 'radio'); segs[x[0]] = b; seg.appendChild(b);
+                });
+                body.appendChild(seg);
+                titleRow = E('div', 'lpr-col');
+                titleIn = E('input', 'lpr-in'); titleIn.type = 'text'; titleIn.maxLength = 32; titleIn.setAttribute('aria-label', t('roomTitle')); titleIn.enterKeyHint = 'go';
+                titleIn.placeholder = t('roomTitlePh', { n: prof.value().nick || t('nick'), g: gname(gid) });
+                prof.input.addEventListener('input', function () { titleIn.placeholder = t('roomTitlePh', { n: prof.value().nick || t('nick'), g: gname(gid) }); });
+                titleIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go.click(); } });
+                titleRow.appendChild(titleIn); body.appendChild(titleRow);
+                pinRow = E('div', 'lpr-col');
+                pinCi = codeInput({ len: 4, numeric: true, label: 'PIN', onEnter: function () { go.click(); } }); pinCi.input.removeAttribute('data-focus');
+                pinRow.appendChild(pinCi.el); body.appendChild(pinRow);
+            }
+            function sync() {
+                if (!gen) return;
+                Object.keys(segs).forEach(function (k) { segs[k].classList.toggle('on', k === acc); segs[k].setAttribute('aria-checked', k === acc ? 'true' : 'false'); });
+                titleRow.style.display = acc === 'hidden' ? 'none' : '';
+                pinRow.style.display = acc === 'named' ? '' : 'none';
+                pinB.style.display = acc === 'hidden' ? '' : 'none';
+                ui.msg('');
+            }
+            var row = E('div', 'lpr-row'); if (!custom) row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
             var jr = E('div', 'lpr-row'); jr.appendChild(B('ghost', '🔑 ' + t('joinCode'), function () { s.close(); openJoin(); })); body.appendChild(jr);
             var s = sheet({ cls: 'lpr-create-sheet', title: gname(gid), icon: iconEl(gid), body: body, onClose: function () { res(cur); } });
             ui.done = function () { s.close(); };
+            sync();
         });
     }
     /* 허브·그리드에서 고른 게임으로 방 만들기 */
@@ -1054,6 +1177,7 @@
         board: { ko: '보드', en: 'Board', ja: 'ボード', zh: '棋盘', es: 'Tablero', pt: 'Tabuleiro' }
     };
     /* v2 로 방을 열 수 있는 게임: 레지스트리 유효 버전 v2, 또는 이 탭이 ?rooms=v2 로 강제된 경우(멀티 가능 게임 전부) */
+    function v1Has(id) { try { var e = G.LpGames.get ? G.LpGames.get(id) : null; return !!(e && e.v1); } catch (_) { return true; } }
     function v2ok(id) { try { var v = G.LpGames.v(id); return v === 'v2' || (v !== 'off' && ssGet('lpr_v2') === '1'); } catch (_) { return false; } }
     function gameList(onlyV2) {
         if (!G.LpGames) return [];
@@ -1278,11 +1402,12 @@
                 if (typeof CFG.setOpt === 'function') { try { CFG.setOpt(room, op.key, val); return; } catch (_) {} }
                 room.setState(function (S2) { S2.opts = S2.opts || {}; S2.opts[op.key] = val; });
             }
-            if (CFG.lobbyBoard) {
+            if (boardCfg()) {
                 var field = E('label', 'lpr-field'), select = E('select'); field.appendChild(E('span', null, chTitle(op)));
                 select.dataset.key = op.key;
                 op.values.forEach(function (val, idx) {
                     var name = valFill(E('span'), room, op.key, val, 'chip').textContent;
+                    if (!String(name).trim()) name = pickDisp(op.key, val);   /* 아이콘만 있는 라벨 → 값 표시 */
                     select.appendChild(new Option(name, String(idx), false, String(val) === String(curV)));
                 });
                 select.disabled = !room.isHost;
@@ -1392,6 +1517,10 @@
     }
 
     /* ── 풀 대기실 ─────────────────────────────────────────────── */
+    /* 판 기본값: CFG.lobbyBoard undefined = 일반 판(.lpr-board) · 객체 = 게임 판(그 게임 CSS) · false = 예전 모양 */
+    var DEF_BOARD = { reactions: function () { return t('boardReact'); }, roster: function () { return t('boardRoster'); }, settings: function () { return t('boardSettings'); }, accessory: function () { return null; } };
+    function boardCfg() { var b = CFG.lobbyBoard; return b === false ? null : (b || DEF_BOARD); }
+    function boardGeneric() { return CFG.lobbyBoard === undefined || CFG.lobbyBoard === null; }
     function mountLobby(room, o) {
         o = o || {};
         room = room || cur;
@@ -1405,7 +1534,8 @@
         var chat = createChatBox(room, { height: 88 });
         var topSlot = E('div', 'lpr-lobby-head'), bodySlot = E('div', 'lpr-body'), chSlot = E('div', 'lpr-settings'), ftSlot = E('div', 'lpr-ft');
         lb.appendChild(topSlot); lb.appendChild(bodySlot); lb.appendChild(chSlot); lb.appendChild(chat.el); lb.appendChild(ftSlot);
-        var board = CFG.lobbyBoard, dock = board && board.accessory(), anchor, lastOptions, emotes;
+        var board = boardCfg(), dock = board && board.accessory(), anchor, lastOptions, emotes;
+        if (board && boardGeneric()) root.classList.add('lpr-board');   /* 게임이 판 객체를 주면(오프로드) 일반 클래스를 붙이지 않는다 */
         var notice = board && E('div', 'lpr-lobby-status');
         if (board) {
             emotes = E('details','lpr-emotes'); var summary = E('summary', '', '☺  ' + board.reactions());
@@ -1450,7 +1580,7 @@
             bodySlot.appendChild(rosterEl(room, { specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
             if (keep) bodySlot.scrollTop = keep;
             // Presence updates should leave an open native selector alone.
-            var signature = board && JSON.stringify([S.gameId, room.isHost, S.opts]);
+            var signature = board && JSON.stringify([S.gameId, room.isHost, S.opts, room.roster().map(function (m) { return [m.p, m.r, m.pick || null]; })]);
             if (!board || signature !== lastOptions) {
                 lastOptions = signature;
                 var ch = S.gameId !== 'lobby' ? choicesEl(room) : null;
@@ -1660,6 +1790,183 @@
         return s;
     }
 
+    /* ── 임대 안내(일반판) + 방장 활동 신호 ───────────────────────────── */
+    function leaseUpdate() {
+        var room = cur, root = H.lobby && H.lobby.el, slot = root && root.querySelector('.lpr-lobby-status'), el = slot && slot.querySelector('.lpr-lease'), st = null;
+        if (room && slot && root.classList.contains('lpr-board') && hostPage() && hostPage() !== 'offroad' && room.isHost && kindOf(room.gameId) !== 'draw' && typeof room.lobbyStatus === 'function') {
+            try { st = room.lobbyStatus(); } catch (_) { st = null; }
+        }
+        if (!st) { if (el) el.remove(); return; }
+        if (!el) {
+            el = E('div', 'lpr-lease'); el.appendChild(E('span'));
+            var keep = B('', t('leaseKeep'), function () { try { room.hostAction(); } catch (_) {} }); el.appendChild(keep); slot.appendChild(el);
+        }
+        var warn = st.left <= 60000;
+        el.firstChild.textContent = warn ? t('leaseWait', { n: Math.ceil(st.left / 1000) }) : t('leaseAway');
+        el.lastChild.textContent = t('leaseKeep'); el.lastChild.style.display = warn ? '' : 'none';
+        el.classList.toggle('warn', warn);
+    }
+    /* 신뢰된 조작만 방장 임대를 갱신한다(자동 하트비트·남의 입장·리액션은 세지 않는다). 오프로드 페이지는 자체 리스너가 있다 */
+    function hostActivity(e) {
+        try {
+            if (!e.isTrusted || e.repeat) return;
+            var r = cur; if (!r || pageGid() === 'offroad' || typeof r.hostAction !== 'function') return;
+            r.hostAction();
+        } catch (_) {}
+    }
+    D.addEventListener('pointerdown', hostActivity, true); D.addEventListener('keydown', hostActivity, true);
+
+    /* ── 공개 대기실 목록(일반판) — 오프로드 인라인 구현(directoryUpdate·browse)의 일반화 ──────────────────
+       채널: 공개 'lpr-dir-<gid>-v1' · 제목 검색 'lpr-dir-<gid>-v1-'+sha256hex('lpr-title-v1/<gid>/'+정규화제목.toLowerCase())
+       카드 {topic,g,code,title,seats,max,at} · 서명 'lpr/list/1/'+canon(card) (room.listing) · 오프로드 페이지에서는 끈다 */
+    function dirTidy(s) { return String(s || '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 32); }
+    function dirPublic(gid) { return 'lpr-dir-' + gid + '-v1'; }
+    function dirTitleTopic(gid, title) {
+        var data = new TextEncoder().encode('lpr-title-v1/' + gid + '/' + dirTidy(title).toLowerCase());
+        return G.crypto.subtle.digest('SHA-256', data).then(function (h) {
+            return dirPublic(gid) + '-' + Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        });
+    }
+    /* supabase 클라이언트 — 코어 공용(LpRooms.util.client) → window.getSupabase → 없으면 null(새로 만들지 않는다) */
+    function dirClient() {
+        try { var u = G.LpRooms && G.LpRooms.util; if (u && typeof u.client === 'function') { var c = u.client(); if (c) return c; } } catch (_) {}
+        try { if (typeof G.getSupabase === 'function') return G.getSupabase() || null; } catch (_) {}
+        return null;
+    }
+    function dirRelease(c, ch) { try { if (c && ch && c.removeChannel) { var p = c.removeChannel(ch); if (p && p.catch) p.catch(function () {}); } } catch (_) {} }
+    var DP = { room: null, chan: null, topic: '', key: '', at: 0, ready: false, busy: false, epoch: 0, client: null };
+    function dirUnhost() { DP.epoch++; var old = DP.chan, c = DP.client; DP.chan = null; DP.room = null; DP.key = DP.topic = ''; DP.ready = false; DP.busy = false; DP.client = null; dirRelease(c, old); }
+    async function dirUpdate() {
+        var r = cur, S = r && !r._left && r.state && r.state(), o = S && S.opts, gid = r && r.gameId;
+        if (!S || !r.isHost || pageGid() === 'offroad' || gid === 'offroad' || gid === 'lobby' || !o || (o.access !== 'public' && o.access !== 'named') ||
+            S.phase !== 'lobby' || S.lock || typeof r.listing !== 'function') { if (DP.room) dirUnhost(); return; }
+        var max = S.max || 12, seats = (S.roster || []).filter(function (m) { return m.r !== 'bot' && m.r !== 'spec'; }).length;
+        var title = dirTidy(o.title) || (o.access === 'public' ? dirTidy(gname(gid)) : '');
+        if (seats >= max || seats < 1 || !title) { if (DP.room) dirUnhost(); return; }
+        if (DP.busy) return;
+        DP.busy = true; var epoch = DP.epoch;
+        try {
+            var topic = o.access === 'public' ? dirPublic(gid) : await dirTitleTopic(gid, o.title);
+            if (epoch !== DP.epoch) return;
+            if (DP.room !== r || DP.topic !== topic) {
+                var c = dirClient(); if (!c) return;
+                dirUnhost(); epoch = DP.epoch; DP.busy = true; DP.room = r; DP.topic = topic; DP.client = c;
+                var ch = c.channel(topic, { config: { presence: { key: r.code } } }); DP.chan = ch;
+                ch.subscribe(function (st) { if (ch !== DP.chan) return; DP.ready = st === 'SUBSCRIBED'; if (DP.ready) { DP.key = ''; setTimeout(dirUpdate, 0); } });
+                return;
+            }
+            if (!DP.ready) return;
+            var card = { topic: topic, g: gid, code: r.code, title: title, seats: seats, max: max };
+            var key = JSON.stringify(card);
+            if (key === DP.key && Date.now() - DP.at < 24000) return;
+            card.at = Date.now();
+            var packet = await r.listing(card);
+            if (!packet || epoch !== DP.epoch) return;
+            if (await DP.chan.track(packet) === 'ok') { DP.key = key; DP.at = Date.now(); }
+        } catch (_) {} finally { if (epoch === DP.epoch) DP.busy = false; }
+    }
+
+    /* 🔍 대기실 찾기 시트 */
+    function openBrowse(o) {
+        o = o || {};
+        if (!G.LpRooms) return null;
+        injectCss();
+        var gid = o.gameId || CFG.gameId || pageGid();
+        if (!gid || gid === 'lobby') return null;
+        var body = E('div', 'lpr-col'), st = E('div', 'lpr-msg'), list = E('div', 'lpr-list lpr-dirlist'), s;
+        st.setAttribute('role', 'status');
+        var qrow = E('div', 'lpr-dirq'), qin = E('input', 'lpr-in');
+        qin.type = 'text'; qin.maxLength = 32; qin.placeholder = t('findByTitle'); qin.setAttribute('aria-label', t('findByTitle')); qin.enterKeyHint = 'search';
+        var br = { epoch: 0, chan: null, timer: 0, retryT: 0, ready: false, closed: false, client: null };
+        function stop() { br.epoch++; clearInterval(br.timer); clearTimeout(br.retryT); br.retryT = 0; var ch = br.chan, c = br.client; br.chan = null; br.client = null; br.ready = false; dirRelease(c, ch); }
+        function setSt(txt, err) { st.textContent = txt || ''; st.className = 'lpr-msg' + (err ? ' err' : ''); }
+        function start(topic, attempt) {
+            stop(); var epoch = br.epoch; attempt = attempt || 0;
+            list.replaceChildren(); setSt(t('searching'));
+            var retry = function () {
+                if (br.retryT || epoch !== br.epoch || br.closed) return;
+                br.retryT = setTimeout(function () { br.retryT = 0; if (epoch === br.epoch && !br.closed) start(topic, Math.min(attempt + 1, 4)); }, Math.min(20000, 1200 * Math.pow(2, attempt)));
+            };
+            var fail = function () { list.replaceChildren(); setSt(t('dirFail'), true); retry(); };
+            Promise.resolve().then(function () { return G.LpRooms.ready ? G.LpRooms.ready().catch(function () {}) : null; }).then(function () {
+                if (epoch !== br.epoch) return;
+                var c = dirClient();
+                if (!c) { setSt(t('network'), true); return; }
+                var ch = c.channel(topic); br.chan = ch; br.client = c;
+                ch.on('presence', { event: 'sync' }, function () { draw(); }).subscribe(function (stt) {
+                    if (epoch !== br.epoch) return;
+                    br.ready = stt === 'SUBSCRIBED';
+                    if (br.ready) { clearTimeout(br.retryT); br.retryT = 0; draw(); }
+                    else if (stt === 'CHANNEL_ERROR' || stt === 'TIMED_OUT' || stt === 'CLOSED') fail();
+                });
+                br.timer = setInterval(draw, 5500);
+                async function draw() {
+                    if (!br.ready || epoch !== br.epoch) return;
+                    var u = G.LpRooms.util, seen = {}, rows = [], now = Date.now(), entries = [];
+                    try { var ps = ch.presenceState(); Object.keys(ps).forEach(function (k) { entries = entries.concat(ps[k] || []); }); } catch (_) {}
+                    entries = entries.slice(0, 120);
+                    for (var i = 0; i < entries.length; i++) {
+                        var e = entries[i], a = e && e.card;
+                        if (!u || !a || typeof a !== 'object' || Object.keys(a).length > 8 || a.topic !== topic || a.g !== gid || typeof a.title !== 'string' || a.title.length > 32 ||
+                            typeof a.code !== 'string' || a.code.length !== 6 || !Number.isFinite(a.at) || Math.abs(a.at - now) > 65000 || seen[a.code] ||
+                            !Number.isInteger(a.seats) || !Number.isInteger(a.max) || a.max < 2 || a.max > 64 || a.seats < 1 || a.seats >= a.max ||
+                            !e.pk || typeof e.pk.sig !== 'string' || e.pk.sig.length > 95 || typeof e.pk.dh !== 'string' || e.pk.dh.length > 95) continue;
+                        try {
+                            var f = await u.roomF(e.pk);
+                            if (!Array.isArray(e.chain) || e.chain.length > 8 || JSON.stringify(e.chain).length > 16000 || u.codeOfF(f) !== a.code) continue;
+                            var lk = await u.listingKey(a.code, e.pk, e.chain);
+                            if (!lk || !(await u.verify(lk, 'lpr/list/1/' + u.canon(a), e.sig, true))) continue;
+                            seen[a.code] = 1; rows.push({ a: a, fp: u.fpOfF(f) });
+                        } catch (_) { continue; }
+                    }
+                    if (epoch !== br.epoch || br.closed) return;
+                    rows.sort(function (x, y) { return y.a.seats - x.a.seats || (x.a.title < y.a.title ? -1 : x.a.title > y.a.title ? 1 : 0); });
+                    list.replaceChildren.apply(list, rows.map(function (x) {
+                        var a = x.a, row = E('div', 'lpr-m tap'); row.tabIndex = 0; row.setAttribute('role', 'button');
+                        row.appendChild(iconEl(gid)); row.appendChild(E('span', 'lpr-mn', a.title));     /* 제목은 textContent 로만 */
+                        row.appendChild(E('span', 'lpr-rtag host', a.seats + '/' + a.max));
+                        var pick = function () { stop(); br.closed = true; if (s) s.close(); openJoin({ gameId: gid, code: a.code, sheet: true, inv: { fp: x.fp } }); };
+                        row.addEventListener('click', pick); row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') pick(); });
+                        return row;
+                    }));
+                    setSt(rows.length ? '' : t('noRooms'));
+                }
+            }).catch(function () { if (epoch === br.epoch) fail(); });
+        }
+        var qgo = B('', '🔍 ' + t('findGo'), function () {
+            var title = dirTidy(qin.value);
+            if (!title) { start(dirPublic(gid)); return; }
+            dirTitleTopic(gid, title).then(function (tp) { if (!br.closed) start(tp); });
+        });
+        qin.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); qgo.click(); } });
+        qrow.appendChild(qin); qrow.appendChild(qgo);
+        body.appendChild(st); body.appendChild(list); body.appendChild(qrow);
+        var act = E('div', 'lpr-row');
+        act.appendChild(B('go', '＋ ' + t('create'), function () { s.close(); openCreate({ gameId: gid }); }));
+        act.appendChild(B('', '🔑 ' + t('joinCode'), function () { s.close(); openJoin({ gameId: gid }); }));
+        body.appendChild(act);
+        s = sheet({ cls: 'lpr-browse-sheet', title: '🔍 ' + t('findRooms'), icon: iconEl(gid), body: body, onClose: function () { br.closed = true; stop(); } });
+        start(dirPublic(gid));
+        return s;
+    }
+
+    /* 👥 같이 하기 시트 — 대기실 찾기 · 코드로 참가 · 방 만들기 (이미 방이면 방 시트) */
+    function openHub(o) {
+        o = o || {};
+        if (!G.LpRooms) return null;
+        if (cur) { openRoom(cur); return null; }
+        injectCss();
+        var gid = o.gameId || CFG.gameId || pageGid();
+        if (!gid || gid === 'lobby') { openCreate({ pick: true }); return null; }
+        var body = E('div', 'lpr-col'), s;
+        body.appendChild(B('pri wide lpr-big', '🔍 ' + t('findRooms'), function () { s.close(); openBrowse({ gameId: gid }); }));
+        body.appendChild(B('wide lpr-big', '🔑 ' + t('joinCode'), function () { s.close(); openJoin({ gameId: gid }); }));
+        var mk = B('go wide lpr-big', '＋ ' + t('create'), function () { s.close(); openCreate({ gameId: gid }); });
+        mk.setAttribute('data-focus', ''); body.appendChild(mk);
+        s = sheet({ cls: 'lpr-hub-sheet', title: '👥 ' + t('rooms'), icon: iconEl(gid), body: body });
+        return s;
+    }
+
     /* ── 방 시트(HUD 탭) ───────────────────────────────────────── */
     /* 방장 도구 — 코어 공개 API(room.setPin · room.setApproval, 2026-09-30 추가)만 쓴다 */
     function setPin(room, on) { if (typeof room.setPin === 'function') room.setPin(on); }
@@ -1685,7 +1992,7 @@
                 function tg(icon, key, onv, fn) { var b = B(onv ? 'on' : '', icon + ' ' + t(key), function () { fn(!onv); setTimeout(render, 30); }); b.setAttribute('aria-pressed', onv ? 'true' : 'false'); b.style.flex = '1 1 30%'; return b; }
                 g.appendChild(tg('🔒', 'lock', !!S.lock, function (v) { room.lock(v); }));
                 g.appendChild(tg('✋', 'appr', !!S.appr, function (v) { setAppr(room, v); }));
-                if(!(S.gameId==='offroad' && S.opts && S.opts.access))g.appendChild(tg('🔑', 'pin', !!S.pinReq, function (v) { setPin(room, v); if (v && room.pin) toast(t('pinOnly', { p: room.pin }), 2600); }));
+                if(!(S.opts && S.opts.access))g.appendChild(tg('🔑', 'pin', !!S.pinReq, function (v) { setPin(room, v); if (v && room.pin) toast(t('pinOnly', { p: room.pin }), 2600); }));
                 botBox.appendChild(g);
                 /* 차단 목록 & 원클릭 차단 해제 */
                 var bans = Array.isArray(S.bans) ? S.bans : [];
@@ -1837,7 +2144,7 @@
         closeSheets();
         roomBtnState();
     }
-    function unbind() { offs.forEach(function (f) { try { f(); } catch (_) {} }); offs = []; cur = null; }
+    function unbind() { offs.forEach(function (f) { try { f(); } catch (_) {} }); offs = []; cur = null; dirUnhost(); }
     function leftCard(reason, ban) {
         if(reason==='lobby_idle'){
             var txt=offText('방장 응답이 없어 대기실이 종료됐습니다.','The waiting room closed because the host was inactive.','ホストから応答がないためルームを終了しました。','房主长时间没有响应，房间已关闭。');
@@ -1960,6 +2267,11 @@
             if (late !== anyShown) { anyShown = late; if (H.lobby) H.lobby.refresh(); }
         }, 700);
         offs.push(function () { clearInterval(iv); });
+        /* [+] 일반판: 임대 안내 1초 갱신 · 공개 대기실 게시 5.5초 */
+        var lv = setInterval(leaseUpdate, 1000), dv = setInterval(dirUpdate, 5500);
+        offs.push(function () { clearInterval(lv); clearInterval(dv); });
+        offs.push(room.on('state', function () { dirUpdate(); }));
+        setTimeout(dirUpdate, 400);
         emit('room', room);
     }
 
@@ -1976,7 +2288,8 @@
     }
     function entrySheet() {
         var gid = CFG.gameId || pageGid();
-        return openCreate({ gameId: gid });
+        if (gid === 'offroad') return openCreate({ gameId: gid });
+        return openHub({ gameId: gid });
     }
 
     /* ── /lobby/ 허브 ─────────────────────────────────────────── */
@@ -2126,6 +2439,7 @@
         room: function () { return cur; },
         on: on,
         openCreate: openCreate, openJoin: openJoin, openInvite: openInvite, openRoom: openRoom, openSwitch: openSwitch,
+        openHub: openHub, openBrowse: openBrowse,
         mountLobby: mountLobby, mountHud: mountHud, strip: strip, drawStrip: drawStrip, badge: badge,
         confirm: confirmBox, sheet: sheet, toast: toast, say: say, t: t, lang: lang, avatars: AV.slice(),
         hub: hub,
@@ -2154,4 +2468,7 @@
    2026-09-30  통합 2차(턴제 커널 ↔ 공통 UI, 하위 호환 추가만): choices 의 label/title 함수(스프라이트 칩) · 값 표시 기본(ON/OFF·초) ·
                CFG setOpt/kick/play/leave/watchInPlay/roomExtra/lobbyNote/botName/createOpts/hudInto/hudPos/bots.can ·
                LpRoomsQ 콜백 Promise 대기 · 선택 칸 이름 두 줄 · 게스트 없는 시작 막힘 안내('1명 더 필요') · 떠난 방 재생 무시.
+2026-12-03  배틀넷 일반화(오프로드 검증 시스템을 전 게임으로, 하위 호환 추가만): route ?g=<gid> 직행 · 초대 복원 · 방장 복귀 기다리기(waitForHost, 별칭 waitForOffroad) ·
+               수동 코드 즉시 입장 — 전 게임 페이지 · openCreate 공개 범위/제목/PIN(lpr_access) · openHub · openBrowse(공개 대기실 목록·제목 검색) ·
+               방장 게시(room.listing, lpr-dir-<gid>-v1) · lobbyBoard 기본값 = 일반 배틀넷 판(.lpr-board) · 임대 안내(room.lobbyStatus) · 방장 활동 신호(room.hostAction).
 */

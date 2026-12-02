@@ -59,7 +59,12 @@ async function hostRoom(H, gid = 'yut') {
     await H.nav(`/games/${gid}/?rooms=v2`);
     await H.wait(`!!document.querySelector('.lp-rooms-btn')`, 8000);
     await H.click('.lp-rooms-btn');
-    await H.wait(`!!document.querySelector('.lpr-sheet .lpr-btn.go')`, 5000);
+    /* 같이 하기 허브(방 찾기/코드/방 만들기)가 먼저 열리면 '방 만들기' 로 한 단계 더 */
+    await H.wait(`!!document.querySelector('.lpr-sheet .lpr-btn.go')||!!document.querySelector('.lpr-hub-sheet .lpr-btn.go')`, 5000);
+    if (await H.ev(`!!document.querySelector('.lpr-hub-sheet')`)) {
+        await H.click('.lpr-hub-sheet .lpr-btn.go');
+        await H.wait(`!!document.querySelector('.lpr-create-sheet .lpr-btn.go')||!!document.querySelector('.lpr-sheet .lpr-btn.go')`, 5000);
+    }
     return H;
 }
 async function createNow(H) {
@@ -376,6 +381,7 @@ async function uiRun(ctx) {
         const H = await dev(E, 'u13h', { lang: 'ko' }), G = await dev(E, 'u13g', { lang: 'ko' });
         try {
             await hostRoom(H);
+            if (await H.ev(`!!document.querySelector('.lpr-sheet .lpr-seg')`)) await H.click('.lpr-sheet .lpr-seg button:first-child');   /* 공개 범위 기본이 '공개' 로 바뀜 → 초대 전용 */
             await H.click('.lpr-sheet .lpr-row .lpr-btn:not(.go)');   /* 🔑 PIN 토글 */
             const c = await createNow(H);
             const pin = await H.ev('LpRoomsUI.room().pin');

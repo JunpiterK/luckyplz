@@ -97,6 +97,7 @@
        cleanNick(s:string):string; seal(F:Uint8Array):string (* 봉인 이모지 3개 *);
        verify(pkSigB64:string, msg:string, sigB64:string):Promise<boolean>;
        pidOf(pkSigB64:string):Promise<string>;
+       client():any (* [+] 2026-12-03 공용 supabase 클라이언트(하네스 주입 포함) *);
      };
      stats(): {sent:number, recv:number, estPerSec:number, bad:number};   // [+] 디버그·예산 가드
    }
@@ -557,7 +558,7 @@
     Room.prototype.inviteUrl = function () {
         var org = _cfg.origin || (G.location && /^https?:/.test(G.location.origin) ? G.location.origin : 'https://luckyplz.com');
         var tok = this.isHost ? this._H.tok : (this._S && this._S.inv);
-        return org + '/r/' + this.code + (this.gameId === 'offroad' ? '?g=offroad' : '') + '#k=' + this.fp + (tok ? '.' + tok : '');
+        return org + '/r/' + this.code + (this.gameId !== 'lobby' && /^[a-z0-9-]{1,32}$/.test(String(this.gameId || '')) ? '?g=' + this.gameId : '') + '#k=' + this.fp + (tok ? '.' + tok : '');
     };
     Room.prototype.canStart = function () {
         var S = this._S; if (!S) return false;
@@ -1055,8 +1056,14 @@
         var mult = this._hostHidden ? 2 : 1, dt = t - base;
         // A suspended host cannot send heartbeats. Preserve the invitation code and
         // leave the current host in charge during normal messenger interruptions.
-        if(this.gameId==='offroad'&&this._S){
-            var grace=offLobby(this._S)?OR_AWAY:(this._S.phase==='playing'||this._S.phase==='starting'?60000:0);
+        // Host leaving on purpose (close / transferHost) arrives as a message and is handled
+        // outside this watchdog, so the grace below only covers a silent (suspended) host.
+        if(this._S){
+            // offroad: any silence in its waiting room. Other games: only when the host's last heartbeat
+            // said its page was hidden (messenger / invite trip) - a visible host that went silent is a
+            // real crash and keeps the normal ~30s takeover.
+            var grace=this.gameId==='offroad'?(graceLobby(this._S)?OR_AWAY:(this._S.phase==='playing'||this._S.phase==='starting'?60000:0))
+                :(graceLobby(this._S)&&this._hostHidden?OR_AWAY:0);
             if(grace&&dt<grace)return;
         }
         if (dt >= TM.wd1 * mult && this._wd < 1) { this._wd = 1; this.emit('hostlost', { level: 1 }); this._snapReq(true); }
@@ -1380,7 +1387,7 @@
         if (this._humans().length >= H.max) return this._deny(p, 'full');
         if (typeof d.g === 'string' && d.g && d.g !== S.gameId && S.gameId !== 'lobby') return this._deny(p, 'wrong_game', { gameId: S.gameId });
         var tokOk = typeof x.tok === 'string' && !!H.tok && x.tok === H.tok;                  /* 6 증명 */
-        if (S.gameId==='offroad' && S.opts && S.opts.access==='named') tokOk=false;
+        if (S.opts && S.opts.access==='named') tokOk=false;
         if (H.pinReq && !tokOk) {
             if (now() < H.cool) return this._deny(p, 'rate');                                  /* 3 레이트리밋 */
             if (!H.pin) { /* 승계 방장: PIN 을 모른다 → 승인 대기로 */ }
@@ -1673,17 +1680,29 @@
     };
     // Waiting rooms use wall time even if the OS suspends a browser timer.
     var OR_AWAY=300000, OR_WAIT=300000, OR_ALONE=720000;
-    function offLobby(S){return !!S && S.gameId==='offroad' && (S.phase==='lobby'||S.phase==='result'||(S.phase==='playing'&&S.game&&S.game.st==='result'));}
+    // offLobby = waiting-room lease applies. offroad keeps its exact rule; every other
+    // non-draw (full waiting room) game gets it in phase lobby/result. Draw games have the
+    // host as presenter, so no auto hand-off / auto close for them.
+    function offLobby(S){
+        if(!S)return false;
+        if(S.gameId==='offroad')return S.phase==='lobby'||S.phase==='result'||(S.phase==='playing'&&!!S.game&&S.game.st==='result');
+        if(S.phase!=='lobby'&&S.phase!=='result')return false;
+        if(!S.gameId||S.gameId==='lobby'||!reg(S.gameId))return false;
+        return kindFor(S.gameId)!=='draw';
+    }
+    // graceLobby = silent-host grace in the waiting room, every game.
+    function graceLobby(S){return !!S&&(S.gameId==='offroad'?offLobby(S):(S.phase==='lobby'||S.phase==='result'));}
     function lobbyLease(r,t){
         if(!r.isHost || r._left || !r._H || !offLobby(r._S))return null;
         return r._H.lobbyLease || (r._H.lobbyLease={act:t,away:G.document.hidden?t:0,waiting:0});
     }
     function lobbyEnd(q){return q.away?q.away+OR_AWAY:(q.waiting?Math.max(q.act,q.waiting)+OR_WAIT:q.act+OR_ALONE);}
-    Room.prototype.offroadLobbyStatus=function(){
+    Room.prototype.lobbyStatus=function(){
         var t=now(),q=lobbyLease(this,t);
         return q?{left:Math.max(0,lobbyEnd(q)-t),away:!!q.away,waiting:!!q.waiting}:null;
     };
-    Room.prototype.offroadHostAction=function(){
+    Room.prototype.offroadLobbyStatus=function(){return this.lobbyStatus();};
+    Room.prototype.hostAction=function(){
         var t=now();
         if(!this.isHost){if(!this._left&&offLobby(this._S)&&!G.document.hidden)this._guestLobbyAction=t;return false;}
         var q=lobbyLease(this,t);
@@ -1691,6 +1710,7 @@
         if(t-q.act>=750){q.act=t;this._H.dirty=true;}
         return true;
     };
+    Room.prototype.offroadHostAction=function(){return this.hostAction();};
     Room.prototype._lobbyVisibility=function(hidden){
         var t=now(),q=lobbyLease(this,t);if(!q)return;
         if(t>=lobbyEnd(q)){this._lobbyCheck(t);return;}
@@ -1916,6 +1936,15 @@
         if(this.gameId!=='offroad'||!this._S||this._S.phase!=='lobby'||card.code!==this.code||this._S.opts.access==='hidden')return null;
         return {card:card,pk:this._rpk,chain:this._chain||[],sig:await signStr(this._H.sk,'offroad/list/1/'+canon(card))};
     };
+    // Generic waiting-room directory card (domain 'lpr/list/1/'). Host, waiting room, public|named only.
+    Room.prototype.listing = async function(card) {
+        if(!this.isHost||this._left||!this._H)return null;
+        var S=this._S;
+        if(!card||typeof card!=='object'||!S||S.phase!=='lobby'||S.lock||card.code!==this.code||card.g!==this.gameId)return null;
+        var ac=S.opts&&S.opts.access;
+        if(ac!=='public'&&ac!=='named')return null;
+        return {card:card,pk:this._rpk,chain:this._chain||[],sig:await signStr(this._H.sk,'lpr/list/1/'+canon(card))};
+    };
     Room.prototype.setPin = function (on, pin) {
         hostOnly(this);
         var H = this._H;
@@ -1991,8 +2020,8 @@
         /* 방장 모드로 전환 — 같은 Room 객체 */
         var H = this._H = newH({ sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {}, banInfo: clone(S.banInfo || {}) });
         // A successor never receives the old host's private PIN. Rotate it for
-        // named offroad rooms so new arrivals still have to prove a PIN.
-        if(S.gameId==='offroad' && S.opts && S.opts.access==='named'){H.pinReq=true;this.pin=H.pin=pin4();}
+        // named rooms (every game) so new arrivals still have to prove a PIN.
+        if(S.opts && S.opts.access==='named'){H.pinReq=true;this.pin=H.pin=pin4();}
         H.devHost = true;
         (S.bans || []).forEach(function (p) { H.bans[p] = 1; });
         H.mkRaw = {}; this._mkRawFromGuest(H);
@@ -2883,7 +2912,7 @@
         },
         util: {
             b64u: b64u, ub64u: ub64u, hex: hex, sha256: sha256, canon: canon, fmtCode: fmtCode, normCode: normCode,
-            cleanNick: cleanNick, seal: sealOfF, verify: verifyStr, pidOf: pidOf, codeOfF: codeOfF, fpOfF: fpOfF, roomF: roomF, listingKey:chainKey
+            cleanNick: cleanNick, seal: sealOfF, verify: verifyStr, pidOf: pidOf, codeOfF: codeOfF, fpOfF: fpOfF, roomF: roomF, listingKey:chainKey, client: sbClient
         },
         stats: function () { return { sent: STATS.sent, recv: STATS.recv, bad: STATS.bad, estPerSec: STATS.win.length / 60, shed: STATS.shed || 0, rate: STATS.rate || 0 }; },
         _t: { TM: TM, Room: Room, diffOps: diffOps, applyOps: applyOps, chainKey: chainKey, VQ: VQ, CLK: CLK, clkEstimate: clkEstimate, memRec: memRec, replayOk: replayOk, replaySeen: replaySeen,
@@ -2920,6 +2949,17 @@
                ① 깨어남(틱 공백 >3s·숨김 복귀·소켓 재연결)부터 감시 시계 다시 ② 소켓 끊긴 동안 승계 안 함 ③ 깨어난 기기는 후보 맨 뒤,
                못 들어 본 피어는 살아 있다고 봄 ④ 원방장은 다른 멤버를 듣고 있으면 강등 거부 + 서명된 refuse ⑤ refuse 를 받은
                승계자·추종자는 원방장으로 되돌아감(평범한 hb 로는 되돌리지 않음 — 되찾기 금지 유지). 회귀: C8w·C8w2·C8r, C8·CX2·T1j·T9 유지.
+   2026-12-03  배틀넷 일반화(docs/multiplayer/BNET_UNIFY.md, 전부 하위 호환 추가 — 오프로드 동작·문자열·타이밍·서명 도메인 불변):
+               ① inviteUrl: 'lobby' 가 아닌 모든 게임에 ?g=<gameId> (오프로드 결과 동일)
+               ② 방장 유예(OR_AWAY 5분)를 대기실 단계(lobby/result) 전 게임에 — 오프로드 외 게임은 방장 마지막 hb 가 '화면 숨김'일 때만
+                  (보이는 방장이 조용해진 건 진짜 크래시라 기존 ~30초 승계 유지: 하네스 C8a~c). 경기 중 60초·'playing+st=result' 확장은 오프로드만.
+                  방장이 명시적으로 나가면(close·transferHost) 메시지로 즉시 처리돼 유예가 가리지 않는다(확인함 — 방장은 bye 를 보내지 않음)
+               ③ 방장 대기실 임대: 레지스트리 kind≠draw 게임 전부(phase lobby/result). 추첨 게임은 임대 없음.
+                  [+] Room.lobbyStatus()/hostAction() — offroadLobbyStatus/offroadHostAction 은 같은 함수 별칭
+               ④ access==='named' 는 모든 게임에서 초대 토큰 불인정 + 승계 방장 PIN 재발급
+               ⑤ [+] Room.listing(card) → {card,pk,chain,sig('lpr/list/1/'+canon(card))}|null (방장·lobby·!lock·public|named·code·g 일치).
+                  offroadListing 은 그대로('offroad/list/1/')
+               ⑥ [+] LpRooms.util.client() = 공용 supabase 클라이언트
    결정: supabase realtime {worker:true} 는 채택 보류 — 방 페이지는 getSupabase() 공용 클라이언트(소켓 1개)를
          재사용하고, 워커 옵션은 클라이언트 생성 시점에만 줄 수 있어 공용 클라이언트와 충돌한다. 헤드리스 하네스로는
          백그라운드 스로틀을 재현할 수 없어 실기기 확인 항목으로 넘긴다(§6.0.3 소켓 항목).

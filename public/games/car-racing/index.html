@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796242361">
+<meta name="lp-build" content="1796250699">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796242361";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796250699";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!-- no-cache: force fresh on every visit -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -518,6 +518,91 @@
   #startBtn::after,#restartBtn::after{content:"↵";font:600 .75em monospace;opacity:.75;margin-inline-start:.6em}
   #pauseBtn::after{content:"P";font:600 .75em monospace;opacity:.75;margin-inline-start:.6em}
 }
+
+/* ===== 2026-12-03 첫 화면 단순화 (BNET_UNIFY) =====
+   한 화면: 제목 · 인원 [−] N [+] · 이름 2열 · 시작 · 같이 하기. 나머지는 <details> 안.
+   기존 JS id 는 그대로 — 슬라이더 #playerCount 는 값 저장소로만 남고(숨김), 스테퍼가 유일한 1차 조절 수단. */
+#setupWrap{padding:8px;align-items:center}
+@media (max-width:600px) and (orientation:portrait){#setupWrap{padding-top:190px}#setupScreen{max-height:calc(100vh - 198px);max-height:calc(100dvh - 198px)}}
+#setupScreen{width:min(560px,calc(100vw - 16px));max-width:none;padding:14px 14px 12px;border-radius:22px;
+  max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden;gap:0;
+  background:linear-gradient(160deg,rgba(30,34,48,.97),rgba(18,20,32,.98));border:1.5px solid rgba(255,255,255,.14)}
+#setupScreen h1{font-size:1.3em;letter-spacing:1px;margin:0 0 8px;animation:none;filter:none;
+  background:none;-webkit-text-fill-color:#fff;color:#fff}
+#setupScreen .title-row{flex:none}
+#setupScreen h2{display:none}
+.cr-stepper{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 8px}
+.cr-step-label{color:rgba(255,255,255,.75);font-weight:700;font-size:.95em}
+.cr-stepper button{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);
+  color:#fff;font-size:1.6em;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+  touch-action:manipulation;font-family:'Noto Sans KR',sans-serif}
+.cr-stepper button:hover{background:rgba(255,255,255,.18)}
+.cr-stepper button:active{transform:scale(.92)}
+.cr-stepper button:disabled{opacity:.28;cursor:not-allowed;transform:none}
+.cr-stepper output{min-width:2.2ch;text-align:center;font-family:'Orbitron','Noto Sans KR',sans-serif;font-weight:900;font-size:1.8em;color:#fff}
+#playerNamesSection{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:block;padding:0;margin:0;background:none;border:0;border-radius:0;text-align:left}
+#playerNamesSection h3{display:none}
+#playerNameInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:2px}
+#playerNameInputs .player-name-input{margin:0;min-height:42px;gap:8px;padding:0 8px 0 12px;border-radius:21px;background:rgba(255,255,255,.07);
+  border:1.5px solid rgba(255,255,255,.1);transition:border-color .2s,background .2s}
+#playerNameInputs .player-name-input:focus-within{border-color:var(--primary);background:rgba(255,255,255,.12)}
+#playerNameInputs .player-number,#playerNameInputs .btn-remove-player{display:none}
+#playerNameInputs .color-preview{width:14px;height:14px;border-radius:50%!important;border-width:1.5px;box-shadow:none}
+#playerNameInputs .player-name-input input{background:transparent;border:0;box-shadow:none;padding:0;height:40px;font-size:16px;border-radius:0;min-width:0;width:100%;flex:1}
+#playerNameInputs .player-name-input input:focus{background:transparent;box-shadow:none}
+.cr-actions{flex:none;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.cr-actions #startBtn{width:100%;min-height:52px;padding:12px 20px;font-size:1.15em;letter-spacing:1px;border-radius:26px;
+  background:linear-gradient(135deg,#FF6B35,#FF8B3D);box-shadow:0 8px 24px rgba(255,107,53,.42);animation:none}
+.cr-ghost{width:100%;min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);
+  color:#fff;font-weight:700;font-size:.95em;cursor:pointer;font-family:'Noto Sans KR',sans-serif;touch-action:manipulation}
+.cr-ghost:hover{background:rgba(255,255,255,.14)}
+.cr-more{flex:none;margin-top:10px;text-align:left}
+.cr-more>summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:20px;
+  border:1px dashed rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:rgba(255,255,255,.72);font-weight:700;font-size:.9em;
+  cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.cr-more>summary::-webkit-details-marker{display:none}
+.cr-more>summary::after{content:'\25BE';font-size:.9em}
+.cr-more[open]>summary::after{content:'\25B4'}
+.cr-more>summary:hover{color:#fff;border-color:rgba(255,255,255,.4)}
+.cr-more-body{padding-top:12px}
+.cr-more-body .lang-selector-wrap{margin:0 auto 12px}
+.cr-more-body .settings-grid{margin-bottom:12px}
+.cr-pc-group,#playerTotalRowPlaceholder{display:none!important}
+#crPeople{margin-bottom:10px}
+.reward-total-row input,.reward-rank-item input{min-width:0}
+#playerRewardRow{margin-top:12px}
+.online-row{display:none!important}
+/* 상세 설정을 열면 화면 전체가 스크롤 — 이름 칸 안쪽 스크롤은 접힘 상태에서만 */
+#setupScreen.cr-open #playerNamesSection{flex:none;overflow:visible}
+#setupScreen.lp-v2-ro .cr-stepper button{pointer-events:none;opacity:.5}
+@media(max-width:600px){
+  #setupScreen{padding:12px 10px 10px;border-radius:18px;width:calc(100vw - 12px);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)}
+  #setupScreen h1{font-size:1.15em;letter-spacing:.5px;margin-bottom:6px}
+  #playerRewardRow{flex-direction:column}
+  .cr-more-body .settings-grid{grid-template-columns:1fr 1fr}
+}
+@media(min-width:900px) and (min-height:501px){
+  #setupScreen{width:620px;max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);padding:20px 24px 16px}
+  #setupScreen h1{font-size:1.6em;margin-bottom:10px}
+}
+/* 가로 폰·낮은 창: 한 줄에 이름 3열, 시작/같이 하기는 나란히 */
+@media(max-height:500px){
+  #setupWrap{padding:4px}
+  #setupScreen{width:min(680px,calc(100vw - 12px));padding:8px 12px 8px;border-radius:14px;max-height:calc(100vh - 8px);max-height:calc(100dvh - 8px)}
+  #setupScreen h1{font-size:1em;margin:0 0 4px}
+  .cr-stepper{margin-bottom:5px;gap:10px}
+  .cr-stepper button{width:40px;height:40px}
+  .cr-stepper output{font-size:1.4em}
+  #playerNameInputs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #playerNameInputs .player-name-input{min-height:40px}
+  .cr-actions{flex-direction:row;margin-top:6px}
+  .cr-actions #startBtn{flex:2;min-height:44px;font-size:1em;padding:8px 14px}
+  .cr-actions .cr-ghost{flex:1;min-height:44px}
+  .cr-more{margin-top:6px}
+  .cr-more>summary{min-height:36px;padding:4px 12px}
+  .cr-more-body .settings-grid{grid-template-columns:1fr 1fr 1fr 1fr}
+}
+@media(max-width:340px){#playerNameInputs{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -534,6 +619,27 @@
     <div id="setupWrap">
     <div id="setupScreen">
         <div id="soundToggleMobile"></div>
+        <div class="title-row">
+            <h1>🏎️ 영광의 카레이싱 🏆</h1>
+        </div>
+        <h2>CAR RACING CHAMPIONSHIP</h2>
+        <div class="cr-stepper" id="crStepper" role="group">
+            <span class="cr-step-label" id="crStepLabel">참가자</span>
+            <button type="button" id="crMinus" aria-label="−">−</button>
+            <output id="crCount" aria-live="polite">6</output>
+            <button type="button" id="crPlus" aria-label="+">+</button>
+        </div>
+        <div id="playerNamesSection">
+            <h3>🏎️ 참가자 이름</h3>
+            <div id="playerNameInputs"></div>
+        </div>
+        <div class="cr-actions">
+            <button id="startBtn" class="btn btn-primary" type="button">🏁 레이스 시작!</button>
+            <button id="crTogether" class="cr-ghost" type="button">👥 같이 하기</button>
+        </div>
+        <details id="crMore" class="cr-more">
+            <summary id="crMoreSum">⚙ 상세 설정</summary>
+            <div class="cr-more-body">
         <div class="lang-selector-wrap">
             <span class="lang-label">Language</span>
             <div class="lang-selector" id="langSelector">
@@ -555,20 +661,12 @@
                 <button class="lang-btn" data-lang="ru" title="Русский"><img src="https://flagcdn.com/w40/ru.png" alt="🇷🇺"></button>
             </div>
         </div>
-        <div class="title-row">
-            <h1>🏎️ 영광의 카레이싱 🏆</h1>
-        </div>
-        <h2>CAR RACING CHAMPIONSHIP</h2>
-        <div class="advanced-toggle-wrap">
-            <button id="advToggleBtn" type="button">⚙️ 고급 설정 보기 ▾</button>
-            <div class="advanced-hint" id="advToggleHint">코스·경주시간·보상 등 세부 조정</div>
-        </div>
         <div class="course-selector">
             <h3>🛣️ 코스 선택</h3>
             <div class="course-cards" id="courseCards"></div>
         </div>
         <div class="settings-grid">
-            <div class="setting-group">
+            <div class="setting-group cr-pc-group">
                 <label><span class="icon">🏎️</span> 참가자 <span class="value-inline">─── <span id="playerCountValue">6</span> 명</span></label>
                 <input type="range" id="playerCount" min="2" max="12" value="6">
             </div>
@@ -592,9 +690,7 @@
                 <div class="speed-indicator"><span>1</span><span>5</span><span>10</span></div>
             </div>
         </div>
-        <div id="playerRewardRow">
-            <div id="playerNamesSection">
-                <h3>🏎️ 참가자 이름</h3>
+                <div id="crPeople">
                 <div class="section-row">
                     <div class="header-btn-row">
                         <button class="btn btn-success" id="saveNamesBtn" type="button">💾 저장</button>
@@ -615,8 +711,8 @@
                 </div>
                 <div class="section-row" id="playerTotalRowPlaceholder"></div>
                 <div id="presetsMount"></div>
-                <div id="playerNameInputs"></div>
-            </div>
+                </div>
+        <div id="playerRewardRow">
             <!-- === REWARD SECTION === -->
             <div id="rewardSection">
                 <h3>🎁 보상 설정</h3>
@@ -650,7 +746,9 @@
                 </div>
             </div>
         </div>
-        <div class="btn-group" style="margin-top:20px"><button id="startBtn" class="btn btn-primary" type="button">🏁 레이스 시작!</button><button id="resetBtn" class="btn btn-secondary" type="button">🔄 초기화</button></div>
+                <div class="btn-group"><button id="resetBtn" class="btn btn-secondary" type="button">🔄 초기화</button></div>
+            </div>
+        </details>
         <div class="online-row" style="text-align:center;margin-top:14px">
             <button class="lp-room-online-btn" data-online-action="host" type="button" style="display:none">👥 <span class="online-btn-label">Create Room</span></button>
         </div>
@@ -747,15 +845,15 @@ body.cr-ingame #soundToggle,body.cr-ingame .lang-bar{display:none!important}
     sync();
 })();
 </script>
-<script src="/js/topNav.js?v=1796242361"></script>
-<script src="/js/langBar.js?v=1796242361"></script>
-<script src="/js/participantPresets.js?v=1796242361"></script>
-<script src="/js/nextGames.js?v=1796242361"></script>
+<script src="/js/topNav.js?v=1796250699"></script>
+<script src="/js/langBar.js?v=1796250699"></script>
+<script src="/js/participantPresets.js?v=1796250699"></script>
+<script src="/js/nextGames.js?v=1796250699"></script>
 <!-- Supabase: needed so siteFooter.js dynamically loads lpRoom.js
      for Watch-Together. Without window.supabase the room-create /
      room-join flow silently no-ops. -->
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796242361"></script>
+<script src="/js/supabase-config.js?v=1796250699"></script>
 <script>
 /* ===== I18N INTERNATIONALIZATION ===== */
 let currentLang='en';
@@ -2079,6 +2177,18 @@ function detectBrowserLang(){
     return 'en';
 }
 
+/* 첫 화면 단순화(2026-12-03) 신규 문구 — 빠진 언어는 T() 가 en 으로 폴백 */
+(function(){
+    const X={
+        ko:{crPlayers:'참가자',crMore:'⚙ 상세 설정',crTogether:'👥 같이 하기'},
+        en:{crPlayers:'Players',crMore:'⚙ More settings',crTogether:'👥 Play together'},
+        ja:{crPlayers:'人数',crMore:'⚙ 詳細設定',crTogether:'👥 みんなで'},
+        zh:{crPlayers:'人数',crMore:'⚙ 详细设置',crTogether:'👥 一起玩'},
+        es:{crPlayers:'Jugadores',crMore:'⚙ Más ajustes',crTogether:'👥 Jugar juntos'},
+        pt:{crPlayers:'Jogadores',crMore:'⚙ Mais ajustes',crTogether:'👥 Jogar juntos'}
+    };
+    Object.keys(X).forEach(l=>{if(I18N[l])Object.assign(I18N[l],X[l])});
+})();
 function T(key,params){
     let s=I18N[currentLang]&&I18N[currentLang][key]?I18N[currentLang][key]:(I18N.en[key]||key);
     if(params){Object.keys(params).forEach(k=>{s=s.replace(new RegExp('\\{'+k+'\\}','g'),params[k])})}
@@ -2119,6 +2229,9 @@ function applyLanguage(){
     const advBtn=qi('advToggleBtn');
     if(advBtn) advBtn.innerHTML=advBtn.textContent.indexOf('▴')>=0?T('advClose'):T('advOpen');
     const advHint=qi('advToggleHint');if(advHint) advHint.textContent=T('advHint');
+    const sl=qi('crStepLabel');if(sl)sl.textContent=T('crPlayers');
+    const ms=qi('crMoreSum');if(ms)ms.textContent=T('crMore');
+    const tg=qi('crTogether');if(tg)tg.textContent=T('crTogether');
     const addLbl=qs('.car-add-label');if(addLbl) addLbl.textContent=T('carAddLabel');
     /* Settings labels */
     const settingLabels=document.querySelectorAll('.setting-group label');
@@ -7061,9 +7174,37 @@ function generatePlayerNameInputs(){
         html+=`<div class="player-name-input"><span class="player-number">${i+1}</span><span class="color-preview" style="background:${color};border-radius:8px"></span><input type="text" id="playerName${i}" value="${oldName}" placeholder="${phName(i)}" tabindex="${i+1}" enterkeyhint="next" autocomplete="off"><button class="btn-remove-player" data-index="${i}" tabindex="-1" ${count<=2?'disabled':''}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>`;
     }
     container.innerHTML=html;
+    crSync();
     updateCarAddChips();
     updateRewardInputs();
     mountParticipantPresets();
+}
+
+/* 인원 스테퍼 — #playerCount(숨은 슬라이더)가 값 저장소, 이름 칸 수와 항상 같다 */
+function crSync(){
+    const n=parseInt(document.getElementById('playerCount').value)||2;
+    const o=document.getElementById('crCount');if(o)o.textContent=n;
+    const m=document.getElementById('crMinus'),p=document.getElementById('crPlus');
+    if(m)m.disabled=n<=2;if(p)p.disabled=n>=12;
+}
+function crSetCount(n){
+    n=Math.max(2,Math.min(12,n|0));
+    const pc=document.getElementById('playerCount');
+    if(n===(parseInt(pc.value)||2)){crSync();return}
+    pc.value=n;document.getElementById('playerCountValue').textContent=n;
+    generatePlayerNameInputs();   /* 이름은 칸 번호 기준으로 유지, 줄이면 마지막 칸부터 빠진다 */
+}
+function crTogether(){
+    const go=()=>{
+        const UI=window.LpRoomsUI;if(!UI)return;
+        const o={gameId:'car-racing'};
+        if(typeof UI.openHub==='function')UI.openHub(o);
+        else if(typeof UI.openCreate==='function')UI.openCreate(o);
+    };
+    try{
+        const p=typeof window.lpRoomsLoad==='function'?window.lpRoomsLoad():null;
+        if(p&&p.then)p.then(go).catch(()=>{});else go();
+    }catch(_){}
 }
 
 function _participantPresetLabel(){return currentLang==='ko'?'최근 사용':(currentLang==='ja'?'最近':(currentLang==='zh'?'最近':'Recent'))}
@@ -7444,6 +7585,12 @@ function initEventListeners(){
         document.getElementById('lapCountValue').textContent=course.defaultLaps;
         syncRaceTimeByLaps(courseId,course.defaultLaps);
     });
+    document.getElementById('crMinus').addEventListener('click',()=>crSetCount((parseInt(document.getElementById('playerCount').value)||2)-1));
+    document.getElementById('crPlus').addEventListener('click',()=>crSetCount((parseInt(document.getElementById('playerCount').value)||2)+1));
+    document.getElementById('crTogether').addEventListener('click',crTogether);
+    (function(){const d=document.getElementById('crMore'),sc=document.getElementById('setupScreen');
+        d.addEventListener('toggle',()=>{sc.classList.toggle('cr-open',d.open);if(d.open){const b=d.querySelector('.cr-more-body');if(b)setTimeout(()=>b.scrollIntoView({behavior:'smooth',block:'nearest'}),30)}});
+    })();
     document.getElementById('playerCount').addEventListener('input',e=>{document.getElementById('playerCountValue').textContent=e.target.value;generatePlayerNameInputs()});
     document.getElementById('raceTime').addEventListener('input',e=>{document.getElementById('raceTimeValue').textContent=e.target.value});
     document.getElementById('gameSpeed').addEventListener('input',e=>{document.getElementById('gameSpeedValue').textContent=e.target.value});
@@ -8800,7 +8947,7 @@ window.__crv2=(function(){
         };
         const go=()=>LpFair.cert.decode(m[1]).then(a=>verifyAtt(a).then(v=>show(v.ok,v.ok?v.fo:(a.params&&a.params.fo)))).catch(()=>show(false,[]));
         if(window.LpFair)go();
-        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796242361';s.onload=go;document.head.appendChild(s);}
+        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796250699';s.onload=go;document.head.appendChild(s);}
     }
     setTimeout(certMode,300);
     return V;
@@ -8811,7 +8958,7 @@ window.__crv2=(function(){
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796242361" defer></script>
+<script src="/js/siteFooter.js?v=1796250699" defer></script>
 <!-- lp-game-guide:start -->
 <style>
 .lp-game-guide{max-width:740px;width:calc(100% - 32px);margin:36px auto 24px;padding:22px 22px 18px;border-radius:14px;background:linear-gradient(180deg,rgba(93,193,255,.05) 0%,rgba(167,139,250,.03) 100%);border:1px solid rgba(93,193,255,.2);box-sizing:border-box;position:relative;z-index:1}
