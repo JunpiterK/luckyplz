@@ -95,7 +95,7 @@
   - `fp` = `F[0..15]` base64url(22자) — 링크로 온 사람은 방장 키를 128비트로 고정 검증.
   - `tok` = 방 초대 토큰 16바이트 base64url(22자) — "초대받음" 증명(PIN·승인 대기 면제). 방장이 `🔄 링크 새로` 로 교체 가능(차단 직후 권장).
   - fragment 라 서버 로그·Referer 에 안 남는다. 페이지는 읽자마자 `sessionStorage.lpr_inv` 로 옮기고 `history.replaceState` 로 주소창에서 지운다.
-- `/r/*` 는 `_redirects` 한 줄 `/r/*  /lobby/  200` 으로 허브 페이지가 받아 `resolve` → 해당 게임으로 `location.replace`(fragment 는 sessionStorage 경유라 유실 없음).
+- `functions/r/[code].js`가 초대 주소에서 `/lobby/` HTML을 제공한다. 허브가 주소의 코드와 fragment를 읽고 `resolve`로 방을 찾은 뒤 해당 게임으로 이동한다. 초대 정보는 같은 탭의 sessionStorage로 전달한다.
 - **QR**: 같은 링크를 `/vendor/qrcode.js`(이미 내장)로. 회사 환경(카메라 불가)을 고려해 **1순위는 "메신저로 초대" 버튼**(Web Share API → 실패 시 복사), QR 은 초대 시트 안 작게(퀴즈 원칙과 동일).
 - 공유 문구(짧게): `🎲 {게임명} 같이 해요 · {코드}\n{링크}`. `lpShare.js` 재사용.
 - 인앱 브라우저: `lpInApp.js` 자동 이스케이프 유지. 참가 절차는 **이스케이프가 끝난 브라우저에서만** 시작(신원이 한 번만 생기게): `LpRooms` 는 `window.LpInApp && LpInApp.willEscape()` 가 true 면 핸드셰이크를 미룬다(P2 에서 `lpInApp.js` 에 `willEscape()` 1줄 공개). 이스케이프 시 fragment 보존은 실기기 체크리스트 항목.

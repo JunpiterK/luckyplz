@@ -82,7 +82,7 @@ def user_profile(nickname):
 
 @app.route('/r/<path:code>')
 def room_invite(code):
-    """Rooms v2 초대 링크 /r/<CODE>#k=... → /lobby/index.html (public/_redirects 의 200 rewrite 를 흉내)."""
+    """Serve the lobby at the original invitation URL, as functions/r/[code].js does on Pages."""
     return send_file(os.path.join(PUBLIC, 'lobby', 'index.html'))
 
 @app.route('/api/p', methods=['POST', 'GET'])
