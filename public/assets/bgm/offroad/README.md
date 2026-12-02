@@ -6,8 +6,8 @@
 
 | 파일 | 곡 | 측정(템포·조성·성격) | 쓰는 곳 |
 |---|---|---|---|
-| track1 | Turbo Track Blazer | ≈152 BPM F장조, 저음 묵직 | 01 SIDEWINDER · 08 HUEVOS GRANDE · 13 TIMBER EIGHT |
-| track2 | Canyon Jump | ≈161, 점점 쌓임 | 02 LEAPIN' LIZARDS · 14 CANYON VIADUCT |
+| track1 | Turbo Track Blazer | ≈152 BPM F장조, 저음 묵직 | 01 SIDEWINDER · 08 HUEVOS GRANDE · 13 CLAY STEPS |
+| track2 | Canyon Jump | ≈161, 점점 쌓임 | 02 LEAPIN' LIZARDS · 14 RAVINE RUN |
 | track3 | Dune Throttle | ≈144 D장조, 크게 오르내림 | 03 SAHARA DUNES (모래언덕) |
 | track4 | Arctic Rally | ≈161 C장조, 밝고 차가움 | 04 FROSTBITE PASS · 06 GLACIER LOOP (눈·빙판) |
 | track5 | Pit-Stop Groove | ≈126 C장조, 66초 그루브 | 05 RIO TRIO (강 건너기) + 투어 중간 결과·상점(피트) |
