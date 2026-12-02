@@ -710,7 +710,12 @@
         inp.addEventListener('click', function (e) {
             if (composing || inp.readOnly || !e.detail) return;
             // The transparent input spans the row. Map a tap to the painted character.
-            var i = cells.findIndex(function (c) { return e.clientX <= c.getBoundingClientRect().right; });
+            var nearest = Infinity, i = -1;
+            cells.forEach(function (c, n) {
+                var r = c.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+                var distance = dx * dx + dy * dy;
+                if (distance < nearest) { nearest = distance; i = n; }
+            });
             var pos = i < 0 ? val.length : Math.min(i, val.length);
             inp.setSelectionRange(pos, Math.min(pos + 1, val.length)); paint();
         });
@@ -1533,23 +1538,31 @@
         var url = room.inviteUrl(), body = E('div', 'lpr-col');
         var big = E('div', 'lpr-bigcode', fmtCode(room.code)); body.appendChild(big);
         var seal = E('div', 'lpr-mut', room.seal || ''); seal.style.textAlign = 'center'; seal.style.fontSize = '18px'; body.appendChild(seal);
+        // Keep the QR unobstructed, including immediately after sharing or copying.
+        var statusTimer, initialSeal = seal.textContent;
+        seal.setAttribute('role','status'); seal.setAttribute('aria-live','polite');
+        function inviteNotice(msg) {
+            clearTimeout(statusTimer);seal.textContent = msg;
+            statusTimer = setTimeout(function () { seal.textContent = initialSeal; }, 2000);
+        }
+        function copied(ok) { if(ok)inviteNotice(t('copied')); else { li.focus();li.select(); } }
         var share = B('pri wide', '💬 ' + t('inviteMsg'), function () {
             var txt = t('shareTxt', { g: gname(room.gameId), c: fmtCode(room.code) });
-            if (navigator.share) { navigator.share({ title: 'Lucky Please', text: txt, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copyText(txt + '\n' + url).then(function () { toast(t('copied')); }); }); }
-            else copyText(txt + '\n' + url).then(function (ok) { toast(ok ? t('copied') : url); });
+            if (navigator.share) { navigator.share({ title: 'Lucky Please', text: txt, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copyText(txt + '\n' + url).then(copied); }); }
+            else copyText(txt + '\n' + url).then(copied);
         });
         share.setAttribute('data-focus', '');
         body.appendChild(share);
         var lr = E('div', 'lpr-link'), li = E('input', 'lpr-in'); li.readOnly = true; li.value = url; li.setAttribute('aria-label', 'link');
         li.addEventListener('focus', function () { li.select(); });
-        lr.appendChild(li); lr.appendChild(B('', t('copy'), function () { copyText(li.value).then(function (ok) { toast(ok ? t('copied') : li.value); }); }));
+        lr.appendChild(li); lr.appendChild(B('', t('copy'), function () { copyText(li.value).then(copied); }));
         body.appendChild(lr);
         var qr = E('div', 'lpr-qr'); body.appendChild(qr);
         function paintQr(u) {
             qr.innerHTML = '';
             loadQr().then(function (q) {
                 if (!q) return;
-                try { var c = q(0, 'M'); c.addData(u); c.make(); qr.innerHTML = c.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); var sv = qr.querySelector('svg'); if (sv) sv.setAttribute('aria-label', 'QR'); } catch (_) {}
+                try { var c = q(0, 'M'); c.addData(u); c.make(); qr.innerHTML = c.createSvgTag({ cellSize: 3, margin: 12, scalable: true }); var sv = qr.querySelector('svg'); if (sv) sv.setAttribute('aria-label', 'QR'); } catch (_) {}
             });
         }
         paintQr(url);
@@ -1558,7 +1571,7 @@
         }
         if (room.isHost) {
             var rr = E('div', 'lpr-row');
-            rr.appendChild(B('ghost', '🔄 ' + t('newLink'), function () { url = room.rotateLink() || room.inviteUrl(); li.value = url; paintQr(url); toast(t('linkNew')); }));
+            rr.appendChild(B('ghost', '🔄 ' + t('newLink'), function () { url = room.rotateLink() || room.inviteUrl(); li.value = url; paintQr(url); inviteNotice(t('linkNew')); }));
             body.appendChild(rr);
         }
         var s = sheet({ title: '💬 ' + t('invite'), body: body });

@@ -26,7 +26,7 @@ def visit(b,land=False):
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded')
+ p.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded',timeout=65000)
  p.wait_for_function('!!window.__offroad')
  return ctx,p
 def local(b):
@@ -37,6 +37,14 @@ def local(b):
    assert p.evaluate('__offroad.CAM.w>__offroad.CAM.h')
    box=p.locator('#courseDrawer').bounding_box();assert box['width']>w*.90 and box['height']>h*.90,box
    p.locator('#courseGrid [data-course="13"]').click();p.locator('#courseDone').click()
+  for w,h in [(390,844),(844,390)]:
+   p.set_viewport_size({'width':w,'height':h});p.locator('#btnMpJoin').click()
+   inp=p.locator('.lpr-cells input');cells=p.locator('.lpr-cell:not(.dash)');inp.fill('')
+   inp.press_sequentially('abc');assert ''.join(cells.all_text_contents())=='ABC'
+   inp.press_sequentially('452');assert ''.join(cells.all_text_contents())=='ABC452'
+   box=cells.nth(3).bounding_box();p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+   p.keyboard.insert_text('9');assert ''.join(cells.all_text_contents())=='ABC952'
+   p.locator('.lpr-sheet .lpr-x').first.click()
   assert p.locator('#botLevel').input_value()=='1'
   p.select_option('#soloRule','items');p.locator('#btnSoloStart').click();p.wait_for_function("__offroad.G.screen==='race'")
   p.evaluate('window.firstGrid=__offroad.G.cars;window.firstTrack=__offroad.G.track.id')
