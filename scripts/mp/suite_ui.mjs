@@ -167,6 +167,49 @@ async function uiRun(ctx) {
         } finally { await closeAll(E, [H, G]); }
     }
 
+    /* U16: actual offroad page, incremental mobile keyboard composition, lobby and race */
+    if (run1(only, 'U16')) {
+        relay.pageFor = p => p === '/games/offroad/' ? path.join(PUB, 'games/offroad/index.html') : pageFor(p);
+        const H = await dev(E, 'offroad-host'), G = await dev(E, 'offroad-guest', { w: 360, h: 740 });
+        async function tapAction(p) {
+            const point = await p.wait(`(() => {
+                const button = document.querySelector('.lpr-ft .lpr-btn.go:enabled');
+                if (!button) return false;
+                const r = button.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+                return button.contains(document.elementFromPoint(x, y)) && { x, y };
+            })()`);
+            await p.c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+            await p.c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        }
+        try {
+            await Promise.all([H, G].map(p => p.nav('/games/offroad/')));
+            await H.click('#btnMpCreate');
+            await H.wait("document.querySelector('.lpr-sheet .lpr-btn.go')");
+            const { code } = await createNow(H);
+            await G.click('#btnMpJoin');
+            await G.wait("document.activeElement.matches('.lpr-cells input')");
+            const field = "document.querySelector('.lpr-cells input')";
+            const shown = "[...document.querySelectorAll('.lpr-cell:not(.dash)')].map(e => e.textContent).join('')";
+            const join = "document.querySelector('.lpr-sheet .lpr-btn.pri')";
+            const prefix = code.toLowerCase();
+            const drafts = [];
+            for (let n = 1; n <= 6; n++) {
+                const text = prefix.slice(0, n);
+                await G.c.send('Input.imeSetComposition', { text, selectionStart: n, selectionEnd: n });
+                drafts.push(await G.ev(`(${shown}) === ${J(text.toUpperCase())} && ${field}.value === ${J(text)} && ${join}.disabled`));
+            }
+            await G.c.send('Input.insertText', { text: prefix });
+            ok('U16a', drafts.every(Boolean) && await G.ev(`(${shown}) === ${J(code)} && !${join}.disabled && !LpRoomsUI.room()`),
+                'offroad: each composing character occupies one slot, confirmed code waits for Join');
+            await G.click('.lpr-sheet .lpr-btn.pri');
+            await Promise.all([H, G].map(p => p.wait("window.__offroad.G.screen === 'lobby' && LpRoomsUI.room().roster().length === 2", 20000)));
+            await tapAction(G);
+            await tapAction(H);
+            await Promise.all([H, G].map(p => p.wait("window.__offroad.G.screen === 'race'", 20000)));
+            ok('U16b', true, 'offroad: two separate players enter the same lobby, ready up and start racing');
+        } finally { relay.pageFor = pageFor; await closeAll(E, [H, G]); }
+    }
+
     /* ── U2: 비한국어 15개 언어 — 방 UI 한글 0 ── */
     if (run1(only, 'U2')) {
         const H = await dev(E, 'u2h', { lang: 'en', nick: 'Host' }), G = await dev(E, 'u2g', { lang: 'en', nick: 'Guest' });
@@ -228,7 +271,8 @@ async function uiRun(ctx) {
         try {
             await V.c.send('Page.navigate', { url: E.base + '/games/yut/?room=ABC123&pin=1234&nick=old' });
             await V.wait(`document.readyState==='complete'&&[...document.scripts].some(s=>/lpRoom\\.js/.test(s.src))`, 10000);
-            const v = await V.ev(`({v2:[...document.scripts].filter(s=>/lpRoomsCore|lpRoomsUI/.test(s.src)).length,q:location.search})`);
+            // The legacy loader probes with the v2 core before falling back to the v1 UI.
+            const v = await V.ev(`({probe:[...document.scripts].filter(s=>/lpRoomsCore/.test(s.src)).length,ui:[...document.scripts].filter(s=>/lpRoomsUI/.test(s.src)).length,q:location.search})`);
             await V.c.send('Page.navigate', { url: E.base + '/lobby/?room=ABC123' });
             await V.wait(`document.readyState==='complete'`, 8000); await sleep(400);
             const lg = await V.ev(`({legacy:document.body.classList.contains('lp-legacy'),card:getComputedStyle(document.querySelector('.lobby-card')).display,v2:[...document.scripts].filter(s=>/lpRoomsUI/.test(s.src)).length})`);
@@ -243,7 +287,7 @@ async function uiRun(ctx) {
             await V.ev(`(()=>{const i=document.querySelector('.lpr-sheet .lpr-cells input');i.value=${J(c.code)};i.dispatchEvent(new Event('input'))})()`);
             await V.wait(`location.pathname==='/games/yut/'&&window.LpRoomsUI&&LpRoomsUI.room&&!!LpRoomsUI.room()`, 20000);
             const hv = await V.ev(`({p:location.pathname,s:location.search,code:LpRoomsUI.room().code})`);
-            ok('U6', v.v2 === 0 && lg.legacy && lg.card === 'block' && lg.v2 === 0 && hv.code === c.code && hv.s === '?r=' + c.code,
+            ok('U6', v.probe === 1 && v.ui === 0 && lg.legacy && lg.card === 'block' && lg.v2 === 0 && hv.code === c.code && hv.s === '?r=' + c.code,
                 'old ?room=&pin=&nick= → v1 stack (game + /lobby/ legacy card); home Join box → LpRooms.resolve → game page → joined', { v, lg, hv });
         } finally { await closeAll(E, [V, H]); }
     }

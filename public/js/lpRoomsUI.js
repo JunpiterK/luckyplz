@@ -24,6 +24,8 @@
      replay?: (cert) => void;                 // [+] 검증 시트의 [↻ 다시 보기] — 게임이 인증서로 연출을 다시 튼다
      hud?: boolean;                           // 기본 true — 플레이 중 알약 1개
      auto?: boolean;                          // 기본 true — ?r= 링크·새로고침 복귀 자동 참가
+     confirmJoinCode?: boolean;               // 수동 코드 입력 시 닉네임 저장 여부와 관계없이 입장 버튼/Enter로 확인
+     lang?: () => string;                     // 현재 게임에서 선택한 언어
      // ── [+] 통합 2차(턴제 커널 lpRoomsTurn 이 쓴다 — 전부 선택, 없으면 예전 그대로) ──
      //   choices.picks/options 항목의 label?(val, where:'chip'|'row') → HTML(게임 코드가 만든 것: 캐릭터 스프라이트 등) · title?() → 칸 이름
      //   값 표시 기본: true/false → ON/OFF, turnSec 숫자 → '30초'(0 = 끔)
@@ -306,7 +308,7 @@
     function ssGet(k) { try { return G.sessionStorage.getItem(k); } catch (_) { return null; } }
     function ssSet(k, v) { try { if (v == null) G.sessionStorage.removeItem(k); else G.sessionStorage.setItem(k, v); } catch (_) {} }
     function jparse(s, d) { try { var v = JSON.parse(s); return v == null ? d : v; } catch (_) { return d; } }
-    function lang() { var l = String(lsGet('luckyplz_lang') || 'en').toLowerCase().slice(0, 2); return l === 'gb' ? 'en' : l; }
+    function lang() { var l = String((CFG && CFG.lang && CFG.lang()) || lsGet('luckyplz_lang') || 'en').toLowerCase().slice(0, 2); return l === 'gb' ? 'en' : l; }
     function t(k, v) {
         var L = I[lang()] || I.en, s = L[k] != null ? L[k] : (I.en[k] != null ? I.en[k] : k);
         if (v) s = s.replace(/\{(\w+)\}/g, function (_, x) { return v[x] != null ? String(v[x]) : ''; });
@@ -661,27 +663,62 @@
             var c = E('div', 'lpr-cell'); c.setAttribute('aria-hidden', 'true'); cells.push(c); wrap.appendChild(c);
         }
         var inp = E('input'); inp.type = 'text'; inp.setAttribute('aria-label', o.label || t('code'));
-        inp.autocomplete = 'off'; inp.autocapitalize = 'characters'; inp.spellcheck = false; inp.enterKeyHint = 'go';
+        inp.autocomplete = 'off'; inp.autocapitalize = 'characters'; inp.setAttribute('autocorrect', 'off'); inp.spellcheck = false; inp.enterKeyHint = 'go';
         if (o.numeric) { inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; }
         inp.setAttribute('data-focus', '');
         wrap.appendChild(inp);
-        var val = '', inv = null, rawIn = '';
-        function norm(s) { return String(s || '').toUpperCase().replace(o.numeric ? /[^0-9]/g : /[^0-9A-Z]/g, '').slice(0, n); }
-        function paint() { cells.forEach(function (c, i) { c.textContent = val[i] || ''; c.classList.toggle('cur', i === Math.min(val.length, n - 1) && D.activeElement === inp); }); }
-        inp.addEventListener('input', function () {
-            var raw = inp.value;
+        var val = '', inv = null, rawIn = '', composing = false, notified = '';
+        function clean(s) { return s.normalize('NFKC').replace(o.numeric ? /[^0-9]/g : /[^0-9a-z]/gi, '').slice(0, n); }
+        function paint() {
+            var pos = Math.min(clean(inp.value.slice(0, inp.selectionStart)).length, n - 1);
+            cells.forEach(function (c, i) { c.textContent = val[i] || ''; c.classList.toggle('cur', i === pos && D.activeElement === inp); });
+        }
+        function update(draft) {
+            var raw = inp.value, parsed = null, next = clean(raw);
             wrap.classList.remove('bad');
-            if (!o.numeric && /[\/#?.]/.test(raw) && G.LpRooms) {
-                var p = G.LpRooms.parseInvite(raw);
-                if (p) { val = norm(p.code); inv = p; rawIn = raw; inp.value = val; paint(); if (o.onFull) o.onFull(val, p, raw); return; }
+            if (!draft && !o.numeric && /[\/#?]/.test(raw)) {
+                try { parsed = G.LpRooms.parseInvite(raw); } catch (_) {}
+                next = parsed ? clean(parsed.code) : '';
             }
-            val = norm(raw); inv = null; rawIn = ''; if (inp.value !== val) inp.value = val; paint();
-            if (val.length === n && o.onFull) o.onFull(val, null, raw);
+            if (parsed) { inv = parsed; rawIn = raw; }
+            else if (raw !== val || draft) { inv = null; rawIn = ''; }
+            // Reassigning .value during an IME edit detaches its replacement range.
+            // Keep normal keystrokes native, including their case and caret.
+            if (!draft && raw !== next) {
+                var caret = parsed ? next.length : clean(raw.slice(0, inp.selectionStart)).length;
+                inp.value = next; inp.setSelectionRange(caret, caret);
+            }
+            val = next.toUpperCase();
+            paint();
+            var full = !draft && (!!inv || val.length === n);
+            if (o.onChange) o.onChange(full);
+            var key = full ? (rawIn || val) : '', changed = key !== notified;
+            notified = key;
+            if (key && changed && o.onFull) o.onFull(val, inv, rawIn || val);
+        }
+        inp.addEventListener('compositionstart', function () { composing = true; update(true); });
+        inp.addEventListener('compositionend', function () { composing = false; update(false); });
+        inp.addEventListener('input', function (e) { update(composing || e.isComposing); });
+        inp.addEventListener('paste', function (e) {
+            if (composing || inp.readOnly || !e.clipboardData) return;
+            var text = e.clipboardData.getData('text').trim(), compact = text.normalize('NFKC').replace(/[\s-]/g, '');
+            var wholeCode = compact.length === n && (o.numeric ? /^\d+$/ : /^[a-z0-9]+$/i).test(compact);
+            if (wholeCode || (!o.numeric && /[\/#?]/.test(text))) {
+                e.preventDefault(); inp.value = text; update(false);
+            }
         });
+        inp.addEventListener('click', function (e) {
+            if (composing || inp.readOnly || !e.detail) return;
+            // The transparent input spans the row. Map a tap to the painted character.
+            var i = cells.findIndex(function (c) { return e.clientX <= c.getBoundingClientRect().right; });
+            var pos = i < 0 ? val.length : Math.min(i, val.length);
+            inp.setSelectionRange(pos, Math.min(pos + 1, val.length)); paint();
+        });
+        inp.addEventListener('select', paint); inp.addEventListener('keyup', paint);
         inp.addEventListener('focus', paint); inp.addEventListener('blur', paint);
-        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && o.onEnter) { e.preventDefault(); o.onEnter(val); } });
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !composing && !e.isComposing && e.keyCode !== 229 && o.onEnter) { e.preventDefault(); o.onEnter(val); } });
         paint();
-        return { el: wrap, input: inp, value: function () { return val; }, inv: function () { return inv; }, raw: function () { return inv ? rawIn : val; }, set: function (s) { inp.value = s; val = norm(s); paint(); }, bad: function () { wrap.classList.add('bad'); } };
+        return { el: wrap, input: inp, raw: function () { return inv ? rawIn : val; }, set: function (s) { inp.value = clean(s); val = inp.value.toUpperCase(); paint(); if (o.onChange) o.onChange(val.length === n); }, bad: function () { wrap.classList.add('bad'); } };
     }
 
     /* ── 참가 / 생성 흐름 ─────────────────────────────────────────── */
@@ -782,6 +819,7 @@
         var p = G.LpRooms.parseInvite(input);
         if (p) saveInv(p);
         return G.LpRooms.resolve(input).then(function (r) {
+            if (ui.isOpen && !ui.isOpen()) return null;
             ui.busy(false);
             if (!r || r.kind === 'none') { ui.msg(t(r && r.reason === 'host_conflict' ? 'conflict' : 'notFound'), true); return null; }
             if (r.kind === 'choice' && r.options) {
@@ -815,12 +853,23 @@
         var needProf = !G.LpRooms.profile.get().nick && pageGid();
         var prof = needProf ? profEditor() : null;
         var go = B('pri wide', t('join'), function () { submit(); });
-        var ui = sheetUI(msg, go, extra);
+        var ui = sheetUI(msg, go, extra), busy = false, complete = false;
+        go.disabled = true; msg.setAttribute('role', 'status');
+        ui.busy = function (b) { busy = b; ci.input.readOnly = b; go.disabled = b || !complete; };
         ui.choice = function (opts) { extra.innerHTML = ''; opts.forEach(function (op) { extra.appendChild(B('', op.label, function () { location.assign(op.url); })); }); };
-        var ci = codeInput({ onFull: function () { if (!prof) submit(); }, onEnter: function () { submit(); } });
+        var ci = codeInput({
+            onChange: function (full) { complete = full; go.disabled = busy || !full; if (!busy) { ui.msg(''); extra.replaceChildren(); } },
+            onFull: function () { if (!prof && !CFG.confirmJoinCode) submit(); },
+            onEnter: submit
+        });
         if (o.code) ci.set(o.code);
         body.appendChild(ci.el);
-        if (prof) body.appendChild(prof.el);
+        if (prof) {
+            body.appendChild(prof.el);
+            prof.input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
+            });
+        }
         body.appendChild(msg); body.appendChild(go); body.appendChild(extra);
         /* 최근 방 목록 — 홈·게임 어디서든 1탭 재입장(튕김 복귀용) */
         var rec = jparse(lsGet('lpr_recent'), []);
@@ -836,6 +885,7 @@
                 var cc = E('span', 'lpr-code', fmtCode(x.code)); cc.style.fontSize = '13px'; row.appendChild(cc);
                 row.appendChild(dot);
                 var rejoin = function () {
+                    if (busy) return;
                     if (prof) prof.save();
                     if (x.inv && x.inv.fp) saveInv({ code: x.code, inv: x.inv });
                     route(x.code, { inv: x.inv }, ui);
@@ -859,10 +909,12 @@
             setTimeout(function () { probeNext(); probeNext(); }, 180);
         }
         var s = sheet({ title: '🔑 ' + t('joinCode'), body: body });
+        ui.isOpen = function () { return s.el.isConnected; };
         ui.done = function () { s.close(); };
         function submit() {
-            var v = ci.value(), p = ci.inv();
-            if (!p && v.length < 6) { ci.bad(); ui.msg(t('notFound'), true); return; }
+            if (busy) return;
+            if (!complete) { ci.bad(); ui.msg(t('codePh'), true); return; }
+            extra.replaceChildren();
             if (prof) prof.save();
             route(ci.raw(), {}, ui);
         }

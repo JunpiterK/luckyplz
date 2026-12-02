@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796177071">
+<meta name="lp-build" content="1796180326">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796177071";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796180326";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -399,7 +399,13 @@ body.has-top-nav .ov{top:56px}
 .mp-dock-btn{padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
   color:#fff;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;max-width:52vw;overflow:hidden;text-overflow:ellipsis}
 .mp-dock-btn.hi{background:linear-gradient(135deg,rgba(255,107,43,.4),rgba(255,216,77,.25));border-color:var(--gold);color:#ffe66d}
-@media(max-height:520px){#mpDock{top:calc(var(--sat) + 6px);bottom:auto;left:10px;transform:none}}
+/* Reserve space for the garage dock and keep the eleven course choices in a scrollable row. */
+.lpr-lobby{padding-bottom:calc(54px + var(--sab))}
+.lpr-lobby .lpr-lb{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.lpr-lobby .lpr-body{flex:1 0 90px}
+.lpr-lobby .lpr-chv{min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+.lpr-lobby .lpr-chip{flex:none}
+.lpr-lobby .lpr-ft{flex:none;position:sticky;bottom:0;background:#0c0c20;z-index:1}
 
 .toast{position:fixed;top:calc(var(--sat) + 64px);left:50%;transform:translateX(-50%);z-index:95;
   padding:8px 16px;border-radius:999px;background:rgba(16,14,26,.94);border:1px solid rgba(255,216,77,.5);
@@ -774,7 +780,7 @@ const I18N = {
     racers:'참가 차량 (솔로)', laps:'랩 수', color:'내 트럭 컬러', veh:'차종',
     course:'코스', expand:'▼ 펼치기', collapse:'▲ 접기',
     autoOn:'자동 악셀 ON', autoOff:'수동 악셀',
-    solo:'혼자 달리기', mpCreate:'멀티 방 만들기', mpJoin:'코드로 참가', home:'← 홈',
+    solo:'혼자 달리기', mpCreate:'멀티 방 만들기', mpJoin:'코드로 참가', mpLoadError:'멀티플레이를 불러오지 못했어요. 다시 눌러 주세요.', home:'← 홈',
     nitro:'방구', brake:'브레이크', gas:'악셀',
     go:'GO!!', finish:'FINISH!', lapBanner:'FINAL LAP!', wrongWay:'역주행!',
     shopTitle:'🔧 피트스톱 업그레이드 샵', cashLbl:'보유 상금', nextReady:'🏁 다음 레이스 준비', waitingOthers:'⏳ 다른 선수 대기 중…',
@@ -795,7 +801,7 @@ const I18N = {
     racers:'Trucks (Solo)', laps:'Laps', color:'Truck Color', veh:'Truck',
     course:'Circuit', expand:'▼ Expand', collapse:'▲ Fold',
     autoOn:'Auto-Gas ON', autoOff:'Manual Gas',
-    solo:'Solo race', mpCreate:'Create room', mpJoin:'Join with code', home:'← Home',
+    solo:'Solo race', mpCreate:'Create room', mpJoin:'Join with code', mpLoadError:'Couldn’t load multiplayer. Tap to try again.', home:'← Home',
     nitro:'NITRO', brake:'BRK', gas:'GAS',
     go:'GO!!', finish:'FINISH!', lapBanner:'FINAL LAP!', wrongWay:'WRONG WAY!',
     shopTitle:'🔧 PIT-STOP UPGRADE SHOP', cashLbl:'Prize Cash', nextReady:'🏁 Ready for Next Race', waitingOthers:'⏳ Waiting for racers…',
@@ -816,7 +822,7 @@ const I18N = {
     racers:'台数 (ソロ)', laps:'周回数', color:'トラック色', veh:'車種',
     course:'コース', expand:'▼ 開く', collapse:'▲ 閉じる',
     autoOn:'オートアクセル ON', autoOff:'手動アクセル',
-    solo:'ひとりで走る', mpCreate:'部屋を作る', mpJoin:'コードで参加', home:'← ホーム',
+    solo:'ひとりで走る', mpCreate:'部屋を作る', mpJoin:'コードで参加', mpLoadError:'マルチプレイを読み込めませんでした。もう一度お試しください。', home:'← ホーム',
     nitro:'ニトロ', brake:'ブレーキ', gas:'アクセル',
     go:'GO!!', finish:'FINISH!', lapBanner:'FINAL LAP!', wrongWay:'逆走！',
     shopTitle:'🔧 ピットショップ', cashLbl:'賞金', nextReady:'🏁 次のレース準備OK', waitingOthers:'⏳ 他の選手を待機中…',
@@ -837,7 +843,7 @@ const I18N = {
     racers:'车辆数 (单人)', laps:'圈数', color:'赛车颜色', veh:'车型',
     course:'赛道', expand:'▼ 展开', collapse:'▲ 收起',
     autoOn:'自动油门 ON', autoOff:'手动油门',
-    solo:'单人竞速', mpCreate:'创建房间', mpJoin:'输入房间码', home:'← 首页',
+    solo:'单人竞速', mpCreate:'创建房间', mpJoin:'输入房间码', mpLoadError:'无法加载多人模式，请点按重试。', home:'← 首页',
     nitro:'氮气', brake:'刹车', gas:'油门',
     go:'GO!!', finish:'FINISH!', lapBanner:'最后一圈!', wrongWay:'逆行！',
     shopTitle:'🔧 维修站升级商店', cashLbl:'拥有奖金', nextReady:'🏁 准备下一场', waitingOthers:'⏳ 等待其他车手…',
@@ -4111,26 +4117,37 @@ function offroadSpec(){
     client: { render: mpRender, x: mpOnX, onLeave: mpOnLeave }
   };
 }
-function mpLoad(cb){
-  const L = [['LpGames','/js/lpGames.js?v=1796177071'],['LpRooms','/js/lpRoomsCore.js?v=1796177071'],['LpFair','/js/lpFair.js?v=1796177071'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796177071']];
-  let i = 0;
-  (function nx(){
-    while(i < L.length && window[L[i][0]] && !String(window[L[i][0]].version||'').includes('stub')) i++;
-    if(i >= L.length) return cb();
-    const s = document.createElement('script'); s.src = L[i][1]; s.onload = ()=>{i++;nx()}; s.onerror = ()=>{i=L.length;cb()}; document.head.appendChild(s);
-  })();
+async function loadMultiplayer(){
+  if(!window.lpRoomsLoad && document.readyState !== 'complete'){
+    await new Promise(resolve => {
+      function ready(){
+        document.removeEventListener('DOMContentLoaded', ready);
+        window.removeEventListener('load', ready);
+        resolve();
+      }
+      document.addEventListener('DOMContentLoaded', ready);
+      window.addEventListener('load', ready);
+    });
+  }
+  await window.lpRoomsLoad();
+  if(!window.LpRoomsTurn){
+    await new Promise((resolve,reject) => {
+      const script = document.createElement('script');
+      script.src = '/js/lpRoomsTurn.js?v=1796180326';
+      script.onload = resolve; script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  K = LpRoomsTurn.mount(offroadSpec());
+  LpRoomsUI.config({confirmJoinCode:true, lang:() => LANG});
+  const ds = document.documentElement.style;
+  ds.setProperty('--lpt-hud-top', 'calc(env(safe-area-inset-top) + 46px)');
+  ds.setProperty('--lpt-hud-right', '8px'); ds.setProperty('--lpt-hud-left', 'auto');
+  return K;
 }
 function mpReady(){
-  return v2P || (v2P = new Promise((res, rej) => mpLoad(() => {
-    if(!window.LpRooms || !window.LpRoomsTurn){ v2P = null; rej(new Error('load')); return; }
-    if(!K){
-      K = LpRoomsTurn.mount(offroadSpec());
-      const ds = document.documentElement.style;
-      ds.setProperty('--lpt-hud-top', 'calc(env(safe-area-inset-top) + 46px)');
-      ds.setProperty('--lpt-hud-right', '8px'); ds.setProperty('--lpt-hud-left', 'auto');
-    }
-    res(K);
-  })));
+  if(!v2P) v2P = loadMultiplayer().catch(err => { v2P = null; throw err; });
+  return v2P;
 }
 (window.LpRoomsQ = window.LpRoomsQ || []).push(() => mpReady().catch(()=>{}));
 
@@ -4691,8 +4708,24 @@ $('btnSoloStart').onclick = () => {
     finally{ menu.inert=false;button.textContent=T('solo')+'  →'; }
   }));
 };
-$('btnMpCreate').onclick = async () => { SND.unlock(); mpTourList = G.playlist.slice(); try{ await mpReady(); if(window.LpRoomsUI&&LpRoomsUI.openCreate) LpRoomsUI.openCreate({gameId:GAME_ID}); else await K.create({}); }catch(_){ toast('Network error',2400); } };
-$('btnMpJoin').onclick = async () => { SND.unlock(); try{ await mpReady(); if(window.LpRoomsUI&&LpRoomsUI.openJoin) LpRoomsUI.openJoin({gameId:GAME_ID}); }catch(_){ toast('Network error',2400); } };
+async function openMultiplayer(create){
+  const joinBtn = $('btnMpJoin'), createBtn = $('btnMpCreate');
+  if(joinBtn.disabled) return;
+  joinBtn.disabled = createBtn.disabled = true;
+  SND.unlock();
+  try {
+    await mpReady();
+    if(create){
+      mpTourList = G.playlist.slice();
+      await LpRoomsUI.openCreate({gameId:GAME_ID});
+    } else {
+      await LpRoomsUI.openJoin({gameId:GAME_ID});
+    }
+  } catch (_) { toast(T('mpLoadError'), 2400); }
+  finally { joinBtn.disabled = createBtn.disabled = false; }
+}
+$('btnMpCreate').onclick = () => openMultiplayer(true);
+$('btnMpJoin').onclick = () => openMultiplayer(false);
 $('btnZoom').onclick = () => { G.zoomCam = !G.zoomCam; try{localStorage.setItem('lp_offroad_zoom',G.zoomCam?'1':'0');}catch(_){} $('btnZoom').classList.toggle('on', G.zoomCam); toast(G.zoomCam ? T('zoomOn') : T('zoomOff'), 1300); };
 $('btnAutoGas').onclick = () => { G.autoGas = !G.autoGas; try{ localStorage.setItem('lp_offroad_autogas', G.autoGas?'1':'0'); }catch(_){} syncAutoGasUI(); toast(G.autoGas ? T('autoOn') : T('autoOff'), 1200); };
 $('btnSnd').onclick = () => { $('btnSnd').textContent = SND.toggle() ? '🔇' : '🔊'; };
@@ -4735,9 +4768,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796177071"></script>
+<script src="/js/supabase-config.js?v=1796180326"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796177071" defer></script>
+<script src="/js/siteFooter.js?v=1796180326" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
