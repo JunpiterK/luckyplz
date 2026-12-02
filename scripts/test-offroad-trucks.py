@@ -1,0 +1,170 @@
+"""Verify the five pickup models and regenerate their paintable race sprites.
+
+Run with Python, Playwright Chromium (or Chrome), and Pillow. No external network.
+--refresh-atlas replaces only the inline raceAtlas WebP in the game HTML.
+"""
+import argparse
+import base64
+import functools
+import io
+import re
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import Error, sync_playwright
+
+PUBLIC = Path(__file__).resolve().parents[1] / 'public'
+GAME = PUBLIC / 'games/offroad/index.html'
+HOOK = 'window.__offroad = {'
+ATLAS = re.compile(r"(raceAtlas\.src='data:image/webp;base64,)[^']+")
+TOOLS = """window.truckLab={photographTruck,truckSprite,raceAtlas,truckPaints,rasterCtx,
+  makeTruckModel,VEHICLES,PALETTE,RACE_ELEVATION,tintRaceFrame,renderResultRows};"""
+
+class LocalFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            pass
+
+def bake(page, src):
+    raw = page.evaluate("""() => {
+      const {truckPaints,photographTruck,rasterCtx,RACE_ELEVATION,VEHICLES}=truckLab;
+      const n=94,atlas=document.createElement('canvas');
+      atlas.width=n*12; atlas.height=n*4*VEHICLES.length;
+      const g=atlas.getContext('2d'),keep=truckPaints[0][0];
+      try {
+        for(let m=0;m<VEHICLES.length;m++) for(let f=0;f<48;f++){
+          const angle=f*Math.PI/24;
+          truckPaints[0][0]=[0,0,0];photographTruck(m,0,angle,RACE_ELEVATION,n);
+          const base=rasterCtx.getImageData(0,0,n,n);
+          truckPaints[0][0]=[112,112,112];photographTruck(m,0,angle,RACE_ELEVATION,n);
+          const grey=rasterCtx.getImageData(0,0,n,n);
+          for(let i=0;i<base.data.length;i+=4) if(base.data[i+3])
+            base.data[i+3]=255-Math.min(254,Math.round(Math.max(0,grey.data[i]-base.data[i])*(255/112)*.70));
+          g.putImageData(base,n*(f%12),n*(m*4+Math.floor(f/12)));
+        }
+      } finally {truckPaints[0][0]=keep;}
+      return atlas.toDataURL('image/png').split(',')[1];
+    }""")
+    atlas = Image.open(io.BytesIO(base64.b64decode(raw)))
+    buf = io.BytesIO()
+    # Keep the alpha paint coefficient separate from RGB. Lossy WebP uses
+    # chroma subsampling, which bleeds paint into rubber at this sprite size.
+    rgb = [min(255,round(v/6)*6) for v in range(256)]
+    gain = [min(255,round(v/2)*2) for v in range(256)]
+    atlas = atlas.convert('RGBA').point(rgb*3 + gain)
+    atlas.save(buf, 'WEBP', lossless=True, method=6, exact=True)
+    encoded = base64.b64encode(buf.getvalue()).decode('ascii')
+    out, count = ATLAS.subn(lambda m: m[1]+encoded, src)
+    assert count == 1
+    GAME.write_bytes(out.encode('utf8'))
+    print(f'Updated 240 paintable directional sprites ({len(buf.getvalue()):,} bytes).')
+
+def verify(pg):
+    pg.evaluate('truckLab.raceAtlas.decode()')
+    assert pg.evaluate('[truckLab.raceAtlas.naturalWidth,truckLab.raceAtlas.naturalHeight]') == [1128,1880]
+    assert pg.locator('#vehGrid [data-veh]').count() == 5
+    for model in range(5):
+        pg.locator(f'#vehGrid [data-veh="{model}"]').click()
+        assert pg.evaluate('__offroad.G.myVeh') == model
+        assert pg.locator(f'#vehGrid [data-veh="{model}"]').get_attribute('aria-pressed') == 'true'
+        row = pg.evaluate("""m=>{
+          const {makeTruckModel,VEHICLES,photographTruck,rasterCtx,tintRaceFrame,RACE_ELEVATION}=truckLab;
+          const mesh=makeTruckModel(VEHICLES[m],m),verts=mesh.v.length/7;
+          if(verts>=65536||!mesh.v.every(Number.isFinite)||mesh.indices.some(x=>x>=verts))
+            throw Error('Invalid indexed mesh: '+VEHICLES[m].id);
+          const c=document.createElement('canvas');
+          const g=c.getContext('2d',{willReadFrequently:true});
+          let maxErr=0,minOverlap=1,minMargin=94;
+          for(let step=0;step<48;step++){
+            const paint=step%12;
+            tintRaceFrame(c,m,paint,step);
+            const small=g.getImageData(0,0,94,94).data;
+            photographTruck(m,paint,step*Math.PI/24,RACE_ELEVATION,94);
+            const live=rasterCtx.getImageData(0,0,94,94).data;
+            let intersection=0,union=0,err=0;
+            for(let i=0;i<live.length;i+=4){
+              const a=live[i+3]!==0,b=small[i+3]!==0;
+              if(a||b)union++;
+              if(a){
+                const x=(i/4)%94,y=Math.floor(i/376);
+                minMargin=Math.min(minMargin,x,93-x,y,93-y);
+              }
+              if(a&&b){intersection++;for(let k=0;k<3;k++)err+=Math.abs(live[i+k]-small[i+k]);}
+            }
+            if(!intersection)throw Error('Empty frame');
+            minOverlap=Math.min(minOverlap,intersection/union);
+            maxErr=Math.max(maxErr,err/(intersection*3));
+          }
+          return {id:VEHICLES[m].id,verts,minOverlap,maxErr,minMargin};
+        }""",model)
+        print(row, flush=True)
+        assert row['minOverlap'] > .99 and row['maxErr'] < 4 and row['minMargin'] >= 1, row
+
+    # Repaint the selected miniature as well as the garage. Check both race
+    # result tabs with five drivers who have chosen different body colours.
+    selected='#vehGrid .on canvas'
+    before=pg.locator(selected).evaluate('c=>c.toDataURL()')
+    pg.locator('#colorRow [aria-label="blue"]').click()
+    assert pg.locator(selected).evaluate('c=>c.toDataURL()') != before
+    pg.reload(wait_until='domcontentloaded')
+    pg.wait_for_function('__offroad.G.myVeh===4 && __offroad.G.myColor===2')
+    assert pg.evaluate("""()=>{
+      const {G}=__offroad,rows=truckLab.VEHICLES.map((v,i)=>({rank:i+1,slot:i,name:v.id,
+        colorIdx:i+2,vIdx:i,finishMs:60000+i,totalMs:90000+i,pts:18-i}));
+      G.lastRaceRows=G.lastOverallRows=rows;
+      for(const tab of ['race','overall']){
+        G.resTab=tab;truckLab.renderResultRows();
+        const photos=[...document.querySelectorAll('#resList .res-truck')];
+        if(photos.length!==rows.length)return false;
+        for(let i=0;i<photos.length;i++){
+          const expected=document.createElement('canvas');expected.width=expected.height=80;
+          expected.getContext('2d').drawImage(truckLab.truckSprite(i,i+2,2.56),0,0,80,80);
+          if(expected.toDataURL()!==photos[i].toDataURL())return false;
+        }
+      }
+      return true;
+    }""")
+    print('Selected paint persists and both result tabs show the chosen truck and paint for each driver.')
+
+def run(refresh=False, callback=None, src_path=None):
+    with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(LocalFiles,directory=str(PUBLIC))) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                try:
+                    browser=pw.chromium.launch(channel='chrome',args=['--mute-audio'])
+                except Error:
+                    browser=pw.chromium.launch(args=['--mute-audio'])
+                try:
+                    pg=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,
+                                        has_touch=True,reduced_motion='reduce',locale='ko-KR')
+                    origin=f'http://127.0.0.1:{server.server_port}'
+                    src=(src_path or GAME).read_text(encoding='utf8')
+                    assert src.count(HOOK)==1
+                    pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+                    pg.route('**/games/offroad/',lambda r:r.fulfill(
+                        body=src.replace(HOOK,TOOLS+HOOK),content_type='text/html; charset=utf-8'))
+                    pg.goto(origin+'/games/offroad/',wait_until='domcontentloaded')
+                    pg.wait_for_function('!!window.__offroad')
+                    if callback:
+                        callback(pg)
+                    elif refresh:
+                        bake(pg,src)
+                    else:
+                        verify(pg)
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--refresh-atlas',action='store_true')
+    run(parser.parse_args().refresh_atlas)
