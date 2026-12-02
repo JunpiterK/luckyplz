@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796169178">
+<meta name="lp-build" content="1796171866">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796169178";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796171866";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -305,11 +305,17 @@ body.has-top-nav .ov{top:56px}
     <div class="title" id="mTitle">방구차 오프로드</div>
     <div class="sub" id="mSub">2.5D 입체 스타디움 흙길 레이싱! SIDEWINDER 4단 스위치백 코스 · 최대 8인 5G/LTE 초저지연 멀티플레이</div>
 
-    <div class="sec-lbl"><span id="lblMode">모드 선택</span><span style="color:#ffb984">COURSE 01 · SIDEWINDER</span></div>
+    <div class="sec-lbl"><span id="lblMode">모드 선택</span></div>
     <div class="chips" id="modeChips">
       <button type="button" class="chip on" data-mode="single">단판 레이스</button>
       <button type="button" class="chip" data-mode="gp3">그랑프리 3R (상점)</button>
       <button type="button" class="chip" data-mode="gp5">그랑프리 5R (상점)</button>
+    </div>
+
+    <div class="sec-lbl"><span id="lblCourse">코스 선택</span></div>
+    <div class="chips" id="courseChips">
+      <button type="button" class="chip on" data-course="0">01 · SIDEWINDER</button>
+      <button type="button" class="chip" data-course="1">02 · LEAPIN' LIZARDS (급경사·워터)</button>
     </div>
 
     <div class="sec-lbl"><span id="lblRacers">참가 차량 (솔로)</span><span id="lblLaps">랩 수</span></div>
@@ -379,7 +385,7 @@ body.has-top-nav .ov{top:56px}
 const GAME_ID = 'offroad';
 const I18N = {
   ko:{
-    title:'방구차 오프로드', sub:'2.5D 입체 스타디움 흙길 레이싱! SIDEWINDER 4단 스위치백 · 최대 8인 5G/LTE 초저지연 멀티플레이',
+    title:'방구차 오프로드', sub:'2.5D 입체 스타디움 흙길 레이싱! SIDEWINDER · LEAPIN\' LIZARDS · 최대 8인 5G/LTE 멀티플레이',
     mode:'모드 선택', single:'단판 레이스', gp3:'그랑프리 3R', gp5:'그랑프리 5R',
     racers:'참가 차량 (솔로)', laps:'랩 수', color:'내 트럭 컬러',
     autoOn:'자동 악셀 ON', autoOff:'수동 악셀',
@@ -396,7 +402,7 @@ const I18N = {
     raceRestored:'경기 상태를 복구했습니다!', zoomOn:'확대 추적 카메라 ON', zoomOff:'전체 스타디움 뷰'
   },
   en:{
-    title:'Nitro Off Road', sub:'2.5D Oblique Stadium Dirt Racing! SIDEWINDER switchback course · Up to 8P low-latency multiplayer',
+    title:'Nitro Off Road', sub:'2.5D Oblique Stadium Dirt Racing! SIDEWINDER & LEAPIN\' LIZARDS · Up to 8P low-latency multiplayer',
     mode:'Race Mode', single:'Single Race', gp3:'Grand Prix 3R', gp5:'Grand Prix 5R',
     racers:'Trucks (Solo)', laps:'Laps', color:'Truck Color',
     autoOn:'Auto-Gas ON', autoOff:'Manual Gas',
@@ -477,33 +483,212 @@ const UPG_COST = [10000, 15000, 22000, 32000, 45000];
 const NITRO_PACK_COST = 6000;
 const PRIZE_TABLE = [30000, 20000, 14000, 10000, 8000, 7000, 6000, 5000];
 
-/* ════════════ 3. RETRO WEBAUDIO SYNTH ════════════ */
+/* ════════════ 3. REALISTIC V8 OFF-ROAD WEBAUDIO SYNTH & ZERO-LEAK LIFECYCLE ════════════ */
 const SND = (function(){
-  let ctx = null, muted = false, engOsc = null, engGain = null, engFilt = null;
+  let ctx = null, muted = false, bgSuspended = false;
+  let master = null, comp = null, noiseBuf = null, driveCurve = null;
+  /* Multi-layer V8 Engine + Gravel Tire + Supercharger nodes */
+  let engBuilt = false, engActive = false;
+  let oscSub = null, oscA = null, oscB = null, lfo = null, lfoGain = null;
+  let engDrive = null, engLP = null, engBody = null, engGain = null;
+  let tireSrc = null, tireBP = null, tireGain = null;
+  let scOsc = null, scGain = null;
+  let curRpm = 0.14, lastSplashMs = 0, lastGear = 1;
   try{ muted = localStorage.getItem('lp_offroad_mute') === '1'; }catch(_){}
+
+  function makeDriveCurve(amount){
+    const n = 256, curve = new Float32Array(n);
+    for(let i = 0; i < n; i++){
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * amount);
+    }
+    return curve;
+  }
+
   function ensure(){
-    if(muted) return null;
-    if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return null; ctx = new AC(); }
+    if(muted || bgSuspended || document.hidden) return null;
+    if(!ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      ctx = new AC();
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
+      comp.attack.value = 0.004; comp.release.value = 0.12;
+      master = ctx.createGain(); master.gain.value = 0.92;
+      master.connect(comp); comp.connect(ctx.destination);
+      /* Reusable 2-second white noise buffer (zero GC per SFX) */
+      const len = Math.floor(ctx.sampleRate * 2);
+      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for(let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      driveCurve = makeDriveCurve(2.6);
+    }
     if(ctx.state === 'suspended') ctx.resume().catch(()=>{});
     return ctx;
   }
+
   function startEngine(){
-    const c = ensure(); if(!c || engOsc) return;
-    engOsc = c.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 54;
-    engFilt = c.createBiquadFilter(); engFilt.type = 'lowpass'; engFilt.frequency.value = 250;
-    engGain = c.createGain(); engGain.gain.value = 0.001;
-    engOsc.connect(engFilt); engFilt.connect(engGain); engGain.connect(c.destination);
-    engOsc.start();
+    const c = ensure(); if(!c || engBuilt) return;
+    engBuilt = true;
+    const t = c.currentTime;
+
+    /* Layer 1: Deep V8 cylinder fundamental */
+    oscSub = c.createOscillator(); oscSub.type = 'triangle'; oscSub.frequency.value = 42;
+    const subG = c.createGain(); subG.gain.value = 0.52;
+
+    /* Layer 2: Detuned dual exhaust bank (iconic V8 beating) */
+    oscA = c.createOscillator(); oscA.type = 'sawtooth'; oscA.frequency.value = 84;
+    oscB = c.createOscillator(); oscB.type = 'sawtooth'; oscB.frequency.value = 85.4;
+    const bankG = c.createGain(); bankG.gain.value = 0.34;
+
+    /* Layer 3: Cam lope / V8 firing-order burble LFO */
+    lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 14;
+    lfoGain = c.createGain(); lfoGain.gain.value = 55;
+
+    /* Warm overdrive + exhaust lowpass + 145Hz cabinet body resonance */
+    engDrive = c.createWaveShaper(); engDrive.curve = driveCurve; engDrive.oversample = '2x';
+    engLP = c.createBiquadFilter(); engLP.type = 'lowpass'; engLP.frequency.value = 240; engLP.Q.value = 2.4;
+    engBody = c.createBiquadFilter(); engBody.type = 'peaking'; engBody.frequency.value = 145; engBody.Q.value = 1.4; engBody.gain.value = 5.5;
+    engGain = c.createGain(); engGain.gain.setValueAtTime(0.0001, t);
+
+    oscSub.connect(subG); subG.connect(engDrive);
+    oscA.connect(bankG); oscB.connect(bankG); bankG.connect(engDrive);
+    lfo.connect(lfoGain); lfoGain.connect(engLP.frequency);
+    engDrive.connect(engLP); engLP.connect(engBody); engBody.connect(engGain); engGain.connect(master);
+
+    /* Layer 4: Gravel / dirt tire roar loop */
+    tireSrc = c.createBufferSource(); tireSrc.buffer = noiseBuf; tireSrc.loop = true;
+    tireBP = c.createBiquadFilter(); tireBP.type = 'bandpass'; tireBP.frequency.value = 480; tireBP.Q.value = 0.85;
+    tireGain = c.createGain(); tireGain.gain.setValueAtTime(0.0001, t);
+    tireSrc.connect(tireBP); tireBP.connect(tireGain); tireGain.connect(master);
+
+    /* Layer 5: Supercharger / turbo whine during nitro burn */
+    scOsc = c.createOscillator(); scOsc.type = 'sine'; scOsc.frequency.value = 620;
+    scGain = c.createGain(); scGain.gain.setValueAtTime(0.0001, t);
+    scOsc.connect(scGain); scGain.connect(master);
+
+    oscSub.start(t); oscA.start(t); oscB.start(t); lfo.start(t); tireSrc.start(t); scOsc.start(t);
   }
-  function updateEngine(speedRatio, nitroOn, active){
-    if(!engOsc || !ctx) return;
+
+  function updateEngine(speedRatio, nitroOn, active, opts){
+    if(!ctx || !engBuilt) return;
     const t = ctx.currentTime;
-    if(!active || muted){ engGain.gain.setTargetAtTime(0.0001, t, 0.08); return; }
-    engOsc.frequency.setTargetAtTime(48 + speedRatio * 96 + (nitroOn ? 48 : 0), t, 0.04);
-    engFilt.frequency.setTargetAtTime(nitroOn ? 650 : 210 + speedRatio * 240, t, 0.05);
-    engGain.gain.setTargetAtTime(nitroOn ? 0.07 : 0.028 + speedRatio * 0.024, t, 0.05);
+    if(!active || muted || bgSuspended || document.hidden){
+      if(engActive){
+        engActive = false;
+        engGain.gain.setTargetAtTime(0.0001, t, 0.04);
+        tireGain.gain.setTargetAtTime(0.0001, t, 0.04);
+        scGain.gain.setTargetAtTime(0.0001, t, 0.04);
+      }
+      return;
+    }
+    engActive = true;
+    const o = opts || {};
+    const spd = Math.max(0, Math.min(1.25, speedRatio || 0));
+    const idleOnly = !!o.idleOnly;
+    const airborne = !!o.airborne;
+    const braking = !!o.braking;
+    const inWater = !!o.inWater;
+
+    /* 3-speed automatic off-road transmission RPM curve */
+    let targetRpm = 0.14;
+    let gear = 1;
+    if(!idleOnly){
+      if(spd < 0.36){ gear = 1; targetRpm = 0.18 + (spd / 0.36) * 0.70; }
+      else if(spd < 0.72){ gear = 2; targetRpm = 0.36 + ((spd - 0.36) / 0.36) * 0.56; }
+      else { gear = 3; targetRpm = 0.48 + Math.min(1, (spd - 0.72) / 0.45) * 0.54; }
+      if(airborne) targetRpm = Math.min(1.22, targetRpm + 0.24);
+      if(braking) targetRpm = Math.max(0.16, targetRpm - 0.20);
+      if(nitroOn) targetRpm = Math.max(targetRpm + 0.26, 1.12);
+    }
+    /* Crisp brief exhaust pop on upshift */
+    if(!idleOnly && gear > lastGear && spd > 0.32 && !airborne){
+      cracklePop(0.045, 360 + gear * 120);
+    }
+    lastGear = gear;
+
+    curRpm += (targetRpm - curRpm) * (nitroOn ? 0.24 : 0.16);
+    const f0 = 33 + curRpm * 66; /* 33 Hz deep idle -> ~110 Hz V8 roar */
+
+    oscSub.frequency.setTargetAtTime(f0, t, 0.035);
+    oscA.frequency.setTargetAtTime(f0 * 2.0, t, 0.035);
+    oscB.frequency.setTargetAtTime(f0 * 2.018, t, 0.035);
+    lfo.frequency.setTargetAtTime(11 + curRpm * 24, t, 0.05);
+    lfoGain.gain.setTargetAtTime(nitroOn ? 160 : (36 + curRpm * 75), t, 0.05);
+
+    const cut = idleOnly ? 195 : (210 + curRpm * 520 + (nitroOn ? 460 : 0));
+    engLP.frequency.setTargetAtTime(Math.min(1650, cut), t, 0.04);
+    engLP.Q.setTargetAtTime(nitroOn ? 3.4 : 2.1, t, 0.05);
+
+    const eVol = idleOnly ? 0.048 : (0.055 + Math.min(1, curRpm) * 0.058 + (nitroOn ? 0.036 : 0));
+    engGain.gain.setTargetAtTime(eVol, t, 0.045);
+
+    /* Dirt/gravel/water tire noise (drops out mid-air!) */
+    const tireVol = (idleOnly || airborne) ? 0.0001 : Math.min(0.065, spd * 0.052 * (inWater ? 1.35 : 1.0));
+    tireBP.frequency.setTargetAtTime(inWater ? 1050 : (360 + spd * 680), t, 0.06);
+    tireGain.gain.setTargetAtTime(tireVol, t, 0.05);
+
+    /* Supercharger whine during active nitro burn */
+    scOsc.frequency.setTargetAtTime(560 + curRpm * 1020, t, 0.05);
+    scGain.gain.setTargetAtTime(nitroOn ? 0.032 : 0.0001, t, 0.06);
   }
-  function stopEngine(){ if(engGain && ctx) engGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06); }
+
+  function stopEngine(){
+    engActive = false;
+    if(!ctx || !engBuilt) return;
+    const t = ctx.currentTime;
+    engGain.gain.cancelScheduledValues(t); engGain.gain.setTargetAtTime(0.0001, t, 0.03);
+    tireGain.gain.cancelScheduledValues(t); tireGain.gain.setTargetAtTime(0.0001, t, 0.03);
+    scGain.gain.cancelScheduledValues(t); scGain.gain.setTargetAtTime(0.0001, t, 0.03);
+  }
+
+  function suspend(hard){
+    bgSuspended = true;
+    engActive = false;
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    try{
+      if(master){
+        master.gain.cancelScheduledValues(t);
+        if(hard) master.gain.setValueAtTime(0.0001, t);
+        else master.gain.setTargetAtTime(0.0001, t, 0.015);
+      }
+      if(engBuilt){
+        engGain.gain.cancelScheduledValues(t); engGain.gain.setValueAtTime(0.0001, t);
+        tireGain.gain.cancelScheduledValues(t); tireGain.gain.setValueAtTime(0.0001, t);
+        scGain.gain.cancelScheduledValues(t); scGain.gain.setValueAtTime(0.0001, t);
+      }
+      if(ctx.state === 'running') ctx.suspend().catch(()=>{});
+    }catch(_){}
+  }
+
+  function resumeIfActive(){
+    bgSuspended = false;
+    if(muted || document.hidden || !ctx) return;
+    const shouldPlay = (typeof G !== 'undefined') && (G.screen === 'race' || G.screen === 'count');
+    if(!shouldPlay) return;
+    try{
+      if(ctx.state === 'suspended') ctx.resume().catch(()=>{});
+      if(master){
+        const t = ctx.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setTargetAtTime(0.92, t, 0.04);
+      }
+    }catch(_){}
+  }
+
+  function cracklePop(vol, freq){
+    const c = ensure(); if(!c || !noiseBuf) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq || 680; bp.Q.value = 1.6;
+    const g = c.createGain();
+    g.gain.setValueAtTime(vol || 0.08, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.055);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(t, Math.random() * 1.4, 0.065);
+  }
+
   function tone(f1, f2, dur, type, vol){
     const c = ensure(); if(!c) return;
     const o = c.createOscillator(), g = c.createGain();
@@ -511,26 +696,109 @@ const SND = (function(){
     o.frequency.setValueAtTime(f1, t);
     if(f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
     g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
-  function noise(dur, freq, vol){
+
+  function noiseBurst(dur, fStart, fEnd, q, vol, delay){
+    const c = ensure(); if(!c || !noiseBuf) return;
+    const t = c.currentTime + (delay || 0);
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q || 1.2;
+    bp.frequency.setValueAtTime(fStart, t);
+    if(fEnd && fEnd !== fStart) bp.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol || 0.16, t + Math.min(0.025, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start(t, Math.random() * 1.1, dur + 0.04);
+  }
+
+  /* Epic Supercharged V8 "방구" (Nitro) Backfire + Jet Flame Whoosh + Turbo Spool! */
+  function nitro(){
     const c = ensure(); if(!c) return;
-    const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-    for(let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const src = c.createBufferSource(); src.buffer = buf;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 440;
-    const g = c.createGain(); g.gain.value = vol || 0.12;
-    src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+    const t = c.currentTime;
+
+    /* 1. Chest-thumping sub-bass exhaust boom ("빵!") */
+    const sub = c.createOscillator(), subG = c.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(175, t);
+    sub.frequency.exponentialRampToValueAtTime(38, t + 0.24);
+    subG.gain.setValueAtTime(0.36, t);
+    subG.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    sub.connect(subG); subG.connect(master);
+    sub.start(t); sub.stop(t + 0.30);
+
+    /* 2. Juicy raspy overdriven V8 exhaust blat ("부우웅!") */
+    const blat = c.createOscillator(), blatLP = c.createBiquadFilter(), blatShp = c.createWaveShaper(), blatG = c.createGain();
+    blat.type = 'sawtooth';
+    blat.frequency.setValueAtTime(98, t);
+    blat.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+    blat.frequency.exponentialRampToValueAtTime(132, t + 0.38);
+    blatShp.curve = driveCurve;
+    blatLP.type = 'lowpass'; blatLP.Q.value = 3.2;
+    blatLP.frequency.setValueAtTime(520, t);
+    blatLP.frequency.exponentialRampToValueAtTime(1350, t + 0.28);
+    blatG.gain.setValueAtTime(0.22, t);
+    blatG.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+    blat.connect(blatShp); blatShp.connect(blatLP); blatLP.connect(blatG); blatG.connect(master);
+    blat.start(t); blat.stop(t + 0.46);
+
+    /* 3. High-pressure nitrous flame jet whoosh */
+    noiseBurst(0.58, 280, 1520, 1.15, 0.26, 0.015);
+    noiseBurst(0.38, 1450, 420, 0.9, 0.14, 0.22);
+
+    /* 4. Supercharger / turbo spool whine */
+    const trb = c.createOscillator(), trbG = c.createGain();
+    trb.type = 'triangle';
+    trb.frequency.setValueAtTime(360, t + 0.03);
+    trb.frequency.exponentialRampToValueAtTime(1420, t + 0.42);
+    trbG.gain.setValueAtTime(0.001, t + 0.03);
+    trbG.gain.linearRampToValueAtTime(0.068, t + 0.14);
+    trbG.gain.exponentialRampToValueAtTime(0.0008, t + 0.48);
+    trb.connect(trbG); trbG.connect(master);
+    trb.start(t + 0.03); trb.stop(t + 0.50);
+
+    /* 5. Exhaust afterburn crackle pops! */
+    setTimeout(() => cracklePop(0.11, 780), 95);
+    setTimeout(() => cracklePop(0.08, 1120), 195);
+    setTimeout(() => cracklePop(0.06, 620), 330);
   }
+
+  function splash(){
+    const now = performance.now();
+    if(now - lastSplashMs < 240) return;
+    lastSplashMs = now;
+    noiseBurst(0.28, 720, 2250, 0.85, 0.16, 0);
+    noiseBurst(0.22, 1850, 520, 1.1, 0.11, 0.06);
+    tone(140, 62, 0.12, 'sine', 0.11);
+  }
+
   return {
     get muted(){ return muted; },
-    toggle(){ muted = !muted; try{ localStorage.setItem('lp_offroad_mute', muted?'1':'0'); }catch(_){} if(muted) stopEngine(); return muted; },
-    unlock(){ ensure(); startEngine(); },
-    updateEngine, stopEngine,
-    nitro(){ tone(145, 56, 0.18, 'sawtooth', 0.17); setTimeout(()=>tone(220, 440, 0.24, 'triangle', 0.11), 40); noise(0.32, 680, 0.14); },
-    bump(){ tone(118, 45, 0.09, 'triangle', 0.14); noise(0.07, 250, 0.12); },
-    jump(){ tone(175, 380, 0.15, 'sine', 0.09); },
-    land(){ tone(92, 34, 0.12, 'triangle', 0.16); noise(0.1, 180, 0.13); },
+    get state(){ return ctx ? ctx.state : 'uninitialized'; },
+    get active(){ return engActive; },
+    toggle(){
+      muted = !muted;
+      try{ localStorage.setItem('lp_offroad_mute', muted?'1':'0'); }catch(_){}
+      if(muted) suspend(false);
+      else { bgSuspended = false; resumeIfActive(); }
+      return muted;
+    },
+    unlock(){
+      bgSuspended = false;
+      const c = ensure();
+      if(c && master){
+        const t = c.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setTargetAtTime(0.92, t, 0.02);
+      }
+      startEngine();
+    },
+    updateEngine, stopEngine, suspend, resumeIfActive, nitro, splash,
+    bump(){ tone(118, 42, 0.10, 'triangle', 0.18); noiseBurst(0.09, 340, 140, 1.2, 0.16, 0); },
+    jump(){ tone(145, 340, 0.16, 'sine', 0.09); noiseBurst(0.14, 420, 920, 1.5, 0.07, 0); },
+    land(){ tone(108, 28, 0.16, 'sine', 0.24); noiseBurst(0.15, 290, 110, 0.9, 0.19, 0); },
     pickup(isN){ if(isN){ tone(520,880,0.1,'square',0.1); setTimeout(()=>tone(880,1180,0.12,'square',0.09),70); } else { tone(740,980,0.09,'triangle',0.12); setTimeout(()=>tone(980,1480,0.14,'triangle',0.11),65); } },
     count(go){ if(go){ tone(880,1175,0.35,'sawtooth',0.15); tone(440,587,0.35,'square',0.08); } else tone(440,420,0.14,'square',0.1); },
     lap(){ tone(587,880,0.11,'square',0.1); setTimeout(()=>tone(880,1175,0.18,'square',0.11),85); },
@@ -612,7 +880,57 @@ const COURSES = [
       { x: 875, y: 120, r: 32 }
     ],
     /* Diagonal sandy high-traction dust strip (just like the pale diagonal ridge across Sidewinder!) */
-    sandStrip: { x1: 685, y1: 110, x2: 430, y2: 675, w: 62 }
+    sandStrip: { x1: 685, y1: 110, x2: 430, y2: 675, w: 62 },
+    elevZones: [],
+    waterPools: [],
+    moguls: [],
+    hasGrandstand: true
+  },
+  /* COURSE 02 — LEAPIN' LIZARDS (Huge canyon elevation drops, steep cliff slopes, cobalt-blue lakes & moguls!) */
+  {
+    id: 'leapin',
+    name: "LEAPIN' LIZARDS",
+    hw: 60,
+    pts: [
+      /* 1. Start/Finish bottom-center -> wide lower-left sweeper -> steep canyon climb */
+      [445, 676], [235, 672], [116, 568], [148, 438], [242, 336],
+      /* 2. Upper-Left High Mesa + Cobalt-Blue Water Lagoon -> Top Elevated Plateau */
+      [205, 224], [225, 114], [415, 96], [665, 98], [895, 124],
+      /* 3. High Right Sweeper -> Dramatic Canyon Overlook -> HUGE 70-UNIT CLIFF PLUNGE into Blue Lake Valley! */
+      [964, 212], [855, 276], [625, 256], [512, 326], [568, 444],
+      /* 4. Lower Valley Moguls -> Dramatic Bottom-Right Cliff Ridge Launch -> Finish Straight */
+      [740, 456], [928, 452], [958, 574], [835, 670], [630, 676]
+    ],
+    washboard: [],
+    mounds: [
+      { t: 0.44, h: 28, r: 52, pow: 1.30 }, /* Upper-right high plateau launch crest */
+      { t: 0.80, h: 38, r: 58, pow: 1.35 }  /* Iconic bottom-right steep launch cliff! */
+    ],
+    muds: [
+      { t: 0.72, r: 44, water: false }
+    ],
+    craters: [
+      { x: 420, y: 548, r: 32 }
+    ],
+    sandStrip: { x1: 220, y1: 350, x2: 880, y2: 490, w: 54 },
+    /* Huge 2.5D terrain elevation zones (mesa +64 -> deep central canyon valley -24 = 88 units vertical relief!) */
+    elevZones: [
+      { kind: 'mesaTop', yLo: 256, yHi: 368, h: 64 },               /* Massive steep rugged canyon cliff across upper half! */
+      { kind: 'basin', x: 595, y: 454, rx: 165, ry: 112, h: -24 },  /* Deep central canyon basin holding the blue lake */
+      { kind: 'ridge', x: 785, y: 558, rx: 112, ry: 82, h: 44 }     /* Dramatic bottom-right earthen cliff jump ridge */
+    ],
+    /* Vivid cobalt-blue water crossings cleanly seated inside the canyon & lagoon! */
+    waterPools: [
+      { x: 222, y: 204, rx: 88, ry: 48, ang: -0.22, rocks: [[198,194,13],[248,200,13],[224,218,15]] },
+      { x: 602, y: 454, rx: 88, ry: 48, ang: 0.08, rocks: [] }
+    ],
+    /* Steep earthen mogul cones in the lower valley */
+    moguls: [
+      { x: 600, y: 585, r: 22, h: 22 }, { x: 648, y: 555, r: 22, h: 23 },
+      { x: 642, y: 615, r: 23, h: 22 }, { x: 695, y: 590, r: 22, h: 24 },
+      { x: 560, y: 625, r: 21, h: 20 }
+    ],
+    hasGrandstand: false
   }
 ];
 
@@ -738,6 +1056,47 @@ function buildCourse(idx){
           h += (0.5 + 0.5 * Math.cos((along / wb.len) * Math.PI * wb.ridges)) * 8.5 * env;
         }
       }
+      /* Sculpt dramatic course-level elevation zones (high mesas, steep canyon drops, basins, cliffs!) */
+      if(def.elevZones){
+        for(const ez of def.elevZones){
+          if(ez.kind === 'mesaTop'){
+            if(wy <= ez.yLo) h += ez.h;
+            else if(wy < ez.yHi){
+              const u = 1 - (wy - ez.yLo) / (ez.yHi - ez.yLo);
+              h += ez.h * (u * u * (3 - 2 * u));
+            }
+          } else if(ez.kind === 'basin' || ez.kind === 'ridge'){
+            const nx = (wx - ez.x) / ez.rx, ny2 = (wy - ez.y) / ez.ry;
+            const d2 = nx * nx + ny2 * ny2;
+            if(d2 < 1){
+              const u = 1 - Math.sqrt(d2);
+              h += ez.h * (u * u * (3 - 2 * u));
+            }
+          }
+        }
+      }
+      /* Sculpt steep conical moguls */
+      if(def.moguls){
+        for(const mg of def.moguls){
+          const md = Math.hypot(wx - mg.x, wy - mg.y);
+          if(md < mg.r){ const u = 1 - md / mg.r; h += mg.h * u * u; }
+        }
+      }
+      /* Flatten water lagoon surfaces cleanly and raise stepping boulders */
+      if(def.waterPools){
+        for(const wp of def.waterPools){
+          const c0 = Math.cos(-wp.ang), s0 = Math.sin(-wp.ang);
+          const lx = (wx - wp.x) * c0 - (wy - wp.y) * s0, ly = (wx - wp.x) * s0 + (wy - wp.y) * c0;
+          const wn = Math.hypot(lx / wp.rx, ly / wp.ry);
+          if(wn < 1){
+            h -= (1 - wn) * 7;
+            for(const rk of (wp.rocks || [])){
+              const rd = Math.hypot(wx - rk[0], wy - rk[1]);
+              if(rd < rk[2]) h += (1 - rd / rk[2]) * 16;
+            }
+          }
+        }
+      }
       /* Sculpt decorative stadium craters on islands */
       for(const cr of def.craters){
         const md = Math.hypot(wx - cr.x, wy - cr.y);
@@ -760,16 +1119,37 @@ function buildCourse(idx){
     return a + (b - a) * ty;
   }
 
-  /* 4. Extract crisp uniform 3D Guardrail Walls along BOTH sides of the spline */
+  /* 4. Extract crisp uniform 3D Guardrail Walls along BOTH sides of the spline (with anti-pinch hairpin smoothing!) */
   const walls = [];
   const STEP_W = 2; /* Smooth curves & razor-even red/white panels! */
   for(const side of [-1, 1]){
+    /* Precompute offset ring and relax any tight inner-curve backward fold (zero bowtie spikes!) */
+    const ring = new Array(N);
+    for(let k = 0; k < N; k++){
+      const s = sp[k];
+      ring[k] = [s.x + s.nx * side * (hw + 4), s.y + s.ny * side * (hw + 4)];
+    }
+    for(let pass = 0; pass < 8; pass++){
+      const nextRing = ring.map(p => [p[0], p[1]]);
+      for(let k = 0; k < N; k++){
+        const pPrev = ring[(k - 1 + N) % N], pCur = ring[k], pNext = ring[(k + 1) % N];
+        const dot1 = (pCur[0] - pPrev[0]) * sp[k].tx + (pCur[1] - pPrev[1]) * sp[k].ty;
+        const dot2 = (pNext[0] - pCur[0]) * sp[k].tx + (pNext[1] - pCur[1]) * sp[k].ty;
+        if(dot1 < 0.8 || dot2 < 0.8){
+          nextRing[k][0] = pPrev[0] * 0.35 + pCur[0] * 0.30 + pNext[0] * 0.35;
+          nextRing[k][1] = pPrev[1] * 0.35 + pCur[1] * 0.30 + pNext[1] * 0.35;
+        }
+      }
+      for(let k = 0; k < N; k++) ring[k] = nextRing[k];
+    }
     let stripePhase = 0;
     for(let k = 0; k < N; k += STEP_W){
       const k2 = (k + STEP_W) % N;
-      const s1 = sp[k], s2 = sp[k2];
-      const wx1 = s1.x + s1.nx * side * (hw + 4), wy1 = s1.y + s1.ny * side * (hw + 4);
-      const wx2 = s2.x + s2.nx * side * (hw + 4), wy2 = s2.y + s2.ny * side * (hw + 4);
+      const wx1 = ring[k][0], wy1 = ring[k][1];
+      const wx2 = ring[k2][0], wy2 = ring[k2][1];
+      const s1 = sp[k];
+      /* Skip residual pinched backward micro-segments */
+      if((wx2 - wx1) * s1.tx + (wy2 - wy1) * s1.ty < -0.5) continue;
       const mx = (wx1 + wx2) * 0.5, my = (wy1 + wy2) * 0.5;
       let tooClose = false;
       for(let j = 0; j < N; j += 3){
@@ -779,6 +1159,7 @@ function buildCourse(idx){
       }
       if(tooClose) continue;
       const segLen = Math.hypot(wx2 - wx1, wy2 - wy1);
+      if(segLen < 1.5) continue;
       const h1 = sampleH(wx1, wy1), h2 = sampleH(wx2, wy2);
       const isRed = (Math.floor(stripePhase / 34) & 1) === 0;
       stripePhase += segLen;
@@ -821,27 +1202,28 @@ function buildCourse(idx){
   g.fillRect(0, 0, BAKE_W, 92);
   g.fillStyle = '#1b202c'; g.fillRect(0, 88, BAKE_W, 5);
 
-  /* Upper-Left Angled Stadium Grandstand packed with colorful fans (just like Sidewinder!) */
-  g.save();
-  g.beginPath();
-  g.moveTo(0, 0); g.lineTo(175, 0); g.lineTo(175, 58); g.lineTo(0, 315); g.closePath();
-  g.fillStyle = '#a9b4c4'; g.fill();
-  g.strokeStyle = '#1c202a'; g.lineWidth = 3; g.stroke();
-  /* Crowd seating deck */
-  g.beginPath();
-  g.moveTo(0, 0); g.lineTo(155, 0); g.lineTo(0, 232); g.closePath();
-  g.clip();
-  g.fillStyle = '#252129'; g.fillRect(0, 0, 160, 240);
-  for(let r = 0; r < 24; r++){
-    for(let c = 0; c < 18; c++){
-      const sx = c * 9 - r * 3 + 4, sy = r * 10 + 3;
-      const h = (r * 73 + c * 197) & 7;
-      g.fillStyle = ['#ef3b2d','#ffffff','#3b82f6','#ffd84d','#f97316','#e2e8f0','#dc2626','#60a5fa'][h];
-      g.fillRect(sx, sy, 6, 6);
-      g.fillStyle = '#18141c'; g.fillRect(sx, sy + 5, 6, 1.5);
+  /* Upper-Left Angled Stadium Grandstand (Sidewinder) or Canyon Sky Backdrop */
+  if(def.hasGrandstand !== false){
+    g.save();
+    g.beginPath();
+    g.moveTo(0, 0); g.lineTo(175, 0); g.lineTo(175, 58); g.lineTo(0, 315); g.closePath();
+    g.fillStyle = '#a9b4c4'; g.fill();
+    g.strokeStyle = '#1c202a'; g.lineWidth = 3; g.stroke();
+    g.beginPath();
+    g.moveTo(0, 0); g.lineTo(155, 0); g.lineTo(0, 232); g.closePath();
+    g.clip();
+    g.fillStyle = '#252129'; g.fillRect(0, 0, 160, 240);
+    for(let r = 0; r < 24; r++){
+      for(let c = 0; c < 18; c++){
+        const sx = c * 9 - r * 3 + 4, sy = r * 10 + 3;
+        const h = (r * 73 + c * 197) & 7;
+        g.fillStyle = ['#ef3b2d','#ffffff','#3b82f6','#ffd84d','#f97316','#e2e8f0','#dc2626','#60a5fa'][h];
+        g.fillRect(sx, sy, 6, 6);
+        g.fillStyle = '#18141c'; g.fillRect(sx, sy + 5, 6, 1.5);
+      }
     }
+    g.restore();
   }
-  g.restore();
 
   /* Sculpted 2.5D Heightmap Dirt Rendering (pixel-by-pixel sun-lit clay, ruts, sand strip, mud, washboard!) */
   const img = g.getImageData(0, 0, BAKE_W, BAKE_H);
@@ -860,11 +1242,17 @@ function buildCourse(idx){
       const gy = Math.max(1, Math.min(GH - 2, Math.floor((wy / WORLD_H) * GH)));
       const gi = gy * GW + gx;
       const h = hGrid[gi];
-      /* Directional sunlight gradient from upper-left (-0.65, -0.75) */
+      /* Directional sunlight + rugged canyon cliff erosion striations on steep drops! */
       const dhx = (hGrid[gi + 1] - hGrid[gi - 1]) * 0.5;
       const dhy = (hGrid[gi + GW] - hGrid[gi - GW]) * 0.5;
-      let lit = 1.0 - dhx * 0.14 - dhy * 0.18;
-      lit = Math.max(0.46, Math.min(1.42, lit));
+      let lit = 1.0 - dhx * 0.16 + dhy * 0.22;
+      const cliffMag = Math.hypot(dhx, dhy);
+      if(cliffMag > 1.15){
+        /* Vertical canyon rock/clay erosion grooves make huge elevation drops pop dramatically! */
+        const stria = (smoothNoise(wx * 0.22, wy * 0.035) - 0.5) * 0.34;
+        lit += stria - Math.min(0.28, (cliffMag - 1.15) * 0.12);
+      }
+      lit = Math.max(0.42, Math.min(1.42, lit));
 
       const dist = distGrid[gi];
       const onRoad = dist <= hw + 4;
@@ -913,18 +1301,42 @@ function buildCourse(idx){
         }
       }
 
-      /* Cast subtle wall shadow right next to guardrail footprint */
-      if(dist > hw - 2 && dist < hw + 14){ lit *= 0.82; }
+      /* Vivid cobalt-blue water lakes & stepping boulders (Leapin' Lizards signature!) */
+      let isWaterPx = false;
+      if(def.waterPools){
+        for(const wp of def.waterPools){
+          const c0 = Math.cos(-wp.ang), s0 = Math.sin(-wp.ang);
+          const lx = (wx - wp.x) * c0 - (wy - wp.y) * s0, ly = (wx - wp.x) * s0 + (wy - wp.y) * c0;
+          const wn = Math.hypot(lx / wp.rx, ly / wp.ry);
+          if(wn < 0.96 + mottle * 0.008){
+            let onRock = false;
+            for(const rk of (wp.rocks || [])){ if(Math.hypot(wx - rk[0], wy - rk[1]) < rk[2]) { onRock = true; break; } }
+            if(!onRock){
+              isWaterPx = true;
+              const edge = Math.max(0, 1 - wn);
+              const spark = hash2((wx * 0.7)|0, (wy * 0.7)|0) > 0.945 ? 1 : 0;
+              r = spark ? 230 : (22 + edge * 14);
+              gr = spark ? 245 : (68 + edge * 36);
+              b = spark ? 255 : (218 + edge * 34);
+              lit = 1.0;
+              break;
+            }
+          }
+        }
+      }
 
-      r = Math.max(12, Math.min(255, (r + grain + mottle * 0.6) * lit));
-      gr = Math.max(8, Math.min(255, (gr + grain * 0.75 + mottle * 0.45) * lit));
-      b = Math.max(4, Math.min(255, (b + grain * 0.45 + mottle * 0.25) * lit));
+      /* Cast subtle wall shadow right next to guardrail footprint */
+      if(!isWaterPx && dist > hw - 2 && dist < hw + 14){ lit *= 0.82; }
+
+      r = Math.max(12, Math.min(255, (r + (isWaterPx ? 0 : grain + mottle * 0.6)) * lit));
+      gr = Math.max(8, Math.min(255, (gr + (isWaterPx ? 0 : grain * 0.75 + mottle * 0.45)) * lit));
+      b = Math.max(4, Math.min(255, (b + (isWaterPx ? 0 : grain * 0.45 + mottle * 0.25)) * lit));
 
       const bx = Math.round(BAKE_W * 0.5 + (wx - WORLD_W * 0.5) * persp * 1.135);
       const by = Math.round(byBase - h * 1.25);
-      /* Fill 3×8 vertical column so steep hill backsides NEVER leave dark scanline gaps */
-      for(let dy2 = 0; dy2 < 8; dy2++){
-        const py = by + dy2; if(py < 88 || py >= BAKE_H) continue;
+      /* Fill 3×12 vertical column so even huge 70-unit steep cliff faces have ZERO horizontal scanline gaps! */
+      for(let dy2 = 0; dy2 < 12; dy2++){
+        const py = by + dy2; if(py < 30 || py >= BAKE_H) continue;
         for(let dx2 = 0; dx2 < 3; dx2++){
           const pxx = bx + dx2; if(pxx < 0 || pxx >= BAKE_W) continue;
           const o = (py * BAKE_W + pxx) * 4;
@@ -968,7 +1380,7 @@ function buildCourse(idx){
     g.fillStyle = lg; g.fillRect(0, 0, BAKE_W, BAKE_H);
   });
 
-  const course = { idx, id: def.id, name: def.name, hw, sp, N, totalLen, mounds, muds, washboards, walls, flags, tower, sampleH, off };
+  const course = { idx, id: def.id, name: def.name, hw, sp, N, totalLen, mounds, muds, washboards, waterPools: def.waterPools || [], walls, flags, tower, sampleH, off };
   TRACK_CACHE[idx] = course;
   return course;
 }
@@ -1134,15 +1546,38 @@ function stepCarPhysics(c, tr, dt, simNowMs){
   }
   const nitMul = c.nitroT > 0 ? 1.44 : 1;
 
-  /* Terrain slope under truck for realistic hill pitch & jump launches! */
+  /* Terrain slope under truck for real gravity acceleration, steep hill pitch & cliff big-air launches! */
   const hHere = tr.sampleH(c.x, c.y);
-  const hAhead = tr.sampleH(c.x + fx * 12, c.y + fy * 12);
-  const slope = (hAhead - hHere) / 12;
+  const hAhead = tr.sampleH(c.x + fx * 14, c.y + fy * 14);
+  const hFar = tr.sampleH(c.x + fx * 28, c.y + fy * 28);
+  const slope = (hAhead - hHere) / 14;
+  const slopeNext = (hFar - hAhead) / 14;
 
   if(c.z <= 0){
-    c.pitch += (Math.max(-0.45, Math.min(0.45, slope * 0.9)) - c.pitch) * Math.min(1, dt * 14);
+    c.pitch += (Math.max(-0.58, Math.min(0.58, slope * 0.95)) - c.pitch) * Math.min(1, dt * 14);
     if(c.inGas && !c.finished) fwd += accel * (c.nitroT > 0 ? 1.85 : 1) * dt;
     if(c.inBrk){ if(fwd > 24) fwd -= 540 * dt; else fwd -= 195 * dt; }
+
+    /* True steep-slope gravity physics: uphill resists (use Engine/Nitro!), downhill rockets forward! */
+    fwd -= Math.max(-0.85, Math.min(0.85, slope)) * 215 * dt;
+
+    /* Cobalt-blue Water Lake splash & drag (upgraded Tires slice through water faster!) */
+    let inWater = false;
+    for(const wp of (tr.waterPools || [])){
+      const c0 = Math.cos(-wp.ang), s0 = Math.sin(-wp.ang);
+      const lx = (c.x - wp.x) * c0 - (c.y - wp.y) * s0, ly = (c.x - wp.x) * s0 + (c.y - wp.y) * c0;
+      if(Math.hypot(lx / wp.rx, ly / wp.ry) < 0.95){ inWater = true; break; }
+    }
+    if(inWater){
+      c.inWater = true;
+      fwd *= (1 - Math.max(0.20, 0.58 - u.tir * 0.07) * dt * 3.4);
+      if(c.isMe && Math.abs(fwd) > 45) SND.splash();
+      if(Math.abs(fwd) > 45 && Math.random() < 0.65){
+        addPart({ kind:'dirt', x:c.x-fx*8+(Math.random()-.5)*12, y:c.y-fy*8+(Math.random()-.5)*12, z:4, vx:(Math.random()-.5)*85, vy:(Math.random()-.5)*85, vz:70+Math.random()*55, r:4, life:0, max:0.38, col: Math.random()<0.55?'#e0f7ff':'#4cb5ff' });
+      }
+    } else {
+      c.inWater = false;
+    }
 
     /* Mud pit drag & splashes */
     let inMud = false;
@@ -1167,15 +1602,22 @@ function stepCarPhysics(c, tr, dt, simNowMs){
       }
     }
 
-    /* Jump Mound launch when cresting fast! */
+    /* Automatic Steep Cliff-Drop Launch OR Mound Launch for exhilarating big-air jumps! */
     if(fwd > 115){
-      for(const m of tr.mounds){
-        const d = Math.hypot(c.x - m.x, c.y - m.y);
-        if(d < m.r * 0.52 && slope < 0.15){
-          c.vz = Math.min(230, fwd * 0.55 * m.pow);
-          c.z = 1.5;
-          if(c.isMe) SND.jump();
-          break;
+      const cliffDrop = slope - slopeNext;
+      if(cliffDrop > 0.28 && slopeNext < -0.22){
+        c.vz = Math.min(250, fwd * 0.52 + cliffDrop * 120);
+        c.z = 2;
+        if(c.isMe) SND.jump();
+      } else {
+        for(const m of tr.mounds){
+          const d = Math.hypot(c.x - m.x, c.y - m.y);
+          if(d < m.r * 0.55 && slope < 0.18){
+            c.vz = Math.min(245, fwd * 0.58 * m.pow);
+            c.z = 2;
+            if(c.isMe) SND.jump();
+            break;
+          }
         }
       }
     }
@@ -1482,70 +1924,119 @@ function drawTruck3D(c, tr, nowSec){
     ctx.beginPath(); ctx.ellipse(ctr[0], ctr[1], rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
   }
 
-  /* 2. Draw 4 chunky 3D knobby off-road wheels (sorted back-to-front by projected Y) */
+  /* 2. Draw 4 Oversized Modern All-Terrain Tires with Beadlock Alloy Rims */
   const wheels = [
-    { lx:-11, ly:-11 }, { lx:-11, ly:11 },
-    { lx: 11, ly:-11 }, { lx: 11, ly:11 }
-  ].map(w => ({ p: pt(w.lx, w.ly, 4.5), s: pt(w.lx, w.ly, 0)[2] }))
+    { lx:-12, ly:-11.8 }, { lx:-12, ly:11.8 },
+    { lx: 12.5, ly:-11.8 }, { lx: 12.5, ly:11.8 }
+  ].map(w => ({ p: pt(w.lx, w.ly, 4.8), s: pt(w.lx, w.ly, 0)[2] }))
    .sort((a, b) => a.p[1] - b.p[1]);
   for(const w of wheels){
-    const r = 6.2 * w.s;
-    ctx.fillStyle = '#15161a'; ctx.strokeStyle = '#070709'; ctx.lineWidth = 1.4;
+    const r = 6.7 * w.s;
+    ctx.fillStyle = '#141519'; ctx.strokeStyle = '#050507'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#cfd6e2';
-    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r * 0.44, 0, Math.PI * 2); ctx.fill();
+    /* Beadlock outer alloy ring + gunmetal spokes */
+    ctx.fillStyle = '#d4dce8';
+    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r * 0.54, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2d3340';
+    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eef2f7';
+    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r * 0.14, 0, Math.PI * 2); ctx.fill();
   }
 
-  /* 3. Lower 3D Pickup Body Box — sleek, wide Super Off Road monster-pickup stance! */
-  const L1 = -17.5, L2 = 18.5, W = 10.5, Z0 = 4.2, Z1 = 11.4;
+  /* 3. Modern Beloved Off-Road Pickup Body (Ford F-150 Raptor / Tacoma TRD Pro Styling!)
+     - Wide muscular matte-black fender flares & front skid plate
+     - Aggressive dark Raptor grille + 3 signature amber LED marker lights + C-clamp LED DRLs
+     - Sculpted power-dome hood with vent + 4-door crew cab + roof LED lightbar
+     - Pickup bed with mounted spare off-road tire & slanted black tubular chase rollbar */
+  const L1 = -19, L2 = 20, W = 10.8, Z0 = 4.5, Z1 = 11.4;
   const bFL = pt(L2,-W,Z0), bFR = pt(L2,W,Z0), bRR = pt(L1,W,Z0), bRL = pt(L1,-W,Z0);
   const tFL = pt(L2,-W,Z1), tFR = pt(L2,W,Z1), tRR = pt(L1,W,Z1), tRL = pt(L1,-W,Z1);
 
+  /* Silver angled front skid plate under bumper */
+  poly([pt(L2+1.8,-6.5,Z0+0.6), pt(L2+1.8,6.5,Z0+0.6), pt(L2-1.5,6.5,2.2), pt(L2-1.5,-6.5,2.2)], '#b8c4d4', '#1f2530', 1);
+
   const faces = [
-    { y:(bFL[1]+bRL[1])*0.5, pts:[bRL,bFL,tFL,tRL], col: c.col.side },
-    { y:(bFR[1]+bRR[1])*0.5, pts:[bFR,bRR,tRR,tFR], col: c.col.side },
-    { y:(bFL[1]+bFR[1])*0.5, pts:[bFL,bFR,tFR,tFL], col: c.col.body, front:true },
+    { y:(bFL[1]+bRL[1])*0.5, pts:[bRL,bFL,tFL,tRL], col: c.col.side, side:-1 },
+    { y:(bFR[1]+bRR[1])*0.5, pts:[bFR,bRR,tRR,tFR], col: c.col.side, side:1 },
+    { y:(bFL[1]+bFR[1])*0.5, pts:[bFL,bFR,tFR,tFL], col: '#181a20', front:true }, /* Matte black Raptor grille fascia! */
     { y:(bRL[1]+bRR[1])*0.5, pts:[bRR,bRL,tRL,tRR], col: c.col.side, rear:true }
   ].sort((a, b) => a.y - b.y);
   for(const f of faces){
-    poly(f.pts, f.col, '#140c0a', 1.2);
-    if(f.front){
-      const hl1 = pt(L2+0.6,-6.2,8.2), hl2 = pt(L2+0.6,6.2,8.2);
-      ctx.fillStyle = '#fff6b0';
-      ctx.beginPath(); ctx.arc(hl1[0], hl1[1], 2.6, 0, Math.PI*2); ctx.arc(hl2[0], hl2[1], 2.6, 0, Math.PI*2); ctx.fill();
+    poly(f.pts, f.col, '#110d0c', 1.2);
+    /* Rugged matte-black overfender arches along both body sides */
+    if(f.side){
+      const sy = f.side * (W + 0.4);
+      poly([pt(8,sy,Z0), pt(16.5,sy,Z0), pt(15.5,sy,Z0+4.6), pt(9,sy,Z0+4.6)], '#191b22', '#0a0b0e', 0.9);
+      poly([pt(-16,sy,Z0), pt(-7.5,sy,Z0), pt(-8.5,sy,Z0+4.6), pt(-15,sy,Z0+4.6)], '#191b22', '#0a0b0e', 0.9);
+      /* Subtle lower rocker panel cladding */
+      poly([pt(-7.5,sy,Z0), pt(8,sy,Z0), pt(8,sy,Z0+2.1), pt(-7.5,sy,Z0+2.1)], '#1f222a');
     }
-    if(f.rear && c.inBrk){
-      const bl1 = pt(L1-0.6,-6.2,8.2), bl2 = pt(L1-0.6,6.2,8.2);
-      ctx.fillStyle = '#ff2a4b';
-      ctx.beginPath(); ctx.arc(bl1[0], bl1[1], 2.6, 0, Math.PI*2); ctx.arc(bl2[0], bl2[1], 2.6, 0, Math.PI*2); ctx.fill();
+    /* Signature Raptor 3-amber-LED grille markers + C-clamp LED DRL headlights */
+    if(f.front){
+      const hl1 = pt(L2+0.6,-8.2,8.6), hl2 = pt(L2+0.6,8.2,8.6);
+      ctx.fillStyle = '#fff9d2';
+      ctx.beginPath(); ctx.arc(hl1[0], hl1[1], 2.8, 0, Math.PI*2); ctx.arc(hl2[0], hl2[1], 2.8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#ffaa18';
+      [-3, 0, 3].forEach(oy => { const m = pt(L2+0.6, oy, 10.0); ctx.beginPath(); ctx.arc(m[0], m[1], 1.4, 0, Math.PI*2); ctx.fill(); });
+    }
+    /* Crisp C-shaped LED tail lights + black tailgate handle */
+    if(f.rear){
+      poly([pt(L1-0.3,-6,Z0+1), pt(L1-0.3,6,Z0+1), pt(L1-0.3,6,Z0+3.2), pt(L1-0.3,-6,Z0+3.2)], '#1b1d24');
+      const tlCol = c.inBrk ? '#ff1f40' : '#cc2233';
+      const bl1 = pt(L1-0.5,-8.2,8.4), bl2 = pt(L1-0.5,8.2,8.4);
+      ctx.fillStyle = tlCol;
+      ctx.beginPath(); ctx.arc(bl1[0], bl1[1], c.inBrk ? 3.1 : 2.3, 0, Math.PI*2); ctx.arc(bl2[0], bl2[1], c.inBrk ? 3.1 : 2.3, 0, Math.PI*2); ctx.fill();
     }
   }
-  poly([tFL, tFR, tRR, tRL], c.col.body, '#140c0a', 1.2);
-  poly([pt(-2.5,-7.5,Z1+0.4), pt(-2.5,7.5,Z1+0.4), pt(-15,7.5,Z1+0.4), pt(-15,-7.5,Z1+0.4)], '#1d191c', '#0d0b0e', 1);
-  poly([pt(17.5,-2.6,Z1+0.5), pt(17.5,2.6,Z1+0.5), pt(6,2.6,Z1+0.5), pt(6,-2.6,Z1+0.5)], c.col.stripe);
+  /* Top body deck: sculpted power-dome hood + recessed matte-black pickup bed */
+  poly([tFL, tFR, tRR, tRL], c.col.body, '#110d0c', 1.2);
+  /* Hood power-dome vent scoop */
+  poly([pt(16.5,-4.2,Z1+0.6), pt(16.5,4.2,Z1+0.6), pt(10,3.4,Z1+0.6), pt(10,-3.4,Z1+0.6)], '#1d2028', '#0d0e12', 0.9);
+  /* Recessed pickup bed + mounted tilted spare off-road tire! */
+  poly([pt(-4,-8,Z1+0.4), pt(-4,8,Z1+0.4), pt(-17,8,Z1+0.4), pt(-17,-8,Z1+0.4)], '#181a20', '#0a0b0e', 1);
+  const spC = pt(-11.5, 0, Z1 + 2.6);
+  ctx.fillStyle = '#111216'; ctx.strokeStyle = '#393e4a'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(spC[0], spC[1], 5.6 * spC[2], 4.2 * spC[2], 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#bcc6d6'; ctx.beginPath(); ctx.arc(spC[0], spC[1], 2.0 * spC[2], 0, Math.PI * 2); ctx.fill();
 
-  /* 4. Sleeker Slanted 3D Cab + Windshield + Silver Rollbar (z: 11.4 -> 18.2) */
-  const cB1 = pt(8,-8,Z1), cB2 = pt(8,8,Z1), cB3 = pt(-3,8,Z1), cB4 = pt(-3,-8,Z1);
-  const cT1 = pt(3.5,-6.6,18.2), cT2 = pt(3.5,6.6,18.2), cT3 = pt(-3,6.6,18.2), cT4 = pt(-3,-6.6,18.2);
+  /* 4. Modern 4-Door Crew Cab + Slanted Panoramic Windshield + Roof LED Lightbar (z: 11.4 -> 18.0) */
+  const cB1 = pt(8.5,-8.6,Z1), cB2 = pt(8.5,8.6,Z1), cB3 = pt(-4.2,8.6,Z1), cB4 = pt(-4.2,-8.6,Z1);
+  const cT1 = pt(3.2,-7.0,18.0), cT2 = pt(3.2,7.0,18.0), cT3 = pt(-3.8,7.0,18.0), cT4 = pt(-3.8,-7.0,18.0);
   const cabFaces = [
-    { y:(cB1[1]+cB4[1])*0.5, pts:[cB4,cB1,cT1,cT4], col:'#243b5a' },
-    { y:(cB2[1]+cB3[1])*0.5, pts:[cB2,cB3,cT3,cT2], col:'#1a2c46' },
-    { y:(cB1[1]+cB2[1])*0.5, pts:[cB1,cB2,cT2,cT1], col:'#5ea4e0' },
+    { y:(cB1[1]+cB4[1])*0.5, pts:[cB4,cB1,cT1,cT4], col:'#1a2a42' },
+    { y:(cB2[1]+cB3[1])*0.5, pts:[cB2,cB3,cT3,cT2], col:'#142136' },
+    { y:(cB1[1]+cB2[1])*0.5, pts:[cB1,cB2,cT2,cT1], col:'#4f97d9', wind:true },
     { y:(cB3[1]+cB4[1])*0.5, pts:[cB3,cB4,cT4,cT3], col: c.col.side }
   ].sort((a, b) => a.y - b.y);
-  for(const f of cabFaces) poly(f.pts, f.col, '#11151d', 1.1);
-  poly([cT1, cT2, cT3, cT4], c.col.roof, '#11151d', 1.1);
+  for(const f of cabFaces){
+    poly(f.pts, f.col, '#10141c', 1.1);
+    if(f.wind){
+      /* Sleek diagonal windshield reflection streak */
+      poly([pt(7.2,-4.5,Z1+1.2), pt(6.2,-1.2,Z1+1.2), pt(3.8,-1.8,17.0), pt(4.4,-4.2,17.0)], 'rgba(255,255,255,.28)');
+    }
+  }
+  poly([cT1, cT2, cT3, cT4], c.col.roof, '#10141c', 1.1);
+  /* Matte-black Roof LED Off-Road Lightbar right above windshield! */
+  const lbL = pt(3.4, -5.6, 18.6), lbR = pt(3.4, 5.6, 18.6);
+  ctx.strokeStyle = '#181a20'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(lbL[0], lbL[1]); ctx.lineTo(lbR[0], lbR[1]); ctx.stroke();
+  ctx.strokeStyle = '#fff9cc'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(lbL[0], lbL[1]); ctx.lineTo(lbR[0], lbR[1]); ctx.stroke();
 
-  const rb1 = pt(-4,-6.5,Z1), rb2 = pt(-4,-6.5,19), rb3 = pt(-4,6.5,19), rb4 = pt(-4,6.5,Z1);
-  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.moveTo(rb1[0],rb1[1]); ctx.lineTo(rb2[0],rb2[1]); ctx.lineTo(rb3[0],rb3[1]); ctx.lineTo(rb4[0],rb4[1]); ctx.stroke();
+  /* Modern angled black tubular Chase Rack Rollbar sloping along pickup bed rails */
+  ctx.strokeStyle = '#1b1f29'; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  const cr1 = pt(-4.5,-7.2,Z1), cr2 = pt(-4.5,-6.4,18.2), cr3 = pt(-4.5,6.4,18.2), cr4 = pt(-4.5,7.2,Z1);
+  const cr5 = pt(-13.5,-7.6,Z1+0.5), cr6 = pt(-13.5,7.6,Z1+0.5);
+  ctx.moveTo(cr1[0],cr1[1]); ctx.lineTo(cr2[0],cr2[1]); ctx.lineTo(cr3[0],cr3[1]); ctx.lineTo(cr4[0],cr4[1]);
+  ctx.moveTo(cr2[0],cr2[1]); ctx.lineTo(cr5[0],cr5[1]);
+  ctx.moveTo(cr3[0],cr3[1]); ctx.lineTo(cr6[0],cr6[1]);
+  ctx.stroke();
 
   /* 5. Fiery Nitro Exhaust Jet behind tailgate when boosting! */
   if(c.nitroT > 0){
-    const fl = 14 + Math.sin(nowSec * 64) * 6;
-    const e1 = pt(L1, -4, 7), e2 = pt(L1, 4, 7), tip = pt(L1 - fl, 0, 8);
+    const fl = 15 + Math.sin(nowSec * 64) * 6;
+    const e1 = pt(L1, -4.2, 6.8), e2 = pt(L1, 4.2, 6.8), tip = pt(L1 - fl, 0, 7.6);
     poly([e1, e2, tip], '#ff6b1a');
-    poly([pt(L1,-2,7), pt(L1,2,7), pt(L1 - fl*0.58, 0, 8)], '#fff59d');
+    poly([pt(L1,-2.1,6.8), pt(L1,2.1,6.8), pt(L1 - fl*0.58, 0, 7.6)], '#fff59d');
   }
 }
 
@@ -1842,7 +2333,7 @@ function startSoloMatch(){
   G.myCash = G.gpTotal > 1 ? 15000 : 0;
   G.myUpg = G.gpTotal > 1 ? { eng:1, spd:1, tir:1, spr:1 } : { eng:2, spd:2, tir:2, spr:2 };
   G.myNitroStock = 10;
-  launchSoloRace(0);
+  launchSoloRace(G.trackIdx);
 }
 function startNextSoloRound(){ G.gpRound++; launchSoloRace((G.trackIdx + 1) % COURSES.length); }
 function launchSoloRace(trIdx){
@@ -2075,6 +2566,7 @@ function offroadSpec(){
     seats: [2, 8], max: 12, lateJoin: 'nextRound', needGuest: true, migratable: false, bots: false, drive: 'game',
     options: [
       { key:'mode', values:['single','gp3','gp5'], def:'single', title:()=>'🏆', label:v => T(v) },
+      { key:'course', values:[0,1], def:0, title:()=>'🗺️', label:i => COURSES[+i] ? COURSES[+i].name : 'SIDEWINDER' },
       { key:'laps', values:[3,5], def:3, title:()=>'🏁', label:n => n+'L' },
       { key:'bots', values:[0,4,8], def:4, title:()=>'🤖', label:n => n===0?'0':('→'+n) }
     ],
@@ -2084,7 +2576,7 @@ function offroadSpec(){
   };
 }
 function mpLoad(cb){
-  const L = [['LpGames','/js/lpGames.js?v=1796169178'],['LpRooms','/js/lpRoomsCore.js?v=1796169178'],['LpFair','/js/lpFair.js?v=1796169178'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796169178']];
+  const L = [['LpGames','/js/lpGames.js?v=1796171866'],['LpRooms','/js/lpRoomsCore.js?v=1796171866'],['LpFair','/js/lpFair.js?v=1796171866'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796171866']];
   let i = 0;
   (function nx(){
     while(i < L.length && window[L[i][0]] && !String(window[L[i][0]].version||'').includes('stub')) i++;
@@ -2117,7 +2609,7 @@ async function mpHostStartRound(freshMatch){
     const gpTotal = mode === 'gp5' ? 5 : mode === 'gp3' ? 3 : 1;
     const gpRound = freshMatch ? 1 : Math.min(gpTotal, ((S.game && S.game.gpR) || 1) + 1);
     const laps = +o.laps === 5 ? 5 : 3;
-    const trIdx = 0; /* Course 01: SIDEWINDER */
+    const trIdx = freshMatch ? ((+o.course || 0) % COURSES.length) : ((((S.game && S.game.tr) | 0) + 1) % COURSES.length);
     const humans = K.seatList().slice(0, 8); if(humans.length < 2) return;
     const fillTo = Math.min(8, Math.max(humans.length, +o.bots || 0));
     const racers = [];
@@ -2276,6 +2768,7 @@ function loop(ts){
     const rem = (G.raceStartAt - clkNow) / 1000, n = Math.ceil(rem);
     if(n !== G.countVal && n >= 1 && n <= 3){ G.countVal = n; SND.count(false); showCallout(String(n), G.track.name, 900); }
     if(rem <= 0){ G.screen = 'race'; SND.count(true); showCallout(T('go'), '', 950); }
+    SND.updateEngine(0.05, false, true, { idleOnly: true });
     updateHud(ts);
   } else if(G.screen === 'race'){
     G.raceElapsed = Math.max(0, (clkNow - G.raceStartAt) / 1000);
@@ -2294,17 +2787,26 @@ function loop(ts){
     if(!G.online){ const me = G.cars[G.mySlot]; if(me && me.finished) finishSoloRace(); }
     else { mpSendState(false); mpSendBots(); mpSaveSnap(false); }
     const me = G.cars[G.mySlot];
-    SND.updateEngine(me ? Math.min(1.2, Math.hypot(me.vx, me.vy) / 280) : 0, me && me.nitroT > 0, true);
+    SND.updateEngine(
+      me ? Math.min(1.25, Math.hypot(me.vx, me.vy) / 275) : 0,
+      !!(me && me.nitroT > 0),
+      true,
+      { airborne: !!(me && me.z > 2.5), inWater: !!(me && me.inWater), braking: !!(me && me.inBrake) }
+    );
     updateHud(ts);
   } else if(G.screen === 'shop' && G.online){
+    SND.stopEngine();
     const rem = Math.max(0, Math.ceil((G.shopDl - clkNow) / 1000));
     $('shopTimer').textContent = rem + 's';
     if(rem <= 0 && isMpHost()) mpHostStartRound(false);
   } else if(G.screen === 'menu'){
+    SND.stopEngine();
     if(G.cars.length && G.track){
       for(const c of G.cars){ stepAI(c, G.track, dt); stepCarPhysics(c, G.track, dt, ts); }
       resolveCollisions();
     }
+  } else {
+    SND.stopEngine();
   }
   render(ts);
 }
@@ -2341,6 +2843,12 @@ $('modeChips').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]'); if(!b) return;
   G.mode = b.dataset.mode; $('modeChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
 });
+$('courseChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-course]'); if(!b) return;
+  G.trackIdx = +b.dataset.course;
+  $('courseChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+  initMenuDemo();
+});
 document.querySelectorAll('[data-bots]').forEach(b => b.onclick = () => { G.soloCount = +b.dataset.bots; document.querySelectorAll('[data-bots]').forEach(x=>x.classList.toggle('on',x===b)); });
 document.querySelectorAll('[data-laps]').forEach(b => b.onclick = () => { G.lapsTotal = +b.dataset.laps; document.querySelectorAll('[data-laps]').forEach(x=>x.classList.toggle('on',x===b)); });
 
@@ -2352,12 +2860,21 @@ $('btnAutoGas').onclick = () => { G.autoGas = !G.autoGas; try{ localStorage.setI
 $('btnSnd').onclick = () => { $('btnSnd').textContent = SND.toggle() ? '🔇' : '🔊'; };
 $('btnSnd').textContent = SND.muted ? '🔇' : '🔊';
 $('btnMenu').onclick = () => { if(G.online && K){ K.leave(); return; } G.screen = 'menu'; SND.stopEngine(); hideCallout(); showOv('menuOv'); };
-window.addEventListener('pagehide', () => mpSaveSnap(true));
-document.addEventListener('visibilitychange', () => { if(document.hidden) mpSaveSnap(true); });
+$('btnHomeLink').addEventListener('click', () => SND.suspend(true));
+document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href]'); if(a) SND.suspend(true); }, true);
+window.addEventListener('pagehide', () => { mpSaveSnap(true); SND.suspend(true); });
+window.addEventListener('beforeunload', () => SND.suspend(true));
+window.addEventListener('blur', () => SND.suspend(false));
+window.addEventListener('focus', () => SND.resumeIfActive());
+document.addEventListener('freeze', () => SND.suspend(true));
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ mpSaveSnap(true); SND.suspend(false); }
+  else { SND.resumeIfActive(); }
+});
 document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e.detail.lang)||localStorage.getItem('luckyplz_lang')||'ko').slice(0,2); if(I18N[l]){ LANG = l; applyLang(); } });
 
 function initMenuDemo(){
-  G.track = buildCourse(0);
+  G.track = buildCourse(G.trackIdx);
   G.cars = [0,1,2,3].map((ci, i) => makeCar(i, { id:'demo_'+i, name:T('botNames')[i], isBot:true, colorIdx:ci, upg:{eng:2,spd:2,tir:2,spr:2}, nitro:10 }));
   placeGrid(G.track, G.cars);
 }
@@ -2384,9 +2901,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796169178"></script>
+<script src="/js/supabase-config.js?v=1796171866"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796169178" defer></script>
+<script src="/js/siteFooter.js?v=1796171866" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
