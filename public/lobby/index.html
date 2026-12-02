@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796187162">
+<meta name="lp-build" content="1796188638">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796187162";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796188638";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -29,7 +29,7 @@
     <link rel="apple-touch-icon" href="/assets/icon-192.png?v=1781415816">
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');}</script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{page_location:location.href.split('#')[0]});}</script>
     <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--primary:#FF6B35;--secondary:#00D9FF;--accent:#FFE66D;--dark:#0A0A1A}
@@ -87,7 +87,7 @@ body.lp-legacy .lpr-homel{display:none}
 <a href="/" class="floating-home" aria-label="Home">🏠</a>
 
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796187162"></script>
+<script src="/js/supabase-config.js?v=1796188638"></script>
 <script>
 /* ── 분기 (2026-09-30) ─────────────────────────────────────────
    ?room=CODE (옛 v1 "먼저 모이기" 링크) → 아래 v1 대기 카드 + lpRoom 자동 참가 (예전 그대로)
@@ -98,13 +98,41 @@ if(window.__lpLegacyLobby)document.body.classList.add('lp-legacy');
     if(window.__lpLegacyLobby)return;
     var hub=document.getElementById('lprHub');
     var href0=location.href;
+    /* Keep the original short invite available to Kakao's own browser menu
+       and the retry/copy sheet until the visitor chooses to play here. */
+    var handoff=null;
+    if(window.top===window.self && /^\/r\/[2-9A-HJKMNP-TV-Z]{6}\/?$/i.test(location.pathname) &&
+       /(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||'') &&
+       new URLSearchParams(location.search).get('lp_iab')!=='off'){
+        var stayed=false;
+        try{stayed=!!sessionStorage.getItem('lp_iab_stay');}catch(_){}
+        if(!stayed){
+            handoff=window.__lprInviteHandoff=new Promise(function(resolve){
+                function release(){
+                    window.removeEventListener('lp-iab-stay',release);
+                    window.removeEventListener('load',helperReady);
+                    window.__lprInviteHandoff=null;
+                    resolve();
+                }
+                window.addEventListener('lp-iab-stay',release);
+                /* A blocked or unavailable helper must not prevent normal entry. */
+                function helperReady(){if(!(window.LpInApp&&LpInApp.info&&LpInApp.info.inApp))release();}
+                window.addEventListener('load',helperReady);
+            });
+        }
+    }
     function go(){
         var UI=window.LpRoomsUI;
         if(!UI||!UI.hub||/stub/.test(UI.version||''))return false;
         if(/^\/r\//.test(location.pathname)){
             /* /r/CODE#k=… — 화면 없이 바로 찾아서 이동 */
             hub.innerHTML='<div class="lpr-wait"><span class="lpr-spin"></span></div>';
-            UI.route(window.__lprHref||href0,hub).then(function(){
+            Promise.resolve(handoff).then(function(){
+                if(handoff && /^#k=/.test(location.hash)){
+                    try{history.replaceState(history.state,'',location.pathname+location.search);}catch(_){}
+                }
+                return UI.route(href0,hub);
+            }).then(function(){
                 /* 이동하지 못했으면(없는 방·선택) 메시지 아래에 허브를 붙인다 */
                 setTimeout(function(){
                     if(UI.room()||hub.querySelector('.lpr-hubt'))return;
@@ -122,7 +150,14 @@ if(window.__lpLegacyLobby)document.body.classList.add('lp-legacy');
         UI.on('left',function(){hub.innerHTML='';UI.hub(hub);});
         return true;
     }
-    var n=0;(function wait(){if(go())return;if(n++<120)setTimeout(wait,50);else hub.innerHTML='<div class="lpr-wait">⚠</div>';})();
+    /* The deferred footer supplies the loader. Slow mobile connections can
+       take longer than the old six-second polling limit. */
+    document.addEventListener('DOMContentLoaded',function(){
+        if(go())return;
+        var fail=function(){hub.innerHTML='<div class="lpr-wait">⚠</div>';};
+        if(!window.lpRoomsLoad){fail();return;}
+        window.lpRoomsLoad().then(function(){if(!go())fail();},fail);
+    });
 })();
 </script>
 <script>
@@ -199,6 +234,6 @@ if(window.__lpLegacyLobby)_waitForLpRoom(function(){
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796187162" defer></script>
+<script src="/js/siteFooter.js?v=1796188638" defer></script>
 </body>
 </html>

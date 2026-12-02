@@ -733,7 +733,8 @@
         o = o || {};
         ui = ui || statusCard();
         ui.busy(true); ui.msg(t('joining'));
-        return G.LpRooms.join({ code: code, inv: o.inv || invFor(code), pin: o.pin, want: o.want, steal: o.steal,
+        var inv = o.inv || invFor(code);
+        return G.LpRooms.join({ code: code, inv: inv, pin: o.pin, want: o.want, steal: o.steal,
             onStatus: function (s) { if (s.st === 'pending') ui.msg('✋ ' + t('pending')); else if (s.st === 'probing') ui.msg(t('finding')); else if (s.st === 'joining') ui.msg(t('joining')); }
         }).then(function (room) {
             var pg = pageGid();
@@ -751,6 +752,14 @@
             return room;
         }, function (e) {
             var r = e && e.reason || 'error';
+            /* Joining immediately after switching browsers can miss the host's
+               first reply. Retry once with this same invite and player identity. */
+            if (inv && !o.retried && (r === 'network' || r === 'not_found')) {
+                return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(function () {
+                    if (ui.isOpen && !ui.isOpen()) return null;
+                    return joinHere(code, Object.assign({}, o, { inv: inv, retried: true }), ui);
+                });
+            }
             ui.busy(false);
             if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)); return null; }
             if (r === 'pin_required' || r === 'bad_proof') {
@@ -786,6 +795,7 @@
         return {
             msg: function (s, err) { ensure(); msgEl.textContent = s; msgEl.style.color = err ? '#ff9d94' : ''; },
             busy: function () {},
+            isOpen: function () { return !!(c && c.el.isConnected); },
             done: function () { if (c) c.close(); },
             action: function (label, fn) { ensure(); var b = B('pri', label, function () { fn(); }); act.appendChild(b); },
             pin: function (bad) { if (c) c.close(); c = null; return askPin(bad); }
@@ -805,6 +815,7 @@
     /* 시트 안의 상태 줄 · 버튼 연결 */
     function sheetUI(msgEl, mainBtn, extraRow) {
         return {
+            isOpen: function () { return msgEl.isConnected; },
             msg: function (s, err) { msgEl.textContent = s || ''; msgEl.className = 'lpr-msg' + (err ? ' err' : ''); },
             busy: function (b) { if (mainBtn) mainBtn.disabled = !!b; },
             action: function (label, fn) { if (!extraRow) return; extraRow.innerHTML = ''; extraRow.appendChild(B('pri', label, function () { extraRow.innerHTML = ''; fn(); })); },
@@ -818,7 +829,18 @@
         ui.busy(true); ui.msg(t('finding'));
         var p = G.LpRooms.parseInvite(input);
         if (p) saveInv(p);
-        return G.LpRooms.resolve(input).then(function (r) {
+        /* A signed invite identifies one Rooms v2 host. A legacy room with the
+           same short code must never win the lookup. */
+        var signed = p && p.hint === 'v2' && p.inv && p.inv.fp;
+        var lookup = signed ? { v2Only: true, ms: 4000 } : undefined;
+        return G.LpRooms.resolve(input, lookup).then(function (r) {
+            if (signed && r && r.kind === 'none' && !r.reason) {
+                return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(function () {
+                    return (!ui.isOpen || ui.isOpen()) ? G.LpRooms.resolve(input, lookup) : r;
+                });
+            }
+            return r;
+        }).then(function (r) {
             if (ui.isOpen && !ui.isOpen()) return null;
             ui.busy(false);
             if (!r || r.kind === 'none') { ui.msg(t(r && r.reason === 'host_conflict' ? 'conflict' : 'notFound'), true); return null; }
@@ -1921,7 +1943,7 @@
             var p = null;
             try { if (/[#&]k=/.test(href0) || /\/r\//.test(href0) || /[?&]r=/.test(href0)) p = G.LpRooms.parseInvite(href0); } catch (_) {}
             if (p && p.inv) saveInv(p);
-            if (/#.*\bk=/.test(location.href) && G.history && history.replaceState) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {} }
+            if (!G.__lprInviteHandoff && /#.*\bk=/.test(location.href) && G.history && history.replaceState) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {} }
             if (!pg) {
                 /* 홈 등에서도 튕겼던 진행 중인 방이 있으면 1탭 복귀 바를 띄운다 */
                 var homeRec = G.LpRooms.recovery && G.LpRooms.recovery();

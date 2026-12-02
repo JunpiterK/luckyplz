@@ -491,6 +491,7 @@
   function dismiss(){
     ss(KEY_STAY, '1');
     if (root) { root.remove(); root = null; }
+    window.dispatchEvent(new Event('lp-iab-stay'));
   }
 
   /* ── 8. 시작 ───────────────────────────────────────────────────────── */
