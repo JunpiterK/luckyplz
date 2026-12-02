@@ -11,6 +11,7 @@ public=base['PUBLIC']
 args=argparse.ArgumentParser()
 args.add_argument('--rooms',action='store_true')
 args.add_argument('--live',action='store_true')
+args.add_argument('--hosting',action='store_true')
 args.add_argument('--capacity',action='store_true')
 args=args.parse_args()
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base['LocalFiles'],directory=str(public)))
@@ -64,6 +65,11 @@ def local(b):
    p.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),a=rect('btnLeft'),b=rect('btnRight');if(Math.abs(a.width-a.height)>1||a.width<74||(innerHeight>innerWidth?Math.abs(a.y+b.bottom-innerHeight):Math.abs(a.x+b.right-innerWidth))>2)throw Error('steering circles');
    const nodes=[...document.querySelectorAll('.item-arc button,.grip .steer-btn,.grip .nitro-btn,.grip .side-brake')].map(el=>el.getBoundingClientRect());
    const ends=nodes.map(r=>[r.x+r.width/2,r.y+r.height/2,r.width/2]);for(let i=0;i<ends.length;i++){const [x,y,r]=ends[i];if(x-r<0||y-r<0||x+r>innerWidth||y+r>innerHeight)throw Error('out of bounds');for(let j=i+1;j<ends.length;j++){const [a,b,s]=ends[j];if(Math.hypot(x-a,y-b)<r+s-1)throw Error('overlapping controls '+[i,j]);}}}""")
+  p.evaluate("__offroad.test.driverVisibility(true);window.parked=__offroad.G.raceElapsed;window.parkPos=__offroad.G.cars[0].x")
+  p.wait_for_timeout(450)
+  assert p.evaluate("parked===__offroad.G.raceElapsed&&parkPos===__offroad.G.cars[0].x")
+  p.evaluate('__offroad.test.driverVisibility(false)')
+  p.wait_for_function('__offroad.G.raceElapsed>parked && !__offroad.G.cars[0].retired')
   print('Responsive layout and symmetric touch circles passed.')
   print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track,sp=tr.sp[20],road={...tr,biome:'dirt',muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],sampleH:()=>0,surfaceH:()=>0,waterPools:[{...sp,rx:1e4,ry:1e4,maxDepth:1.2}]};
    const result=[3,4].map(id=>{const c=t.makeCar(id,{vIdx:id});Object.assign(c,{x:sp.x,y:sp.y,ang:sp.ang,spIdx:20,inGas:true});let repair=0,dist=0;
@@ -124,7 +130,10 @@ def rooms(b):
     away,active=(g,h) if access=='named' else (h,g)
     slot=away.evaluate('__offroad.G.mySlot')
     away.evaluate('__offroad.test.driverVisibility(true)')
-    for _ in range(5):active.keyboard.press('ArrowRight');active.wait_for_timeout(2200)
+    for i in range(29 if access=='hidden' else 5):
+     active.keyboard.press('ArrowRight');active.wait_for_timeout(2200)
+     if access=='hidden' and i in (4,10,24):
+      assert not away.evaluate('__offroad.G.cars[__offroad.G.mySlot].retired') and away.evaluate('__offroad.K.isHost===true')
     for p in [h,g]:p.wait_for_function('slot=>__offroad.G.cars[slot].retired',arg=slot)
     if access=='hidden':
      g.wait_for_function('__offroad.K.isHost===true',timeout=14000)
@@ -139,6 +148,59 @@ def rooms(b):
     try:p.evaluate('()=>window.LpRoomsUI?.room()?.close()')
     except Exception:pass
    cg.close();ch.close()
+def hosting(b):
+ ch,h=visit(b);cg=None
+ try:
+  h.click('#btnMpCreate');h.select_option('#roomAccess','hidden');h.click('#roomContinue')
+  h.locator('.lpr-prof input').fill('Host policy QA');h.locator('.lpr-sheet .lpr-btn.go').click()
+  h.wait_for_function('window.LpRoomsUI?.room()?.isHost')
+  code=h.evaluate('LpRoomsUI.room().code')
+  h.evaluate("window.r=LpRoomsUI.room();r.offroadLobbyStatus();r._lobbyVisibility(true);r._H.lobbyLease.away=Date.now()-295000;r._lobbyCheck(Date.now());")
+  assert h.evaluate('r.isHost&&!r._left&&r.offroadLobbyStatus().away')
+  h.evaluate("r._lobbyVisibility(false);r._save()");h.reload(wait_until='domcontentloaded',timeout=60000)
+  h.wait_for_function('c=>window.LpRoomsUI?.room()?.isHost&&LpRoomsUI.room().code===c',arg=code,timeout=25000)
+  cg,g=visit(b)
+  # Visit the real short-link entry while the host browser is genuinely frozen.
+  from urllib.parse import urlsplit
+  invite=urlsplit(h.evaluate('LpRoomsUI.room().inviteUrl()'))
+  if not args.live:g.route('**/r/*',lambda route:route.fulfill(body=(public/'lobby/index.html').read_bytes(),content_type='text/html; charset=utf-8'))
+  cdp=h.context.new_cdp_session(h);h.evaluate('()=>{const r=LpRoomsUI.room();r._lobbyVisibility(true);window.qaSend=r._rawSend;r._rawSend=()=>{};}');cdp.send('Page.setWebLifecycleState',{'state':'frozen'})
+  try:
+   g.goto(origin+invite.path+'?'+invite.query+'#'+invite.fragment,wait_until='domcontentloaded',timeout=60000)
+   g.wait_for_url('**/games/offroad/**',timeout=22000)
+   g.locator('.lpr-prof input').fill('Successor');g.locator('.lpr-sheet .lpr-btn.go.wide,.lpr-sheet .lpr-btn.pri.wide').first.click()
+   g.wait_for_function("() => [...document.querySelectorAll('.lpr-msg,.lpr-card .tt')].some(x=>/메신저|reconnecting automatically/i.test(x.textContent))",timeout=55000)
+  finally:cdp.send('Page.setWebLifecycleState',{'state':'active'})
+  h.evaluate('()=>{const r=LpRoomsUI.room();r._rawSend=window.qaSend;r._lobbyVisibility(false);r._sendHello();}')
+  g.wait_for_function('c=>window.LpRoomsUI?.room()?.code===c',arg=code,timeout=50000)
+  print('PASS signed invite waits for frozen host, admits guest on return without retyping',flush=True)
+  g.wait_for_function('!!window.LpRoomsUI.room()');g.locator('.lpr-ft .lpr-btn.go').click()
+  h.wait_for_function('LpRoomsUI.room().roster().some(m=>m.rd)')
+  h.evaluate("""()=>{const r=window.r=LpRoomsUI.room();r._lobbyCheck(Date.now());const q=r._H.lobbyLease;q.act=q.waiting=Date.now()-245000;r._save();}""")
+  h.locator('#offroadLease button:visible').click()
+  assert h.evaluate('r.offroadLobbyStatus().left>285000')
+  # Repeated guest ready/unready and roster updates never extend the host deadline.
+  h.evaluate("window.anchor=r._H.lobbyLease.act");g.locator('.lpr-ft button[aria-pressed=true]').click();g.locator('.lpr-ft button[aria-pressed=false]').click()
+  assert h.evaluate('r._H.lobbyLease.act===anchor')
+  h.evaluate("r._H.lobbyLease.act=r._H.lobbyLease.waiting=Date.now()-301000;r._lobbyCheck(Date.now());r._lobbyCheck(Date.now()+10);")
+  g.wait_for_function('window.LpRoomsUI?.room()?.isHost',timeout=22000)
+  g.wait_for_function('LpRoomsUI.room().roster().filter(m=>m.r==="player"&&m.c!=="off").length===0')
+  assert g.evaluate('LpRoomsUI.room().code')==code
+  print('PASS lobby grace, same code after reload, host warning/keep, churn and actual transfer',flush=True)
+  g.evaluate("""()=>{const r=window.r=LpRoomsUI.room();r.offroadLobbyStatus();r._H.lobbyLease={act:Date.now()-721000,away:0,waiting:0};r._lobbyCheck(Date.now());}""")
+  try:g.wait_for_function('r._left',timeout=20000)
+  except Exception:
+   print('expiry state',g.evaluate('()=>[r._left,r.isHost,r._S.phase,r.offroadLobbyStatus(),r._H?.lobbyLease,r.roster().map(m=>[m.r,m.c])]'),flush=True);raise
+  assert g.evaluate('sessionStorage.getItem("lpr_host_"+r.code)===null && localStorage.getItem("lpr_host_bak_"+r.code)===null')
+  g.reload(wait_until='domcontentloaded',timeout=65000);g.wait_for_function('!!window.LpRoomsUI');g.wait_for_timeout(2500);assert not g.evaluate('!!LpRoomsUI.room()')
+  print('PASS expired empty room removed and not resurrected by refresh',flush=True)
+ finally:
+  for p0 in ([g,h] if cg else [h]):
+   try:p0.evaluate('()=>window.LpRoomsUI?.room()?.close()')
+   except Exception:pass
+  if cg:cg.close()
+  ch.close()
+
 def capacity(b):
  ch,h=visit(b);guests=[]
  try:
@@ -165,7 +227,8 @@ def capacity(b):
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
-  if not (args.live or args.rooms or args.capacity):local(b)
+  if not (args.live or args.rooms or args.capacity or args.hosting):local(b)
+  if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
   assert not errors,errors

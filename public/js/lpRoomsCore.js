@@ -557,7 +557,7 @@
     Room.prototype.inviteUrl = function () {
         var org = _cfg.origin || (G.location && /^https?:/.test(G.location.origin) ? G.location.origin : 'https://luckyplz.com');
         var tok = this.isHost ? this._H.tok : (this._S && this._S.inv);
-        return org + '/r/' + this.code + '#k=' + this.fp + (tok ? '.' + tok : '');
+        return org + '/r/' + this.code + (this.gameId === 'offroad' ? '?g=offroad' : '') + '#k=' + this.fp + (tok ? '.' + tok : '');
     };
     Room.prototype.canStart = function () {
         var S = this._S; if (!S) return false;
@@ -898,7 +898,7 @@
                 if (!me || !d || !d.x) break;
                 eciesDec(this._dev.dh.priv, this.code, 'rekey', d.x).then(function (v) { var raw = ub64u(v.mk); (self._mkRawG || (self._mkRawG = {}))[v.kv] = raw; return aesKey(raw).then(function (k) { self._mk[v.kv] = k; if (v.kv > self._kv) self._kv = v.kv; }); }).catch(function () { STATS.bad++; });
                 break;
-            case 'close': this._closedBy('host'); break;
+            case 'close': this._closedBy(d && d.reason==='lobby_idle'?'lobby_idle':'host'); break;
             case 'switch': if (d) this._onSwitch(d.gameId); break;
             case 'fair': this._fair(null, d, rxOf(env)); break;
             case 'x': if (d && typeof d.k === 'string') this.emit('x', d.k, d.d, null); break;
@@ -1015,6 +1015,7 @@
     Room.prototype._sendGHb = function () {
         if (this.isHost || this._left || this._state !== 'member') return;
         var d = { t0: now(), vis: (G.document && G.document.visibilityState) || 'visible' };
+        if(offLobby(this._S)){if(!this._guestLobbyAction)this._guestLobbyAction=now();d.lobbyIdle=Math.max(0,Math.min(900000,now()-this._guestLobbyAction));}
         if (this._fsUntil && now() < this._fsUntil) d.fs = 1;            /* 빠른 에코 요청(다시 맞추기) */
         for (var k in this._hbX) d[k] = this._hbX[k];
         this._hbX = {}; this._hbSoon = 0; this._lastGHb = now();
@@ -1052,6 +1053,12 @@
         if (t - this._lastGHb >= this._hbInterval() || (this._hbSoon && t >= this._hbSoon)) this._sendGHb();
         var base = Math.max(this._lastHostAt, this._wakeAt || 0, this._netDownAt ? (this._netOkAt || 0) : 0);
         var mult = this._hostHidden ? 2 : 1, dt = t - base;
+        // A suspended host cannot send heartbeats. Preserve the invitation code and
+        // leave the current host in charge during normal messenger interruptions.
+        if(this.gameId==='offroad'&&this._S){
+            var grace=offLobby(this._S)?OR_AWAY:(this._S.phase==='playing'||this._S.phase==='starting'?60000:0);
+            if(grace&&dt<grace)return;
+        }
         if (dt >= TM.wd1 * mult && this._wd < 1) { this._wd = 1; this.emit('hostlost', { level: 1 }); this._snapReq(true); }
         if (dt >= TM.wd2 * mult && this._wd < 2) { this._wd = 2; this.emit('hostlost', { level: 2 }); }
         if (dt >= TM.wd3 * mult && this._wd >= 2) {
@@ -1192,6 +1199,7 @@
     Room.prototype.leave = function () {
         if (this._left) return;
         if (this.isHost) { this.close(); return; }
+        if(this._leaving)return;this._leaving=true;
         this._gsend('bye', {});
         var self = this;
         setTimeout(function () { self.emit('closed', { reason: 'left' }); self._teardown('left', true); }, 60);
@@ -1209,7 +1217,7 @@
         if (clearActive) {
             var a = getActive(); if (a && a.code === this.code) setActive(null);
             clearHostBackup(this.code);
-            if (why === 'left' || why === 'closed' || why === 'kicked' || why === 'host' || why === 'host_gone') syncUrlCode(null);
+            if (why === 'left' || why === 'closed' || why === 'lobby_idle' || why === 'kicked' || why === 'host' || why === 'host_gone') syncUrlCode(null);
         }
         if (_current === this) _current = null;
         GLOBAL.emit('left', { code: this.code, reason: why });
@@ -1303,6 +1311,8 @@
                     if (!fast && d.fs) { mb.fsT = (mb.fsT || []).filter(function (x) { return now() - x < 10000; }); if (mb.fsT.length < 4) { mb.fsT.push(now()); fast = true; } }
                     if (fast) { var soon = now() + 250; if (!this._hbSoon || this._hbSoon > soon) this._hbSoon = soon; }
                 }
+                if(offLobby(this._S)&&Number.isFinite(d.lobbyIdle)&&d.lobbyIdle>=0)
+                    mb.lobbyAct=Math.max(mb.lobbyAct||0,now()-Math.min(900000,d.lobbyIdle));
                 if (d.vis === 'hidden' || d.vis === 'visible') {
                     mb.vis = d.vis;
                     if (m && m.c !== 'off') { var nc = d.vis === 'hidden' ? 'away' : 'on'; if (m.c !== nc) { m.c = nc; this._rosterDirty(); } }
@@ -1432,7 +1442,7 @@
             if (x.av !== undefined) m.av = Math.max(0, Math.min(15, x.av | 0));
         }
         var mb = H.members[p] || (H.members[p] = memRec(m.k, 0));
-        mb.k = m.k; mb.lastC = Math.max(mb.lastC, env.c); mb.seen = t; mb.bye = false; mb.vis = 'visible';
+        mb.lobbyAct=t; mb.k = m.k; mb.lastC = Math.max(mb.lastC, env.c); mb.seen = t; mb.bye = false; mb.vis = 'visible';
         mb.fastUntil = t + 15000;
         if (typeof d.t0 === 'number') { mb.t0 = null; }
         H.known[p] = 1;
@@ -1661,9 +1671,57 @@
         this._timer(function () { self._hostTick(); }, 1000, true);
         this._timer(function () { self._connCheck(); }, 2000, true);
     };
+    // Waiting rooms use wall time even if the OS suspends a browser timer.
+    var OR_AWAY=300000, OR_WAIT=300000, OR_ALONE=720000;
+    function offLobby(S){return !!S && S.gameId==='offroad' && (S.phase==='lobby'||S.phase==='result'||(S.phase==='playing'&&S.game&&S.game.st==='result'));}
+    function lobbyLease(r,t){
+        if(!r.isHost || r._left || !r._H || !offLobby(r._S))return null;
+        return r._H.lobbyLease || (r._H.lobbyLease={act:t,away:G.document.hidden?t:0,waiting:0});
+    }
+    function lobbyEnd(q){return q.away?q.away+OR_AWAY:(q.waiting?Math.max(q.act,q.waiting)+OR_WAIT:q.act+OR_ALONE);}
+    Room.prototype.offroadLobbyStatus=function(){
+        var t=now(),q=lobbyLease(this,t);
+        return q?{left:Math.max(0,lobbyEnd(q)-t),away:!!q.away,waiting:!!q.waiting}:null;
+    };
+    Room.prototype.offroadHostAction=function(){
+        var t=now();
+        if(!this.isHost){if(!this._left&&offLobby(this._S)&&!G.document.hidden)this._guestLobbyAction=t;return false;}
+        var q=lobbyLease(this,t);
+        if(!q||q.away||G.document.hidden||q.closing||t>=lobbyEnd(q))return false;
+        if(t-q.act>=750){q.act=t;this._H.dirty=true;}
+        return true;
+    };
+    Room.prototype._lobbyVisibility=function(hidden){
+        var t=now(),q=lobbyLease(this,t);if(!q)return;
+        if(t>=lobbyEnd(q)){this._lobbyCheck(t);return;}
+        if(hidden){if(!q.away)q.away=t;}else if(q.away){q.away=0;q.act=t;}
+        this._H.dirty=true;
+    };
+    Room.prototype._lobbyCheck=function(t){
+        var q=lobbyLease(this,t);if(!q)return false;
+        var H=this._H,S=this._S,me=this.me.pid;
+        var peers=S.roster.filter(function(m){return m.p!==me&&m.r==='player'&&!m.bot;});
+        if(t<lobbyEnd(q)&&!q.waiting&&peers.some(function(m){return m.c==='on';})){q.waiting=t;H.dirty=true;}
+        if(t<lobbyEnd(q))return false;
+        if(q.closing)return true;
+        // A waking host gives stale guest heartbeats one chance to catch up.
+        if(peers.some(function(m){return m.c!=='off';})&&!q.probe){q.probe=t;this._sendHostHb();return false;}
+        var next=peers.filter(function(m){var mb=H.members[m.p];return m.c==='on'&&mb&&!mb.bye&&mb.vis!=='hidden'&&t-mb.seen<45000&&t-(mb.lobbyAct||0)<=360000&&!(q.tried||[]).includes(m.p);})
+          .sort(function(a,b){return Number(!!b.rd)-Number(!!a.rd);})[0];
+        if(q.handoff&&t-q.handoff<10000)return true;
+        if(next){
+            q.handoff=t;(q.tried||(q.tried=[])).push(next.p);
+            if(!q.unsub){q.unsub=true;var self=this;var off=this.on('takeover',function(){if(!self.isHost){off();self.leave();}});}
+            if(this.transferHost(next.p))return true;
+        }
+        if(q.probe&&t-q.probe<10000)return false;
+        q.closing=true;this.close('lobby_idle');return true;
+    };
     Room.prototype._hostTick = function () {
         var H = this._H; if (!H || this._left) return;
         var t = now(), n = this._humans().length - 1;
+        if(!offLobby(this._S))H.lobbyLease=null;
+        else if(this._lobbyCheck(t))return;
         var gap = this._tickAt ? t - this._tickAt : 0; this._tickAt = t;
         if (gap > TM.wakeGap) this._noteWake('host timer', gap);
         var iv = n > 0 ? TM.hostHb : TM.hostHbAlone;
@@ -1733,6 +1791,7 @@
         var mk = {}; Object.keys(H.mkRaw).forEach(function (k) { mk[k] = b64u(H.mkRaw[k]); });
         var blob = { v: 2, code: this.code, ep: this.ep, s: H.s, t: H.t, S: this._S, mk: mk, kv: this._kv, tok: H.tok, pin: H.pin, pinReq: H.pinReq,
             max: H.max, sealed: this.sealed, members: mem, known: H.known, bans: H.bans, banNicks: H.banNicks, banInfo: H.banInfo || {}, apprAuto: H.apprAuto, fs: H.fs,
+            lobbyLease: offLobby(this._S)&&H.lobbyLease?{act:H.lobbyLease.act,away:H.lobbyLease.away,waiting:H.lobbyLease.waiting}:null,
             rpk: this._rpk, chain: this._chain, devHost: !!H.devHost, prevPk: this._prevHostPk || null, saved: now() };
         var raw = JSON.stringify(blob);
         ssSet('lpr_host_' + this.code, raw);
@@ -1755,6 +1814,7 @@
     };
     Room.prototype._phase = function (ph, startAt) {
         var S = this._S;
+        if(this._H&&S.phase!==ph)this._H.lobbyLease=null;
         S.phase = ph; S.startAt = startAt == null ? null : startAt;
         this._hsend('phase', { phase: ph, startAt: S.startAt }, { reliable: true });
         this.setState(null);
@@ -1781,13 +1841,14 @@
     Room.prototype.pause = function () { hostOnly(this); if (this._S.phase === 'playing') this._phase('paused', this._S.startAt); };
     Room.prototype.resume = function () { hostOnly(this); if (this._S.phase === 'paused') this._phase('playing', this._S.startAt); };
     Room.prototype.end = function () { hostOnly(this); this._phase('result', this._S.startAt); };
-    Room.prototype.close = function () {
+    Room.prototype.close = function (reason) {
         hostOnly(this);
         var self = this, code = this.code;
-        this._hsend('close', {}, { reliable: true });
+        reason=reason==='lobby_idle'?reason:'host';
+        this._hsend('close', {reason:reason}, { reliable: true });
         ssSet('lpr_host_' + code, null);
         idbDel('room:' + code).catch(function () {});
-        setTimeout(function () { self.emit('closed', { reason: 'host' }); self._teardown('closed', true); }, 700);
+        setTimeout(function () { self.emit('closed', { reason: reason }); self._teardown('closed', true); }, 700);
     };
     Room.prototype.switchGame = function (gid) {
         hostOnly(this);
@@ -2026,6 +2087,7 @@
         this.emit('demoted', { by: p });
         this._acceptHost(p, d);
         this._wd = 0; this._takeBy = p;
+        if(this._leaving){clearHostBackup(this.code);return;}
         this._guestLoops();
         clearHostBackup(this.code);
         /* 새 방장에게 알려진 pid 로 다시 인사(복귀) */
@@ -2531,6 +2593,8 @@
             if (bak && bak.v === 2 && bak.S && (!bak.saved || now() - bak.saved <= REC_TTL)) blob = bak;
         }
         if (!blob || blob.v !== 2 || !blob.S) return null;
+        var q=blob.lobbyLease;
+        if(offLobby(blob.S)&&q&&now()>=lobbyEnd(q)){clearHostBackup(code);return null;}
         await ready();
         var dev = await loadDevice(), keys = null;
         if (blob.devHost) keys = { sig: dev.sig, dh: dev.dh };
@@ -2553,6 +2617,7 @@
         var H = room._H = newH({ sk: keys.sig.priv, dk: keys.dh.priv, s: blob.s, t: blob.t, tok: blob.tok, pin: blob.pin, pinReq: blob.pinReq, max: blob.max,
             known: blob.known, bans: blob.bans, banNicks: blob.banNicks, banInfo: blob.banInfo || {}, apprAuto: blob.apprAuto, fs: blob.fs });
         H.devHost = !!blob.devHost; H.mkRaw = {};
+        if(offLobby(blob.S)&&q){H.lobbyLease={act:q.away&&!G.document.hidden?now():q.act,waiting:q.waiting||0,away:G.document.hidden?(q.away||now()):0};}
         var ks = Object.keys(blob.mk || {});
         for (var i = 0; i < ks.length; i++) { H.mkRaw[ks[i]] = ub64u(blob.mk[ks[i]]); room._mk[ks[i]] = await aesKey(H.mkRaw[ks[i]]); }
         room._kv = blob.kv | 0;
@@ -2589,6 +2654,12 @@
     function wireLifecycle() {
         if (_wired || !G.document) return; _wired = true;
         var hidAt = 0;
+        function lobbyFocus(hidden){var r=_current;if(!r||r._left||!r.isHost||!offLobby(r._S))return;
+            var q=lobbyLease(r,now());if(hidden===!!q.away)return;
+            r._lobbyVisibility(hidden);r._save();r._sendHostHb();
+        }
+        G.addEventListener('blur',function(){lobbyFocus(true);});
+        G.addEventListener('focus',function(){if(!G.document.hidden)lobbyFocus(false);});
         G.document.addEventListener('visibilitychange', function () {
             var vis = G.document.visibilityState !== 'hidden';
             if (!vis) hidAt = now();
@@ -2596,7 +2667,7 @@
             var hidMs = vis && hidAt ? now() - hidAt : 0;
             if (vis && hidMs > TM.wakeGap) r._wakeAt = now();      /* [+] 오래 숨었다 돌아옴 = 깨어남(감시 시계 다시) */
             if (vis) r._nudge();
-            if (r.isHost) { r._sendHostHb(); r._save(); }
+            if (r.isHost) { r._lobbyVisibility(!vis); r._sendHostHb(); r._save(); }
             else if (vis) r._resync(hidMs);   /* 복귀 = 시계 다시 맞추기(§6.0.3) */
             else r._sendGHb();
         });
@@ -2619,12 +2690,12 @@
             var r = _current; if (!r || r._left) return;
             r._wakeAt = now();
             r._nudge();
-            if (r.isHost) { r._flushState(true); r._sendHostHb(); }
+            if (r.isHost) { r._lobbyVisibility(false); r._flushState(true); r._sendHostHb(); }
             else if (r._state === 'member') { r._rejoin(); r._snapReq(true); }
         });
         G.addEventListener('pagehide', function () {
             var r = _current; if (!r || r._left) return;
-            if (r.isHost) { r._save(); r._sendHostHb(); }
+            if (r.isHost) { r._lobbyVisibility(true); r._save(); r._sendHostHb(); }
             else if (r._state === 'member') r._gsend('bye', {});
         });
     }

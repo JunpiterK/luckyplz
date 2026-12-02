@@ -734,9 +734,30 @@
     function stripHash(u) { return String(u || '').replace(/#.*$/, ''); }
 
     /* 여기(이 페이지)에서 참가. ui = {msg(txt,err), busy(bool), pin()} 시트 연결점(없으면 카드) */
+    function offText(ko,en,ja,zh){return ({ko:ko,ja:ja,zh:zh})[lang()]||en;}
+    // A suspended phone has no running JS to answer a new admission. Keep the
+    // signed invite intact and retry only while this join screen is visible.
+    function waitForOffroad(code,o,ui,inv){
+        var start=o.waitStart||Date.now(),step=o.waitStep||0;
+        if(Date.now()-start>=300000)return false;
+        var gate=ui.waitGate=(ui.waitGate||0)+1;
+        var msg=offText('방장 응답 대기 중 · 메신저에서 돌아오면 자동으로 연결합니다.','Waiting for the host to return from sharing. Reconnecting automatically.','招待中のホストの復帰を待っています。自動で再接続します。','正在等待房主返回，随后自动连接。');
+        ui.busy(true);ui.msg(msg);
+        if(ui.action)ui.action(t('cancel'),function(){ui.waitGate++;if(cur)return;
+            var u=new URL(location.href);u.searchParams.delete('r');u.searchParams.delete('room');u.hash='';location.replace(u.href);});
+        return new Promise(function(resolve){
+        function retry(){
+            if(gate!==ui.waitGate||cur||(ui.isOpen&&!ui.isOpen())){resolve(null);return;}
+            if(Date.now()-start>=300000){ui.busy(false);ui.msg(t('notFound'),true);resolve(null);return;}
+            if(D.hidden||navigator.onLine===false){setTimeout(retry,12000);return;}
+            resolve(joinHere(code,Object.assign({},o,{inv:inv,retried:true,waitStart:start,waitStep:step+1}),ui));
+        }
+        setTimeout(retry,[5000,10000,18000,25000][Math.min(step,3)]);
+        });
+    }
     function joinHere(code, o, ui) {
         o = o || {};
-        ui = ui || statusCard();
+        ui = ui || statusCard();ui.waitGate=(ui.waitGate||0)+1;
         ui.busy(true); ui.msg(t('joining'));
         var inv = o.inv || invFor(code);
         return G.LpRooms.join({ code: code, inv: inv, pin: o.pin, want: o.want, steal: o.steal,
@@ -765,6 +786,7 @@
                     return joinHere(code, Object.assign({}, o, { inv: inv, retried: true }), ui);
                 });
             }
+            if(pageGid()==='offroad'&&((inv&&inv.fp)||o.waitStart)&&(r==='network'||r==='not_found')){var waiting=waitForOffroad(code,o,ui,inv);if(waiting)return waiting;}
             ui.busy(false);
             if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)); return null; }
             if (r === 'pin_required' || r === 'bad_proof') {
@@ -833,10 +855,20 @@
         o = o || {};
         ui.busy(true); ui.msg(t('finding'));
         var p = G.LpRooms.parseInvite(input);
+        // The first-timer profile form submits a plain code after the landing
+        // page has deliberately removed the private invite fragment.
+        if(p&&!p.inv&&pageGid()==='offroad'&&invFor(p.code)){
+            p.inv=invFor(p.code);p.hint='v2';
+            input='/r/'+p.code+'#k='+p.inv.fp+(p.inv.tok?'.'+p.inv.tok:'');
+        }
         if (p) saveInv(p);
         /* A signed invite identifies one Rooms v2 host. A legacy room with the
            same short code must never win the lookup. */
         var signed = p && p.hint === 'v2' && p.inv && p.inv.fp;
+        if(signed && pageGid()==='lobby' && /^\/r\//.test(location.pathname) && new URL(location.href).searchParams.get('g')==='offroad'){
+            // This fixed same-origin path is only a routing hint. join() still checks the fingerprint, proof and PIN.
+            location.replace('/games/offroad/?r='+encodeURIComponent(p.code));return Promise.resolve(null);
+        }
         var lookup = signed ? { v2Only: true, ms: 4000 } : undefined;
         return G.LpRooms.resolve(input, lookup).then(function (r) {
             if (signed && r && r.kind === 'none' && !r.reason) {
@@ -848,7 +880,13 @@
         }).then(function (r) {
             if (ui.isOpen && !ui.isOpen()) return null;
             ui.busy(false);
-            if (!r || r.kind === 'none') { ui.msg(t(r && r.reason === 'host_conflict' ? 'conflict' : 'notFound'), true); return null; }
+            if (!r || r.kind === 'none') {
+                if(p&&pageGid()==='offroad'&&!(r&&r.reason==='host_conflict')){
+                    if(signed){var waiting=waitForOffroad(p.code,o,ui,p.inv);if(waiting)return waiting;}
+                    if(ui.action)ui.action(offText('방장 복귀 기다리기','Wait for the host','ホストの復帰を待つ','等待房主返回'),function(){waitForOffroad(p.code,o,ui,null);});
+                }
+                ui.msg(t(r && r.reason === 'host_conflict' ? 'conflict' : 'notFound'), true); return null;
+            }
             if (r.kind === 'choice' && r.options) {
                 ui.msg('');
                 ui.choice && ui.choice(r.options.map(function (op) { return { label: op.kind === 'qlive' ? '❓ ' + gname('quiz') : '🚀 ' + gname('dodge'), url: op.url }; }));
@@ -1758,6 +1796,10 @@
     }
     function unbind() { offs.forEach(function (f) { try { f(); } catch (_) {} }); offs = []; cur = null; }
     function leftCard(reason, ban) {
+        if(reason==='lobby_idle'){
+            var txt=offText('방장 응답이 없어 대기실이 종료됐습니다.','The waiting room closed because the host was inactive.','ホストから応答がないためルームを終了しました。','房主长时间没有响应，房间已关闭。');
+            card('👋',txt,[B('pri',t('ok'),function(){if(H.card)H.card.remove();H.card=null;})]);say(txt);return;
+        }
         var map = { kicked: ban ? 'banned' : 'kicked', host: 'closed', host_gone: 'hostGone', replaced: 'replaced' };
         var k = map[reason]; if (!k) return;
         card(reason === 'kicked' ? '🚪' : '👋', t(k), [B('', t('ok'), function () { if (H.card) H.card.remove(); H.card = null; }), B('pri', '🏠 ' + t('home'), goHome)]);

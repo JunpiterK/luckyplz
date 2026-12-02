@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796216486">
+<meta name="lp-build" content="1796218797">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796216486";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796218797";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -610,6 +610,8 @@ body .lpr-lb{padding-top:calc(8px + var(--sat));padding-bottom:calc(10px + var(-
   #menuOv .studio{width:100%;max-width:1100px}#menuOv .studio-grid{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px}
   #menuOv .studio-head{padding-left:115px;min-height:31px}#menuOv .showroom-wrap{height:clamp(140px,49vmin,205px)}
 }
+#offroadLease{display:flex;align-items:center;gap:8px;color:#acc6bd;font:600 12px/1.4 system-ui;margin:2px 0 4px}
+#offroadLease.warn{color:#ffd890}#offroadLease button{padding:5px 9px;border-radius:8px;background:#eef4d7;color:#19342c;border:0;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -4410,6 +4412,7 @@ function syncControlsToCar(){
   if(!me || me.isBot || me.retired) return;
   me.inL = INP.l || INP.kL; me.inR = INP.r || INP.kR; me.inBrk = INP.brk || INP.kBrk;
   me.inGas = G.autoGas ? !me.inBrk : (INP.gas || INP.kGas);
+  if(G.online&&localAway){me.inL=me.inR=me.inGas=false;me.inBrk=true;}
   $('btnLeft').classList.toggle('on', me.inL); $('btnRight').classList.toggle('on', me.inR);
   $('brakeL').classList.toggle('on',me.inBrk);$('brakeR').classList.toggle('on',me.inBrk);
   $('btnBrake').classList.toggle('on', me.inBrk); $('btnGas').classList.toggle('on', INP.gas || INP.kGas);
@@ -4723,6 +4726,7 @@ function buildActivePlaylist(baseList, mode){
   return pl;
 }
 function startSoloMatch(){
+  soloPausedAt=soloPausedMs=0;
   G.rule=$('soloRule').value;G.botLevel=+$('botLevel').value;
   SND.unlock(); G.online = false; G.gpRound = 1;
   const pl = buildActivePlaylist(G.playlist, G.mode);
@@ -4760,7 +4764,7 @@ function launchSoloRace(trIdx){
     cars.push(makeCar(i, { id:'bot_'+i, name: botNames[(i-1) % botNames.length], isBot:true, colorIdx:cIdx, vIdx:botVeh, applyVehBonus:true, upg:{ eng:botLv, spd:botLv, tir:botLv, spr:botLv }, nitro: 8 + Math.min(4, G.gpRound) }));
   }
   G.cars = cars; G.mySlot = 0; resetRoundRules();placeGrid(G.track, G.cars); CAM.ready=false;
-  G.screen = 'count'; G.raceStartAt = performance.now() + 2600; G.raceElapsed = 0; G.countVal = 4;
+  G.screen = 'count'; G.raceStartAt = soloClock() + 2600; G.raceElapsed = 0; G.countVal = 4;
   showOv(null); updateNitroUI(); spawnPickup(true);
 }
 function finishSoloRace(){
@@ -4801,7 +4805,7 @@ function rtcEnsureMesh(){
   if(!K || !K.room || typeof RTCPeerConnection === 'undefined') return;
   const S = K.S(); if(!S || !S.roster) return;
   const me = K.me.pid, active = new Set();
-  for(const m of S.roster){ if(m.p === me || m.bot) continue; active.add(m.p); if(!RTC.peers[m.p]) rtcConnect(m.p, me < m.p); }
+  for(const m of S.roster){ if(m.p === me || m.bot || m.r==='bot' || m.c==='off') continue; active.add(m.p); if(!RTC.peers[m.p]) rtcConnect(m.p, me < m.p); }
   for(const pid in RTC.peers){
     if(!active.has(pid)){ try{ RTC.peers[pid].dc&&RTC.peers[pid].dc.close(); RTC.peers[pid].pc&&RTC.peers[pid].pc.close(); }catch(_){} delete RTC.peers[pid]; }
   }
@@ -4835,6 +4839,7 @@ function rtcConnect(peerPid, initiator){
   return entry;
 }
 async function rtcSignal(d, from){
+  if(K?.S()?.phase==='lobby')return;
   if(!d || !from || !K || !K.me || d.to !== K.me.pid) return;
   const entry = RTC.peers[from] || rtcConnect(from, false); if(!entry) return;
   const pc = entry.pc;
@@ -5029,7 +5034,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796216486';
+      script.src = '/js/lpRoomsTurn.js?v=1796218797';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -5144,8 +5149,9 @@ function mpHostOpenShop(){ if(!isMpHost()) return; G.shopReady = {}; const dl = 
 function mpCheckShopDone(){ if(!isMpHost()) return; const S = K.S(); if(!S || !S.game || S.game.st !== 'shop') return; if(S.game.racers.filter(r=>!r.bot&&!K.S().game.retired?.[r.pid]).every(h=>G.shopReady[h.pid])) mpHostStartRound(false); }
 
 function mpRender(Sk){
-  G.online = true; rtcEnsureMesh();directoryUpdate();
+  G.online = true;directoryUpdate();
   const lobby = Sk.phase === 'lobby' || !Sk.game;
+  if(lobby){if(RTC.pingT||Object.keys(RTC.peers).length)rtcReset();}else rtcEnsureMesh();
   K.lobbyOv(lobby);
   if(lobby){
     mpClearSnap(); G.screen = 'lobby'; SND.stopEngine();
@@ -5180,7 +5186,7 @@ function mpRender(Sk){
     const sn = mpLoadSnap(g.r);
     if(sn && mySlot >= 0 && g.st === 'race'){
       const me = G.cars[mySlot];
-      localAct=sn.lastAction||localAct;localAway=sn.driverAway||0;if(localAway&&raceClock()-localAway>=10000)retire(me,'away');else if(!document.hidden)localAway=0;
+      localAct=sn.lastAction||localAct;localAway=sn.driverAway||0;if(localAway&&raceClock()-localAway>=awayLimit())retire(me,'away');else if(localAway&&!document.hidden){localAway=0;localAct=raceClock();}
       me.x = sn.x; me.y = sn.y; me.ang = sn.ang; me.lap = sn.lap; me.cp = sn.cp; me.spIdx = sn.spIdx;
       me.nitro = sn.nitro; me.cash = sn.cash; me.upg = Object.assign({}, me.upg, sn.upg || {});
       if(sn.fin){ me.finished = true; me.finishMs = sn.fms || 0; }
@@ -5232,8 +5238,9 @@ function loop(ts){
   if(!lastTs) lastTs = ts;
   const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
-  const clkNow = G.online && K && K.room ? K.room.clock() : ts;
+  const clkNow = G.online && K && K.room ? K.room.clock() : soloClock(ts);
   BGM.sync();
+  if(!G.online&&soloPausedAt&&(G.screen==='count'||G.screen==='race'))return;
 
   if(G.shake > 0) G.shake = Math.max(0, G.shake - dt * 16);
   for(let i = G.parts.length - 1; i >= 0; i--){
@@ -5688,7 +5695,7 @@ document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e
 const words={
 needTwo:['연결된 참가자 2명이 필요합니다. 대기실에서 다시 모일 수 있어요.','Two connected racers required. Return to the lobby to invite more.','接続中の参加者が2人必要です。','至少需要两名在线车手。'],
 leaveRace:['방장을 넘기고 경기를 나갈까요?','Pass hosting and leave this race?','ホストを譲って退出しますか？','移交房主并退出比赛？'],exit:['나가기','Leave','退出','退出'],retry:['잠시 후 다시 시도해 주세요.','Please try again.','もう一度お試しください。','请再试一次。'],
-rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['대기실 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 조향을 계속 누르는 것은 조작으로 인정합니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. Holding a driving control counts.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。操作の長押しは有効です。','水坑边缘较浅。仅自动加速20秒将退赛。持续按住驾驶按钮算作操作。']};
+rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['대기실 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 혼자 달릴 때는 화면을 벗어나면 일시정지합니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo pauses while away.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロは離席中に一時停止します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式离开时暂停。']};
 const L=k=>(words[k]||[k,k])[({ko:0,ja:2,zh:3})[LANG]??1]||k;
 const ITEMS={
  flip:['↶','#d06431','active','roll',1400,'전복','Rollover','横転','翻车'],
@@ -5701,7 +5708,10 @@ const ITEMS={
  seal:['⊕','#248794','shield','tread',11000,'실런트','Sealant','シーラント','补胎剂'],
  tread:['≋','#248794','shield','grip',11000,'접지','Grip pads','グリップ','防滑垫']};
 const ITEM_KEYS=Object.keys(ITEMS),itemName=k=>ITEMS[k][({ko:5,ja:7,zh:8})[LANG]??6];
-const raceClock=()=>G.online&&K?.room?K.room.clock():performance.now();
+let soloPausedAt=0,soloPausedMs=0;
+const soloClock=(ts=performance.now())=>(soloPausedAt||ts)-soloPausedMs;
+const raceClock=()=>G.online&&K?.room?K.room.clock():soloClock();
+const awayLimit=()=>G.online&&isMpHost()?60000:10000;
 G.rule='clean';G.botLevel=1;
 let missiles=[],targetSlot=-1,targetKey='',traps=[],trapSeq=0,gearRev=0,gearSeen=-1,bagKey='',lastUI=0,leases=new Map(),leaseRound='',lastPulse=0,localAct=0,localAway=0,localCount=0,botUseAt=0;
 function options(id,keys){const e=$(id);e.replaceChildren(...keys.map(k=>new Option(L(k),k)));}
@@ -5718,6 +5728,7 @@ function setupRules(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('courseDrawer').classList.contains('open'))$('courseDone').click();});
  const guide=$('ruleLegend');for(const k of ['cage','ground','seal','tread']){const p=document.createElement('p');p.textContent=ITEM_KEYS.filter(x=>ITEMS[x][2]!=='shield'&&ITEMS[x][3]===ITEMS[k][3]).map(x=>ITEMS[x][0]+' '+itemName(x)).join(' / ')+' → '+ITEMS[k][0]+' '+itemName(k);guide.append(p);}
  guide.append(document.createTextNode(L('tips')));
+ const calls=document.createElement('p');calls.textContent=({ko:'전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.',ja:'着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。',zh:'来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'})[LANG]||'Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.';guide.append(calls);
  for(let i=0;i<6;i++){const b=document.createElement('button');b.type='button';b.dataset.slot=i;b.onclick=()=>chooseItem(i);const j=i<3?i:5-i;
  // Screen left to right in both fans; lower-inner buttons stay above the brakes.
  const xy=[[0,1.13],[.60,.99],[1.12,.70]][j];
@@ -5782,10 +5793,10 @@ function retire(c,why){if(!c||c.isBot||c.retired||c.finished)return;const old=K?
  if(c.isMe){resetControls();$('ctrl').classList.add('off');$('raceNotice').textContent=L('ret');}
  if(G.online&&isMpHost()&&old?.r===mpRound&&!old.fin?.[c.id]){K.commit(g=>{g.retired=g.retired||{};g.retired[c.id]=why;return g;});mpCheckAllFinished();if(c.isMe&&K.S()?.game?.st==='race')passRaceHost(false);}}
 function applyRetirements(g){for(const c of G.cars)if(g.retired?.[c.id]&&!c.retired){c.retired=true;c.progress=-1e8;c.vx=c.vy=0;if(c.isMe){resetControls();$('ctrl').classList.add('off');$('raceNotice').textContent=L('ret');}}}
-function markControl(){if(G.screen!=='race'||document.hidden)return;const now=raceClock();if(now-localAct>=20000||(localAway&&now-localAway>=10000)){checkLeases(now);return;}localAct=now;localCount++;}
+function markControl(){if(G.screen!=='race'||document.hidden)return;const now=raceClock();if(localAway?now-localAway>=awayLimit():now-localAct>=20000){checkLeases(now);return;}localAct=now;localCount++;}
 function checkLeases(now){
- if(G.screen!=='race')return;const c=G.cars[G.mySlot];if(c&&!c.finished&&!c.retired){
-  if(localAway&&now-localAway>=10000)retire(c,'away');else if(now-localAct>=20000)retire(c,'idle');
+ if(G.screen!=='race'||(!G.online&&soloPausedAt))return;const c=G.cars[G.mySlot];if(c&&!c.finished&&!c.retired){
+  if(localAway&&now-localAway>=awayLimit())retire(c,'away');else if(!localAway&&now-localAct>=20000)retire(c,'idle');
   else if(!document.hidden&&(heldControls.size||INP.kL||INP.kR||INP.kGas||INP.kBrk)){localAct=now;localCount++;}
  }
  if(!G.online||!isMpHost()||document.hidden)return;
@@ -5793,20 +5804,22 @@ function checkLeases(now){
  if(now-G.raceStartAt>maxMs&&K.S()?.game?.st==='race'){for(const v of G.cars)if(!v.isBot&&!v.finished&&!v.retired)retire(v,'timeout');return;}
  for(const v of G.cars){if(v.isMe||v.isBot||v.retired||v.finished)continue;
   const p=leases.get(v.id);if(!p)continue;
-  if((p.away&&now-p.away>=10000)||now-p.seen>=10000)retire(v,'away');else if(now-p.act>=20000)retire(v,'idle');}
+  if((p.away&&now-p.away>=10000)||now-p.seen>=10000)retire(v,'away');else if(!p.away&&now-p.act>=20000)retire(v,'idle');}
 }
 function pulse(){if(G.screen!=='race')return;const now=raceClock();checkLeases(now);if(G.online&&!isMpHost()&&G.cars[G.mySlot]&&!G.cars[G.mySlot].finished&&!G.cars[G.mySlot].retired){
  K.room.x('driverPulse',{r:mpRound,seq:localCount,away:!!localAway});}lastPulse=now;}
 function driverVisibility(hidden){
- if(G.screen!=='race'&&G.screen!=='count')return;const now=raceClock();
- if(hidden){localAway=localAway||Math.max(now,G.raceStartAt);resetControls();}else{
+ if(G.screen!=='race'&&G.screen!=='count')return;
+ if(!G.online){const t=performance.now();if(hidden&&!soloPausedAt){soloPausedAt=t;resetControls();}else if(!hidden&&soloPausedAt){soloPausedMs+=t-soloPausedAt;soloPausedAt=0;localAct=soloClock();}return;}
+ const now=raceClock();
+ if(hidden){localAway=localAway||Math.max(now,G.raceStartAt);resetControls();mpSaveSnap(true);}else{
    // A sleeping host cannot use missed network deliveries as evidence of guest inactivity.
    if(G.online&&isMpHost()&&localAway&&now-localAway>3000){for(const p of leases.values()){p.seen=p.act=now;}}
-   checkLeases(now);localAway=0;
+   checkLeases(now);if(localAway){localAct=now;localCount++;}localAway=0;
  }pulse();}
 document.addEventListener('visibilitychange',()=>driverVisibility(document.hidden));
 window.addEventListener('blur',()=>driverVisibility(true));window.addEventListener('focus',()=>{if(!document.hidden)driverVisibility(false);});
-window.addEventListener('pagehide',()=>{if(G.screen==='race'){localAway=localAway||raceClock();pulse();}});
+window.addEventListener('pagehide',()=>{if(G.online&&G.screen==='race'){localAway=localAway||raceClock();mpSaveSnap(true);pulse();}});
 setInterval(()=>{if(G.screen==='race'&&raceClock()-lastPulse>850)pulse();},900);
 function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race')return;
  if(G.rule==='items'&&(!G.online||isMpHost())){
@@ -5818,7 +5831,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
 function rulesMsg(k,d,from){if(!['pk','gt','cl','gearUse','driverPulse','retire'].includes(k))return false;if(d.r!==mpRound||!G.online)return true;
  if(!isMpHost())return true;const c=G.cars.find(v=>v.id===from&&!v.isBot);
  if(!c||c.retired||c.finished)return true;const t=raceClock(),p=leases.get(c.id);
- if(k==='driverPulse'&&p){checkLeases(t);if(c.retired)return true;p.seen=t;if(Number.isSafeInteger(d.seq)&&p.seq!==d.seq&&!d.away){p.act=t;p.seq=d.seq;}p.away=d.away?(p.away||t):0;return true;}
+ if(k==='driverPulse'&&p){checkLeases(t);if(c.retired)return true;if(p.away&&!d.away)p.act=t;p.seen=t;if(Number.isSafeInteger(d.seq)&&p.seq!==d.seq&&!d.away){p.act=t;p.seq=d.seq;}p.away=d.away?(p.away||t):0;return true;}
  if(k==='retire'){retire(c,d.why==='away'?'away':'idle');return true;}
  if(G.rule!=='items'||G.screen!=='race')return true;
  if(k==='gearUse'&&(!c.gearReq||t-c.gearReq>300)){c.gearReq=t;if(Number.isSafeInteger(d.rev)&&d.rev>=0&&d.rev<=gearRev&&d.rev>(c.lastUseRev??-1)&&useGear(c,d.i,d.k,d.dst))c.lastUseRev=d.rev;}
@@ -5848,9 +5861,12 @@ async function directoryUpdate(){
  }catch(_){}finally{if(epoch===adEpoch)adBusy=false;}
 }
 function stopBrowse(){++browseEpoch;clearInterval(browseTimer);releaseChan(browseChan);browseChan=null;browseReady=false;}
-async function browse(topic){
+async function browse(topic,attempt=0){
  stopBrowse();const epoch=browseEpoch;browseTopic=topic;$('roomRows').replaceChildren();$('roomMsg').textContent=L('searching');
- try{const ch=window.getSupabase().channel(topic);browseChan=ch;
+ let retryTimer=0;const retry=()=>{if(retryTimer||epoch!==browseEpoch)return;
+  retryTimer=setTimeout(()=>{if(epoch===browseEpoch&&$('raceRooms').open)browse(topic,Math.min(attempt+1,4));},Math.min(20000,1200*2**attempt));};
+ try{await window.LpRooms?.ready?.();if(epoch!==browseEpoch)return;
+ const ch=window.getSupabase().channel(topic);browseChan=ch;
  const draw=async()=>{if(!browseReady||epoch!==browseEpoch)return;const seen=new Set(),list=[];
  const entries=Object.values(ch.presenceState()).flat().slice(0,120);
  for(const e of entries){const a=e.card,u=window.LpRooms?.util;
@@ -5859,9 +5875,9 @@ async function browse(topic){
  if($('roomFilter').value!=='any'&&a.rule!==$('roomFilter').value)continue;seen.add(a.code);list.push({...a,fp:u.fpOfF(await u.roomF(e.pk))});}
  if(epoch!==browseEpoch)return;$('roomRows').replaceChildren(...list.sort((a,b)=>b.seats-a.seats||a.title.localeCompare(b.title)).map(a=>{const b=document.createElement('button');b.type='button';b.textContent=a.title+' · '+L(a.rule)+' · '+a.seats+'/12';b.onclick=()=>{$('raceRooms').close();LpRoomsUI.openJoin({gameId:GAME_ID,code:a.code,sheet:true,inv:{fp:a.fp}});};return b;}));
  $('roomMsg').textContent=list.length?'':L('empty');};
- ch.on('presence',{event:'sync'},draw).subscribe(st=>{if(epoch!==browseEpoch)return;browseReady=st==='SUBSCRIBED';if(browseReady)draw();else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(st)){$('roomRows').replaceChildren();$('roomMsg').textContent=L('network');}});
+ ch.on('presence',{event:'sync'},draw).subscribe(st=>{if(epoch!==browseEpoch)return;browseReady=st==='SUBSCRIBED';if(browseReady){clearTimeout(retryTimer);retryTimer=0;draw();}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(st)){$('roomRows').replaceChildren();$('roomMsg').textContent=L('network');retry();}});
  browseTimer=setInterval(draw,5500);
- }catch(_){$('roomMsg').textContent=L('network');}}
+ }catch(_){if(epoch===browseEpoch){$('roomMsg').textContent=L('network');retry();}}}
 function openRoomMenu(create){
  const dialog=$('raceRooms');$('roomCreatePanel').hidden=!create;$('roomSearchPanel').hidden=create;$('roomMsg').textContent='';
  $('roomsHeading').textContent=create?T('mpCreate'):L('browse');if(!dialog.open)dialog.showModal();
@@ -5878,6 +5894,21 @@ function setupDirectory(){
  $('searchTitle').onkeydown=e=>{if(e.key==='Enter')$('findPrivate').click();};
  $('roomFilter').onchange=()=>browse(browseTopic||dirPublic);
  setInterval(directoryUpdate,5500);
+ // Only deliberate local actions renew the waiting-room lease. Arrivals,
+ // reactions from other users and automatic heartbeats do not count.
+ const activity=e=>{if(e.isTrusted&&!e.repeat&&e.target.closest?.('.lpr-lobby,.lpr-sheet,.lpr-card,#mpCfgOv,#resOv,#offroadLease'))K?.room?.offroadHostAction?.();};
+ document.addEventListener('click',activity,true);document.addEventListener('keydown',activity,true);
+ const leaseText=(ko,en,ja,zh)=>({ko,ja,zh})[LANG]||en;
+ setInterval(()=>{
+  const room=K?.room,slot=(document.querySelector('.lpr-lb .lpr-hd')||document.querySelector('#resOv.show #resSub')),st=room?.offroadLobbyStatus?.();
+  let el=$('offroadLease');
+  if(!slot||!st){el?.remove();return;}
+  if(!el){el=document.createElement('div');el.id='offroadLease';slot.after(el);const msg=document.createElement('span'),keep=document.createElement('button');keep.type='button';keep.onclick=()=>room.offroadHostAction();keep.textContent=leaseText('계속 대기','Keep waiting','待機を続ける','继续等待');el.append(msg,keep);}
+  const warn=st.left<=60000;
+  el.firstChild.textContent=warn?leaseText('방장 응답 대기','Waiting for host','ホストの応答待ち','等待房主响应')+' · '+Math.ceil(st.left/1000)+'s':
+    leaseText('초대하러 다녀오세요 · 화면 밖 5분까지 방 유지','Share your invite · 5 min to return','招待中は5分間ルームを維持','离开分享邀请后房间保留5分钟');
+  el.lastChild.hidden=!warn;el.classList.toggle('warn',warn);
+ },1000);
 }
 
 setupRules();setupDirectory();
@@ -5903,9 +5934,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796216486"></script>
+<script src="/js/supabase-config.js?v=1796218797"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796216486" defer></script>
+<script src="/js/siteFooter.js?v=1796218797" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
