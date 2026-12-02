@@ -978,7 +978,7 @@
             }
             setTimeout(function () { probeNext(); probeNext(); }, 180);
         }
-        var s = sheet({ title: '🔑 ' + t('joinCode'), body: body });
+        var s = sheet({ cls: 'lpr-join-sheet', title: '🔑 ' + t('joinCode'), body: body });
         ui.isOpen = function () { return s.el.isConnected; };
         ui.done = function () { s.close(); };
         function submit() {
@@ -1030,7 +1030,7 @@
             body.appendChild(prof.el);
             var row = E('div', 'lpr-row'); if(!custom)row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
             var jr = E('div', 'lpr-row'); jr.appendChild(B('ghost', '🔑 ' + t('joinCode'), function () { s.close(); openJoin(); })); body.appendChild(jr);
-            var s = sheet({ title: gname(gid), icon: iconEl(gid), body: body, onClose: function () { res(cur); } });
+            var s = sheet({ cls: 'lpr-create-sheet', title: gname(gid), icon: iconEl(gid), body: body, onClose: function () { res(cur); } });
             ui.done = function () { s.close(); };
         });
     }
@@ -1273,6 +1273,22 @@
             var curV = S.opts && S.opts[op.key] !== undefined ? S.opts[op.key] : op.def;
             var r = E('div', 'lpr-chr'); r.appendChild(E('span', 'lpr-chl', chTitle(op)));
             var v = E('div', 'lpr-chv');
+            function setValue(val) {
+                if (!room.isHost) return;
+                if (typeof CFG.setOpt === 'function') { try { CFG.setOpt(room, op.key, val); return; } catch (_) {} }
+                room.setState(function (S2) { S2.opts = S2.opts || {}; S2.opts[op.key] = val; });
+            }
+            if (CFG.lobbyBoard) {
+                var field = E('label', 'lpr-field'), select = E('select'); field.appendChild(E('span', null, chTitle(op)));
+                select.dataset.key = op.key;
+                op.values.forEach(function (val, idx) {
+                    var name = valFill(E('span'), room, op.key, val, 'chip').textContent;
+                    select.appendChild(new Option(name, String(idx), false, String(val) === String(curV)));
+                });
+                select.disabled = !room.isHost;
+                select.addEventListener('change', function () { setValue(op.values[select.selectedIndex]); });
+                field.appendChild(select); w.appendChild(field); return;
+            }
             op.values.forEach(function (val) {
                 var sel = String(val) === String(curV);
                 var b = valFill(E('button', 'lpr-chip' + (sel ? ' sel' : '')), room, op.key, val, 'chip'); b.type = 'button';
@@ -1280,9 +1296,7 @@
                 if (!room.isHost) b.disabled = true;
                 else b.addEventListener('click', function (e) {
                     e.preventDefault();
-                    /* [+] CFG.setOpt(room, key, val) — 게임이 기억(localStorage)까지 맡을 때 */
-                    if (typeof CFG.setOpt === 'function') { try { CFG.setOpt(room, op.key, val); return; } catch (_) {} }
-                    room.setState(function (S2) { S2.opts = S2.opts || {}; S2.opts[op.key] = val; });
+                    setValue(val);
                 });
                 v.appendChild(b);
             });
@@ -1389,13 +1403,23 @@
         var specOpen = false;
         /* 로비 채팅 위젯은 DOM 을 유지해 명단 갱신 시에도 입력 중인 텍스트·모바일 키보드 포커스가 끊기지 않게 한다 */
         var chat = createChatBox(room, { height: 88 });
-        var topSlot = E('div'), bodySlot = E('div', 'lpr-body'), chSlot = E('div'), ftSlot = E('div', 'lpr-ft');
+        var topSlot = E('div', 'lpr-lobby-head'), bodySlot = E('div', 'lpr-body'), chSlot = E('div', 'lpr-settings'), ftSlot = E('div', 'lpr-ft');
         lb.appendChild(topSlot); lb.appendChild(bodySlot); lb.appendChild(chSlot); lb.appendChild(chat.el); lb.appendChild(ftSlot);
+        var board = CFG.lobbyBoard, dock = board && board.accessory(), anchor, lastOptions, emotes;
+        var notice = board && E('div', 'lpr-lobby-status');
+        if (board) {
+            emotes = E('details','lpr-emotes'); var summary = E('summary', '', '☺  ' + board.reactions());
+            emotes.appendChild(summary); emotes.appendChild(reactRow(room));
+            root.addEventListener('pointerdown', function(e) { if (!emotes.contains(e.target)) emotes.open = false; });
+            emotes.addEventListener('click', function(e) { if(e.target.closest('button')) { emotes.open = false; summary.focus(); } });
+            emotes.addEventListener('keydown', function(e) { if(e.key === 'Escape') { emotes.open = false; summary.focus(); } });
+        }
+        if (dock && dock.parentNode) { anchor = D.createComment('room accessory'); dock.before(anchor); lb.appendChild(dock); }
         unreadChat = 0; if (H.hud) H.hud.refresh();
         function render() {
             var S = room.state(); if (!S) return;
             var keep = bodySlot.scrollTop;
-            topSlot.innerHTML = ''; bodySlot.innerHTML = ''; chSlot.innerHTML = ''; ftSlot.innerHTML = '';
+            topSlot.innerHTML = ''; bodySlot.innerHTML = ''; ftSlot.innerHTML = '';
             /* 머리: 게임 · 코드 · 봉인 이모지 */
             var hd = E('div', 'lpr-hd');
             hd.appendChild(iconEl(S.gameId));
@@ -1420,13 +1444,24 @@
             tools.appendChild(E('span', 'sp'));
             tools.appendChild(B('', '⋯', function () { openRoom(room); }, room.isHost ? t('host') : t('leave')));
             topSlot.appendChild(tools);
+            if (notice && room.isHost) topSlot.appendChild(notice);
             /* 몸통: 명단 + 선택 칸 */
+            if (board) bodySlot.appendChild(E('h3', 'lpr-panel-title', board.roster() + '  ' + players(room).length + ' / ' + (S.max || 12)));
             bodySlot.appendChild(rosterEl(room, { specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
             if (keep) bodySlot.scrollTop = keep;
-            var ch = S.gameId !== 'lobby' ? choicesEl(room) : null;
-            if (ch) chSlot.appendChild(ch);
+            // Presence updates should leave an open native selector alone.
+            var signature = board && JSON.stringify([S.gameId, room.isHost, S.opts]);
+            if (!board || signature !== lastOptions) {
+                lastOptions = signature;
+                var ch = S.gameId !== 'lobby' ? choicesEl(room) : null;
+                var focusKey = chSlot.contains(D.activeElement) && D.activeElement.dataset.key;
+                chSlot.replaceChildren();
+                if (board) chSlot.appendChild(E('h3', 'lpr-panel-title', board.settings()));
+                if (ch) chSlot.appendChild(ch);
+                if (focusKey) Array.from(chSlot.querySelectorAll("select")).some(function(el){ if(el.dataset.key !== focusKey) return false; el.focus({preventScroll:true}); return true; });
+            }
             /* 발: 리액션 · 준비/시작 */
-            ftSlot.appendChild(reactRow(room));
+            ftSlot.appendChild(emotes || reactRow(room));
             var me = room.roster().filter(function (m) { return m.p === room.me.pid; })[0] || {};
             var hint = E('div', 'lpr-hint');
             if (S.gameId === 'lobby') {
@@ -1461,7 +1496,7 @@
         }
         render();
         (o.into || D.body).appendChild(root);
-        var hdl = { el: root, refresh: render, onChat: function (m) { chat.append(m); }, remove: function () { root.remove(); if (H.lobby === hdl) H.lobby = null; } };
+        var hdl = { el: root, refresh: render, onChat: function (m) { chat.append(m); }, remove: function () { if (anchor && anchor.parentNode) anchor.replaceWith(dock); root.remove(); if (H.lobby === hdl) H.lobby = null; } };
         H.lobby = hdl;
         emit('lobby');
         return hdl;
@@ -1620,7 +1655,7 @@
             rr.appendChild(B('ghost', '🔄 ' + t('newLink'), function () { url = room.rotateLink() || room.inviteUrl(); li.value = url; paintQr(url); inviteNotice(t('linkNew')); }));
             body.appendChild(rr);
         }
-        var s = sheet({ title: '💬 ' + t('invite'), body: body });
+        var s = sheet({ cls: 'lpr-invite-sheet', title: '💬 ' + t('invite'), body: body });
         if (o.qr) setTimeout(function () { try { qr.scrollIntoView({ block: 'center' }); } catch (_) {} }, 60);
         return s;
     }
@@ -1684,7 +1719,7 @@
                 botBox.appendChild(r2);
             }
         }
-        s = sheet({ title: fmtCode(room.code), body: wrap, onClose: function () { chatOpen = false; off1(); off2(); off3(); off4(); } });
+        s = sheet({ cls: 'lpr-manage-sheet', title: fmtCode(room.code), body: wrap, onClose: function () { chatOpen = false; off1(); off2(); off3(); off4(); } });
         var off1 = room.on('roster', function () { render(); }), off2 = room.on('pending', function () { render(); });
         var off3 = room.on('state', function () { render(); });
         var off4 = room.on('chat', function (m) { chat.append(m); });
