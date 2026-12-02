@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796180326">
+<meta name="lp-build" content="1796185461">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796180326";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796185461";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -1250,6 +1250,235 @@ const SND = (function(){
     win(){[523,659,784,1046].forEach((f,i)=>tone(f,f*1.014,.22,'triangle',.11,i*.095));},
 
     buy(){ tone(620,930,0.1,'triangle',0.12); }
+  };
+})();
+
+/* ════════════ 3b. BGM — 코스 주제곡 + 경기 끝 Victory Lap (운영자 제작 10곡, 2026-12-02) ════════════
+   /assets/bgm/offroad/track1~10.mp3 — 128kbps, 곡마다 −16 LUFS 로 음량을 맞춰 인코딩. 곡↔코스 표는 같은 폴더 README.md.
+   제목과 측정값(템포·장단조·밝기·저음)으로 짝지었다. 코스 11개에 곡 9개라 흙길·눈길 두 곡은 두 코스씩 쓴다.
+   상황 → 곡   카운트다운·레이스 = 코스 주제곡 · 투어 중간 결과·상점 = Pit-Stop Groove
+               경기가 끝난 결과(단판, 투어 마지막 라운드) = Victory Lap 1회 · 메뉴·로비 = 없음
+   - 주제곡은 인트로를 건너뛴 지점(at)에서 시작해 카운트다운 동안 올라오고, 출발 무렵 본론에 닿는다.
+   - 곡이 끝나면 다른 데크로 겹쳐 본론(loop)으로 되돌린다. 끝이 툭 끊기는 곡이 많아 처음으로 돌리면 인트로가 비어 들린다.
+   - 음량·페이드는 Web Audio 게인으로 한다 — iOS 사파리는 audio.volume 을 무시해서 BGM 이 효과음을 덮었다.
+   - 끄기: HUD 🔊(SND.muted, 효과음과 함께) · 왼쪽 독 🔊(LpBgm, 사이트 공통 BGM 설정) 둘 다 따른다.
+     창이 가려지거나 포커스를 잃으면 멈췄다가 그 자리에서 잇는다.
+   - iOS 는 사용자 입력 안에서 한 번 재생해 본 audio 요소만 나중에 스스로 재생할 수 있다 → 첫 입력 때 두 데크를
+     무음으로 한 번 재생해 둔다(온라인 레이스는 입력 없이 시작되고, 혼자하기도 시작 버튼 뒤 rAF 두 번 늦게 시작한다). */
+const BGM = (function(){
+  const BASE = '/assets/bgm/offroad/track';
+  /* n 파일 번호 · at 레이스 시작 지점(초) · loop 되돌아갈 지점 · tail 끝나기 몇 초 전부터 겹칠지 · native 요소 자체 반복 · once 한 번만 */
+  const SONGS = {
+    turbo:  { n:1,  at:0,  native:true },          /* Turbo Track Blazer  ≈152 BPM F장조 · 저음 묵직 · 끝이 바로 이어 붙는다 */
+    canyon: { n:2,  at:11, loop:14, tail:1.2 },    /* Canyon Jump         ≈161 · 점점 쌓인다 */
+    dune:   { n:3,  at:19, loop:22, tail:1.5 },    /* Dune Throttle       ≈144 D장조 · 모래언덕처럼 크게 오르내림 */
+    arctic: { n:4,  at:13, loop:16, tail:3.6 },    /* Arctic Rally        ≈161 C장조 · 밝고 차갑다 · 끝 3초 페이드 */
+    pit:    { n:5,  at:0,  native:true },          /* Pit-Stop Groove     ≈126 C장조 · 66초 그루브 */
+    sunset: { n:6,  at:9,  loop:12, tail:1.2 },    /* Blazing Sunset Motorsport ≈152 d단조 · 어둡고 뜨겁다 */
+    nitro:  { n:7,  at:1,  loop:1,  tail:1.7 },    /* Nitro Breaker       ≈172 d단조 · 쉬지 않고 몰아친다 */
+    final:  { n:8,  at:1,  loop:1,  tail:1.7 },    /* Final Lap Boost     ≈184 d단조 · 가장 빠르고 밝다 */
+    bayou:  { n:9,  at:14, loop:17, tail:1.2 },    /* Bayou Beast Mode    ≈136 d단조 · 가장 어둡고 저음이 무겁다 */
+    victory:{ n:10, at:0,  once:true }             /* Victory Lap */
+  };
+  const COURSE_SONG = {
+    sidewinder:'turbo', leapin:'canyon', sahara:'dune', frostbite:'arctic', riotrio:'pit', glacier:'arctic',
+    redrock:'sunset', huevos:'turbo', blizzard:'nitro', baja:'final', mudbog:'bayou'
+  };
+  const VOL = { race:.36, pit:.34, victory:.5 };
+  const W_PIT = { id:'pit', vol:VOL.pit, fadeIn:1, fadeOld:1 };
+  const W_WIN = { id:'victory', vol:VOL.victory, fadeIn:.08, fadeOld:.5 };
+  const W_RACE = {};
+  for(const k in COURSE_SONG) W_RACE[k] = { id:COURSE_SONG[k], vol:VOL.race, fadeIn:1.8, fadeOld:.9 };
+
+  let ac = null, graphTried = false, lsMuted = false, wav = '', away = false;
+  try{ lsMuted = localStorage.getItem('lp_bgm_muted') === '1'; }catch(_){}
+  const decks = [0, 1].map(() => {
+    /* ok = 입력 안에서 한 번 재생에 성공함(iOS 잠금 해제) · seekAt = 메타데이터를 받으면 옮길 자리 */
+    const d = { el:new Audio(), g:null, id:null, url:'', tok:0, want:false, held:false, done:false, err:false, errAt:0, retries:0,
+      pending:false, priming:false, ok:false, seekAt:null, lastTry:0, vol:0 };
+    d.el.preload = 'none';
+    /* 건너뛸 자리는 tok 과 무관하게 데크에 둔다 — 받는 도중 끄기·포커스 잃음이 있어도 인트로부터 나오지 않게 */
+    d.el.addEventListener('loadedmetadata', () => { if(d.seekAt != null){ try{ d.el.currentTime = d.seekAt; }catch(_){} d.seekAt = null; } });
+    d.el.addEventListener('ended', () => {
+      if(cur !== d || !d.want || !SONGS[d.id]) return;
+      const s = SONGS[d.id];
+      if(s.once){ d.done = true; d.want = false; return; }
+      start(d.id, d.vol, s.loop || 0, .3, .1);      /* 겹치기를 놓쳤을 때(프레임이 밀린 탭 등)의 안전망 */
+    });
+    d.el.addEventListener('error', () => { if(d.url && d.el.getAttribute('src') === d.url){ d.err = true; d.errAt = performance.now(); d.pending = false; } });
+    return d;
+  });
+  let cur = null;   /* 지금 들리는(들려야 하는) 데크 */
+
+  function other(d){ return d === decks[0] ? decks[1] : decks[0]; }
+  function silentWav(){   /* 8kHz 8비트 무음 0.05초 — iOS 데크 잠금 해제용 */
+    const n = 400, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const put = (o, s) => { for(let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+    put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true);
+    v.setUint16(34, 8, true); put(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    let s = ''; for(let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return 'data:audio/wav;base64,' + btoa(s);
+  }
+  /* 사용자 입력마다(capture): 컨텍스트를 만들거나 깨우고, 아직 잠금이 안 풀린 데크를 무음으로 한 번 재생해 둔다 */
+  function unlock(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!graphTried && AC){
+      graphTried = true;
+      try{
+        ac = new AC();
+        const bus = ac.createGain(); bus.connect(ac.destination);
+        for(const d of decks){
+          const src = ac.createMediaElementSource(d.el);
+          d.g = ac.createGain(); d.g.gain.value = 0;
+          src.connect(d.g); d.g.connect(bus);
+          d.el.volume = 1;   /* 이제 음량은 게인이 맡는다(그래프 전에 audio.volume 으로 줄여 둔 것을 되돌린다) */
+        }
+      }catch(_){ /* 연결 못 한 데크는 d.g 가 없어 audio.volume 으로 간다 */ }
+      /* 입력 없이 이미 시작한 곡(초대 링크·새로고침 뒤 경기 복귀)이 게인 0 에 갇히지 않게 지금 음량을 다시 건다 */
+      for(const d of decks) if(d.want) level(d, d.vol, .3, 0);
+    }
+    if(ac && ac.state !== 'running'){ try{ ac.resume().catch(()=>{}); }catch(_){} }
+    for(const d of decks){
+      /* 틀어야 하는데 막혀 있던 데크 — 1.5초 재시도 간격을 기다리지 말고 이 입력 안에서 바로 */
+      if(d.want){ if(d.el.paused && !d.err && !d.ok){ d.pending = false; kick(d); } continue; }
+      if(d.ok || d.priming || !d.el.paused) continue;
+      if(!d.url){ if(!wav) wav = silentWav(); d.el.src = wav; }
+      else if(!d.g) d.el.volume = 0;   /* 미리 받아 둔 곡을 소리 없이 */
+      d.priming = true;
+      try{
+        const p = d.el.play();
+        if(p && p.then) p.then(() => { d.priming = false; d.ok = true; if(!d.want) d.el.pause(); }, () => { d.priming = false; });
+        else d.priming = false;
+      }catch(_){ d.priming = false; }
+    }
+  }
+  function level(d, v, sec, from){
+    if(d.g && ac){
+      const t = ac.currentTime, p = d.g.gain;
+      p.cancelScheduledValues(t); p.setValueAtTime(from == null ? p.value : from, t);
+      p.linearRampToValueAtTime(v, t + Math.max(.02, sec));
+    } else { try{ d.el.volume = Math.max(0, Math.min(1, v)); }catch(_){} }
+  }
+  function load(d, id){
+    const url = BASE + SONGS[id].n + '.mp3';
+    /* 오류 난 요소는 같은 주소라도 다시 넣어야 살아난다 */
+    if(d.url !== url || d.err){ d.url = url; d.err = false; d.seekAt = null; d.el.preload = 'auto'; d.el.src = url; }
+    d.el.loop = !!SONGS[id].native;
+  }
+  function seek(d, t){
+    if(d.el.readyState >= 1){ try{ d.el.currentTime = t; }catch(_){} d.seekAt = null; }
+    else d.seekAt = t;
+  }
+  function kick(d){
+    if(d.pending) return;
+    if(ac && ac.state !== 'running'){ try{ ac.resume().catch(()=>{}); }catch(_){} }   /* 잠든 컨텍스트면 요소만 돌고 소리는 안 난다 */
+    d.pending = true; d.lastTry = performance.now();
+    let p; try{ p = d.el.play(); }catch(_){ d.pending = false; return; }
+    if(p && p.then) p.then(() => { d.pending = false; d.ok = true; }, () => { d.pending = false; });
+    else d.pending = false;
+  }
+  /* 줄이고 멈춘다. sec 0 = 즉시(창이 가려질 때). 그 사이 데크가 다른 곡을 받으면(tok) 멈추지 않는다 */
+  function halt(d, sec){
+    d.want = false; d.tok++;
+    if(!sec){ level(d, 0, .02); try{ d.el.pause(); }catch(_){} return; }
+    level(d, 0, sec);
+    const tok = d.tok;
+    setTimeout(() => { if(d.tok === tok && !d.want){ try{ d.el.pause(); }catch(_){} } }, sec * 1000 + 80);
+  }
+  /* 다른 데크에서 id 를 at 초부터 틀고 지금 곡은 줄인다 */
+  function start(id, vol, at, fadeIn, fadeOld){
+    const old = cur, d = other(cur || decks[1]);
+    d.tok++; d.id = id; d.want = true; d.held = false; d.done = false; d.vol = vol; d.retries = 0;
+    load(d, id);
+    try{ if(!d.el.paused) d.el.pause(); }catch(_){}
+    level(d, 0, .02, 0);
+    seek(d, at || 0);
+    d.pending = false; kick(d);
+    level(d, vol, fadeIn, 0);
+    if(old){ old.held = false; if(old.want) halt(old, fadeOld); }
+    cur = d;
+  }
+  function prefMuted(){
+    const L = window.LpBgm;
+    return (L && L.isMuted) ? !!L.isMuted() : lsMuted;
+  }
+  function want(){
+    const s = G.screen;
+    if(s === 'count' || s === 'race') return (G.track && W_RACE[G.track.id]) || null;
+    if(s === 'result') return G.resFinal ? W_WIN : W_PIT;
+    if(s === 'shop') return W_PIT;
+    return null;
+  }
+  /* 매 프레임 + 입력·화면 전환 때 부른다. 같은 상태면 아무것도 안 한다 */
+  function sync(){
+    try{
+      const hidden = document.hidden;
+      if(hidden || away || SND.muted || prefMuted()){
+        if(cur && cur.want){ halt(cur, hidden ? 0 : .25); cur.held = true; }
+        return;
+      }
+      const w = want();
+      if(!w){ if(cur && (cur.want || cur.held)){ halt(cur, .8); cur.held = false; cur.id = null; } return; }
+      if(cur && cur.id === w.id){
+        if(cur.done) return;
+        if(cur.err){   /* 받다가 끊겼다(모바일 데이터 등) — 4초 뒤 두 번까지 그 자리부터 다시 받는다 */
+          if(cur.retries < 2 && performance.now() - cur.errAt > 4000){
+            const at = cur.el.currentTime || SONGS[cur.id].at || 0;
+            cur.retries++; cur.held = false; cur.want = true; cur.tok++; cur.vol = w.vol;
+            load(cur, cur.id); seek(cur, at); cur.pending = false; kick(cur); level(cur, w.vol, .5, 0);
+          }
+          return;
+        }
+        if(cur.held || !cur.want){             /* 끄기·가림이 풀렸다 — 멈춘 자리에서 잇는다 */
+          cur.held = false; cur.want = true; cur.tok++; cur.vol = w.vol;
+          if(ac && ac.state !== 'running'){ try{ ac.resume().catch(()=>{}); }catch(_){} }
+          cur.pending = false; kick(cur); level(cur, w.vol, .5, 0);
+          return;
+        }
+        if(cur.vol !== w.vol){ cur.vol = w.vol; level(cur, w.vol, .8); }   /* RIO TRIO 주제곡 → 피트 음량 */
+        if(cur.el.paused && !cur.pending && performance.now() - cur.lastTry > 1500) kick(cur);   /* 자동재생이 막혔으면 다시 */
+        if(w === W_PIT && G.resNextId) prefetch(G.resNextId);
+        tailCheck(cur);
+        return;
+      }
+      start(w.id, w.vol, SONGS[w.id].at, w.fadeIn, w.fadeOld);
+    }catch(_){}
+  }
+  function tailCheck(d){
+    const s = SONGS[d.id];
+    if(!s || s.native || s.once || d.el.paused) return;
+    const du = d.el.duration, t = d.el.currentTime;
+    if(!(du > 0) || !isFinite(du)) return;
+    const o = other(d);
+    if(t >= du - s.tail - 15 && !o.want && o.el.paused && o.url !== d.url){ o.id = null; o.tok++; load(o, d.id); }   /* 되돌릴 곡을 미리 받아 둔다 */
+    if(t >= du - s.tail) start(d.id, d.vol, s.loop, s.tail * .75, s.tail * .75);   /* 파일 끝 전에 다 줄어들게 */
+  }
+  /* 투어 중간 피트에서 다음 코스 곡을 쉬는 데크에 미리 받아 둔다 */
+  function prefetch(courseId){
+    const id = COURSE_SONG[courseId];
+    if(!id || !cur || id === cur.id) return;
+    const o = other(cur);
+    if(o.url !== BASE + SONGS[id].n + '.mp3' && !o.want && o.el.paused){ o.id = null; o.tok++; load(o, id); }
+  }
+
+  /* away = 창이 포커스를 잃음(데스크탑에서 다른 창을 누름). 효과음 엔진처럼 멈추되, 페이지 안 입력이 들어오면 돌아온 것으로 본다
+     (SND 의 정지 표시는 조작 버튼을 눌러야 풀려서 결과 화면에서는 계속 멈춰 있을 수 있다) */
+  const onGesture = () => { away = false; unlock(); sync(); setTimeout(sync, 0); };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, onGesture, { capture:true, passive:true }));
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('blur', () => { away = true; sync(); });
+  window.addEventListener('focus', () => { away = false; sync(); });
+  window.addEventListener('pagehide', () => { for(const d of decks){ d.want = false; d.tok++; try{ d.el.pause(); }catch(_){} } });
+
+  return {
+    sync, prefetch, unlock, SONGS, COURSE_SONG,
+    _decks: decks,   /* 검증용(끝 부분으로 건너뛰어 되돌림·1회 재생 확인) */
+    _state(){
+      return { ctx: ac ? ac.state : 'none', prefMuted: prefMuted(),
+        decks: decks.map(d => ({ id:d.id, url:d.url, want:d.want, held:d.held, done:d.done, err:d.err, ok:d.ok, paused:d.el.paused,
+          t:+(d.el.currentTime || 0).toFixed(2), dur:+(d.el.duration || 0).toFixed(1), gain: d.g ? +d.g.gain.value.toFixed(3) : d.el.volume, cur: d === cur })) };
+    }
   };
 })();
 
@@ -3789,6 +4018,7 @@ $('resTabs').addEventListener('click', e => {
 
 function showResults(raceRows, overallRows, isGpFinal, useShop){
   G.screen = 'result'; SND.stopEngine(); hideCallout(); showOv('resOv');
+  G.resFinal = !!isGpFinal || !(G.gpRound < G.gpTotal);   /* BGM: 경기가 끝났으면 Victory Lap, 투어 중간이면 피트 곡 */
   G.lastRaceRows = raceRows;
   G.lastOverallRows = overallRows && overallRows.length ? overallRows : raceRows;
   G.lastGpFinal = !!isGpFinal;
@@ -3804,6 +4034,7 @@ function showResults(raceRows, overallRows, isGpFinal, useShop){
   $('resBadge').textContent = isGpFinal ? T('gpOver') : ('🏆 ' + G.track.name + (hasTour ? (' · ' + G.gpRound + '/' + G.gpTotal) : ''));
   $('resTitle').textContent = isGpFinal ? (myRk === 1 ? T('win') : T('gpOver')) : (myRk === 1 ? T('win') : T('rank', { r: myRk }));
   const nextTr = hasTour && !isGpFinal ? COURSES[(G.playlist[G.gpRound] != null ? G.playlist[G.gpRound] : (G.trackIdx + 1)) % COURSES.length] : null;
+  G.resNextId = nextTr ? nextTr.id : null;   /* BGM 이 피트에 있는 동안 다음 코스 곡을 미리 받는다 */
   $('resSub').textContent = hasTour
     ? ('ROUND ' + G.gpRound + ' / ' + G.gpTotal + (nextTr ? ('  →  NEXT: ' + nextTr.name) : ' · FINAL'))
     : (bioLbl(G.track.biome) + ' · ' + G.track.name);
@@ -4133,7 +4364,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796180326';
+      script.src = '/js/lpRoomsTurn.js?v=1796185461';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -4334,6 +4565,7 @@ function loop(ts){
   const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
   const clkNow = G.online && K && K.room ? K.room.clock() : ts;
+  BGM.sync();
 
   if(G.shake > 0) G.shake = Math.max(0, G.shake - dt * 16);
   for(let i = G.parts.length - 1; i >= 0; i--){
@@ -4746,7 +4978,7 @@ document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e
 
 
 
-window.__offroad = { G, CAM, RTC, SND, VEHICLES, COURSES, get K(){ return K; }, mpReady, mpHostStartRound, startSoloMatch, triggerNitro, buildCourse, proj, sampleWaterDepth, finishSoloRace };
+window.__offroad = { G, CAM, RTC, SND, BGM, VEHICLES, COURSES, get K(){ return K; }, mpReady, mpHostStartRound, startSoloMatch, triggerNitro, buildCourse, proj, sampleWaterDepth, finishSoloRace };
 
 applyLang();
 buildColorRow('colorRow');
@@ -4768,9 +5000,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796180326"></script>
+<script src="/js/supabase-config.js?v=1796185461"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796180326" defer></script>
+<script src="/js/siteFooter.js?v=1796185461" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
