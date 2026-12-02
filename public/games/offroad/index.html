@@ -13,12 +13,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>방구차 오프로드 · Nitro Off Road 8P | Lucky Please</title>
-<meta name="description" content="최대 8명 실시간 멀티플레이 스타디움 오프로드 레이싱! 고전 Ironman Super Off Road(방구차) 오마주 — 니트로 부스트, 점프대, 진흙탕, 라운드 상점 업그레이드. 로그인 없이 모바일·PC 즉시 플레이.">
+<meta name="description" content="전설의 Ironman Super Off Road(방구차) 2.5D 스타디움 오프로드 레이싱 오마주! 비스듬한 공중 시점, 입체 가드레인, 3D 점프 언덕, 최대 8명 5G/LTE 초저지연 멀티플레이.">
 <link rel="canonical" href="https://luckyplz.com/games/offroad/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lucky Please">
-<meta property="og:title" content="방구차 오프로드 · Nitro Off Road (최대 8인 실시간 레이싱)">
-<meta property="og:description" content="5G/LTE 초저지연 최대 8인 멀티플레이 오프로드 스타디움 레이싱! 방구(니트로) 부스트, 점프대, 진흙탕, 5종 업그레이드 샵.">
+<meta property="og:title" content="방구차 오프로드 · Nitro Off Road 2.5D (최대 8인 실시간 레이싱)">
+<meta property="og:description" content="전설의 방구차 오마주! 2.5D 입체 스타디움 흙길 레이싱 · 방구(니트로) 부스트 · 그랑프리 업그레이드 샵 · 최대 8명 5G/LTE 초저지연 멀티플레이.">
 <meta property="og:url" content="https://luckyplz.com/games/offroad/">
 <meta property="og:image" content="https://luckyplz.com/assets/lucky-please-game-night-v2.jpg">
 <link rel="manifest" href="/manifest.json">
@@ -29,9 +29,9 @@
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');}</script>
 <style>
 :root{
-  --bg:#120c08;--panel:rgba(16,13,22,.9);--line:rgba(255,255,255,.14);
+  --bg:#120b06;--panel:rgba(16,13,22,.92);--line:rgba(255,255,255,.14);
   --fire:#ff6b2b;--gold:#ffd84d;--cyan:#2ee6ff;--green:#45e884;--red:#ff4d6d;
-  --txt:#f6f3ee;--dim:rgba(246,243,238,.66);
+  --txt:#f6f3ee;--dim:rgba(246,243,238,.68);
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
   --sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
 }
@@ -41,119 +41,125 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   font-family:'Noto Sans KR',system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:none}
 body.has-top-nav #stageWrap{top:56px;height:calc(100% - 56px)}
 
-/* Full-screen stadium viewport */
-#stageWrap{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:#1a110b}
+/* Full-screen 2.5D Stadium Canvas */
+#stageWrap{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:#1a0f08}
 #cv{display:block;width:100%;height:100%;touch-action:none}
 
-/* Compact top translucent HUD — strictly 1 clean row on mobile */
-#hud{position:fixed;top:calc(var(--sat) + 8px);left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);
-  z-index:40;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none;transition:opacity .2s}
-body.has-top-nav #hud{top:64px;left:12px}
+/* Retro Super Off Road style Scoreboard + Compact Controls HUD */
+#hud{position:fixed;top:calc(var(--sat) + 6px);left:calc(var(--sal) + 52px);right:calc(var(--sar) + 8px);
+  z-index:40;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;pointer-events:none;transition:opacity .2s}
+body.has-top-nav #hud{top:62px;left:12px}
 #hud.off{opacity:0;pointer-events:none}
-.hud-left,.hud-right{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;pointer-events:auto;min-width:0}
+.hud-left{display:flex;align-items:center;gap:5px;flex-wrap:wrap;pointer-events:auto;min-width:0}
+.hud-right{display:flex;align-items:flex-start;gap:6px;pointer-events:auto;flex:none}
+
+.track-sign{font-family:'Bungee','Orbitron',sans-serif;font-size:clamp(14px,3.2vw,22px);
+  color:#ff3b24;text-shadow:-2px -2px 0 #120804,2px -2px 0 #120804,-2px 2px 0 #120804,2px 2px 0 #120804,0 4px 10px rgba(0,0,0,.65);
+  letter-spacing:.03em;line-height:1;padding:4px 2px}
 .pill{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;white-space:nowrap;
-  background:rgba(12,10,18,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-  border:1px solid rgba(255,255,255,.15);font-size:11.5px;font-weight:800;letter-spacing:.02em;
-  color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
-.pill.pos{background:linear-gradient(135deg,rgba(255,107,43,.92),rgba(218,52,24,.92));border-color:rgba(255,216,77,.55);
+  background:rgba(12,10,18,.76);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,.16);font-size:11.5px;font-weight:800;color:#fff;
+  box-shadow:0 4px 12px rgba(0,0,0,.4);font-variant-numeric:tabular-nums}
+.pill.pos{background:linear-gradient(135deg,rgba(235,58,34,.94),rgba(176,28,16,.94));border-color:rgba(255,216,77,.65);
   font-family:'Orbitron','Noto Sans KR',sans-serif;font-size:12px;padding:4px 10px}
-.pill.lap{border-color:rgba(255,216,77,.4);color:var(--gold);font-family:'Orbitron',sans-serif}
-.pill.cash{color:#79ff9e;border-color:rgba(69,232,132,.35)}
-.pill.net{font-size:10.5px;padding:4px 7px;border-color:rgba(46,230,255,.35);color:var(--cyan)}
-.pill.net.p2p{color:#7bff9b;border-color:rgba(69,232,132,.48)}
-.pill.net.warn{color:#ffca57;border-color:rgba(255,202,87,.5)}
-.hud-btn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.2);flex:none;
-  background:rgba(12,10,18,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+.pill.cash{color:#79ff9e;border-color:rgba(69,232,132,.38)}
+.pill.net{font-size:10.5px;padding:4px 7px;border-color:rgba(46,230,255,.38);color:var(--cyan)}
+.pill.net.p2p{color:#7bff9b;border-color:rgba(69,232,132,.52)}
+.pill.net.warn{color:#ffca57;border-color:rgba(255,202,87,.55)}
+
+/* Classic Super Off Road Arcade Scoreboard (TIME / LAP / NITRO grid) */
+.sb-box{background:rgba(195,202,214,.94);color:#111;border:2.5px solid #15171e;border-radius:6px;
+  box-shadow:0 5px 16px rgba(0,0,0,.58),inset 0 1px 0 #fff;overflow:hidden;font-family:'Orbitron',monospace;min-width:144px}
+.sb-top{display:flex;align-items:center;justify-content:center;gap:6px;padding:2px 6px;
+  background:linear-gradient(90deg,#dc2626 0 16%,#facc15 16% 32%,#2563eb 32% 48%,#111 48% 52%,#2563eb 52% 68%,#facc15 68% 84%,#dc2626 84% 100%)}
+.sb-time{background:#090b10;color:#fff;padding:1px 10px;border-radius:999px;font-size:11.5px;font-weight:900;
+  border:1.5px solid #d5dbe6;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.sb-grid{display:grid;grid-template-columns:42px repeat(4,1fr);gap:1.5px;background:#181a22;padding:1.5px;font-size:10.5px;font-weight:900}
+.sb-grid.g8{grid-template-columns:38px repeat(8,minmax(17px,1fr));font-size:9.5px}
+.sb-lbl{background:#d4dae4;color:#111;display:flex;align-items:center;justify-content:center;padding:2px 3px;font-size:9px;letter-spacing:.02em}
+.sb-cell{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:2px 2px;font-variant-numeric:tabular-nums}
+.sb-cell.me{box-shadow:inset 0 0 0 1.5px #ffe66d}
+
+.hud-btns{display:flex;gap:4px;align-items:center}
+.hud-btn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.22);flex:none;
+  background:rgba(12,10,18,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   color:#fff;font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;
   transition:transform .1s,background .15s}
 .hud-btn:active{transform:scale(.9)}
-.hud-btn.on{border-color:var(--gold);color:var(--gold);background:rgba(255,216,77,.18)}
-@media(max-width:460px){
+.hud-btn.on{border-color:var(--gold);color:var(--gold);background:rgba(255,216,77,.2)}
+
+@media(max-width:560px){
+  #hud{left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px)}
+  .track-sign{display:none}
+  .sb-box{min-width:128px}
+  .hud-btn{width:28px;height:28px;font-size:12.5px}
   .pill{font-size:10.5px;padding:3px 7px}
-  .pill.pos{font-size:11px;padding:3px 8px}
-  .hud-btn{width:29px;height:29px;font-size:13px}
-  #hudTime{display:none}
 }
 
-/* Live compact race ranking ticker */
-#rankBar{position:fixed;top:calc(var(--sat) + 46px);left:calc(var(--sal) + 52px);right:calc(var(--sar) + 8px);
-  z-index:35;display:flex;justify-content:flex-start;gap:4px;flex-wrap:nowrap;overflow:hidden;pointer-events:none}
-@media(min-width:900px){#rankBar{justify-content:center}}
-body.has-top-nav #rankBar{top:104px;left:12px;right:12px}
-#rankBar.off{display:none}
-.rk-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
-  background:rgba(12,10,18,.62);border:1px solid rgba(255,255,255,.12);font-size:10.5px;font-weight:700;
-  color:rgba(255,255,255,.88);white-space:nowrap}
-.rk-chip.me{border-color:var(--gold);background:rgba(255,107,43,.32);color:#fff;box-shadow:0 0 10px rgba(255,216,77,.28)}
-.rk-dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.45)}
-
-/* Floating transparent overlay controls on top of the full-screen race */
+/* Floating transparent overlay controls directly over full-screen race */
 #ctrl{position:fixed;left:0;right:0;bottom:0;z-index:45;pointer-events:none;
-  padding:0 calc(var(--sar) + 14px) calc(var(--sab) + 14px) calc(var(--sal) + 14px);
+  padding:0 calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
   display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 #ctrl.off{display:none}
 
-/* Left thumb: Steering glide pad [◀ | ▶] */
 .steer-pad{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;
-  width:clamp(148px,42vw,206px);height:clamp(74px,11.5vh,92px);
-  padding:6px;border-radius:22px;background:rgba(12,10,18,.34);
+  width:clamp(146px,42vw,204px);height:clamp(74px,11.5vh,92px);
+  padding:6px;border-radius:22px;background:rgba(12,10,18,.38);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  border:1.5px solid rgba(255,255,255,.18);touch-action:none}
-.steer-btn{border-radius:16px;border:1.5px solid rgba(255,255,255,.22);
-  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06));
+  border:1.5px solid rgba(255,255,255,.2);touch-action:none}
+.steer-btn{border-radius:16px;border:1.5px solid rgba(255,255,255,.24);
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));
   color:#fff;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;
-  text-shadow:0 2px 6px rgba(0,0,0,.5);transition:transform .06s,background .08s,border-color .08s;pointer-events:none}
-.steer-btn.on{background:linear-gradient(180deg,rgba(46,230,255,.55),rgba(0,150,210,.38));
-  border-color:rgba(46,230,255,.95);transform:scale(.96);box-shadow:0 0 18px rgba(46,230,255,.45)}
+  text-shadow:0 2px 6px rgba(0,0,0,.55);transition:transform .06s,background .08s,border-color .08s;pointer-events:none}
+.steer-btn.on{background:linear-gradient(180deg,rgba(46,230,255,.6),rgba(0,150,210,.4));
+  border-color:rgba(46,230,255,.95);transform:scale(.96);box-shadow:0 0 18px rgba(46,230,255,.48)}
 
-/* Right thumb: Giant NITRO (방구) + Brake/Gas */
 .act-pad{pointer-events:auto;display:flex;align-items:flex-end;gap:10px;touch-action:none}
-.brk-btn{width:clamp(56px,14vw,70px);height:clamp(56px,14vw,70px);border-radius:50%;
-  border:1.5px solid rgba(255,255,255,.24);
-  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.2),rgba(20,16,26,.52));
+.brk-btn{width:clamp(54px,13.5vw,68px);height:clamp(54px,13.5vw,68px);border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.25);
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.22),rgba(20,16,26,.56));
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  color:rgba(255,255,255,.88);font-size:11px;font-weight:900;letter-spacing:.03em;
+  color:rgba(255,255,255,.92);font-size:11px;font-weight:900;letter-spacing:.03em;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  box-shadow:0 6px 18px rgba(0,0,0,.38);touch-action:none}
-.brk-btn .ico{font-size:17px;line-height:1}
-.brk-btn.on{background:radial-gradient(circle,rgba(255,77,109,.68),rgba(170,22,52,.55));
+  box-shadow:0 6px 18px rgba(0,0,0,.42);touch-action:none}
+.brk-btn .ico{font-size:16px;line-height:1}
+.brk-btn.on{background:radial-gradient(circle,rgba(255,77,109,.72),rgba(170,22,52,.58));
   border-color:#ff8fa3;transform:scale(.93)}
 .gas-btn{display:none}
 body.manual-gas .gas-btn{display:flex}
-.gas-btn.on{background:radial-gradient(circle,rgba(69,232,132,.68),rgba(20,140,70,.55));border-color:#8affb4}
+.gas-btn.on{background:radial-gradient(circle,rgba(69,232,132,.72),rgba(20,140,70,.58));border-color:#8affb4}
 
-.nitro-btn{position:relative;width:clamp(84px,22vw,106px);height:clamp(84px,22vw,106px);border-radius:50%;
-  border:2.5px solid rgba(255,216,77,.82);
-  background:radial-gradient(circle at 32% 28%,rgba(255,216,77,.65),rgba(255,107,43,.62) 56%,rgba(190,34,12,.68));
+.nitro-btn{position:relative;width:clamp(82px,21.5vw,104px);height:clamp(82px,21.5vw,104px);border-radius:50%;
+  border:2.5px solid rgba(255,216,77,.86);
+  background:radial-gradient(circle at 32% 28%,rgba(255,216,77,.68),rgba(255,107,43,.65) 56%,rgba(190,34,12,.72));
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   color:#fff;font-family:'Bungee','Orbitron','Noto Sans KR',sans-serif;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  box-shadow:0 8px 26px rgba(255,107,43,.45),inset 0 2px 6px rgba(255,255,255,.35);
+  box-shadow:0 8px 26px rgba(255,107,43,.48),inset 0 2px 6px rgba(255,255,255,.38);
   touch-action:none;transition:transform .07s,filter .1s}
-.nitro-btn .ni-ico{font-size:26px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
+.nitro-btn .ni-ico{font-size:25px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
 .nitro-btn .ni-lbl{font-size:11px;font-weight:900;letter-spacing:.05em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .nitro-btn .ni-cnt{position:absolute;top:-5px;right:-3px;min-width:28px;height:26px;padding:0 7px;border-radius:999px;
   background:#120c08;border:2px solid var(--gold);color:var(--gold);font-family:'Orbitron',sans-serif;
   font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5)}
-.nitro-btn.on{transform:scale(.91);filter:brightness(1.22);box-shadow:0 0 32px rgba(255,216,77,.85)}
+.nitro-btn.on{transform:scale(.91);filter:brightness(1.25);box-shadow:0 0 34px rgba(255,216,77,.9)}
 .nitro-btn.empty{opacity:.42;filter:grayscale(.75);border-color:rgba(255,255,255,.25)}
 
-/* Landscape desktop: compact controls slightly & show key hint */
 @media(min-width:900px) and (pointer:fine){
-  .steer-pad{width:170px;height:72px;opacity:.75}
+  .steer-pad{width:166px;height:70px;opacity:.72}
   .steer-pad:hover,.act-pad:hover{opacity:1}
-  .nitro-btn{width:88px;height:88px}
-  .brk-btn{width:56px;height:56px}
+  .nitro-btn{width:84px;height:84px}
+  .brk-btn{width:54px;height:54px}
 }
-#keyHint{display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:42;
-  padding:4px 12px;border-radius:999px;background:rgba(12,10,18,.58);border:1px solid rgba(255,255,255,.12);
-  font-size:11px;color:rgba(255,255,255,.68);pointer-events:none;white-space:nowrap}
+#keyHint{display:none;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:42;
+  padding:4px 12px;border-radius:999px;background:rgba(12,10,18,.62);border:1px solid rgba(255,255,255,.14);
+  font-size:11px;color:rgba(255,255,255,.72);pointer-events:none;white-space:nowrap}
 @media(min-width:900px) and (pointer:fine){#keyHint.on{display:block}}
 
-/* Big center countdown / callout banner */
+/* Big center countdown / callout */
 #callout{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%) scale(.9);z-index:55;
   font-family:'Bungee','Orbitron','Noto Sans KR',sans-serif;font-size:clamp(42px,13vw,88px);
-  color:var(--gold);text-shadow:0 6px 26px rgba(0,0,0,.78),0 0 32px rgba(255,107,43,.65);
+  color:var(--gold);text-shadow:0 6px 26px rgba(0,0,0,.8),0 0 34px rgba(255,107,43,.7);
   pointer-events:none;opacity:0;transition:opacity .15s,transform .15s;text-align:center;line-height:1.05}
 #callout.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #callout small{display:block;font-family:'Noto Sans KR',sans-serif;font-size:clamp(14px,3.6vw,22px);
@@ -162,39 +168,39 @@ body.manual-gas .gas-btn{display:flex}
 /* Overlays: Menu / Pit Shop / Results */
 .ov{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
   padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 14px);
-  background:radial-gradient(ellipse at 50% 30%,rgba(44,24,12,.72),rgba(10,8,14,.88));
-  backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);overflow-y:auto}
+  background:radial-gradient(ellipse at 50% 30%,rgba(44,24,12,.68),rgba(10,8,14,.86));
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overflow-y:auto}
 body.has-top-nav .ov{top:56px}
 .ov.show{display:flex}
 .card{width:100%;max-width:440px;max-height:100%;overflow-y:auto;border-radius:24px;
-  background:linear-gradient(165deg,rgba(32,22,18,.97),rgba(16,13,22,.98));
-  border:1.5px solid rgba(255,176,84,.32);
-  box-shadow:0 24px 60px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.15);
+  background:linear-gradient(165deg,rgba(32,20,14,.96),rgba(16,12,20,.97));
+  border:1.5px solid rgba(255,176,84,.36);
+  box-shadow:0 24px 60px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.15);
   padding:18px 18px 20px;color:#fff}
 .brand-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
-  background:rgba(255,107,43,.18);border:1px solid rgba(255,107,43,.45);color:#ffb37a;
+  background:rgba(255,75,43,.22);border:1px solid rgba(255,107,43,.52);color:#ffb984;
   font-size:11px;font-weight:800;letter-spacing:.05em;margin-bottom:8px}
 .title{font-family:'Bungee','Orbitron','Noto Sans KR',sans-serif;font-size:clamp(24px,6.8vw,34px);
-  line-height:1.08;background:linear-gradient(135deg,#ffe66d,#ff8c38,#ff4d4d);
+  line-height:1.08;background:linear-gradient(135deg,#ffe66d,#ff8c38,#ff4233);
   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.01em}
 .sub{font-size:12.5px;color:var(--dim);margin-top:4px;line-height:1.45}
 
-.sec-lbl{font-size:11px;font-weight:800;color:rgba(255,216,77,.86);letter-spacing:.06em;
+.sec-lbl{font-size:11px;font-weight:800;color:rgba(255,216,77,.88);letter-spacing:.06em;
   text-transform:uppercase;margin:13px 0 6px;display:flex;align-items:center;justify-content:space-between}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{flex:1 1 auto;min-width:52px;padding:7px 7px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
-  background:rgba(255,255,255,.05);color:rgba(255,255,255,.82);font-size:12px;font-weight:700;
+  background:rgba(255,255,255,.05);color:rgba(255,255,255,.84);font-size:12px;font-weight:700;
   cursor:pointer;text-align:center;transition:all .14s;font-family:inherit;white-space:nowrap}
-.chip.on{background:linear-gradient(135deg,rgba(255,107,43,.36),rgba(255,216,77,.2));
-  border-color:var(--gold);color:#fff;box-shadow:0 0 14px rgba(255,107,43,.28)}
+.chip.on{background:linear-gradient(135deg,rgba(255,107,43,.38),rgba(255,216,77,.2));
+  border-color:var(--gold);color:#fff;box-shadow:0 0 14px rgba(255,107,43,.3)}
 .chip:active{transform:scale(.96)}
 
 .btn-row{display:flex;gap:8px;margin-top:15px}
 .btn{flex:1;padding:12px 10px;border-radius:14px;border:0;font-family:inherit;font-size:13.5px;font-weight:900;
   cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:transform .1s,filter .15s;white-space:nowrap}
 .btn:active{transform:scale(.97)}
-.btn.pri{background:linear-gradient(135deg,#ff8c38,#ff4b2b);color:#fff;
-  box-shadow:0 8px 24px rgba(255,75,43,.42),inset 0 1px 0 rgba(255,255,255,.32)}
+.btn.pri{background:linear-gradient(135deg,#ff8c38,#ff4526);color:#fff;
+  box-shadow:0 8px 24px rgba(255,75,43,.45),inset 0 1px 0 rgba(255,255,255,.32)}
 .btn.mp{background:linear-gradient(135deg,#00c9ff,#2070ff);color:#fff;
   box-shadow:0 8px 24px rgba(0,180,255,.35),inset 0 1px 0 rgba(255,255,255,.28)}
 .btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18)}
@@ -204,9 +210,8 @@ body.has-top-nav .ov{top:56px}
 .color-row{display:flex;gap:6px;justify-content:space-between;margin-top:4px}
 .c-dot{width:32px;height:32px;border-radius:50%;border:2.5px solid transparent;cursor:pointer;
   transition:transform .12s,border-color .12s;box-shadow:inset 0 2px 4px rgba(255,255,255,.4),0 3px 8px rgba(0,0,0,.4)}
-.c-dot.on{border-color:#fff;transform:scale(1.14);box-shadow:0 0 14px rgba(255,255,255,.6)}
+.c-dot.on{border-color:#fff;transform:scale(1.14);box-shadow:0 0 14px rgba(255,255,255,.65)}
 
-/* Upgrade Shop (between Grand Prix rounds) */
 .shop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .shop-cash{font-family:'Orbitron',sans-serif;font-size:20px;font-weight:900;color:#79ff9e}
 .shop-timer{padding:4px 10px;border-radius:999px;background:rgba(255,216,77,.18);border:1px solid var(--gold);
@@ -220,14 +225,13 @@ body.has-top-nav .ov{top:56px}
 .upg-bar{height:6px;flex:1;border-radius:3px;background:rgba(255,255,255,.13)}
 .upg-bar.on{background:linear-gradient(90deg,#ffd84d,#ff6b2b);box-shadow:0 0 6px rgba(255,140,40,.55)}
 .upg-buy{padding:8px 12px;border-radius:11px;border:0;background:linear-gradient(135deg,#45e884,#1cb562);
-  color:#072412;font-family:'Orbitron','Noto Sans KR',sans-serif;font-size:12px;font-weight:900;cursor:pointer;min-width:86px}
+  color:#072412;font-family:'Orbitron','Noto Sans KR',sans-serif;font-size:12px;font-weight:900;cursor:pointer;min-width:84px}
 .upg-buy:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.4);cursor:not-allowed}
 
-/* Results table */
 .res-list{display:flex;flex-direction:column;gap:6px;margin:12px 0}
 .res-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:12px;
   background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:13px;font-weight:700}
-.res-row.me{border-color:var(--gold);background:rgba(255,107,43,.22)}
+.res-row.me{border-color:var(--gold);background:rgba(255,107,43,.24)}
 .res-rk{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:900;width:24px;text-align:center;color:var(--gold)}
 .res-sw{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(255,255,255,.5);flex:none}
 .res-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -240,8 +244,7 @@ body.has-top-nav .ov{top:56px}
   opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 
-/* SEO / Help bottom section (hidden inside ? sheet by lpHelp.js) */
-.lp-game-about{position:relative;z-index:9100;width:100%;margin-top:100dvh;background:#120c08;
+.lp-game-about{position:relative;z-index:9100;width:100%;margin-top:100dvh;background:#120b06;
   padding:32px 20px 72px;color:rgba(255,255,255,.78);font-size:14px;line-height:1.7}
 .lp-game-about .lp-about-inner{max-width:860px;margin:0 auto}
 .lp-game-about h2{font-family:'Bungee','Noto Sans KR',sans-serif;color:#ffe66d;margin-bottom:8px}
@@ -252,60 +255,62 @@ body.has-top-nav .ov{top:56px}
 <body>
 <div id="stageWrap"><canvas id="cv"></canvas></div>
 
-<!-- Top HUD -->
+<!-- Top HUD + Authentic Super Off Road Arcade Scoreboard -->
 <div id="hud" class="off">
   <div class="hud-left">
-    <span class="pill pos" id="hudPos">1st / 4</span>
-    <span class="pill lap" id="hudLap">LAP 1/3</span>
-    <span class="pill cash" id="hudCash">$0</span>
-    <span class="pill" id="hudTime">0.0s</span>
+    <span class="track-sign" id="hudTrack">SIDEWINDER</span>
+    <span class="pill pos" id="hudPos">1위 / 4</span>
+    <span class="pill cash" id="hudCash" hidden>$0</span>
+    <span class="pill net" id="hudNet" hidden>📡 --ms</span>
   </div>
   <div class="hud-right">
-    <span class="pill net" id="hudNet" hidden>📡 --ms</span>
-    <button class="hud-btn" id="btnAutoGas" type="button" title="Auto Gas">⛽</button>
-    <button class="hud-btn" id="btnRot" type="button" title="Rotate View">↻</button>
-    <button class="hud-btn" id="btnSnd" type="button" title="Sound">🔊</button>
-    <button class="hud-btn" id="btnMenu" type="button" title="Menu">☰</button>
+    <div class="sb-box" id="sbBox">
+      <div class="sb-top"><span class="sb-time" id="sbTime">0.0</span></div>
+      <div class="sb-grid" id="sbGrid"></div>
+    </div>
+    <div class="hud-btns">
+      <button class="hud-btn" id="btnZoom" type="button" title="Zoom Follow Cam">🔍</button>
+      <button class="hud-btn" id="btnAutoGas" type="button" title="Auto Gas">⛽</button>
+      <button class="hud-btn" id="btnSnd" type="button" title="Sound">🔊</button>
+      <button class="hud-btn" id="btnMenu" type="button" title="Menu">☰</button>
+    </div>
   </div>
 </div>
-<div id="rankBar" class="off"></div>
+
 <div id="callout"></div>
 <div id="toast" class="toast" role="status"></div>
 <div id="keyHint">◀▶ / A·D 조향 · SPACE / Shift 방구(니트로) · ↓ / S 브레이크</div>
 
-<!-- Floating Overlay Controls on top of the full-screen race -->
+<!-- Floating Overlay Controls directly on top of the full-screen 2.5D stadium -->
 <div id="ctrl" class="off">
   <div class="steer-pad" id="steerPad" aria-label="Steering">
     <div class="steer-btn" id="btnLeft">◀</div>
     <div class="steer-btn" id="btnRight">▶</div>
   </div>
   <div class="act-pad">
-    <button class="brk-btn" id="btnBrake" type="button"><span class="ico">🛑</span><span id="lblBrake">BRK</span></button>
-    <button class="brk-btn gas-btn" id="btnGas" type="button"><span class="ico">⚡</span><span id="lblGas">GAS</span></button>
+    <button class="brk-btn" id="btnBrake" type="button"><span class="ico">🛑</span><span id="lblBrake">브레이크</span></button>
+    <button class="brk-btn gas-btn" id="btnGas" type="button"><span class="ico">⚡</span><span id="lblGas">악셀</span></button>
     <button class="nitro-btn" id="btnNitro" type="button">
-      <span class="ni-cnt" id="nitroCnt">8</span>
+      <span class="ni-cnt" id="nitroCnt">10</span>
       <span class="ni-ico">💨</span>
-      <span class="ni-lbl" id="lblNitro">NITRO</span>
+      <span class="ni-lbl" id="lblNitro">방구</span>
     </button>
   </div>
 </div>
 
-<!-- Title / Solo Setup Overlay -->
+<!-- Title / Setup Overlay -->
 <div class="ov show" id="menuOv">
   <div class="card">
-    <div class="brand-badge">🏁 IRONMAN SUPER OFF ROAD HOMAGE · 8P</div>
+    <div class="brand-badge">🏁 IRONMAN SUPER OFF ROAD 2.5D · 8P</div>
     <div class="title" id="mTitle">방구차 오프로드</div>
-    <div class="sub" id="mSub">전설의 스타디움 방구차 레이싱! 최대 8명 실시간 멀티플레이 · 5G/LTE 초저지연</div>
+    <div class="sub" id="mSub">2.5D 입체 스타디움 흙길 레이싱! SIDEWINDER 4단 스위치백 코스 · 최대 8인 5G/LTE 초저지연 멀티플레이</div>
 
-    <div class="sec-lbl"><span id="lblMode">모드 선택</span></div>
+    <div class="sec-lbl"><span id="lblMode">모드 선택</span><span style="color:#ffb984">COURSE 01 · SIDEWINDER</span></div>
     <div class="chips" id="modeChips">
       <button type="button" class="chip on" data-mode="single">단판 레이스</button>
       <button type="button" class="chip" data-mode="gp3">그랑프리 3R (상점)</button>
       <button type="button" class="chip" data-mode="gp5">그랑프리 5R (상점)</button>
     </div>
-
-    <div class="sec-lbl"><span id="lblTrack">스타디움 트랙</span></div>
-    <div class="chips" id="trackChips"></div>
 
     <div class="sec-lbl"><span id="lblRacers">참가 차량 (솔로)</span><span id="lblLaps">랩 수</span></div>
     <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:8px">
@@ -325,16 +330,16 @@ body.has-top-nav .ov{top:56px}
 
     <div class="btn-row">
       <button type="button" class="btn pri" id="btnSoloStart">🏁 혼자 달리기</button>
-      <button type="button" class="btn mp" id="btnMpCreate">👥 8인 멀티 방 만들기</button>
+      <button type="button" class="btn mp" id="btnMpCreate">👥 8인 멀티 방</button>
     </div>
     <div class="btn-row" style="margin-top:8px">
-      <button type="button" class="btn ghost" id="btnMpJoin">🔗 코드로 방 참가</button>
+      <button type="button" class="btn ghost" id="btnMpJoin">🔗 코드로 참가</button>
       <a href="/" class="btn ghost" style="text-decoration:none;flex:.6" id="btnHomeLink">← 홈</a>
     </div>
   </div>
 </div>
 
-<!-- Pit-Stop Upgrade Shop Overlay (Grand Prix between rounds) -->
+<!-- Pit-Stop Upgrade Shop Overlay -->
 <div class="ov" id="shopOv">
   <div class="card">
     <div class="brand-badge" id="shopRoundBadge">🔧 PIT-STOP SHOP · ROUND 1/3</div>
@@ -355,7 +360,7 @@ body.has-top-nav .ov{top:56px}
 <!-- Results Overlay -->
 <div class="ov" id="resOv">
   <div class="card">
-    <div class="brand-badge" id="resBadge">🏆 RACE FINISH</div>
+    <div class="brand-badge" id="resBadge">🏆 SIDEWINDER FINISH</div>
     <div class="title" id="resTitle" style="font-size:clamp(22px,6vw,30px)">1위 우승!</div>
     <div class="sub" id="resSub"></div>
     <div class="res-list" id="resList"></div>
@@ -374,9 +379,9 @@ body.has-top-nav .ov{top:56px}
 const GAME_ID = 'offroad';
 const I18N = {
   ko:{
-    title:'방구차 오프로드', sub:'전설의 Ironman Super Off Road 오마주! 전체 화면 스타디움 · 최대 8명 5G/LTE 초저지연 멀티플레이',
+    title:'방구차 오프로드', sub:'2.5D 입체 스타디움 흙길 레이싱! SIDEWINDER 4단 스위치백 · 최대 8인 5G/LTE 초저지연 멀티플레이',
     mode:'모드 선택', single:'단판 레이스', gp3:'그랑프리 3R', gp5:'그랑프리 5R',
-    track:'스타디움 트랙', racers:'차량 수 (솔로)', laps:'랩 수', color:'내 트럭 컬러',
+    racers:'참가 차량 (솔로)', laps:'랩 수', color:'내 트럭 컬러',
     autoOn:'자동 악셀 ON', autoOff:'수동 악셀',
     solo:'🏁 혼자 달리기', mpCreate:'👥 8인 멀티 방', mpJoin:'🔗 코드로 참가', home:'← 홈',
     nitro:'방구', brake:'브레이크', gas:'악셀',
@@ -386,17 +391,16 @@ const I18N = {
     max:'MAX', win:'🏆 1위 우승!', rank:'{r}위 완주!', gpOver:'🏆 그랑프리 최종 순위',
     again:'🔄 다시 달리기', nextShop:'🔧 상점으로', toLobby:'대기실로', menu:'메뉴',
     keyHint:'◀▶ / A·D 조향 · SPACE / Shift 방구(니트로) · ↓ / S 브레이크',
-    botNames:['IRONMAN','DUST DEVIL','MUD KING','TURBO REX','NITRO KID','DIRT WOLF','BAJA ACE','SAND VIPER'],
+    botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8'],
     hostOnly:'방장이 다음 레이스를 시작합니다', p2p:'⚡P2P', ws:'📡WS',
-    tracks:['사이드와인더','머드 볼','트윈 점프','아이언 헤어핀','카오스 크로스'],
-    raceRestored:'경기 상태를 복구했습니다!'
+    raceRestored:'경기 상태를 복구했습니다!', zoomOn:'확대 추적 카메라 ON', zoomOff:'전체 스타디움 뷰'
   },
   en:{
-    title:'Nitro Off Road', sub:'Ironman Super Off Road Homage! Full-screen stadium dirt racing · Up to 8P low-latency multiplayer',
+    title:'Nitro Off Road', sub:'2.5D Oblique Stadium Dirt Racing! SIDEWINDER switchback course · Up to 8P low-latency multiplayer',
     mode:'Race Mode', single:'Single Race', gp3:'Grand Prix 3R', gp5:'Grand Prix 5R',
-    track:'Stadium Track', racers:'Trucks (Solo)', laps:'Laps', color:'Truck Color',
+    racers:'Trucks (Solo)', laps:'Laps', color:'Truck Color',
     autoOn:'Auto-Gas ON', autoOff:'Manual Gas',
-    solo:'🏁 Solo Race', mpCreate:'👥 Create 8P Room', mpJoin:'🔗 Join Code', home:'← Home',
+    solo:'🏁 Solo Race', mpCreate:'👥 8P Room', mpJoin:'🔗 Join Code', home:'← Home',
     nitro:'NITRO', brake:'BRK', gas:'GAS',
     go:'GO!!', finish:'FINISH!', lapBanner:'FINAL LAP!', wrongWay:'WRONG WAY!',
     shopTitle:'🔧 PIT-STOP UPGRADE SHOP', cashLbl:'Prize Cash', nextReady:'🏁 Ready for Next Race', waitingOthers:'⏳ Waiting for racers…',
@@ -404,17 +408,16 @@ const I18N = {
     max:'MAX', win:'🏆 1ST PLACE!', rank:'FINISHED #{r}!', gpOver:'🏆 GRAND PRIX FINAL',
     again:'🔄 Race Again', nextShop:'🔧 Pit Shop', toLobby:'To Lobby', menu:'Menu',
     keyHint:'◀▶ / A·D Steer · SPACE / Shift Nitro · ↓ / S Brake',
-    botNames:['IRONMAN','DUST DEVIL','MUD KING','TURBO REX','NITRO KID','DIRT WOLF','BAJA ACE','SAND VIPER'],
-    hostOnly:'Host controls next race', p2p:'⚡P2P', ws:'📡WS',
-    tracks:['Sidewinder','Mud Bowl','Twin Jumps','Iron Hairpin','Chaos Cross'],
-    raceRestored:'Race state restored!'
+    botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8'],
+    hostOnly:'Host starts next race', p2p:'⚡P2P', ws:'📡WS',
+    raceRestored:'Race state restored!', zoomOn:'Follow Zoom Cam ON', zoomOff:'Full Stadium View'
   },
   ja:{
-    title:'ニトロオフロード', sub:'伝説のスーパーオフロード風！全画面スタジアム・最大8人リアルタイム対戦',
+    title:'ニトロオフロード', sub:'2.5D立体スタジアムダートレース！SIDEWINDER 4段コース・最大8人リアルタイム対戦',
     mode:'モード', single:'シングルレース', gp3:'グランプリ 3R', gp5:'グランプリ 5R',
-    track:'スタジアムトラック', racers:'台数 (ソロ)', laps:'周回数', color:'トラック色',
+    racers:'台数 (ソロ)', laps:'周回数', color:'トラック色',
     autoOn:'オートアクセル ON', autoOff:'手動アクセル',
-    solo:'🏁 ソロで走る', mpCreate:'👥 8人部屋を作る', mpJoin:'🔗 コードで参加', home:'← ホーム',
+    solo:'🏁 ソロで走る', mpCreate:'👥 8人部屋', mpJoin:'🔗 コード参加', home:'← ホーム',
     nitro:'ニトロ', brake:'ブレーキ', gas:'アクセル',
     go:'GO!!', finish:'FINISH!', lapBanner:'FINAL LAP!', wrongWay:'逆走！',
     shopTitle:'🔧 ピットショップ', cashLbl:'賞金', nextReady:'🏁 次のレース準備OK', waitingOthers:'⏳ 他の選手を待機中…',
@@ -422,17 +425,16 @@ const I18N = {
     max:'MAX', win:'🏆 1位優勝！', rank:'{r}位フィニッシュ！', gpOver:'🏆 グランプリ総合結果',
     again:'🔄 もう一度', nextShop:'🔧 ショップへ', toLobby:'ロビーへ', menu:'メニュー',
     keyHint:'◀▶ / A·D ハンドル · SPACE ニトロ · ↓ / S ブレーキ',
-    botNames:['IRONMAN','DUST DEVIL','MUD KING','TURBO REX','NITRO KID','DIRT WOLF','BAJA ACE','SAND VIPER'],
+    botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8'],
     hostOnly:'ホストが次を開始します', p2p:'⚡P2P', ws:'📡WS',
-    tracks:['サイドワインダー','マッドボウル','ツインジャンプ','アイアンヘアピン','カオスクロス'],
-    raceRestored:'レース状態を復元しました！'
+    raceRestored:'レース状態を復元しました！', zoomOn:'追跡ズームカメラ ON', zoomOff:'全体スタジアムビュー'
   },
   zh:{
-    title:'氮气越野车', sub:'经典铁人越野车致敬版！全屏竞技场泥地竞速 · 最多8人超低延迟联机',
+    title:'氮气越野车', sub:'2.5D立体竞技场泥地竞速！SIDEWINDER四层回环赛道 · 最多8人超低延迟联机',
     mode:'比赛模式', single:'单场竞速', gp3:'大奖赛 3轮', gp5:'大奖赛 5轮',
-    track:'竞技场赛道', racers:'车辆数 (单人)', laps:'圈数', color:'赛车颜色',
+    racers:'车辆数 (单人)', laps:'圈数', color:'赛车颜色',
     autoOn:'自动油门 ON', autoOff:'手动油门',
-    solo:'🏁 单人开跑', mpCreate:'👥 创建8人房间', mpJoin:'🔗 输入房号加入', home:'← 首页',
+    solo:'🏁 单人开跑', mpCreate:'👥 8人房间', mpJoin:'🔗 输入房号', home:'← 首页',
     nitro:'氮气', brake:'刹车', gas:'油门',
     go:'GO!!', finish:'FINISH!', lapBanner:'最后一圈!', wrongWay:'逆行！',
     shopTitle:'🔧 维修站升级商店', cashLbl:'拥有奖金', nextReady:'🏁 准备下一场', waitingOthers:'⏳ 等待其他车手…',
@@ -440,10 +442,9 @@ const I18N = {
     max:'MAX', win:'🏆 冠军！', rank:'第{r}名完赛！', gpOver:'🏆 大奖赛总排名',
     again:'🔄 再来一局', nextShop:'🔧 进入商店', toLobby:'返回大厅', menu:'菜单',
     keyHint:'◀▶ / A·D 转向 · SPACE 氮气加速 · ↓ / S 刹车',
-    botNames:['IRONMAN','DUST DEVIL','MUD KING','TURBO REX','NITRO KID','DIRT WOLF','BAJA ACE','SAND VIPER'],
+    botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8'],
     hostOnly:'等待房主开始下一场', p2p:'⚡P2P', ws:'📡WS',
-    tracks:['响尾蛇弯道','泥浆碗','双连跳台','铁人发卡弯','十字乱斗'],
-    raceRestored:'已恢复比赛进度！'
+    raceRestored:'已恢复比赛进度！', zoomOn:'跟随特写镜头 ON', zoomOff:'全景竞技场视角'
   }
 };
 let LANG = (function(){
@@ -460,40 +461,36 @@ const T = (k, vars) => {
 };
 const $ = id => document.getElementById(id);
 
-/* ════════════ 2. 8 TRUCK LIVERIES & UPGRADES ════════════ */
+/* ════════════ 2. 8 CLASSIC OFF-ROAD TRUCK LIVERIES ════════════ */
 const PALETTE = [
-  { id:'red',    body:'#ef3b2d', dark:'#9c1812', hi:'#ff8e80', stripe:'#ffe66d', num:'1' },
-  { id:'blue',   body:'#2684ff', dark:'#1046a3', hi:'#8ec5ff', stripe:'#ffffff', num:'2' },
-  { id:'yellow', body:'#ffc815', dark:'#b57a00', hi:'#fff199', stripe:'#1a1a1a', num:'3' },
-  { id:'green',  body:'#28d168', dark:'#117d38', hi:'#90ffb8', stripe:'#ffffff', num:'4' },
-  { id:'orange', body:'#ff7b1c', dark:'#b04100', hi:'#ffc080', stripe:'#1a1a1a', num:'5' },
-  { id:'purple', body:'#b055ff', dark:'#6019a8', hi:'#ddb0ff', stripe:'#ffe66d', num:'6' },
-  { id:'cyan',   body:'#14d8e8', dark:'#0a7685', hi:'#9ef6ff', stripe:'#1a1a1a', num:'7' },
-  { id:'iron',   body:'#c8d0dc', dark:'#596373', hi:'#ffffff', stripe:'#ff3b2d', num:'8' } /* Classic Ironman Silver/Gray Rival */
+  { id:'red',    body:'#e82e24', side:'#a81712', roof:'#ff6e62', stripe:'#ffffff', sb:'#d92626' },
+  { id:'yellow', body:'#f5c418', side:'#b08005', roof:'#ffea7a', stripe:'#1b1b1b', sb:'#d4a208' },
+  { id:'blue',   body:'#266ef6', side:'#133fa0', roof:'#78b0ff', stripe:'#ffffff', sb:'#225ad8' },
+  { id:'iron',   body:'#cfd6e2', side:'#7b8596', roof:'#ffffff', stripe:'#d92626', sb:'#7b8596' }, /* Classic Ironman Gray! */
+  { id:'green',  body:'#24cc66', side:'#107a38', roof:'#85ffaf', stripe:'#ffffff', sb:'#1aa350' },
+  { id:'orange', body:'#ff7a1a', side:'#b34200', roof:'#ffc07a', stripe:'#1b1b1b', sb:'#d9620b' },
+  { id:'purple', body:'#a84dff', side:'#5c18a3', roof:'#d9a8ff', stripe:'#ffe66d', sb:'#8233d6' },
+  { id:'cyan',   body:'#12cde0', side:'#077382', roof:'#8ff3ff', stripe:'#1b1b1b', sb:'#0b9cac' }
 ];
 const UPG_KEYS = ['eng','spd','tir','spr','nit'];
 const UPG_COST = [10000, 15000, 22000, 32000, 45000];
 const NITRO_PACK_COST = 6000;
 const PRIZE_TABLE = [30000, 20000, 14000, 10000, 8000, 7000, 6000, 5000];
 
-/* ════════════ 3. RETRO WEBAUDIO SYNTH (ENGINE + "방구" NITRO + SFX) ════════════ */
+/* ════════════ 3. RETRO WEBAUDIO SYNTH ════════════ */
 const SND = (function(){
   let ctx = null, muted = false, engOsc = null, engGain = null, engFilt = null;
   try{ muted = localStorage.getItem('lp_offroad_mute') === '1'; }catch(_){}
   function ensure(){
     if(muted) return null;
-    if(!ctx){
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if(!AC) return null;
-      ctx = new AC();
-    }
+    if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return null; ctx = new AC(); }
     if(ctx.state === 'suspended') ctx.resume().catch(()=>{});
     return ctx;
   }
   function startEngine(){
     const c = ensure(); if(!c || engOsc) return;
-    engOsc = c.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 55;
-    engFilt = c.createBiquadFilter(); engFilt.type = 'lowpass'; engFilt.frequency.value = 260;
+    engOsc = c.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 54;
+    engFilt = c.createBiquadFilter(); engFilt.type = 'lowpass'; engFilt.frequency.value = 250;
     engGain = c.createGain(); engGain.gain.value = 0.001;
     engOsc.connect(engFilt); engFilt.connect(engGain); engGain.connect(c.destination);
     engOsc.start();
@@ -502,124 +499,64 @@ const SND = (function(){
     if(!engOsc || !ctx) return;
     const t = ctx.currentTime;
     if(!active || muted){ engGain.gain.setTargetAtTime(0.0001, t, 0.08); return; }
-    const freq = 48 + speedRatio * 96 + (nitroOn ? 46 : 0);
-    engOsc.frequency.setTargetAtTime(freq, t, 0.04);
-    engFilt.frequency.setTargetAtTime(nitroOn ? 620 : 220 + speedRatio * 240, t, 0.05);
-    engGain.gain.setTargetAtTime(nitroOn ? 0.075 : 0.032 + speedRatio * 0.025, t, 0.05);
+    engOsc.frequency.setTargetAtTime(48 + speedRatio * 96 + (nitroOn ? 48 : 0), t, 0.04);
+    engFilt.frequency.setTargetAtTime(nitroOn ? 650 : 210 + speedRatio * 240, t, 0.05);
+    engGain.gain.setTargetAtTime(nitroOn ? 0.07 : 0.028 + speedRatio * 0.024, t, 0.05);
   }
-  function stopEngine(){
-    if(engGain && ctx) engGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
-  }
+  function stopEngine(){ if(engGain && ctx) engGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06); }
   function tone(f1, f2, dur, type, vol){
     const c = ensure(); if(!c) return;
     const o = c.createOscillator(), g = c.createGain();
-    o.type = type || 'square';
-    const t = c.currentTime;
+    o.type = type || 'square'; const t = c.currentTime;
     o.frequency.setValueAtTime(f1, t);
     if(f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
-    g.gain.setValueAtTime(vol || 0.12, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(c.destination);
-    o.start(t); o.stop(t + dur + 0.02);
+    g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
   }
   function noise(dur, freq, vol){
     const c = ensure(); if(!c) return;
-    const n = Math.floor(c.sampleRate * dur);
-    const buf = c.createBuffer(1, n, c.sampleRate);
-    const d = buf.getChannelData(0);
+    const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for(let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = c.createBufferSource(); src.buffer = buf;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 420;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 440;
     const g = c.createGain(); g.gain.value = vol || 0.12;
-    src.connect(f); f.connect(g); g.connect(c.destination);
-    src.start();
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start();
   }
   return {
     get muted(){ return muted; },
     toggle(){ muted = !muted; try{ localStorage.setItem('lp_offroad_mute', muted?'1':'0'); }catch(_){} if(muted) stopEngine(); return muted; },
     unlock(){ ensure(); startEngine(); },
     updateEngine, stopEngine,
-    /* Classic "방구" Nitro burst: punchy low brassy pop + rocket hiss! */
-    nitro(){
-      tone(145, 58, 0.18, 'sawtooth', 0.18);
-      setTimeout(()=>tone(210, 420, 0.24, 'triangle', 0.11), 40);
-      noise(0.32, 680, 0.14);
-    },
-    bump(){ tone(120, 48, 0.09, 'triangle', 0.14); noise(0.07, 260, 0.12); },
-    jump(){ tone(180, 390, 0.15, 'sine', 0.09); },
-    land(){ tone(95, 36, 0.12, 'triangle', 0.16); noise(0.1, 180, 0.13); },
-    pickup(isNitro){
-      if(isNitro){ tone(520, 880, 0.11, 'square', 0.1); setTimeout(()=>tone(880, 1180, 0.12, 'square', 0.09), 70); }
-      else{ tone(740, 980, 0.09, 'triangle', 0.12); setTimeout(()=>tone(980, 1480, 0.14, 'triangle', 0.11), 65); }
-    },
-    count(go){
-      if(go){ tone(880, 1175, 0.35, 'sawtooth', 0.16); tone(440, 587, 0.35, 'square', 0.09); }
-      else tone(440, 420, 0.14, 'square', 0.11);
-    },
-    lap(){ tone(587, 880, 0.12, 'square', 0.1); setTimeout(()=>tone(880, 1175, 0.18, 'square', 0.11), 90); },
-    win(){
-      [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f, f*1.02, 0.22, 'square', 0.11), i*95));
-    },
-    buy(){ tone(620, 930, 0.1, 'triangle', 0.12); }
+    nitro(){ tone(145, 56, 0.18, 'sawtooth', 0.17); setTimeout(()=>tone(220, 440, 0.24, 'triangle', 0.11), 40); noise(0.32, 680, 0.14); },
+    bump(){ tone(118, 45, 0.09, 'triangle', 0.14); noise(0.07, 250, 0.12); },
+    jump(){ tone(175, 380, 0.15, 'sine', 0.09); },
+    land(){ tone(92, 34, 0.12, 'triangle', 0.16); noise(0.1, 180, 0.13); },
+    pickup(isN){ if(isN){ tone(520,880,0.1,'square',0.1); setTimeout(()=>tone(880,1180,0.12,'square',0.09),70); } else { tone(740,980,0.09,'triangle',0.12); setTimeout(()=>tone(980,1480,0.14,'triangle',0.11),65); } },
+    count(go){ if(go){ tone(880,1175,0.35,'sawtooth',0.15); tone(440,587,0.35,'square',0.08); } else tone(440,420,0.14,'square',0.1); },
+    lap(){ tone(587,880,0.11,'square',0.1); setTimeout(()=>tone(880,1175,0.18,'square',0.11),85); },
+    win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,f*1.02,0.22,'square',0.11), i*95)); },
+    buy(){ tone(620,930,0.1,'triangle',0.12); }
   };
 })();
 
-/* ════════════ 4. 5 CLASSIC STADIUM TRACKS (1200×720 WORLD) ════════════ */
-const WORLD_W = 1200, WORLD_H = 720;
-const TRACK_DEFS = [
-  {
-    id:'sidewinder', hw:82,
-    pts:[[340,590],[640,605],[970,585],[1055,440],[980,260],[820,210],[680,340],[550,375],[450,235],[255,155],[145,280],[165,490]],
-    jumps:[{t:0.10,pow:1.05},{t:0.74,pow:1.0}],
-    muds:[{t:0.46,r:62},{t:0.86,r:56}],
-    bumps:[{t:0.28},{t:0.60}]
-  },
-  {
-    id:'mudbowl', hw:86,
-    pts:[[320,595],[700,600],[1015,530],[1055,345],[955,175],[680,150],[460,255],[290,165],[145,255],[155,485]],
-    jumps:[{t:0.08,pow:1.1},{t:0.52,pow:1.15}],
-    muds:[{t:0.25,r:68},{t:0.66,r:72},{t:0.86,r:60}],
-    bumps:[{t:0.38},{t:0.78}]
-  },
-  {
-    id:'twinjumps', hw:80,
-    pts:[[300,595],[610,595],[940,595],[1060,460],[1010,205],[740,145],[460,145],[200,190],[140,360],[260,445],[450,360],[220,545]],
-    jumps:[{t:0.08,pow:1.2},{t:0.16,pow:1.25},{t:0.50,pow:1.2},{t:0.58,pow:1.25}],
-    muds:[{t:0.36,r:58},{t:0.82,r:62}],
-    bumps:[{t:0.25},{t:0.44},{t:0.70}]
-  },
-  {
-    id:'hairpin', hw:78,
-    pts:[[310,600],[860,600],[1055,515],[1020,370],[760,375],[690,265],[980,220],[960,130],[540,135],[360,265],[220,155],[135,280],[165,500]],
-    jumps:[{t:0.07,pow:1.05},{t:0.57,pow:1.1}],
-    muds:[{t:0.32,r:54},{t:0.74,r:62}],
-    bumps:[{t:0.20},{t:0.45},{t:0.88}]
-  },
-  {
-    id:'cross', hw:82,
-    pts:[[300,590],[610,590],[950,565],[1055,425],[950,240],[620,360],[310,165],[155,250],[180,455],[585,360],[840,165],[1025,215]],
-    /* Clean stadium loop with tight inner crossover chicane */
-    jumps:[{t:0.10,pow:1.15},{t:0.42,pow:1.2},{t:0.74,pow:1.15}],
-    muds:[{t:0.24,r:60},{t:0.60,r:64}],
-    bumps:[{t:0.33},{t:0.86}]
-  }
-];
-/* Replace track 5 with a super clean figure-8 style stadium track with non-self-pinching geometry */
-TRACK_DEFS[4] = {
-  id:'cross', hw:84,
-  pts:[[340,600],[640,595],[960,565],[1055,405],[955,215],[690,155],[600,355],[510,520],[265,485],[145,355],[220,175],[460,165],[595,355],[460,550]],
-  jumps:[{t:0.08,pow:1.18},{t:0.44,pow:1.22},{t:0.77,pow:1.15}],
-  muds:[{t:0.26,r:58},{t:0.64,r:60}],
-  bumps:[{t:0.36},{t:0.88}]
-};
-/* Ensure track 5 is a clean fast stadium circuit with dramatic double-loop sweep (no confusing checkpoint overlap) */
-TRACK_DEFS[4] = {
-  id:'cross', hw:82,
-  pts:[[340,602],[680,602],[990,575],[1065,435],[985,295],[765,305],[835,165],[595,128],[460,265],[315,150],[150,225],[148,430],[230,575]],
-  jumps:[{t:0.08,pow:1.2},{t:0.53,pow:1.22},{t:0.82,pow:1.18}],
-  muds:[{t:0.28,r:60},{t:0.68,r:64}],
-  bumps:[{t:0.40},{t:0.90}]
-};
+/* ════════════ 4. TRUE 2.5D OBLIQUE STADIUM PROJECTION & SIDEWINDER HEIGHTFIELD ════════════
+   World ground plane: 1080 × 760.
+   Oblique elevated stadium camera (~40° pitch + trapezoid depth foreshortening):
+   - Far side (y=0) is 86% width, Near side (y=760) is 100% width -> iconic angled side walls!
+   - Terrain elevation h(x,y) AND truck jump z project UPWARD in screen Y!
+   - Guardrails have REAL 3D vertical wall height (WALL_H = 26) and sort with trucks by Y depth! */
+const WORLD_W = 1080, WORLD_H = 760;
+const BAKE_W = 1280, BAKE_H = 800; /* High-res 2.5D projected stadium canvas */
+const WALL_H = 25;
+
+/* World (wx, wy, wz) -> Bake-canvas 2.5D oblique screen coordinates (bx, by) */
+function proj(wx, wy, wz){
+  const ny = wy / WORLD_H;                    /* 0 = far/top, 1 = near/bottom */
+  const persp = 0.855 + 0.145 * ny;           /* trapezoid stadium perspective */
+  const bx = BAKE_W * 0.5 + (wx - WORLD_W * 0.5) * persp * 1.135;
+  const by = 88 + wy * 0.875 - (wz || 0) * 1.25;
+  return [bx, by, persp];
+}
 
 function catmull(p0, p1, p2, p3, t){
   const t2 = t * t, t3 = t2 * t;
@@ -629,25 +566,92 @@ function catmull(p0, p1, p2, p3, t){
   ];
 }
 
+/* COURSE 01 — SIDEWINDER (Faithfully modeled on the classic 1989 4-tier switchback stadium!)
+   Long winding circuit (~3,450 world units) packing the entire stadium floor:
+   1. Start/Finish bottom-left -> RIGHT over 5 corrugated washboard ridges & dirt mound -> bottom-right mud corner
+   2. Sweep up-right -> cut LEFT through lower-middle switchback corridor (with dogleg chicane)
+   3. Hairpin around left-center apex -> race RIGHT along upper-middle banked corridor
+   4. Sweep far-right banking -> climb UP-LEFT over the big sunlit top-center jump plateau -> top straight
+   5. Plunge DOWN the long diagonal left chute past the upper-left stadium grandstand -> back to checkered finish! */
+const COURSES = [
+  {
+    id: 'sidewinder',
+    name: 'SIDEWINDER',
+    hw: 56,   /* Track half-width = 56 (full 112px dirt lane — roomy for 8 trucks yet tight classic switchbacks!) */
+    /* Carefully spaced 4-tier switchback waypoints (guaranteed zero wall self-overlap) */
+    pts: [
+      /* 1. Bottom Start/Finish straight -> Washboard -> Bottom-right mud corner */
+      [255, 650], [450, 678], [660, 680], [875, 668], [972, 588],
+      /* 2. Lower-middle corridor heading LEFT with classic Sidewinder chicane jog */
+      [940, 495], [765, 488], [580, 490], [455, 442], [315, 446], [268, 385],
+      /* 3. Upper-middle corridor heading RIGHT */
+      [350, 322], [510, 326], [625, 368], [845, 366], [968, 305],
+      /* 4. Far-right banking -> Top-right chicane -> Big sunlit Top-Center Jump Plateau -> Top-Left */
+      [965, 198], [820, 178], [670, 208], [565, 118], [375, 112], [218, 125],
+      /* 5. Long fast Left Chute plunging down past Stadium Grandstand back to Start */
+      [152, 232], [116, 378], [104, 528], [148, 622]
+    ],
+    /* Sculpted 3D terrain features along spline fraction t (0..1) */
+    washboard: [{ t: 0.058, len: 56, ridges: 6 }],
+    mounds: [
+      { t: 0.115, h: 24, r: 44, pow: 1.05 },  /* Right of washboard */
+      { t: 0.24,  h: 22, r: 42, pow: 1.0 },   /* Lower-mid corridor mound */
+      { t: 0.57,  h: 34, r: 58, pow: 1.25 },  /* Iconic BIG sunlit top-center jump plateau! */
+      { t: 0.77,  h: 26, r: 46, pow: 1.1 },   /* Left chute launch mound */
+      { t: 0.94,  h: 20, r: 40, pow: 0.95 }   /* Final pre-finish kicker */
+    ],
+    muds: [
+      { t: 0.165, r: 52, water: false },      /* Iconic bottom-right dark mud hole */
+      { t: 0.37,  r: 44, water: false },      /* Center-left mud depression */
+      { t: 0.70,  r: 46, water: false },      /* Upper-left mud ruts */
+      { t: 0.85,  r: 42, water: false }       /* Lower-left rutted mud */
+    ],
+    craters: [
+      { x: 375, y: 215, r: 38 }, { x: 755, y: 278, r: 36 },
+      { x: 650, y: 575, r: 34 }, { x: 185, y: 550, r: 28 },
+      { x: 875, y: 120, r: 32 }
+    ],
+    /* Diagonal sandy high-traction dust strip (just like the pale diagonal ridge across Sidewinder!) */
+    sandStrip: { x1: 685, y1: 110, x2: 430, y2: 675, w: 62 }
+  }
+];
+
+/* Deterministic fast hash noise for rich organic clay dirt texture */
+function hash2(x, y){
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  n = (n ^ (n >>> 13)) * 1274126177;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function smoothNoise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi+1, yi), c = hash2(xi, yi+1), d = hash2(xi+1, yi+1);
+  return a + (b - a)*u + (c - a)*v + (a - b - c + d)*u*v;
+}
+function fbm(x, y){
+  return smoothNoise(x, y)*0.55 + smoothNoise(x*2.1+17, y*2.1+31)*0.30 + smoothNoise(x*4.5+53, y*4.5+11)*0.15;
+}
+
 const TRACK_CACHE = {};
-function buildTrack(idx){
-  idx = ((idx|0) % TRACK_DEFS.length + TRACK_DEFS.length) % TRACK_DEFS.length;
+function buildCourse(idx){
+  idx = ((idx|0) % COURSES.length + COURSES.length) % COURSES.length;
   if(TRACK_CACHE[idx]) return TRACK_CACHE[idx];
-  const def = TRACK_DEFS[idx], pts = def.pts, n = pts.length;
-  const raw = [];
-  const SUB = 24;
-  for(let i = 0; i < n; i++){
-    const p0 = pts[(i-1+n)%n], p1 = pts[i], p2 = pts[(i+1)%n], p3 = pts[(i+2)%n];
+  const def = COURSES[idx], pts = def.pts, np = pts.length;
+
+  /* 1. Build dense uniform spline centerline (N = 360 samples) */
+  const raw = [], SUB = 18;
+  for(let i = 0; i < np; i++){
+    const p0 = pts[(i-1+np)%np], p1 = pts[i], p2 = pts[(i+1)%np], p3 = pts[(i+2)%np];
     for(let s = 0; s < SUB; s++) raw.push(catmull(p0, p1, p2, p3, s / SUB));
   }
-  /* Resample uniformly to N=240 samples for fast O(1) progress & distance lookup */
   const cum = [0];
   for(let i = 1; i <= raw.length; i++){
     const a = raw[i-1], b = raw[i % raw.length];
     cum.push(cum[i-1] + Math.hypot(b[0]-a[0], b[1]-a[1]));
   }
   const totalLen = cum[cum.length - 1];
-  const N = 240, sp = [];
+  const N = 360, sp = [];
   let rIdx = 0;
   for(let k = 0; k < N; k++){
     const d = (k / N) * totalLen;
@@ -664,193 +668,321 @@ function buildTrack(idx){
     sp[k].nx = -sp[k].ty; sp[k].ny = sp[k].tx;
     sp[k].ang = Math.atan2(sp[k].ty, sp[k].tx);
   }
-  const jumps = def.jumps.map(j => {
-    const k = Math.floor(j.t * N) % N, s = sp[k];
-    return { x: s.x, y: s.y, ang: s.ang, tx: s.tx, ty: s.ty, nx: s.nx, ny: s.ny, w: def.hw * 0.85, len: 34, pow: j.pow || 1.1 };
+
+  /* 2. Build sculpted terrain feature descriptors */
+  const mounds = def.mounds.map(m => {
+    const k = Math.floor(m.t * N) % N, s = sp[k];
+    return { x: s.x, y: s.y, h: m.h, r: m.r, ang: s.ang, tx: s.tx, ty: s.ty, pow: m.pow };
   });
   const muds = def.muds.map(m => {
     const k = Math.floor(m.t * N) % N, s = sp[k];
-    return { x: s.x + s.nx * 10, y: s.y + s.ny * 10, r: m.r };
+    return { x: s.x + s.nx * 8, y: s.y + s.ny * 8, r: m.r, water: !!m.water };
   });
-  const bumps = def.bumps.map(b => {
-    const k = Math.floor(b.t * N) % N, s = sp[k];
-    return { x: s.x, y: s.y, ang: s.ang, tx: s.tx, ty: s.ty, w: def.hw * 0.9, len: 42 };
+  const washboards = def.washboard.map(w => {
+    const k = Math.floor(w.t * N) % N, s = sp[k];
+    return { x: s.x, y: s.y, ang: s.ang, tx: s.tx, ty: s.ty, nx: s.nx, ny: s.ny, len: w.len, hw: def.hw * 0.92, ridges: w.ridges || 6 };
   });
-  /* Pre-bake stadium & dirt surface to offscreen canvas (1360×880 with 80px apron) */
-  const PAD = 120;
+
+  /* 3. Sculpt 2D Heightmap + Distance-to-Track Field (GW=270 × GH=190 -> 4x world step, super fast & crisp!) */
+  const GW = 270, GH = 190;
+  const distGrid = new Float32Array(GW * GH);
+  const hGrid = new Float32Array(GW * GH);
+  const hw = def.hw;
+
+  for(let gy = 0; gy < GH; gy++){
+    const wy = (gy + 0.5) * (WORLD_H / GH);
+    for(let gx = 0; gx < GW; gx++){
+      const wx = (gx + 0.5) * (WORLD_W / GW);
+      let minD2 = 1e18;
+      for(let k = 0; k < N; k += 2){
+        const dx = wx - sp[k].x, dy = wy - sp[k].y, d2 = dx*dx + dy*dy;
+        if(d2 < minD2) minD2 = d2;
+      }
+      const d = Math.sqrt(minD2);
+      const gi = gy * GW + gx;
+      distGrid[gi] = d;
+
+      /* Natural dirt undulation + sculpted hills/mounds/craters/ruts */
+      let h = (fbm(wx * 0.015, wy * 0.015) - 0.5) * 10;
+      /* Slight raised berm on infield islands between tracks! */
+      if(d > hw + 4){
+        const berm = Math.min(1, (d - hw - 4) / 26);
+        h += berm * 12;
+      } else {
+        /* Subtle racing-line tire ruts along the dirt road */
+        const rut = Math.sin((d / hw) * Math.PI * 3);
+        h -= rut * 1.4;
+      }
+      /* Sculpt jump mounds (smooth asymmetric earthen launch ramps) */
+      for(const m of mounds){
+        const md = Math.hypot(wx - m.x, wy - m.y);
+        if(md < m.r){
+          const u = 1 - md / m.r;
+          h += m.h * (u * u * (3 - 2 * u));
+        }
+      }
+      /* Sculpt mud depressions */
+      for(const m of muds){
+        const md = Math.hypot(wx - m.x, wy - m.y);
+        if(md < m.r){
+          const u = 1 - md / m.r;
+          h -= 9 * u * u;
+        }
+      }
+      /* Sculpt washboard corrugated log ridges */
+      for(const wb of washboards){
+        const dx = wx - wb.x, dy = wy - wb.y;
+        const along = dx * wb.tx + dy * wb.ty, across = dx * wb.nx + dy * wb.ny;
+        if(Math.abs(along) < wb.len && Math.abs(across) < wb.hw){
+          const env = Math.min(1, (wb.len - Math.abs(along)) / 10);
+          h += (0.5 + 0.5 * Math.cos((along / wb.len) * Math.PI * wb.ridges)) * 8.5 * env;
+        }
+      }
+      /* Sculpt decorative stadium craters on islands */
+      for(const cr of def.craters){
+        const md = Math.hypot(wx - cr.x, wy - cr.y);
+        if(md < cr.r){
+          const u = md / cr.r;
+          h += (u < 0.72 ? -8 * (1 - u/0.72) : 5 * Math.sin(((u - 0.72)/0.28) * Math.PI));
+        }
+      }
+      hGrid[gi] = h;
+    }
+  }
+
+  function sampleH(wx, wy){
+    const fx = Math.max(0, Math.min(GW - 1.001, (wx / WORLD_W) * GW));
+    const fy = Math.max(0, Math.min(GH - 1.001, (wy / WORLD_H) * GH));
+    const x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0;
+    const i = y0 * GW + x0;
+    const a = hGrid[i] + (hGrid[i+1] - hGrid[i]) * tx;
+    const b = hGrid[i+GW] + (hGrid[i+GW+1] - hGrid[i+GW]) * tx;
+    return a + (b - a) * ty;
+  }
+
+  /* 4. Extract crisp uniform 3D Guardrail Walls along BOTH sides of the spline */
+  const walls = [];
+  const STEP_W = 2; /* Smooth curves & razor-even red/white panels! */
+  for(const side of [-1, 1]){
+    let stripePhase = 0;
+    for(let k = 0; k < N; k += STEP_W){
+      const k2 = (k + STEP_W) % N;
+      const s1 = sp[k], s2 = sp[k2];
+      const wx1 = s1.x + s1.nx * side * (hw + 4), wy1 = s1.y + s1.ny * side * (hw + 4);
+      const wx2 = s2.x + s2.nx * side * (hw + 4), wy2 = s2.y + s2.ny * side * (hw + 4);
+      const mx = (wx1 + wx2) * 0.5, my = (wy1 + wy2) * 0.5;
+      let tooClose = false;
+      for(let j = 0; j < N; j += 3){
+        const dk = Math.min(Math.abs(j - k), N - Math.abs(j - k));
+        if(dk < 14) continue;
+        if(Math.hypot(mx - sp[j].x, my - sp[j].y) < hw - 2){ tooClose = true; break; }
+      }
+      if(tooClose) continue;
+      const segLen = Math.hypot(wx2 - wx1, wy2 - wy1);
+      const h1 = sampleH(wx1, wy1), h2 = sampleH(wx2, wy2);
+      const isRed = (Math.floor(stripePhase / 34) & 1) === 0;
+      stripePhase += segLen;
+      const dx = wx2 - wx1, dy = wy2 - wy1, l = Math.hypot(dx, dy) || 1;
+      const shade = 0.78 + 0.22 * ((-dy / l) * 0.4 + (dx / l) * 0.6);
+      walls.push({
+        x1: wx1, y1: wy1, h1, x2: wx2, y2: wy2, h2,
+        ySort: (wy1 + wy2) * 0.5,
+        isRed, shade
+      });
+    }
+  }
+
+  /* 5. Tall White Corner Flagpoles with Waving Blue Pennants (iconic Super Off Road landmarks!) */
+  const flags = [];
+  for(let k = 0; k < N; k += 6){
+    const prev = sp[(k - 10 + N) % N], cur = sp[k], next = sp[(k + 10) % N];
+    const cross = prev.tx * next.ty - prev.ty * next.tx;
+    if(Math.abs(cross) > 0.68){
+      const side = cross > 0 ? 1 : -1;
+      const fx = cur.x + cur.nx * side * (hw + 8), fy = cur.y + cur.ny * side * (hw + 8);
+      if(!flags.some(f => Math.hypot(f.x - fx, f.y - fy) < 130)){
+        flags.push({ x: fx, y: fy, h: sampleH(fx, fy), phase: k * 0.15 });
+      }
+    }
+  }
+
+  /* 6. Bake High-Res 2.5D Shaded Stadium & Sculpted Dirt Canvas (BAKE_W × BAKE_H) */
   const off = document.createElement('canvas');
-  off.width = WORLD_W + PAD * 2; off.height = WORLD_H + PAD * 2;
+  off.width = BAKE_W; off.height = BAKE_H;
   const g = off.getContext('2d');
-  g.save(); g.translate(PAD, PAD);
 
-  /* Stadium outer soil & grandstand apron */
-  const bgGrad = g.createRadialGradient(WORLD_W/2, WORLD_H/2, 120, WORLD_W/2, WORLD_H/2, 820);
-  bgGrad.addColorStop(0, '#5c3720'); bgGrad.addColorStop(0.65, '#402414'); bgGrad.addColorStop(1, '#22130b');
-  g.fillStyle = bgGrad; g.fillRect(-PAD, -PAD, WORLD_W + PAD*2, WORLD_H + PAD*2);
+  /* Stadium dirt floor base (eliminates any dark scanline gap on steep downhill backsides!) */
+  g.fillStyle = '#6c3b16';
+  g.fillRect(0, 0, BAKE_W, BAKE_H);
+  /* Classic Super Off Road bluish-slate stadium concrete back wall! */
+  const wallGrad = g.createLinearGradient(0, 0, 0, 96);
+  wallGrad.addColorStop(0, '#4f5d78'); wallGrad.addColorStop(1, '#313a4e');
+  g.fillStyle = wallGrad;
+  g.fillRect(0, 0, BAKE_W, 92);
+  g.fillStyle = '#1b202c'; g.fillRect(0, 88, BAKE_W, 5);
 
-  /* Stadium bleachers / grandstands along top & bottom edges */
-  function drawStand(x, y, w, h, rows){
-    g.fillStyle = '#2b242c'; g.fillRect(x, y, w, h);
-    for(let r = 0; r < rows; r++){
-      const ry = y + (r / rows) * h;
-      g.fillStyle = r % 2 ? '#3e3540' : '#322a34';
-      g.fillRect(x, ry, w, h / rows - 1);
-      /* Tiny colorful retro stadium crowd dots */
-      for(let cx = x + 6; cx < x + w - 4; cx += 11){
-        const hash = ((cx * 73 + r * 197 + idx * 31) & 15);
-        if(hash < 11){
-          g.fillStyle = ['#ff5a4e','#ffd84d','#49b6ff','#6ef299','#ffffff','#ff9947','#d482ff'][hash % 7];
-          g.fillRect(cx, ry + 2, 5, 5);
+  /* Upper-Left Angled Stadium Grandstand packed with colorful fans (just like Sidewinder!) */
+  g.save();
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(175, 0); g.lineTo(175, 58); g.lineTo(0, 315); g.closePath();
+  g.fillStyle = '#a9b4c4'; g.fill();
+  g.strokeStyle = '#1c202a'; g.lineWidth = 3; g.stroke();
+  /* Crowd seating deck */
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(155, 0); g.lineTo(0, 232); g.closePath();
+  g.clip();
+  g.fillStyle = '#252129'; g.fillRect(0, 0, 160, 240);
+  for(let r = 0; r < 24; r++){
+    for(let c = 0; c < 18; c++){
+      const sx = c * 9 - r * 3 + 4, sy = r * 10 + 3;
+      const h = (r * 73 + c * 197) & 7;
+      g.fillStyle = ['#ef3b2d','#ffffff','#3b82f6','#ffd84d','#f97316','#e2e8f0','#dc2626','#60a5fa'][h];
+      g.fillRect(sx, sy, 6, 6);
+      g.fillStyle = '#18141c'; g.fillRect(sx, sy + 5, 6, 1.5);
+    }
+  }
+  g.restore();
+
+  /* Sculpted 2.5D Heightmap Dirt Rendering (pixel-by-pixel sun-lit clay, ruts, sand strip, mud, washboard!) */
+  const img = g.getImageData(0, 0, BAKE_W, BAKE_H);
+  const px = img.data;
+  const sand = def.sandStrip;
+  const sdx = sand.x2 - sand.x1, sdy = sand.y2 - sand.y1, sl2 = sdx*sdx + sdy*sdy;
+
+  /* Render terrain back-to-front across full stadium width so zero dark borders show */
+  const STEP_Y = 1.5, STEP_X = 1.8;
+  for(let wy = 0; wy < WORLD_H + 56; wy += STEP_Y){
+    const ny = Math.min(1.08, wy / WORLD_H);
+    const persp = 0.855 + 0.145 * ny;
+    const byBase = 88 + wy * 0.875;
+    for(let wx = -150; wx <= WORLD_W + 150; wx += STEP_X){
+      const gx = Math.max(1, Math.min(GW - 2, Math.floor((wx / WORLD_W) * GW)));
+      const gy = Math.max(1, Math.min(GH - 2, Math.floor((wy / WORLD_H) * GH)));
+      const gi = gy * GW + gx;
+      const h = hGrid[gi];
+      /* Directional sunlight gradient from upper-left (-0.65, -0.75) */
+      const dhx = (hGrid[gi + 1] - hGrid[gi - 1]) * 0.5;
+      const dhy = (hGrid[gi + GW] - hGrid[gi - GW]) * 0.5;
+      let lit = 1.0 - dhx * 0.14 - dhy * 0.18;
+      lit = Math.max(0.46, Math.min(1.42, lit));
+
+      const dist = distGrid[gi];
+      const onRoad = dist <= hw + 4;
+      const grain = (hash2(wx | 0, wy | 0) - 0.5) * 26;
+      const mottle = (fbm(wx * 0.045, wy * 0.045) - 0.5) * 22;
+
+      /* Base rich Super Off Road terracotta clay palette */
+      let r = onRoad ? 154 : 128;
+      let gr = onRoad ? 88 : 68;
+      let b = onRoad ? 34 : 22;
+
+      /* Diagonal sandy dusty vein (signature visual texture of Sidewinder!) */
+      const tSand = Math.max(0, Math.min(1, ((wx - sand.x1)*sdx + (wy - sand.y1)*sdy) / sl2));
+      const dSand = Math.hypot(wx - (sand.x1 + sdx*tSand), wy - (sand.y1 + sdy*tSand));
+      if(dSand < sand.w + mottle * 0.9){
+        const sf = Math.max(0, 1 - dSand / (sand.w + 18)) * 0.55;
+        r += (208 - r) * sf; gr += (156 - gr) * sf; b += (118 - b) * sf;
+      }
+
+      /* Packed racing-line groove & tire ruts */
+      if(onRoad){
+        const groove = Math.max(0, 1 - dist / hw);
+        r += groove * 16; gr += groove * 10; b += groove * 4;
+        if(dist > hw - 10){ r -= 16; gr -= 10; b -= 5; }
+      }
+
+      /* Dark wet mud puddles */
+      for(const m of muds){
+        const md = Math.hypot(wx - m.x, wy - m.y);
+        if(md < m.r + mottle * 0.4){
+          const mf = Math.max(0, 1 - md / (m.r + 8));
+          const k = mf * mf;
+          r = r * (1 - k * 0.68) + 28 * k;
+          gr = gr * (1 - k * 0.68) + 18 * k;
+          b = b * (1 - k * 0.62) + 10 * k;
+        }
+      }
+
+      /* Washboard timber/clay ridges highlight */
+      for(const wb of washboards){
+        const dx = wx - wb.x, dy = wy - wb.y;
+        const along = dx * wb.tx + dy * wb.ty, across = dx * wb.nx + dy * wb.ny;
+        if(Math.abs(along) < wb.len && Math.abs(across) < wb.hw){
+          const rib = Math.cos((along / wb.len) * Math.PI * wb.ridges);
+          r += rib * 24; gr += rib * 16; b += rib * 6;
+        }
+      }
+
+      /* Cast subtle wall shadow right next to guardrail footprint */
+      if(dist > hw - 2 && dist < hw + 14){ lit *= 0.82; }
+
+      r = Math.max(12, Math.min(255, (r + grain + mottle * 0.6) * lit));
+      gr = Math.max(8, Math.min(255, (gr + grain * 0.75 + mottle * 0.45) * lit));
+      b = Math.max(4, Math.min(255, (b + grain * 0.45 + mottle * 0.25) * lit));
+
+      const bx = Math.round(BAKE_W * 0.5 + (wx - WORLD_W * 0.5) * persp * 1.135);
+      const by = Math.round(byBase - h * 1.25);
+      /* Fill 3×8 vertical column so steep hill backsides NEVER leave dark scanline gaps */
+      for(let dy2 = 0; dy2 < 8; dy2++){
+        const py = by + dy2; if(py < 88 || py >= BAKE_H) continue;
+        for(let dx2 = 0; dx2 < 3; dx2++){
+          const pxx = bx + dx2; if(pxx < 0 || pxx >= BAKE_W) continue;
+          const o = (py * BAKE_W + pxx) * 4;
+          px[o] = r; px[o+1] = gr; px[o+2] = b; px[o+3] = 255;
         }
       }
     }
-    g.strokeStyle = '#6c5f70'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
   }
-  drawStand(-PAD, -PAD, WORLD_W + PAD*2, 108, 6);
-  drawStand(-PAD, WORLD_H + 16, WORLD_W + PAD*2, 104, 6);
-  drawStand(-PAD, -12, 102, WORLD_H + 28, 18);
-  drawStand(WORLD_W + 18, -12, 102, WORLD_H + 28, 18);
+  g.putImageData(img, 0, 0);
 
-  /* Dirt grain speckles across stadium infield */
-  for(let i = 0; i < 2200; i++){
-    const sx = ((i * 7919 + idx * 101) % WORLD_W);
-    const sy = ((i * 6271 + idx * 307) % WORLD_H);
-    g.fillStyle = (i & 1) ? 'rgba(255,210,160,.06)' : 'rgba(20,8,2,.12)';
-    g.fillRect(sx, sy, 3, 2);
-  }
-
-  /* Helper to trace closed spline */
-  function tracePath(){
-    g.beginPath();
-    g.moveTo(sp[0].x, sp[0].y);
-    for(let k = 1; k < N; k++) g.lineTo(sp[k].x, sp[k].y);
-    g.closePath();
-  }
-  const hw = def.hw;
-  g.lineJoin = 'round'; g.lineCap = 'round';
-
-  /* Outer raised dirt berm shadow */
-  tracePath(); g.strokeStyle = 'rgba(18,8,3,.7)'; g.lineWidth = hw*2 + 34; g.stroke();
-  /* Red/white classic Super Off Road stadium barrier base */
-  tracePath(); g.strokeStyle = '#d9362b'; g.lineWidth = hw*2 + 20; g.stroke();
-  g.save();
-  tracePath(); g.setLineDash([18, 18]); g.strokeStyle = '#f4efe6'; g.lineWidth = hw*2 + 16; g.stroke();
-  g.restore();
-  /* Inner dark cushion edge */
-  tracePath(); g.strokeStyle = '#4e2c17'; g.lineWidth = hw*2 + 4; g.stroke();
-  /* Main rich terracotta clay dirt road */
-  tracePath(); g.strokeStyle = '#9c5a2d'; g.lineWidth = hw*2 - 2; g.stroke();
-  /* Packed lighter racing groove */
-  tracePath(); g.strokeStyle = '#b46e3b'; g.lineWidth = hw*1.42; g.stroke();
-  /* Center dual tire ruts */
-  g.save();
-  tracePath(); g.strokeStyle = 'rgba(72,38,16,.28)'; g.lineWidth = hw*0.72; g.stroke();
-  tracePath(); g.strokeStyle = 'rgba(198,132,76,.35)'; g.lineWidth = hw*0.36; g.stroke();
-  g.restore();
-
-  /* Dirt grit along road */
-  for(let k = 0; k < N; k++){
-    const s = sp[k];
-    for(let m = 0; m < 4; m++){
-      const o = (((k * 37 + m * 97) % 100) / 100 - 0.5) * hw * 1.7;
-      g.fillStyle = (m & 1) ? 'rgba(255,222,175,.12)' : 'rgba(55,26,10,.16)';
-      g.fillRect(s.x + s.nx * o, s.y + s.ny * o, 4, 3);
-    }
-  }
-
-  /* Mud / Water pits */
-  for(const m of muds){
-    g.save(); g.translate(m.x, m.y);
-    const mg = g.createRadialGradient(0, 0, m.r * 0.15, 0, 0, m.r);
-    mg.addColorStop(0, 'rgba(34,24,14,.92)');
-    mg.addColorStop(0.7, 'rgba(56,36,18,.82)');
-    mg.addColorStop(1, 'rgba(92,54,26,0)');
-    g.fillStyle = mg;
-    g.beginPath(); g.ellipse(0, 0, m.r, m.r * 0.78, 0.3, 0, Math.PI * 2); g.fill();
-    /* Wet mud specular sheen */
-    g.fillStyle = 'rgba(165,205,235,.22)';
-    g.beginPath(); g.ellipse(-m.r*0.22, -m.r*0.18, m.r*0.35, m.r*0.16, -0.35, 0, Math.PI * 2); g.fill();
-    g.restore();
-  }
-
-  /* Washboard bumps */
-  for(const b of bumps){
-    g.save(); g.translate(b.x, b.y); g.rotate(b.ang);
-    for(let r = -3; r <= 3; r++){
-      g.fillStyle = 'rgba(42,20,8,.55)'; g.fillRect(r * 10 - 3, -b.w * 0.75, 4, b.w * 1.5);
-      g.fillStyle = 'rgba(235,180,120,.38)'; g.fillRect(r * 10 + 1, -b.w * 0.75, 3, b.w * 1.5);
-    }
-    g.restore();
-  }
-
-  /* Jump Ramps (3D dirt mounds with golden launch chevrons) */
-  for(const j of jumps){
-    g.save(); g.translate(j.x, j.y); g.rotate(j.ang);
-    const jg = g.createLinearGradient(-j.len, 0, j.len, 0);
-    jg.addColorStop(0, 'rgba(110,62,28,.1)');
-    jg.addColorStop(0.5, '#d99152');
-    jg.addColorStop(0.72, '#f0b36e');
-    jg.addColorStop(0.85, '#592e12');
-    jg.addColorStop(1, 'rgba(40,18,6,.1)');
-    g.fillStyle = jg;
-    g.beginPath(); g.roundRect(-j.len, -j.w*0.8, j.len*2, j.w*1.6, 12); g.fill();
-    /* Yellow launch chevrons */
-    g.strokeStyle = 'rgba(255,224,80,.85)'; g.lineWidth = 3.5;
-    for(let c = -1; c <= 1; c++){
-      const cy = c * (j.w * 0.44);
-      g.beginPath(); g.moveTo(-10, cy - 10); g.lineTo(6, cy); g.lineTo(-10, cy + 10); g.stroke();
-    }
-    g.restore();
-  }
-
-  /* Checkered Start/Finish Line + Overhead Gantry Posts */
+  /* Crisp oblique Checkered Start/Finish Line painted onto the dirt */
   const s0 = sp[0];
-  g.save(); g.translate(s0.x, s0.y); g.rotate(s0.ang);
-  const rows = 12, sq = (hw * 2 - 8) / rows;
+  g.save();
+  const rows = 10;
   for(let r = 0; r < rows; r++){
+    const f1 = -hw + (r / rows) * (hw * 2);
+    const f2 = -hw + ((r + 1) / rows) * (hw * 2);
     for(let c = 0; c < 2; c++){
-      g.fillStyle = ((r + c) & 1) ? '#141414' : '#ffffff';
-      g.fillRect(-sq + c * sq, -(hw - 4) + r * sq, sq, sq);
+      const a1 = -10 + c * 10, a2 = a1 + 10;
+      const p1 = proj(s0.x + s0.tx*a1 + s0.nx*f1, s0.y + s0.ty*a1 + s0.ny*f1, sampleH(s0.x, s0.y) + 0.5);
+      const p2 = proj(s0.x + s0.tx*a2 + s0.nx*f1, s0.y + s0.ty*a2 + s0.ny*f1, sampleH(s0.x, s0.y) + 0.5);
+      const p3 = proj(s0.x + s0.tx*a2 + s0.nx*f2, s0.y + s0.ty*a2 + s0.ny*f2, sampleH(s0.x, s0.y) + 0.5);
+      const p4 = proj(s0.x + s0.tx*a1 + s0.nx*f2, s0.y + s0.ty*a1 + s0.ny*f2, sampleH(s0.x, s0.y) + 0.5);
+      g.fillStyle = ((r + c) & 1) ? '#141416' : '#f8f9fc';
+      g.beginPath(); g.moveTo(p1[0],p1[1]); g.lineTo(p2[0],p2[1]); g.lineTo(p3[0],p3[1]); g.lineTo(p4[0],p4[1]); g.closePath(); g.fill();
     }
   }
-  /* Gantry side pillars */
-  g.fillStyle = '#ff4233'; g.fillRect(-10, -hw - 16, 20, 14); g.fillRect(-10, hw + 2, 20, 14);
-  g.fillStyle = '#ffe66d'; g.fillRect(-6, -hw - 12, 12, 6); g.fillRect(-6, hw + 6, 12, 6);
   g.restore();
 
-  /* Corner marker poles & stadium spotlights */
-  const flags = [];
-  for(let k = 12; k < N; k += 24){
-    const s = sp[k], side = (k % 48 === 12) ? 1 : -1;
-    const fx = s.x + s.nx * side * (hw + 16), fy = s.y + s.ny * side * (hw + 16);
-    flags.push({ x: fx, y: fy, col: side > 0 ? '#28a8ff' : '#ffd84d', phase: k * 0.2 });
-    g.fillStyle = '#222'; g.beginPath(); g.arc(fx, fy, 4, 0, Math.PI * 2); g.fill();
-  }
+  /* Starter Tower position right at bottom edge of start/finish line */
+  const tower = {
+    x: s0.x + s0.nx * (hw + 14),
+    y: s0.y + s0.ny * (hw + 14),
+    h: sampleH(s0.x, s0.y)
+  };
 
-  /* Subtle stadium floodlight glow corners */
-  [[80,80],[WORLD_W-80,80],[80,WORLD_H-80],[WORLD_W-80,WORLD_H-80]].forEach(([lx,ly])=>{
-    const lg = g.createRadialGradient(lx, ly, 10, lx, ly, 320);
-    lg.addColorStop(0, 'rgba(255,244,210,.12)'); lg.addColorStop(1, 'rgba(255,244,210,0)');
-    g.fillStyle = lg; g.fillRect(-PAD, -PAD, WORLD_W+PAD*2, WORLD_H+PAD*2);
+  /* Soft stadium overhead floodlight sheen */
+  [[140, 120], [BAKE_W - 140, 120]].forEach(([lx, ly]) => {
+    const lg = g.createRadialGradient(lx, ly, 10, lx, ly, 360);
+    lg.addColorStop(0, 'rgba(255,244,205,.10)'); lg.addColorStop(1, 'rgba(255,244,205,0)');
+    g.fillStyle = lg; g.fillRect(0, 0, BAKE_W, BAKE_H);
   });
 
-  g.restore();
-  const track = { idx, id: def.id, hw, sp, N, totalLen, jumps, muds, bumps, flags, off, PAD };
-  TRACK_CACHE[idx] = track;
-  return track;
+  const course = { idx, id: def.id, name: def.name, hw, sp, N, totalLen, mounds, muds, washboards, walls, flags, tower, sampleH, off };
+  TRACK_CACHE[idx] = course;
+  return course;
 }
 
-/* Fast nearest spline point lookup (local hint window + fallback full scan) */
 function nearestSpline(tr, x, y, hint){
   const sp = tr.sp, N = tr.N;
   let best = 0, bestD = 1e18;
   if(hint != null && hint >= 0){
-    for(let o = -16; o <= 16; o++){
+    for(let o = -22; o <= 22; o++){
       const k = (hint + o + N) % N;
       const dx = x - sp[k].x, dy = y - sp[k].y, d = dx*dx + dy*dy;
       if(d < bestD){ bestD = d; best = k; }
     }
-    if(bestD < (tr.hw + 40) * (tr.hw + 40)) return { k: best, dist: Math.sqrt(bestD) };
+    if(bestD < (tr.hw + 38) * (tr.hw + 38)) return { k: best, dist: Math.sqrt(bestD) };
   }
   for(let k = 0; k < N; k++){
     const dx = x - sp[k].x, dy = y - sp[k].y, d = dx*dx + dy*dy;
@@ -859,43 +991,21 @@ function nearestSpline(tr, x, y, hint){
   return { k: best, dist: Math.sqrt(bestD) };
 }
 
-/* ════════════ 5. CORE GAME STATE & PHYSICS ENGINE ════════════ */
+/* ════════════ 5. GAME STATE & ARCADE 2.5D PHYSICS ════════════ */
 const G = {
-  screen: 'menu',       /* menu | lobby | count | race | shop | result */
-  mode: 'single',       /* single | gp3 | gp5 */
-  online: false,
-  trackIdx: 0,
-  track: null,
-  lapsTotal: 3,
-  soloCount: 4,
-  myColor: 0,
-  autoGas: true,
-  forceNoRot: false,
-  gpRound: 1,
-  gpTotal: 1,
-  gpPoints: {},         /* id -> cumulative GP points */
-  raceStartAt: 0,       /* synced clock ms when GO happens */
-  raceElapsed: 0,
-  countVal: 3,
-  cars: [],             /* up to 8 cars */
-  mySlot: 0,
-  pickups: [],          /* {id, kind:'nitro'|'cash', x, y, val, alive} */
-  nextPickupId: 1,
-  pickupTimer: 2.5,
-  parts: [],            /* dust, mud, fire, sparks */
-  skids: [],            /* temporary tire skid marks */
-  floats: [],           /* +$5,000, +NITRO floating text */
-  shake: 0,
-  shopDl: 0,
-  shopReady: {},
-  myCash: 0,
-  myUpg: { eng:1, spd:1, tir:1, spr:1 },
-  myNitroStock: 8,
-  seed: 12345
+  screen: 'menu', mode: 'single', online: false,
+  trackIdx: 0, track: null, lapsTotal: 3, soloCount: 4, myColor: 0,
+  autoGas: true, zoomCam: false,
+  gpRound: 1, gpTotal: 1, gpPoints: {},
+  raceStartAt: 0, raceElapsed: 0, countVal: 4,
+  cars: [], mySlot: 0,
+  pickups: [], nextPickupId: 1, pickupTimer: 2.2,
+  parts: [], floats: [], shake: 0,
+  shopDl: 0, shopReady: {},
+  myCash: 0, myUpg: { eng:1, spd:1, tir:1, spr:1 }, myNitroStock: 10, seed: 12345
 };
 try{
-  const ag = localStorage.getItem('lp_offroad_autogas');
-  if(ag === '0') G.autoGas = false;
+  if(localStorage.getItem('lp_offroad_autogas') === '0') G.autoGas = false;
   const mc = localStorage.getItem('lp_offroad_col');
   if(mc != null && PALETTE[+mc]) G.myColor = +mc;
 }catch(_){}
@@ -916,92 +1026,96 @@ function makeCar(slot, opts){
     slot, id: opts.id || ('car_'+slot), name: opts.name || ('P'+(slot+1)),
     isMe: !!opts.isMe, isBot: !!opts.isBot, isRemote: !!opts.isRemote,
     col,
-    x: 0, y: 0, vx: 0, vy: 0, ang: 0, z: 0, vz: 0,
-    nitro: opts.nitro != null ? opts.nitro : 8,
-    nitroT: 0, mudT: 0, bumpT: 0, wrongT: 0,
+    x: 0, y: 0, vx: 0, vy: 0, ang: 0, z: 0, vz: 0, pitch: 0,
+    nitro: opts.nitro != null ? opts.nitro : 10,
+    nitroT: 0, mudT: 0, wrongT: 0,
     upg: Object.assign({ eng:1, spd:1, tir:1, spr:1 }, opts.upg || {}),
     cash: opts.cash || 0,
-    /* Race progress */
     lap: 1, cp: 0, spIdx: 0, progress: 0,
     finished: false, finishMs: 0, rank: slot + 1,
-    /* Controls */
-    inL: false, inR: false, inGas: false, inBrk: false, inNit: false,
-    /* Remote interpolation buffer (5G/LTE jitter smoother) */
+    inL: false, inR: false, inGas: false, inBrk: false,
     netBuf: [], lastNetAt: 0,
-    /* AI personality */
-    aiLine: ((slot % 3) - 1) * 26, aiSkill: slot === 7 ? 1.03 : 0.90 + (slot % 4) * 0.032, aiNitCd: 1.5 + slot * 0.4
+    aiLine: ((slot % 3) - 1) * 20, aiSkill: slot === 3 ? 1.03 : 0.90 + (slot % 4) * 0.032, aiNitCd: 1.4 + slot * 0.35
   };
 }
 
 function placeGrid(tr, cars){
   const N = tr.N, sp = tr.sp;
-  /* 2-wide staggered starting grid right behind finish line */
   cars.forEach((c, i) => {
     const row = Math.floor(i / 2), side = (i % 2 === 0) ? -1 : 1;
     const k = (N - 5 - row * 5 + N * 4) % N;
     const s = sp[k];
-    const lat = side * Math.min(26, tr.hw * 0.34);
+    const lat = side * Math.min(20, tr.hw * 0.38);
     c.x = s.x + s.nx * lat; c.y = s.y + s.ny * lat;
-    c.vx = 0; c.vy = 0; c.ang = s.ang; c.z = 0; c.vz = 0;
+    c.vx = 0; c.vy = 0; c.ang = s.ang; c.z = 0; c.vz = 0; c.pitch = 0;
     c.lap = 1; c.cp = 0; c.spIdx = k; c.progress = -row * 0.02;
-    c.finished = false; c.finishMs = 0; c.nitroT = 0; c.mudT = 0; c.bumpT = 0; c.wrongT = 0;
+    c.finished = false; c.finishMs = 0; c.nitroT = 0; c.mudT = 0; c.wrongT = 0;
     c.netBuf = [];
   });
 }
 
-function addPart(p){ if(G.parts.length < 280) G.parts.push(p); }
-function addFloat(x, y, txt, col){ G.floats.push({ x, y, txt, col: col || '#ffe66d', life: 0, max: 1.05 }); }
+function addPart(p){ if(G.parts.length < 260) G.parts.push(p); }
+function addFloat(x, y, z, txt, col){ G.floats.push({ x, y, z: z||16, txt, col: col || '#ffe66d', life: 0, max: 1.05 }); }
+
+/* Classic comic-outlined white nitro smoke puffs + exhaust flame (straight from Huevos Grande / Rio Trio!) */
+function spawnNitroPuffs(c, burst){
+  const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
+  const cnt = burst ? 6 : 1;
+  for(let i = 0; i < cnt; i++){
+    const a = c.ang + Math.PI + (Math.random() - 0.5) * 0.7;
+    const spd = burst ? (60 + Math.random() * 90) : (35 + Math.random() * 35);
+    addPart({
+      kind: 'puff',
+      x: c.x - fx * 15 + (Math.random() - 0.5) * 6,
+      y: c.y - fy * 15 + (Math.random() - 0.5) * 6,
+      z: c.z + 6 + Math.random() * 4,
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, vz: 22 + Math.random() * 18,
+      r: burst ? (9 + Math.random() * 6) : (7 + Math.random() * 4),
+      life: 0, max: burst ? 0.52 : 0.36,
+      col: i % 3 === 0 ? '#fff6cc' : '#ffffff'
+    });
+  }
+}
 
 function triggerNitro(c){
   if(c.nitro <= 0 || c.nitroT > 0.12 || c.finished) return false;
-  c.nitro--;
-  c.nitroT = 0.65;
+  c.nitro--; c.nitroT = 0.65;
   const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
-  c.vx += fx * 155; c.vy += fy * 155;
-  if(c.isMe){ SND.nitro(); G.shake = Math.max(G.shake, 5.5); updateNitroUI(); }
-  for(let i = 0; i < 10; i++){
-    const a = c.ang + Math.PI + (Math.random() - 0.5) * 0.8;
-    const spd = 90 + Math.random() * 140;
-    addPart({ x: c.x - fx*16, y: c.y - fy*16, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd,
-      r: 5 + Math.random()*7, life: 0, max: 0.32 + Math.random()*0.2,
-      col: i < 5 ? '#ffae2b' : '#b8ff6e' /* comical nitro fire + fart puff */ });
-  }
+  c.vx += fx * 145; c.vy += fy * 145;
+  if(c.isMe){ SND.nitro(); G.shake = Math.max(G.shake, 5); updateNitroUI(); }
+  spawnNitroPuffs(c, true);
   return true;
 }
 
 function stepAI(c, tr, dt){
   if(c.finished){ c.inL = c.inR = c.inGas = c.inBrk = false; return; }
   const N = tr.N, sp = tr.sp;
-  const look = (c.spIdx + 12) % N;
+  const look = (c.spIdx + 13) % N;
   let tx = sp[look].x + sp[look].nx * c.aiLine;
   let ty = sp[look].y + sp[look].ny * c.aiLine;
-  /* Opportunistically steer toward a nearby pickup if close */
   for(const p of G.pickups){
     if(!p.alive) continue;
-    const d = Math.hypot(p.x - c.x, p.y - c.y);
-    if(d < 130){ tx = p.x; ty = p.y; break; }
+    if(Math.hypot(p.x - c.x, p.y - c.y) < 110){ tx = p.x; ty = p.y; break; }
   }
   const want = Math.atan2(ty - c.y, tx - c.x);
   let diff = want - c.ang;
   while(diff > Math.PI) diff -= Math.PI * 2;
   while(diff < -Math.PI) diff += Math.PI * 2;
-  c.inL = diff < -0.11;
-  c.inR = diff > 0.11;
+  c.inL = diff < -0.10; c.inR = diff > 0.10;
   c.inGas = true;
-  c.inBrk = Math.abs(diff) > 1.35 && Math.hypot(c.vx, c.vy) > 170;
+  c.inBrk = Math.abs(diff) > 1.35 && Math.hypot(c.vx, c.vy) > 155;
   c.aiNitCd -= dt;
-  if(c.aiNitCd <= 0 && c.nitro > 0 && Math.abs(diff) < 0.24 && c.z <= 0){
-    triggerNitro(c);
-    c.aiNitCd = 2.6 + rng() * 3.0;
+  if(c.aiNitCd <= 0 && c.nitro > 0 && Math.abs(diff) < 0.22 && c.z <= 1){
+    triggerNitro(c); c.aiNitCd = 2.5 + rng() * 3.0;
   }
 }
 
 function stepCarPhysics(c, tr, dt, simNowMs){
   const u = c.upg;
-  const maxSpd = (255 + u.spd * 21) * (c.isBot ? c.aiSkill : 1);
-  const accel  = (370 + u.eng * 52) * (c.isBot ? c.aiSkill : 1);
-  const grip   = 4.4 + u.tir * 1.15;    /* lateral friction: higher = sharper corners */
-  const turnR  = 3.45 + u.tir * 0.16;   /* rad/s */
+  const maxSpd = (232 + u.spd * 20) * (c.isBot ? c.aiSkill : 1);
+  const accel  = (350 + u.eng * 50) * (c.isBot ? c.aiSkill : 1);
+  const grip   = 4.6 + u.tir * 1.15;
+  const turnR  = 3.55 + u.tir * 0.16;
   const sprFac = Math.min(1, 0.35 + u.spr * 0.13);
 
   const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
@@ -1009,113 +1123,96 @@ function stepCarPhysics(c, tr, dt, simNowMs){
   let fwd = c.vx * fx + c.vy * fy;
   let lat = c.vx * rx + c.vy * ry;
 
-  /* Steering (responsive even at low speed; slightly reduced while airborne) */
-  const airCtrl = c.z > 0 ? 0.38 : 1;
+  const airCtrl = c.z > 1 ? 0.36 : 1;
   const st = (c.inR ? 1 : 0) - (c.inL ? 1 : 0);
-  const spFactor = Math.min(1, 0.42 + Math.abs(fwd) / 140);
+  const spFactor = Math.min(1, 0.45 + Math.abs(fwd) / 130);
   c.ang += st * turnR * spFactor * airCtrl * dt;
 
-  /* Throttle / Brake / Nitro */
   if(c.nitroT > 0){
     c.nitroT = Math.max(0, c.nitroT - dt);
-    if(Math.random() < 0.7){
-      addPart({ x: c.x - fx*15, y: c.y - fy*15, vx: -fx*95 + (Math.random()-.5)*40, vy: -fy*95 + (Math.random()-.5)*40,
-        r: 4 + Math.random()*5, life: 0, max: 0.26, col: Math.random() < 0.55 ? '#ff7b24' : '#ffe866' });
-    }
+    if(Math.random() < 0.65) spawnNitroPuffs(c, false);
   }
-  const nitMul = c.nitroT > 0 ? 1.46 : 1;
+  const nitMul = c.nitroT > 0 ? 1.44 : 1;
+
+  /* Terrain slope under truck for realistic hill pitch & jump launches! */
+  const hHere = tr.sampleH(c.x, c.y);
+  const hAhead = tr.sampleH(c.x + fx * 12, c.y + fy * 12);
+  const slope = (hAhead - hHere) / 12;
+
   if(c.z <= 0){
-    if(c.inGas && !c.finished){
-      fwd += accel * (c.nitroT > 0 ? 1.85 : 1) * dt;
-    }
-    if(c.inBrk){
-      if(fwd > 25) fwd -= 560 * dt;
-      else fwd -= 210 * dt; /* reverse */
-    }
-    /* Terrain checks: Mud & Washboard bumps */
+    c.pitch += (Math.max(-0.45, Math.min(0.45, slope * 0.9)) - c.pitch) * Math.min(1, dt * 14);
+    if(c.inGas && !c.finished) fwd += accel * (c.nitroT > 0 ? 1.85 : 1) * dt;
+    if(c.inBrk){ if(fwd > 24) fwd -= 540 * dt; else fwd -= 195 * dt; }
+
+    /* Mud pit drag & splashes */
     let inMud = false;
-    for(const m of tr.muds){
-      const d = Math.hypot(c.x - m.x, c.y - m.y);
-      if(d < m.r){ inMud = true; break; }
-    }
+    for(const m of tr.muds){ if(Math.hypot(c.x - m.x, c.y - m.y) < m.r){ inMud = true; break; } }
     if(inMud){
-      const drag = 1 - Math.max(0.25, 0.72 - u.tir * 0.08) * dt * 3.8;
-      fwd *= drag;
+      fwd *= (1 - Math.max(0.24, 0.70 - u.tir * 0.08) * dt * 3.6);
       c.mudT = 0.25;
-      if(Math.abs(fwd) > 65 && Math.random() < 0.45){
-        addPart({ x: c.x - fx*10, y: c.y - fy*10, vx: (Math.random()-.5)*70, vy: (Math.random()-.5)*70,
-          r: 3.5 + Math.random()*3.5, life: 0, max: 0.35, col: '#4a2e14' });
+      if(Math.abs(fwd) > 55 && Math.random() < 0.48){
+        addPart({ kind:'dirt', x:c.x-fx*10, y:c.y-fy*10, z:3, vx:(Math.random()-.5)*65, vy:(Math.random()-.5)*65, vz:55+Math.random()*40, r:3.5, life:0, max:0.35, col:'#3d2310' });
       }
     } else if(c.mudT > 0) c.mudT = Math.max(0, c.mudT - dt);
 
-    for(const b of tr.bumps){
-      const dx = c.x - b.x, dy = c.y - b.y;
-      const along = dx * b.tx + dy * b.ty, across = -dx * b.ty + dy * b.tx;
-      if(Math.abs(along) < b.len && Math.abs(across) < b.w){
+    /* Washboard ridges bounce */
+    for(const wb of tr.washboards){
+      const dx = c.x - wb.x, dy = c.y - wb.y;
+      const along = dx * wb.tx + dy * wb.ty, across = dx * wb.nx + dy * wb.ny;
+      if(Math.abs(along) < wb.len && Math.abs(across) < wb.hw){
         const pen = (1 - sprFac) * 0.85;
-        fwd *= (1 - pen * dt * 2.2);
-        c.ang += (Math.random() - 0.5) * pen * 0.12;
-        c.bumpT = 0.15;
+        fwd *= (1 - pen * dt * 2.0);
+        c.ang += (Math.random() - 0.5) * pen * 0.10;
         break;
       }
     }
 
-    /* Jump ramp launch */
+    /* Jump Mound launch when cresting fast! */
     if(fwd > 115){
-      for(const j of tr.jumps){
-        const dx = c.x - j.x, dy = c.y - j.y;
-        const along = dx * j.tx + dy * j.ty, across = -dx * j.ty + dy * j.tx;
-        if(along > -10 && along < 18 && Math.abs(across) < j.w){
-          const dirDot = fx * j.tx + fy * j.ty;
-          if(dirDot > 0.35){
-            c.vz = Math.min(240, fwd * 0.58 * j.pow);
-            c.z = 1;
-            if(c.isMe) SND.jump();
-            break;
-          }
+      for(const m of tr.mounds){
+        const d = Math.hypot(c.x - m.x, c.y - m.y);
+        if(d < m.r * 0.52 && slope < 0.15){
+          c.vz = Math.min(230, fwd * 0.55 * m.pow);
+          c.z = 1.5;
+          if(c.isMe) SND.jump();
+          break;
         }
       }
     }
 
-    /* Natural rolling drag & top speed clamp */
     const cap = maxSpd * nitMul;
     if(fwd > cap) fwd += (cap - fwd) * Math.min(1, dt * 6);
-    if(fwd < -115) fwd = -115;
-    if(!c.inGas && !c.inBrk) fwd *= Math.max(0, 1 - 1.8 * dt);
-    /* Lateral drift damping */
+    if(fwd < -105) fwd = -105;
+    if(!c.inGas && !c.inBrk) fwd *= Math.max(0, 1 - 1.9 * dt);
     lat *= Math.max(0, 1 - grip * dt);
-    if(Math.abs(lat) > 65 && Math.random() < 0.55){
-      addPart({ x: c.x - fx*11, y: c.y - fy*11, vx: -c.vx*0.18 + (Math.random()-.5)*35, vy: -c.vy*0.18 + (Math.random()-.5)*35,
-        r: 4 + Math.random()*4, life: 0, max: 0.38, col: 'rgba(218,170,115,.65)' });
-      if(G.skids.length < 360) G.skids.push({ x: c.x - fx*8, y: c.y - fy*8, a: c.ang, t: 4.5 });
+    if(Math.abs(lat) > 62 && Math.random() < 0.45){
+      addPart({ kind:'dirt', x:c.x-fx*11, y:c.y-fy*11, z:2, vx:-c.vx*0.18+(Math.random()-.5)*35, vy:-c.vy*0.18+(Math.random()-.5)*35, vz:25, r:4.5, life:0, max:0.36, col:'#c98f55' });
     }
   } else {
-    /* Airborne vertical motion */
     c.vz -= 540 * dt;
     c.z += c.vz * dt;
+    c.pitch = Math.max(-0.4, Math.min(0.45, c.vz / 380));
     if(c.z <= 0){
-      c.z = 0; c.vz = 0;
-      /* Landing impact — Springs upgrade reduces speed loss */
-      fwd *= (0.82 + sprFac * 0.16);
-      if(c.isMe){ SND.land(); G.shake = Math.max(G.shake, 4 * (1.15 - sprFac)); }
-      for(let i = 0; i < 8; i++){
-        const a = (i / 8) * Math.PI * 2;
-        addPart({ x: c.x, y: c.y, vx: Math.cos(a)*75, vy: Math.sin(a)*75, r: 5, life: 0, max: 0.32, col: 'rgba(220,175,120,.72)' });
+      c.z = 0; c.vz = 0; c.pitch = 0;
+      fwd *= (0.84 + sprFac * 0.15);
+      if(c.isMe){ SND.land(); G.shake = Math.max(G.shake, 3.8 * (1.15 - sprFac)); }
+      for(let i = 0; i < 6; i++){
+        const a = (i / 6) * Math.PI * 2;
+        addPart({ kind:'dirt', x:c.x, y:c.y, z:2, vx:Math.cos(a)*68, vy:Math.sin(a)*68, vz:35, r:5, life:0, max:0.32, col:'#d49a60' });
       }
     }
   }
 
-  /* Recombine world velocity from updated heading */
   const nfx = Math.cos(c.ang), nfy = Math.sin(c.ang), nrx = -nfy, nry = nfx;
   c.vx = nfx * fwd + nrx * lat;
   c.vy = nfy * fwd + nry * lat;
   c.x += c.vx * dt;
   c.y += c.vy * dt;
 
-  /* Soft stadium tire-barrier containment with smooth arcade wall-sliding */
+  /* Smooth arcade guardrail wall-slide (never nose-sticks!) */
   const nr = nearestSpline(tr, c.x, c.y, c.spIdx);
   const s = tr.sp[nr.k];
-  const maxR = tr.hw - 14;
+  const maxR = tr.hw - 12;
   if(nr.dist > maxR){
     const ox = c.x - s.x, oy = c.y - s.y, l = Math.hypot(ox, oy) || 1;
     const ux = ox / l, uy = oy / l;
@@ -1123,88 +1220,65 @@ function stepCarPhysics(c, tr, dt, simNowMs){
     c.y = s.y + uy * maxR;
     const outDot = c.vx * ux + c.vy * uy;
     if(outDot > 0){
-      c.vx -= ux * outDot * 1.15;
-      c.vy -= uy * outDot * 1.15;
+      c.vx -= ux * outDot * 1.12;
+      c.vy -= uy * outDot * 1.12;
       c.vx *= 0.92; c.vy *= 0.92;
-      if(c.isMe && outDot > 85) SND.bump();
+      if(c.isMe && outDot > 80) SND.bump();
     }
-    /* Gentle nose-align along track tangent so trucks slide smoothly off tire walls instead of sticking */
     let da = s.ang - c.ang;
     while(da > Math.PI) da -= Math.PI * 2;
     while(da < -Math.PI) da += Math.PI * 2;
-    if(Math.abs(da) < 1.9) c.ang += da * Math.min(0.25, dt * 4.5);
+    if(Math.abs(da) < 1.9) c.ang += da * Math.min(0.28, dt * 5.0);
   }
 
-  /* Sequential 8-checkpoint lap progression (anti-shortcut) */
+  /* 8-sector anti-shortcut lap & finish tracking */
   c.spIdx = nr.k;
-  const sector = Math.floor((nr.k / tr.N) * 8); /* 0..7 */
+  const sector = Math.floor((nr.k / tr.N) * 8);
   const wantNext = (c.cp + 1) % 8;
   if(sector === wantNext || sector === (c.cp + 2) % 8){
     if(c.cp >= 6 && sector <= 1){
-      /* Crossed finish line cleanly! */
-      c.cp = sector;
-      c.lap++;
+      c.cp = sector; c.lap++;
       if(c.lap > G.lapsTotal && !c.finished){
-        c.finished = true;
-        c.finishMs = Math.max(100, Math.round(simNowMs - G.raceStartAt));
-        if(c.isMe){
-          SND.win();
-          showCallout(T('finish'), (c.finishMs / 1000).toFixed(2) + 's', 1800);
-          if(G.online) mpSendFinish(c.finishMs);
-        }
-      } else if(c.isMe && c.lap === G.lapsTotal){
-        SND.lap();
-        showCallout(T('lapBanner'), '', 1300);
-      } else if(c.isMe){
-        SND.lap();
-      }
-    } else if(sector > c.cp || (c.cp === 7 && sector === 0)){
-      c.cp = sector;
-    }
+        c.finished = true; c.finishMs = Math.max(100, Math.round(simNowMs - G.raceStartAt));
+        if(c.isMe){ SND.win(); showCallout(T('finish'), (c.finishMs/1000).toFixed(2)+'s', 1800); if(G.online) mpSendFinish(c.finishMs); }
+      } else if(c.isMe && c.lap === G.lapsTotal){ SND.lap(); showCallout(T('lapBanner'), '', 1300); }
+      else if(c.isMe){ SND.lap(); }
+    } else if(sector > c.cp || (c.cp === 7 && sector === 0)){ c.cp = sector; }
   }
 
-  /* Wrong-way detector (local feedback only) */
   if(c.isMe && !c.finished){
     const dirDot = Math.cos(c.ang) * s.tx + Math.sin(c.ang) * s.ty;
-    if(dirDot < -0.45 && fwd > 50) c.wrongT += dt; else c.wrongT = Math.max(0, c.wrongT - dt * 3);
+    if(dirDot < -0.45 && fwd > 45) c.wrongT += dt; else c.wrongT = Math.max(0, c.wrongT - dt * 3);
   }
 
-  /* Smooth continuous race progress for 1st..8th standings */
-  if(c.finished){
-    c.progress = 1e6 - c.finishMs;
-  } else {
+  if(c.finished) c.progress = 1e6 - c.finishMs;
+  else {
     let frac = nr.k / tr.N;
-    if(c.cp === 0 && frac > 0.75) frac -= 1; /* behind start line before lap 1 crosses */
+    if(c.cp === 0 && frac > 0.75) frac -= 1;
     c.progress = (c.lap - 1) + Math.max(-0.2, Math.min(1.05, (c.cp / 8) * 0.25 + frac * 0.75));
   }
 }
 
-/* Elastic bumper-to-bumper truck collisions (up to 8 trucks!) */
 function resolveCollisions(){
-  const cars = G.cars, R = 16.5, R2 = (R * 2) * (R * 2);
+  const cars = G.cars, R = 14.5, R2 = (R * 2) * (R * 2);
   for(let i = 0; i < cars.length; i++){
     const a = cars[i];
     for(let j = i + 1; j < cars.length; j++){
       const b = cars[j];
-      if(Math.abs(a.z - b.z) > 18) continue; /* mid-air jump clearance! */
+      if(Math.abs(a.z - b.z) > 18) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d2 = dx*dx + dy*dy;
       if(d2 < R2 && d2 > 0.01){
         const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (R * 2 - d) * 0.52;
         if(!a.isRemote){ a.x -= nx * ov; a.y -= ny * ov; }
         if(!b.isRemote){ b.x += nx * ov; b.y += ny * ov; }
-        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-        const vn = rvx * nx + rvy * ny;
+        const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if(vn < 0){
-          const imp = -vn * 0.82 + 28;
+          const imp = -vn * 0.82 + 26;
           if(!a.isRemote){ a.vx -= nx * imp; a.vy -= ny * imp; }
           if(!b.isRemote){ b.vx += nx * imp; b.vy += ny * imp; }
-          if((a.isMe || b.isMe) && Math.abs(vn) > 38){
-            SND.bump(); G.shake = Math.max(G.shake, 3.2);
-          }
-          const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
-          for(let s = 0; s < 5; s++){
-            addPart({ x: mx, y: my, vx: (Math.random()-.5)*170, vy: (Math.random()-.5)*170,
-              r: 2.8, life: 0, max: 0.22, col: '#ffe875' });
+          if((a.isMe || b.isMe) && Math.abs(vn) > 36){ SND.bump(); G.shake = Math.max(G.shake, 3); }
+          for(let s = 0; s < 4; s++){
+            addPart({ kind:'spark', x:(a.x+b.x)*0.5, y:(a.y+b.y)*0.5, z:8, vx:(Math.random()-.5)*160, vy:(Math.random()-.5)*160, vz:60, r:3, life:0, max:0.22, col:'#ffe875' });
           }
         }
       }
@@ -1212,171 +1286,282 @@ function resolveCollisions(){
   }
 }
 
-/* Track Pickups (Nitro cans & Cash bundles) */
 function spawnPickup(forced){
   const tr = G.track; if(!tr) return;
-  const alive = G.pickups.filter(p => p.alive).length;
-  if(!forced && alive >= 5) return;
-  const k = Math.floor(rng() * tr.N);
-  const s = tr.sp[k];
-  const off = (rng() - 0.5) * tr.hw * 1.15;
+  if(!forced && G.pickups.filter(p => p.alive).length >= 5) return;
+  const k = Math.floor(rng() * tr.N), s = tr.sp[k];
+  const off = (rng() - 0.5) * tr.hw * 1.1;
   const kind = rng() < 0.58 ? 'nitro' : 'cash';
-  const pk = {
-    id: G.nextPickupId++, kind,
-    x: Math.round(s.x + s.nx * off), y: Math.round(s.y + s.ny * off),
-    val: kind === 'nitro' ? 1 : 5000, alive: true, born: performance.now()
-  };
-  G.pickups.push(pk);
-  if(G.pickups.length > 16) G.pickups.shift();
+  const pk = { id: G.nextPickupId++, kind, x: Math.round(s.x + s.nx * off), y: Math.round(s.y + s.ny * off), val: kind === 'nitro' ? 1 : 5000, alive: true };
+  G.pickups.push(pk); if(G.pickups.length > 16) G.pickups.shift();
   if(G.online && isMpHost()) mpBroadcastPickup(pk);
 }
-
 function checkPickups(){
   for(const p of G.pickups){
     if(!p.alive) continue;
     for(const c of G.cars){
       if(c.finished || c.z > 22) continue;
-      if(G.online && c.isRemote) continue; /* each player claims their own; host claims bots */
-      const d = Math.hypot(c.x - p.x, c.y - p.y);
-      if(d < 26){
+      if(G.online && c.isRemote) continue;
+      if(Math.hypot(c.x - p.x, c.y - p.y) < 24){
         p.alive = false;
-        if(G.online && !isMpHost()){
-          mpClaimPickup(p.id, c.slot);
-        } else {
-          grantPickup(c, p);
-          if(G.online) mpConfirmPickup(p.id, c.slot);
-        }
+        if(G.online && !isMpHost()) mpClaimPickup(p.id, c.slot);
+        else { grantPickup(c, p); if(G.online) mpConfirmPickup(p.id, c.slot); }
         break;
       }
     }
   }
 }
-
 function grantPickup(c, p){
   if(p.kind === 'nitro'){
     c.nitro = Math.min(25, c.nitro + p.val);
-    if(c.isMe){ SND.pickup(true); updateNitroUI(); addFloat(p.x, p.y - 10, '+💨 NITRO', '#ffd84d'); }
+    if(c.isMe){ SND.pickup(true); updateNitroUI(); addFloat(p.x, p.y, 18, '+💨 NITRO', '#ffd84d'); }
   } else {
     c.cash += p.val;
-    if(c.isMe){ G.myCash = c.cash; SND.pickup(false); addFloat(p.x, p.y - 10, '+$5,000', '#79ff9e'); }
+    if(c.isMe){ G.myCash = c.cash; SND.pickup(false); addFloat(p.x, p.y, 18, '+$5,000', '#79ff9e'); }
   }
 }
 
-/* ════════════ 6. FULL-SCREEN STADIUM RENDERER (PORTRAIT 90° + LANDSCAPE) ════════════ */
+/* ════════════ 6. TRUE 2.5D PAINTER-SORTED RENDERER (3D WALLS + 3D TRUCKS + COMIC PUFFS) ════════════ */
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
-const CAM = { w: 1, h: 1, dpr: 1, rot: false, scale: 1, ox: 0, oy: 0 };
+const CAM = { w: 1, h: 1, dpr: 1, scale: 1, ox: 0, oy: 0, cx: BAKE_W * 0.5, cy: BAKE_H * 0.5 };
 
 function resize(){
-  const wrap = $('stageWrap');
-  const r = wrap.getBoundingClientRect();
+  const r = $('stageWrap').getBoundingClientRect();
   CAM.dpr = Math.min(2, window.devicePixelRatio || 1);
   CAM.w = Math.max(300, Math.round(r.width));
   CAM.h = Math.max(300, Math.round(r.height));
   cv.width = Math.round(CAM.w * CAM.dpr);
   cv.height = Math.round(CAM.h * CAM.dpr);
-  CAM.rot = !G.forceNoRot && (CAM.h > CAM.w * 1.08);
-  if(CAM.rot){
-    /* Portrait phone: rotate stadium +90deg so 1200 runs vertically & 720 spans width edge-to-edge! */
-    const sW = CAM.w / (WORLD_H + 30);
-    const sH = CAM.h / (WORLD_W + 70);
-    CAM.scale = Math.min(sW, sH);
-  } else {
-    const sW = CAM.w / (WORLD_W + 40);
-    const sH = CAM.h / (WORLD_H + 40);
-    CAM.scale = Math.min(sW, sH);
-  }
-  CAM.ox = CAM.w * 0.5;
-  CAM.oy = CAM.h * 0.5;
 }
 window.addEventListener('resize', resize);
 
-/* Convert world (x,y) -> screen (sx,sy) for crisp upright labels */
-function worldToScreen(wx, wy){
-  const dx = wx - WORLD_W * 0.5, dy = wy - WORLD_H * 0.5;
-  if(CAM.rot){
-    return [CAM.ox - dy * CAM.scale, CAM.oy + dx * CAM.scale];
-  }
-  return [CAM.ox + dx * CAM.scale, CAM.oy + dy * CAM.scale];
+/* Convert bake-space (bx,by) to current viewport canvas coords */
+function bakeToView(bx, by){
+  return [CAM.ox + (bx - CAM.cx) * CAM.scale, CAM.oy + (by - CAM.cy) * CAM.scale];
 }
 
-function drawTruck(c, nowSec){
-  const lift = c.z;
-  const sc = 1 + lift * 0.0115;
-  /* Ground shadow (offsets dynamically with 3D jump height!) */
-  ctx.save();
-  ctx.translate(c.x + 3 + lift * 0.45, c.y + 5 + lift * 0.55);
-  ctx.rotate(c.ang);
-  ctx.fillStyle = 'rgba(0,0,0,' + Math.max(0.16, 0.44 - lift * 0.005).toFixed(2) + ')';
+/* Draw one 3D extruded red/white striped guardrail wall segment */
+function drawWallSeg(w){
+  const b1 = proj(w.x1, w.y1, w.h1), b2 = proj(w.x2, w.y2, w.h2);
+  const t1 = proj(w.x1, w.y1, w.h1 + WALL_H), t2 = proj(w.x2, w.y2, w.h2 + WALL_H);
+  /* Ground contact shadow */
+  ctx.strokeStyle = 'rgba(18,8,2,.45)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(b1[0], b1[1] + 2); ctx.lineTo(b2[0], b2[1] + 2); ctx.stroke();
+
+  /* Vertical face quad (crimson red or cool silver-white, shaded by face orientation!) */
+  const sh = w.shade;
+  if(w.isRed){
+    ctx.fillStyle = 'rgb(' + Math.round(224*sh) + ',' + Math.round(34*sh) + ',' + Math.round(30*sh) + ')';
+  } else {
+    ctx.fillStyle = 'rgb(' + Math.round(238*sh) + ',' + Math.round(242*sh) + ',' + Math.round(248*sh) + ')';
+  }
   ctx.beginPath();
-  ctx.roundRect(-18, -12, 36, 24, 6);
+  ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]);
+  ctx.lineTo(t2[0], t2[1]); ctx.lineTo(t1[0], t1[1]);
+  ctx.closePath();
   ctx.fill();
+
+  /* Crisp dark bottom seam & bright metallic top rail */
+  ctx.strokeStyle = 'rgba(20,10,6,.65)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+  ctx.strokeStyle = w.isRed ? '#ff9e96' : '#ffffff'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(t1[0], t1[1]); ctx.lineTo(t2[0], t2[1]); ctx.stroke();
+}
+
+/* Draw tall white flagpole with waving royal-blue pennant */
+function drawFlag(f, nowSec){
+  const b = proj(f.x, f.y, f.h), t = proj(f.x, f.y, f.h + 56);
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] + 10, b[1] + 4); ctx.stroke();
+  ctx.strokeStyle = '#f2f5fa'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(t[0], t[1]); ctx.stroke();
+  const wv = Math.sin(nowSec * 6.5 + f.phase) * 3.5;
+  ctx.fillStyle = '#2458e8'; ctx.strokeStyle = '#0e1e5a'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(t[0] + 1, t[1]);
+  ctx.lineTo(t[0] + 19, t[1] + 5 + wv);
+  ctx.lineTo(t[0] + 1, t[1] + 13);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+/* Draw Starter Tower with Ladder & Flagman at Start/Finish (iconic Sidewinder detail!) */
+function drawStarterTower(tw, nowSec){
+  const b = proj(tw.x, tw.y, tw.h);
+  const s = b[2] * 1.1;
+  ctx.save(); ctx.translate(b[0], b[1]); ctx.scale(s, s);
+  /* Shadow */
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-16, -2, 38, 10);
+  /* Concrete booth box */
+  ctx.fillStyle = '#d8dee8'; ctx.strokeStyle = '#1b202a'; ctx.lineWidth = 2;
+  ctx.fillRect(-14, -38, 28, 38); ctx.strokeRect(-14, -38, 28, 38);
+  ctx.fillStyle = '#a4b0c2'; ctx.fillRect(10, -38, 6, 38);
+  /* Ladder rungs */
+  ctx.strokeStyle = '#1d222c'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(-5, -34); ctx.lineTo(-5, 0); ctx.moveTo(5, -34); ctx.lineTo(5, 0);
+  for(let y = -30; y <= -4; y += 6){ ctx.moveTo(-5, y); ctx.lineTo(5, y); }
+  ctx.stroke();
+  /* Flagman standing on top waving green/checkered flag! */
+  ctx.fillStyle = '#facc15'; ctx.fillRect(-5, -52, 10, 14); /* yellow racing vest */
+  ctx.fillStyle = '#ffdfc4'; ctx.beginPath(); ctx.arc(0, -56, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1b1b1b'; ctx.fillRect(-5, -60, 10, 3); /* cap */
+  const wave = Math.sin(nowSec * 9) * 0.45;
+  ctx.save(); ctx.translate(5, -50); ctx.rotate(-0.6 + wave);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, -10); ctx.stroke();
+  ctx.fillStyle = G.screen === 'race' ? '#22c55e' : '#ef4444';
+  ctx.fillRect(10, -16, 10, 8);
   ctx.restore();
+  ctx.restore();
+}
 
-  /* Truck body (lifted & scaled when jumping!) */
-  ctx.save();
-  ctx.translate(c.x, c.y - lift * 0.65);
-  ctx.scale(sc, sc);
-  ctx.rotate(c.ang);
+/* Draw 2.5D Pickup (Spinning Gold $ Bag or Glowing Red/Yellow Nitro Can!) */
+function drawPickup(p, tr, nowSec){
+  const h = tr.sampleH(p.x, p.y);
+  const bob = Math.sin(nowSec * 6 + p.id) * 3.5;
+  const sh = proj(p.x, p.y, h), pt = proj(p.x, p.y, h + 9 + bob);
+  const sc = pt[2] * 1.1;
+  ctx.fillStyle = 'rgba(0,0,0,.42)';
+  ctx.beginPath(); ctx.ellipse(sh[0], sh[1] + 2, 11 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(pt[0], pt[1]); ctx.scale(sc, sc);
+  if(p.kind === 'nitro'){
+    /* Glowing Nitro bottle */
+    ctx.fillStyle = 'rgba(255,160,40,.34)'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e53928'; ctx.strokeStyle = '#ffe66d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-7, -11, 14, 21, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-3, -15, 6, 4);
+    ctx.font = '900 10px Orbitron,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('N', 0, 0);
+  } else {
+    /* Classic Super Off Road Gold Money Bag ($) */
+    ctx.fillStyle = 'rgba(255,220,70,.32)'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f5c224'; ctx.strokeStyle = '#4a2b04'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 2, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, -7); ctx.lineTo(5, -7); ctx.lineTo(3, -13); ctx.lineTo(-3, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3b2102'; ctx.font = '900 12px Orbitron,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 3);
+  }
+  ctx.restore();
+}
 
-  /* Oversized knobby off-road tires */
-  ctx.fillStyle = '#18181c';
-  const steerAng = (c.inR ? 0.32 : 0) - (c.inL ? 0.32 : 0);
-  /* Rear tires */
-  ctx.fillRect(-15, -13.5, 11, 5.5);
-  ctx.fillRect(-15, 8, 11, 5.5);
-  /* Front steerable tires */
-  ctx.save(); ctx.translate(10, -10.5); ctx.rotate(steerAng); ctx.fillRect(-5.5, -2.8, 11, 5.5); ctx.restore();
-  ctx.save(); ctx.translate(10, 10.5); ctx.rotate(steerAng); ctx.fillRect(-5.5, -2.8, 11, 5.5); ctx.restore();
+/* Draw TRUE 2.5D Volumetric 3D-Projected Off-Road Pickup Truck!
+   Projects real 3D truck vertices (wheels, chassis, bed, hood, cab, windshield, rollbar)
+   through the stadium oblique projection so the truck has genuine 3D height, side panels,
+   steering front wheels, hill/jump pitch, and unmistakable Ironman Super Off Road charm! */
+function drawTruck3D(c, tr, nowSec){
+  const h = tr.sampleH(c.x, c.y);
+  const baseZ = h + c.z;
+  const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
+  const pSin = Math.sin(c.pitch);
 
-  /* Pickup chassis shadow & main body */
-  ctx.fillStyle = c.col.dark;
-  ctx.beginPath(); ctx.roundRect(-17, -10, 34, 20, 4.5); ctx.fill();
-  ctx.fillStyle = c.col.body;
-  ctx.beginPath(); ctx.roundRect(-16, -9, 32, 18, 4); ctx.fill();
-
-  /* Center racing stripe */
-  ctx.fillStyle = c.col.stripe;
-  ctx.fillRect(-15, -2.2, 30, 4.4);
-
-  /* Open rear pickup bed (iconic Super Off Road silhouette!) */
-  ctx.fillStyle = 'rgba(12,10,14,.55)';
-  ctx.fillRect(-14, -6.5, 10, 13);
-  /* Rollbar in bed */
-  ctx.strokeStyle = '#eceff5'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(-4, 7); ctx.stroke();
-
-  /* Windshield & cab roof */
-  ctx.fillStyle = '#1d2d44';
-  ctx.beginPath(); ctx.roundRect(1, -7, 7, 14, 2); ctx.fill();
-  ctx.fillStyle = c.col.hi;
-  ctx.beginPath(); ctx.roundRect(-3.5, -6.5, 6.5, 13, 2); ctx.fill();
-
-  /* Headlights + brake glow */
-  ctx.fillStyle = '#fff6b0';
-  ctx.fillRect(14.5, -7.5, 2.5, 3.6);
-  ctx.fillRect(14.5, 3.9, 2.5, 3.6);
-  if(c.inBrk){
-    ctx.fillStyle = '#ff2a4b';
-    ctx.fillRect(-17.5, -7.5, 2.5, 4);
-    ctx.fillRect(-17.5, 3.5, 2.5, 4);
+  /* Helper: local truck coords (lx=forward, ly=right, lz=up) -> bake canvas [x,y] */
+  function pt(lx, ly, lz){
+    const wx = c.x + lx * cos - ly * sin;
+    const wy = c.y + lx * sin + ly * cos;
+    const wz = baseZ + lz + lx * pSin * 0.55;
+    return proj(wx, wy, wz);
+  }
+  function poly(pts, fill, stroke, lw){
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for(let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    if(fill){ ctx.fillStyle = fill; ctx.fill(); }
+    if(stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.2; ctx.stroke(); }
   }
 
-  /* Nitro ("방구") twin exhaust jet flame */
-  if(c.nitroT > 0){
-    const fl = 14 + Math.sin(nowSec * 60) * 6;
-    ctx.fillStyle = '#ff6b1a';
-    ctx.beginPath(); ctx.moveTo(-17, -6); ctx.lineTo(-17 - fl, -3.5); ctx.lineTo(-17, -1); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-17, 1); ctx.lineTo(-17 - fl, 3.5); ctx.lineTo(-17, 6); ctx.fill();
-    ctx.fillStyle = '#fff59d';
-    ctx.beginPath(); ctx.moveTo(-17, -5); ctx.lineTo(-17 - fl*0.6, -3.5); ctx.lineTo(-17, -2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-17, 2); ctx.lineTo(-17 - fl*0.6, 3.5); ctx.lineTo(-17, 5); ctx.fill();
-  }
+  /* 1. Grounded drop shadow on dirt terrain directly underneath */
+  const shPts = [[-16,-11],[17,-11],[17,11],[-16,11]].map(([lx,ly]) =>
+    proj(c.x + lx*cos - ly*sin + 4 + c.z*0.35, c.y + lx*sin + ly*cos + 4 + c.z*0.35, h + 0.5)
+  );
+  poly(shPts, 'rgba(12,6,2,' + Math.max(0.18, 0.50 - c.z * 0.005).toFixed(2) + ')');
 
-  /* Player highlight ring under my own truck so you NEVER lose track of yourself in an 8-truck pileup! */
+  /* Player gold beacon ring under my own truck */
   if(c.isMe){
-    ctx.strokeStyle = 'rgba(255,230,109,.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, 22 + Math.sin(nowSec * 8) * 1.5, 0, Math.PI * 2); ctx.stroke();
+    const ctr = proj(c.x, c.y, h + 1);
+    const rx = 25 * ctr[2], ry = 17 * ctr[2];
+    ctx.strokeStyle = 'rgba(255,230,90,.92)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(ctr[0], ctr[1], rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  /* 2. Draw 4 chunky 3D knobby off-road wheels (sorted back-to-front by projected Y) */
+  const wheels = [
+    { lx:-11, ly:-11 }, { lx:-11, ly:11 },
+    { lx: 11, ly:-11 }, { lx: 11, ly:11 }
+  ].map(w => ({ p: pt(w.lx, w.ly, 4.5), s: pt(w.lx, w.ly, 0)[2] }))
+   .sort((a, b) => a.p[1] - b.p[1]);
+  for(const w of wheels){
+    const r = 6.2 * w.s;
+    ctx.fillStyle = '#15161a'; ctx.strokeStyle = '#070709'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#cfd6e2';
+    ctx.beginPath(); ctx.arc(w.p[0], w.p[1], r * 0.44, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 3. Lower 3D Pickup Body Box — sleek, wide Super Off Road monster-pickup stance! */
+  const L1 = -17.5, L2 = 18.5, W = 10.5, Z0 = 4.2, Z1 = 11.4;
+  const bFL = pt(L2,-W,Z0), bFR = pt(L2,W,Z0), bRR = pt(L1,W,Z0), bRL = pt(L1,-W,Z0);
+  const tFL = pt(L2,-W,Z1), tFR = pt(L2,W,Z1), tRR = pt(L1,W,Z1), tRL = pt(L1,-W,Z1);
+
+  const faces = [
+    { y:(bFL[1]+bRL[1])*0.5, pts:[bRL,bFL,tFL,tRL], col: c.col.side },
+    { y:(bFR[1]+bRR[1])*0.5, pts:[bFR,bRR,tRR,tFR], col: c.col.side },
+    { y:(bFL[1]+bFR[1])*0.5, pts:[bFL,bFR,tFR,tFL], col: c.col.body, front:true },
+    { y:(bRL[1]+bRR[1])*0.5, pts:[bRR,bRL,tRL,tRR], col: c.col.side, rear:true }
+  ].sort((a, b) => a.y - b.y);
+  for(const f of faces){
+    poly(f.pts, f.col, '#140c0a', 1.2);
+    if(f.front){
+      const hl1 = pt(L2+0.6,-6.2,8.2), hl2 = pt(L2+0.6,6.2,8.2);
+      ctx.fillStyle = '#fff6b0';
+      ctx.beginPath(); ctx.arc(hl1[0], hl1[1], 2.6, 0, Math.PI*2); ctx.arc(hl2[0], hl2[1], 2.6, 0, Math.PI*2); ctx.fill();
+    }
+    if(f.rear && c.inBrk){
+      const bl1 = pt(L1-0.6,-6.2,8.2), bl2 = pt(L1-0.6,6.2,8.2);
+      ctx.fillStyle = '#ff2a4b';
+      ctx.beginPath(); ctx.arc(bl1[0], bl1[1], 2.6, 0, Math.PI*2); ctx.arc(bl2[0], bl2[1], 2.6, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  poly([tFL, tFR, tRR, tRL], c.col.body, '#140c0a', 1.2);
+  poly([pt(-2.5,-7.5,Z1+0.4), pt(-2.5,7.5,Z1+0.4), pt(-15,7.5,Z1+0.4), pt(-15,-7.5,Z1+0.4)], '#1d191c', '#0d0b0e', 1);
+  poly([pt(17.5,-2.6,Z1+0.5), pt(17.5,2.6,Z1+0.5), pt(6,2.6,Z1+0.5), pt(6,-2.6,Z1+0.5)], c.col.stripe);
+
+  /* 4. Sleeker Slanted 3D Cab + Windshield + Silver Rollbar (z: 11.4 -> 18.2) */
+  const cB1 = pt(8,-8,Z1), cB2 = pt(8,8,Z1), cB3 = pt(-3,8,Z1), cB4 = pt(-3,-8,Z1);
+  const cT1 = pt(3.5,-6.6,18.2), cT2 = pt(3.5,6.6,18.2), cT3 = pt(-3,6.6,18.2), cT4 = pt(-3,-6.6,18.2);
+  const cabFaces = [
+    { y:(cB1[1]+cB4[1])*0.5, pts:[cB4,cB1,cT1,cT4], col:'#243b5a' },
+    { y:(cB2[1]+cB3[1])*0.5, pts:[cB2,cB3,cT3,cT2], col:'#1a2c46' },
+    { y:(cB1[1]+cB2[1])*0.5, pts:[cB1,cB2,cT2,cT1], col:'#5ea4e0' },
+    { y:(cB3[1]+cB4[1])*0.5, pts:[cB3,cB4,cT4,cT3], col: c.col.side }
+  ].sort((a, b) => a.y - b.y);
+  for(const f of cabFaces) poly(f.pts, f.col, '#11151d', 1.1);
+  poly([cT1, cT2, cT3, cT4], c.col.roof, '#11151d', 1.1);
+
+  const rb1 = pt(-4,-6.5,Z1), rb2 = pt(-4,-6.5,19), rb3 = pt(-4,6.5,19), rb4 = pt(-4,6.5,Z1);
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(rb1[0],rb1[1]); ctx.lineTo(rb2[0],rb2[1]); ctx.lineTo(rb3[0],rb3[1]); ctx.lineTo(rb4[0],rb4[1]); ctx.stroke();
+
+  /* 5. Fiery Nitro Exhaust Jet behind tailgate when boosting! */
+  if(c.nitroT > 0){
+    const fl = 14 + Math.sin(nowSec * 64) * 6;
+    const e1 = pt(L1, -4, 7), e2 = pt(L1, 4, 7), tip = pt(L1 - fl, 0, 8);
+    poly([e1, e2, tip], '#ff6b1a');
+    poly([pt(L1,-2,7), pt(L1,2,7), pt(L1 - fl*0.58, 0, 8)], '#fff59d');
+  }
+}
+
+/* Draw comic-outlined white nitro puff / dirt particle */
+function drawParticle(p, tr){
+  const h = tr.sampleH(p.x, p.y);
+  const pt = proj(p.x, p.y, h + p.z);
+  const a = Math.max(0, 1 - p.life / p.max);
+  const rad = p.r * pt[2] * (p.kind === 'puff' ? (0.7 + (1 - a) * 0.65) : 1);
+  ctx.save();
+  ctx.globalAlpha = p.kind === 'puff' ? Math.min(1, a * 1.35) : a;
+  ctx.fillStyle = p.col;
+  ctx.beginPath(); ctx.arc(pt[0], pt[1], rad, 0, Math.PI * 2); ctx.fill();
+  if(p.kind === 'puff'){
+    ctx.strokeStyle = '#181414'; ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -1384,102 +1569,86 @@ function drawTruck(c, nowSec){
 function render(nowMs){
   const nowSec = nowMs * 0.001;
   ctx.setTransform(CAM.dpr, 0, 0, CAM.dpr, 0, 0);
-  ctx.fillStyle = '#1b110a';
+  ctx.fillStyle = '#160d07';
   ctx.fillRect(0, 0, CAM.w, CAM.h);
 
   const tr = G.track; if(!tr) return;
-  ctx.save();
+
+  /* Compute smart camera scale & framing (Full Stadium default, optional Zoom Follow Cam on mobile!) */
+  const isPortrait = CAM.h > CAM.w * 1.08;
+  const fullScale = Math.min(CAM.w / BAKE_W, (CAM.h - (isPortrait ? 130 : 0)) / BAKE_H);
+  if(G.zoomCam && G.cars[G.mySlot] && (G.screen === 'race' || G.screen === 'count')){
+    const me = G.cars[G.mySlot];
+    const mp = proj(me.x, me.y, tr.sampleH(me.x, me.y));
+    const zScale = Math.max(fullScale * 1.75, CAM.h / (BAKE_H * 0.72));
+    CAM.scale += (zScale - CAM.scale) * 0.12;
+    CAM.cx += (mp[0] - CAM.cx) * 0.14;
+    CAM.cy += (mp[1] - CAM.cy) * 0.14;
+    /* Clamp camera inside stadium bounds */
+    const halfW = (CAM.w * 0.5) / CAM.scale, halfH = (CAM.h * 0.5) / CAM.scale;
+    CAM.cx = Math.max(halfW, Math.min(BAKE_W - halfW, CAM.cx));
+    CAM.cy = Math.max(halfH, Math.min(BAKE_H - halfH, CAM.cy));
+    CAM.ox = CAM.w * 0.5;
+    CAM.oy = CAM.h * 0.5;
+  } else {
+    CAM.scale = fullScale;
+    CAM.cx = BAKE_W * 0.5;
+    CAM.cy = BAKE_H * 0.5;
+    CAM.ox = CAM.w * 0.5;
+    CAM.oy = isPortrait ? (CAM.h * 0.455) : (CAM.h * 0.5);
+  }
+
   let shx = 0, shy = 0;
-  if(G.shake > 0.1){
-    shx = (Math.random() - 0.5) * G.shake * 2;
-    shy = (Math.random() - 0.5) * G.shake * 2;
-  }
+  if(G.shake > 0.1){ shx = (Math.random()-.5)*G.shake*2; shy = (Math.random()-.5)*G.shake*2; }
+
+  ctx.save();
   ctx.translate(CAM.ox + shx, CAM.oy + shy);
-  if(CAM.rot) ctx.rotate(Math.PI * 0.5);
   ctx.scale(CAM.scale, CAM.scale);
-  ctx.translate(-WORLD_W * 0.5, -WORLD_H * 0.5);
+  ctx.translate(-CAM.cx, -CAM.cy);
 
-  /* 1. Blit pre-baked stadium & dirt circuit */
-  ctx.drawImage(tr.off, -tr.PAD, -tr.PAD);
+  /* 1. Blit pre-baked 2.5D sculpted terrain + grandstand + concrete wall */
+  ctx.drawImage(tr.off, 0, 0);
 
-  /* 2. Dynamic tire skid marks */
-  for(const sk of G.skids){
-    ctx.save(); ctx.translate(sk.x, sk.y); ctx.rotate(sk.a);
-    ctx.fillStyle = 'rgba(42,20,8,' + Math.min(0.32, sk.t * 0.08).toFixed(2) + ')';
-    ctx.fillRect(-5, -8, 10, 3); ctx.fillRect(-5, 5, 10, 3);
-    ctx.restore();
+  /* 2. Unified Y-Depth Painter Sort (Walls + Flags + Tower + Pickups + 8 Trucks + Particles) */
+  const items = [];
+  for(const w of tr.walls) items.push({ y: w.ySort, k: 0, o: w });
+  for(const f of tr.flags) items.push({ y: f.y + 4, k: 1, o: f });
+  items.push({ y: tr.tower.y + 6, k: 2, o: tr.tower });
+  for(const p of G.pickups) if(p.alive) items.push({ y: p.y, k: 3, o: p });
+  for(const c of G.cars) items.push({ y: c.y + 2, k: 4, o: c });
+  for(const p of G.parts) items.push({ y: p.y + 3, k: 5, o: p });
+  items.sort((a, b) => a.y - b.y);
+
+  for(const it of items){
+    if(it.k === 0) drawWallSeg(it.o);
+    else if(it.k === 1) drawFlag(it.o, nowSec);
+    else if(it.k === 2) drawStarterTower(it.o, nowSec);
+    else if(it.k === 3) drawPickup(it.o, tr, nowSec);
+    else if(it.k === 4) drawTruck3D(it.o, tr, nowSec);
+    else drawParticle(it.o, tr);
   }
-
-  /* 3. Waving corner flags */
-  for(const f of tr.flags){
-    const wv = Math.sin(nowSec * 5 + f.phase) * 4;
-    ctx.fillStyle = f.col;
-    ctx.beginPath();
-    ctx.moveTo(f.x, f.y - 2);
-    ctx.lineTo(f.x + 15, f.y - 6 + wv);
-    ctx.lineTo(f.x + 13, f.y + 4 + wv);
-    ctx.lineTo(f.x, f.y + 4);
-    ctx.closePath(); ctx.fill();
-  }
-
-  /* 4. Glowing Track Pickups (Nitro Cans & Cash Stacks) */
-  for(const p of G.pickups){
-    if(!p.alive) continue;
-    const bob = Math.sin(nowSec * 6 + p.id) * 2.5;
-    ctx.save(); ctx.translate(p.x, p.y + bob);
-    /* Pulsing glow halo */
-    ctx.fillStyle = p.kind === 'nitro' ? 'rgba(255,140,30,.28)' : 'rgba(69,232,132,.28)';
-    ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(nowSec * 8 + p.id) * 2, 0, Math.PI * 2); ctx.fill();
-    if(p.kind === 'nitro'){
-      ctx.fillStyle = '#ff5722'; ctx.strokeStyle = '#ffe66d'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(-8, -11, 16, 22, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 11px Orbitron,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('N', 0, 1);
-    } else {
-      ctx.fillStyle = '#27c962'; ctx.strokeStyle = '#d4ffde'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(-11, -8, 22, 16, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '900 12px Orbitron,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('$', 0, 1);
-    }
-    ctx.restore();
-  }
-
-  /* 5. Dust / Mud / Sparks / Nitro Particles */
-  for(const p of G.parts){
-    const a = Math.max(0, 1 - p.life / p.max);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = p.col;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.6 + (1 - a) * 0.7), 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  /* 6. Up to 8 Off-Road Trucks (sorted by vertical depth + jump height) */
-  const drawList = G.cars.slice().sort((a, b) => (a.z - b.z) || (a.y - b.y));
-  for(const c of drawList) drawTruck(c, nowSec);
-
   ctx.restore();
 
-  /* 7. Upright Screen-Space Nickname Badges & Floating Texts (never rotated sideways!) */
+  /* 3. Crisp Screen-Space Nickname Badges & Floating Prize Texts */
   ctx.save();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for(const c of G.cars){
-    const [sx, sy] = worldToScreen(c.x, c.y - c.z * 0.65);
-    const ny = sy - Math.max(15, 20 * CAM.scale);
+    const bp = proj(c.x, c.y, tr.sampleH(c.x, c.y) + c.z + 28);
+    const [sx, sy] = bakeToView(bp[0], bp[1]);
     const label = (c.isMe ? '★ ' : '') + c.name.slice(0, c.isMe ? 8 : 6);
     ctx.font = (c.isMe ? '800 10.5px' : '700 9px') + ' "Noto Sans KR",sans-serif';
     const tw = ctx.measureText(label).width + 8;
-    ctx.fillStyle = c.isMe ? 'rgba(255,107,43,.88)' : 'rgba(12,10,18,.58)';
-    ctx.beginPath(); ctx.roundRect(sx - tw/2, ny - 7, tw, 13.5, 6); ctx.fill();
-    ctx.fillStyle = c.isMe ? '#fff' : 'rgba(255,255,255,.86)';
-    ctx.fillText(label, sx, ny);
+    ctx.fillStyle = c.isMe ? 'rgba(235,58,34,.9)' : 'rgba(12,10,18,.62)';
+    ctx.beginPath(); ctx.roundRect(sx - tw/2, sy - 7, tw, 13.5, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, sx, sy);
   }
   for(const f of G.floats){
-    const [sx, sy] = worldToScreen(f.x, f.y);
-    const a = Math.max(0, 1 - f.life / f.max);
-    ctx.globalAlpha = a;
+    const bp = proj(f.x, f.y, tr.sampleH(f.x, f.y) + f.z + f.life * 28);
+    const [sx, sy] = bakeToView(bp[0], bp[1]);
+    ctx.globalAlpha = Math.max(0, 1 - f.life / f.max);
     ctx.font = '900 14px Orbitron,"Noto Sans KR",sans-serif';
-    ctx.fillStyle = '#000'; ctx.fillText(f.txt, sx + 1, sy - f.life * 34 + 1);
-    ctx.fillStyle = f.col; ctx.fillText(f.txt, sx, sy - f.life * 34);
+    ctx.fillStyle = '#000'; ctx.fillText(f.txt, sx + 1, sy + 1);
+    ctx.fillStyle = f.col; ctx.fillText(f.txt, sx, sy);
   }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -1490,71 +1659,48 @@ const INP = { l:false, r:false, gas:false, brk:false, kL:false, kR:false, kGas:f
 function syncControlsToCar(){
   const me = G.cars[G.mySlot];
   if(!me || me.isBot) return;
-  me.inL = INP.l || INP.kL;
-  me.inR = INP.r || INP.kR;
-  me.inBrk = INP.brk || INP.kBrk;
+  me.inL = INP.l || INP.kL; me.inR = INP.r || INP.kR; me.inBrk = INP.brk || INP.kBrk;
   me.inGas = G.autoGas ? !me.inBrk : (INP.gas || INP.kGas);
-  $('btnLeft').classList.toggle('on', me.inL);
-  $('btnRight').classList.toggle('on', me.inR);
-  $('btnBrake').classList.toggle('on', me.inBrk);
-  $('btnGas').classList.toggle('on', INP.gas || INP.kGas);
+  $('btnLeft').classList.toggle('on', me.inL); $('btnRight').classList.toggle('on', me.inR);
+  $('btnBrake').classList.toggle('on', me.inBrk); $('btnGas').classList.toggle('on', INP.gas || INP.kGas);
 }
 function fireMyNitro(){
   SND.unlock();
   const me = G.cars[G.mySlot];
   if(!me || G.screen !== 'race') return;
   if(triggerNitro(me)){
-    $('btnNitro').classList.add('on');
-    setTimeout(()=>$('btnNitro').classList.remove('on'), 180);
+    $('btnNitro').classList.add('on'); setTimeout(()=>$('btnNitro').classList.remove('on'), 180);
     if(G.online) mpSendState(true);
   }
 }
 
-/* Left thumb steering glide pad — slide smoothly left/right without lifting thumb! */
 const steerPad = $('steerPad');
 function applySteerPtr(e){
   const rect = steerPad.getBoundingClientRect();
   const x = (e.clientX - rect.left) / Math.max(1, rect.width);
-  INP.l = x < 0.47;
-  INP.r = x > 0.53;
-  syncControlsToCar();
+  INP.l = x < 0.47; INP.r = x > 0.53; syncControlsToCar();
 }
 steerPad.addEventListener('pointerdown', e => {
-  e.preventDefault(); SND.unlock();
-  INP.pSteerId = e.pointerId;
+  e.preventDefault(); SND.unlock(); INP.pSteerId = e.pointerId;
   try{ steerPad.setPointerCapture(e.pointerId); }catch(_){}
   applySteerPtr(e);
 });
-steerPad.addEventListener('pointermove', e => {
-  if(e.pointerId !== INP.pSteerId) return;
-  applySteerPtr(e);
-});
-function endSteer(e){
-  if(e.pointerId !== INP.pSteerId) return;
-  INP.pSteerId = null; INP.l = false; INP.r = false; syncControlsToCar();
-}
+steerPad.addEventListener('pointermove', e => { if(e.pointerId === INP.pSteerId) applySteerPtr(e); });
+function endSteer(e){ if(e.pointerId !== INP.pSteerId) return; INP.pSteerId = null; INP.l = false; INP.r = false; syncControlsToCar(); }
 steerPad.addEventListener('pointerup', endSteer);
 steerPad.addEventListener('pointercancel', endSteer);
 steerPad.addEventListener('lostpointercapture', endSteer);
 
-/* Brake, Manual Gas, and Giant Nitro ("방구") button */
 function bindHoldBtn(el, onSet){
   let pid = null;
-  el.addEventListener('pointerdown', e => {
-    e.preventDefault(); SND.unlock();
-    pid = e.pointerId; try{ el.setPointerCapture(pid); }catch(_){}
-    onSet(true); syncControlsToCar();
-  });
+  el.addEventListener('pointerdown', e => { e.preventDefault(); SND.unlock(); pid = e.pointerId; try{ el.setPointerCapture(pid); }catch(_){} onSet(true); syncControlsToCar(); });
   const end = e => { if(e.pointerId !== pid) return; pid = null; onSet(false); syncControlsToCar(); };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('lostpointercapture', end);
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
 }
 bindHoldBtn($('btnBrake'), v => INP.brk = v);
 bindHoldBtn($('btnGas'), v => INP.gas = v);
 $('btnNitro').addEventListener('pointerdown', e => { e.preventDefault(); fireMyNitro(); });
 
-/* Keyboard: Arrows / WASD / Classic Super Off Road Z·C·Q·A + Space/Shift */
 window.addEventListener('keydown', e => {
   if(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   const k = e.code;
@@ -1572,13 +1718,11 @@ window.addEventListener('keyup', e => {
   else if(k==='ArrowDown'||k==='KeyS'){ INP.kBrk = false; syncControlsToCar(); }
 });
 
-/* ════════════ 8. HUD, CALLOUTS, SHOP & RESULTS ════════════ */
+/* ════════════ 8. RETRO ARCADE SCOREBOARD, HUD, SHOP & RESULTS ════════════ */
 let calloutT = 0, toastT = 0;
 function showCallout(main, sub, ms){
-  const el = $('callout');
-  el.innerHTML = main + (sub ? '<small>' + sub + '</small>' : '');
-  el.classList.add('on');
-  clearTimeout(calloutT);
+  const el = $('callout'); el.innerHTML = main + (sub ? '<small>' + sub + '</small>' : '');
+  el.classList.add('on'); clearTimeout(calloutT);
   if(ms) calloutT = setTimeout(()=>el.classList.remove('on'), ms);
 }
 function hideCallout(){ clearTimeout(calloutT); $('callout').classList.remove('on'); }
@@ -1587,8 +1731,7 @@ function toast(msg, ms){
   clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove('on'), ms || 2200);
 }
 function updateNitroUI(){
-  const me = G.cars[G.mySlot];
-  const n = me ? me.nitro : 0;
+  const me = G.cars[G.mySlot]; const n = me ? me.nitro : 0;
   $('nitroCnt').textContent = n;
   $('btnNitro').classList.toggle('empty', n <= 0);
 }
@@ -1597,7 +1740,6 @@ function showOv(id){
   const inPlay = (G.screen === 'count' || G.screen === 'race') && !id;
   $('hud').classList.toggle('off', !inPlay);
   $('ctrl').classList.toggle('off', !inPlay || !G.cars[G.mySlot] || G.cars[G.mySlot].isBot);
-  $('rankBar').classList.toggle('off', !inPlay);
   $('keyHint').classList.toggle('on', inPlay);
 }
 
@@ -1611,215 +1753,137 @@ function updateHud(nowMs){
   if(me){
     const ord = me.rank === 1 ? '1st' : me.rank === 2 ? '2nd' : me.rank === 3 ? '3rd' : (me.rank + 'th');
     $('hudPos').textContent = (LANG === 'ko' ? (me.rank + '위') : ord) + ' / ' + G.cars.length;
-    $('hudLap').textContent = 'LAP ' + Math.min(G.lapsTotal, me.lap) + '/' + G.lapsTotal;
     $('hudCash').textContent = '$' + me.cash.toLocaleString();
     $('hudCash').hidden = G.gpTotal <= 1 && me.cash <= 0;
     if(me.wrongT > 0.75) showCallout('⚠', T('wrongWay'), 700);
   }
-  $('hudTime').textContent = Math.max(0, G.raceElapsed).toFixed(1) + 's';
-  /* Compact live rank chips */
-  $('rankBar').innerHTML = sorted.slice(0, 8).map((c, i) =>
-    '<span class="rk-chip' + (c.isMe ? ' me' : '') + '">' + (i+1)
-    + '<span class="rk-dot" style="background:' + c.col.body + '"></span>'
-    + esc(c.name.slice(0, 6)) + '</span>'
-  ).join('');
+  $('sbTime').textContent = Math.max(0, G.raceElapsed).toFixed(1);
+  /* Classic Super Off Road color-coded LAP / NITRO arcade grid! */
+  const n = G.cars.length, g = $('sbGrid');
+  g.className = 'sb-grid' + (n > 4 ? ' g8' : '');
+  g.style.gridTemplateColumns = (n > 4 ? '36px ' : '40px ') + 'repeat(' + n + ',1fr)';
+  let html = '<div class="sb-lbl">LAP</div>';
+  for(const c of G.cars) html += '<div class="sb-cell' + (c.isMe ? ' me' : '') + '" style="background:' + c.col.sb + '">' + Math.min(G.lapsTotal, c.lap) + '</div>';
+  html += '<div class="sb-lbl">NITRO</div>';
+  for(const c of G.cars) html += '<div class="sb-cell' + (c.isMe ? ' me' : '') + '" style="background:' + c.col.sb + '">' + c.nitro + '</div>';
+  g.innerHTML = html;
 }
 function esc(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
-/* Grand Prix Pit-Stop Upgrade Shop */
 function openShop(dlClockMs){
-  G.screen = 'shop';
-  G.shopDl = dlClockMs;
-  SND.stopEngine();
-  showOv('shopOv');
+  G.screen = 'shop'; G.shopDl = dlClockMs; SND.stopEngine(); showOv('shopOv');
   $('shopRoundBadge').textContent = T('shopTitle') + ' · ROUND ' + G.gpRound + '/' + G.gpTotal;
   $('shopCashLbl').textContent = T('cashLbl');
-  const btn = $('btnShopReady');
-  btn.disabled = false; btn.textContent = T('nextReady');
+  const btn = $('btnShopReady'); btn.disabled = false; btn.textContent = T('nextReady');
   renderShop();
 }
 function renderShop(){
   $('shopCash').textContent = '$' + G.myCash.toLocaleString();
   const list = $('upgList'); list.innerHTML = '';
   UPG_KEYS.forEach(k => {
-    const isNit = k === 'nit';
-    const lv = isNit ? G.myNitroStock : (G.myUpg[k] || 0);
-    const max = isNit ? 25 : 5;
+    const isNit = k === 'nit', lv = isNit ? G.myNitroStock : (G.myUpg[k] || 0), max = isNit ? 25 : 5;
     const cost = isNit ? NITRO_PACK_COST : UPG_COST[Math.min(UPG_COST.length - 1, lv)];
     const can = lv < max && G.myCash >= cost;
     const row = document.createElement('div'); row.className = 'upg-row';
-    let bars = '';
-    if(isNit){
-      bars = '<div style="font-size:12px;color:var(--gold);font-weight:800;margin-top:3px">💨 ×' + lv + ' / 25</div>';
-    } else {
-      bars = '<div class="upg-bars">' + [0,1,2,3,4].map(i => '<div class="upg-bar' + (i < lv ? ' on' : '') + '"></div>').join('') + '</div>';
-    }
+    const bars = isNit
+      ? '<div style="font-size:12px;color:var(--gold);font-weight:800;margin-top:3px">💨 ×' + lv + ' / 25</div>'
+      : '<div class="upg-bars">' + [0,1,2,3,4].map(i => '<div class="upg-bar' + (i < lv ? ' on' : '') + '"></div>').join('') + '</div>';
     row.innerHTML = '<div class="upg-info"><div class="upg-name">' + T('u_' + k) + '</div>' + bars + '</div>'
       + '<button type="button" class="upg-buy"' + (can ? '' : ' disabled') + '>' + (lv >= max ? T('max') : ('$' + (cost/1000) + 'k')) + '</button>';
     row.querySelector('button').onclick = () => {
       if(G.myCash < cost || lv >= max) return;
       G.myCash -= cost;
-      if(isNit) G.myNitroStock = Math.min(25, G.myNitroStock + 3);
-      else G.myUpg[k] = lv + 1;
-      SND.buy();
-      renderShop();
-      if(G.online) mpSendUpg();
+      if(isNit) G.myNitroStock = Math.min(25, G.myNitroStock + 3); else G.myUpg[k] = lv + 1;
+      SND.buy(); renderShop(); if(G.online) mpSendUpg();
     };
     list.appendChild(row);
   });
 }
 $('btnShopReady').onclick = () => {
-  if(!G.online){
-    startNextSoloRound();
-  } else {
-    $('btnShopReady').disabled = true;
-    $('btnShopReady').textContent = T('waitingOthers');
-    mpSendShopReady();
-  }
+  if(!G.online) startNextSoloRound();
+  else { $('btnShopReady').disabled = true; $('btnShopReady').textContent = T('waitingOthers'); mpSendShopReady(); }
 };
 
 function showResults(standings, isGpFinal){
-  G.screen = 'result';
-  SND.stopEngine();
-  hideCallout();
-  showOv('resOv');
-  const meRow = standings.find(r => r.isMe);
-  const myRk = meRow ? meRow.rank : 1;
-  $('resBadge').textContent = isGpFinal ? T('gpOver') : ('🏁 ' + T('tracks')[G.trackIdx]);
+  G.screen = 'result'; SND.stopEngine(); hideCallout(); showOv('resOv');
+  const meRow = standings.find(r => r.isMe), myRk = meRow ? meRow.rank : 1;
+  $('resBadge').textContent = isGpFinal ? T('gpOver') : ('🏆 ' + G.track.name);
   $('resTitle').textContent = isGpFinal ? T('gpOver') : (myRk === 1 ? T('win') : T('rank', { r: myRk }));
   $('resSub').textContent = G.gpTotal > 1 ? ('ROUND ' + G.gpRound + ' / ' + G.gpTotal) : '';
   $('resList').innerHTML = standings.map(r => {
     const col = PALETTE[(r.colorIdx != null ? r.colorIdx : r.slot) % PALETTE.length].body;
     const tm = isGpFinal ? (r.pts + ' pts') : (r.finishMs ? ((r.finishMs / 1000).toFixed(2) + 's') : 'DNF');
     const pr = r.prize ? ('+$' + (r.prize/1000) + 'k') : '';
-    return '<div class="res-row' + (r.isMe ? ' me' : '') + '">'
-      + '<span class="res-rk">' + r.rank + '</span>'
-      + '<span class="res-sw" style="background:' + col + '"></span>'
-      + '<span class="res-nm">' + esc(r.name) + '</span>'
-      + (pr ? '<span class="res-pr">' + pr + '</span>' : '')
-      + '<span class="res-tm">' + tm + '</span></div>';
+    return '<div class="res-row' + (r.isMe ? ' me' : '') + '"><span class="res-rk">' + r.rank + '</span>'
+      + '<span class="res-sw" style="background:' + col + '"></span><span class="res-nm">' + esc(r.name) + '</span>'
+      + (pr ? '<span class="res-pr">' + pr + '</span>' : '') + '<span class="res-tm">' + tm + '</span></div>';
   }).join('');
 
   const nextBtn = $('btnResNext'), menuBtn = $('btnResMenu');
   if(!G.online){
     const moreGp = !isGpFinal && G.gpRound < G.gpTotal;
-    nextBtn.disabled = false;
-    nextBtn.textContent = moreGp ? T('nextShop') : T('again');
-    nextBtn.onclick = () => {
-      if(moreGp) openShop(Date.now() + 999999);
-      else startSoloMatch();
-    };
-    menuBtn.textContent = T('menu');
-    menuBtn.onclick = () => { G.screen = 'menu'; showOv('menuOv'); };
+    nextBtn.disabled = false; nextBtn.textContent = moreGp ? T('nextShop') : T('again');
+    nextBtn.onclick = () => { if(moreGp) openShop(Date.now() + 999999); else startSoloMatch(); };
+    menuBtn.textContent = T('menu'); menuBtn.onclick = () => { G.screen = 'menu'; showOv('menuOv'); };
   } else {
-    const host = isMpHost();
-    const moreGp = !isGpFinal && G.gpRound < G.gpTotal;
-    nextBtn.disabled = !host;
-    nextBtn.textContent = !host ? T('hostOnly') : (moreGp ? T('nextShop') : T('again'));
-    nextBtn.onclick = () => {
-      if(!isMpHost()) return;
-      if(moreGp) mpHostOpenShop();
-      else mpHostStartRound(true);
-    };
+    const host = isMpHost(), moreGp = !isGpFinal && G.gpRound < G.gpTotal;
+    nextBtn.disabled = !host; nextBtn.textContent = !host ? T('hostOnly') : (moreGp ? T('nextShop') : T('again'));
+    nextBtn.onclick = () => { if(!isMpHost()) return; if(moreGp) mpHostOpenShop(); else mpHostStartRound(true); };
     menuBtn.textContent = host ? T('toLobby') : T('menu');
-    menuBtn.onclick = () => {
-      if(isMpHost() && K && K.room) K.room.toLobby();
-      else if(K) K.leave();
-    };
+    menuBtn.onclick = () => { if(isMpHost() && K && K.room) K.room.toLobby(); else if(K) K.leave(); };
   }
 }
 
 /* ════════════ 9. SOLO RACE LIFECYCLE ════════════ */
 function startSoloMatch(){
-  SND.unlock();
-  G.online = false;
-  G.gpRound = 1;
+  SND.unlock(); G.online = false; G.gpRound = 1;
   G.gpTotal = G.mode === 'gp5' ? 5 : G.mode === 'gp3' ? 3 : 1;
   G.gpPoints = {};
   G.myCash = G.gpTotal > 1 ? 15000 : 0;
   G.myUpg = G.gpTotal > 1 ? { eng:1, spd:1, tir:1, spr:1 } : { eng:2, spd:2, tir:2, spr:2 };
-  G.myNitroStock = 8;
-  launchSoloRace(G.trackIdx);
+  G.myNitroStock = 10;
+  launchSoloRace(0);
 }
-function startNextSoloRound(){
-  G.gpRound++;
-  const nextTr = (G.trackIdx + 1) % TRACK_DEFS.length;
-  G.trackIdx = nextTr;
-  launchSoloRace(nextTr);
-}
+function startNextSoloRound(){ G.gpRound++; launchSoloRace((G.trackIdx + 1) % COURSES.length); }
 function launchSoloRace(trIdx){
-  G.track = buildTrack(trIdx);
-  G.pickups = []; G.parts = []; G.skids = []; G.floats = []; G.nextPickupId = 1; G.pickupTimer = 1.6;
+  G.trackIdx = trIdx; G.track = buildCourse(trIdx);
+  $('hudTrack').textContent = G.track.name;
+  G.pickups = []; G.parts = []; G.floats = []; G.nextPickupId = 1; G.pickupTimer = 1.6;
   rng = mulberry((Date.now() ^ (trIdx * 9973)) >>> 0);
-  const total = G.soloCount;
-  const cars = [];
-  const usedCols = [G.myColor];
-  let nick = 'YOU';
-  try{ nick = (localStorage.getItem('luckyplz_nick') || '').trim() || 'YOU'; }catch(_){}
+  const total = G.soloCount, cars = [], usedCols = [G.myColor];
+  let nick = 'YOU'; try{ nick = (localStorage.getItem('luckyplz_nick') || '').trim() || 'YOU'; }catch(_){}
   cars.push(makeCar(0, { id:'me', name:nick, isMe:true, colorIdx:G.myColor, upg:Object.assign({}, G.myUpg), cash:G.myCash, nitro:G.myNitroStock }));
   const botNames = T('botNames');
-  let bIdx = 0;
   for(let i = 1; i < total; i++){
-    let cIdx = (i === total - 1 && usedCols.indexOf(7) < 0) ? 7 : 0;
+    let cIdx = (i === total - 1 && usedCols.indexOf(3) < 0) ? 3 : 0;
     if(cIdx === 0){ while(usedCols.indexOf(cIdx) >= 0) cIdx = (cIdx + 1) % PALETTE.length; }
     usedCols.push(cIdx);
     const botLv = G.gpTotal > 1 ? Math.min(4, Math.floor((G.gpRound - 1) * 0.8 + 1)) : 2;
-    cars.push(makeCar(i, {
-      id:'bot_'+i, name: botNames[bIdx++ % botNames.length], isBot:true, colorIdx:cIdx,
-      upg:{ eng:botLv, spd:botLv, tir:botLv, spr:botLv }, nitro: 6 + G.gpRound
-    }));
+    cars.push(makeCar(i, { id:'bot_'+i, name: botNames[(i-1) % botNames.length], isBot:true, colorIdx:cIdx, upg:{ eng:botLv, spd:botLv, tir:botLv, spr:botLv }, nitro: 8 + G.gpRound }));
   }
-  G.cars = cars; G.mySlot = 0;
-  placeGrid(G.track, G.cars);
-  G.screen = 'count';
-  G.raceStartAt = performance.now() + 2600;
-  G.raceElapsed = 0; G.countVal = 4;
-  showOv(null); updateNitroUI();
-  spawnPickup(true); spawnPickup(true);
+  G.cars = cars; G.mySlot = 0; placeGrid(G.track, G.cars);
+  G.screen = 'count'; G.raceStartAt = performance.now() + 2600; G.raceElapsed = 0; G.countVal = 4;
+  showOv(null); updateNitroUI(); spawnPickup(true); spawnPickup(true);
 }
 function finishSoloRace(){
   const sorted = G.cars.slice().sort((a, b) => b.progress - a.progress);
   const standings = sorted.map((c, i) => {
-    const prize = PRIZE_TABLE[i] || 5000;
-    const pts = Math.max(1, 10 - i * 2);
+    const prize = PRIZE_TABLE[i] || 5000, pts = Math.max(1, 10 - i * 2);
     G.gpPoints[c.id] = (G.gpPoints[c.id] || 0) + pts;
-    if(c.isMe){ G.myCash = c.cash + prize; G.myNitroStock = Math.max(4, c.nitro); }
+    if(c.isMe){ G.myCash = c.cash + prize; G.myNitroStock = Math.max(6, c.nitro); }
     return { slot:c.slot, id:c.id, name:c.name, colorIdx:PALETTE.indexOf(c.col), rank:i+1, finishMs:c.finishMs, prize, pts:G.gpPoints[c.id], isMe:c.isMe };
   });
   const gpEnd = G.gpTotal > 1 && G.gpRound >= G.gpTotal;
-  if(gpEnd){
-    const fin = standings.slice().sort((a,b) => b.pts - a.pts).map((r, i) => Object.assign({}, r, { rank: i + 1 }));
-    showResults(fin, true);
-  } else {
-    showResults(standings, false);
-  }
+  showResults(gpEnd ? standings.slice().sort((a,b) => b.pts - a.pts).map((r,i)=>Object.assign({},r,{rank:i+1})) : standings, gpEnd);
 }
 
-/* ════════════ 10. ULTRA-LOW-LATENCY 8P MULTIPLAYER (Rooms v2 + WebRTC UDP P2P) ════════════ */
-const LPV2 = (function(){
-  try{
-    const q = new URLSearchParams(location.search);
-    if(q.get('rooms') === 'v1') return false;
-    return true; /* Off Road is natively built for Rooms v2 */
-  }catch(_){ return true; }
-})();
-
+/* ════════════ 10. 8P 5G/LTE LOW-LATENCY MULTIPLAYER (Rooms v2 + WebRTC UDP P2P) ════════════ */
+const LPV2 = (function(){ try{ return new URLSearchParams(location.search).get('rooms') !== 'v1'; }catch(_){ return true; } })();
 let K = null, v2P = null, mpRound = 0, mpShopShown = 0, mpResShown = 0, mpStarting = false;
 let mpSendSeq = 0, mpLastSendAt = 0, mpLastBotAt = 0, mpLastSnapAt = 0;
-const mpPeerUpg = {}; /* pid -> {upg, nitro} */
-
-/* ── WebRTC Unordered/Unreliable UDP DataChannel Mesh (Zero Head-of-Line Blocking on 5G/LTE!) ── */
-const ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' }
-];
-const RTC = {
-  peers: {},     /* pid -> { pc, dc, open, rtt, lastPing, making } */
-  rtt: 0,
-  mode: 'ws',
-  pingT: 0
-};
+const mpPeerUpg = {};
+const ICE_SERVERS = [{ urls:'stun:stun.l.google.com:19302' }, { urls:'stun:stun1.l.google.com:19302' }, { urls:'stun:stun.cloudflare.com:3478' }];
+const RTC = { peers: {}, rtt: 0, mode: 'ws', pingT: 0 };
 
 function rtcReset(){
   clearInterval(RTC.pingT); RTC.pingT = 0;
@@ -1827,37 +1891,22 @@ function rtcReset(){
     try{ RTC.peers[pid].dc && RTC.peers[pid].dc.close(); }catch(_){}
     try{ RTC.peers[pid].pc && RTC.peers[pid].pc.close(); }catch(_){}
   }
-  RTC.peers = {}; RTC.rtt = 0; RTC.mode = 'ws';
-  updateNetPill();
+  RTC.peers = {}; RTC.rtt = 0; RTC.mode = 'ws'; updateNetPill();
 }
 function rtcEnsureMesh(){
   if(!K || !K.room || typeof RTCPeerConnection === 'undefined') return;
   const S = K.S(); if(!S || !S.roster) return;
-  const me = K.me.pid;
-  const active = new Set();
-  for(const m of S.roster){
-    if(m.p === me || m.bot) continue;
-    active.add(m.p);
-    if(!RTC.peers[m.p]) rtcConnect(m.p, me < m.p);
-  }
+  const me = K.me.pid, active = new Set();
+  for(const m of S.roster){ if(m.p === me || m.bot) continue; active.add(m.p); if(!RTC.peers[m.p]) rtcConnect(m.p, me < m.p); }
   for(const pid in RTC.peers){
-    if(!active.has(pid)){
-      try{ RTC.peers[pid].dc && RTC.peers[pid].dc.close(); }catch(_){}
-      try{ RTC.peers[pid].pc && RTC.peers[pid].pc.close(); }catch(_){}
-      delete RTC.peers[pid];
-    }
+    if(!active.has(pid)){ try{ RTC.peers[pid].dc&&RTC.peers[pid].dc.close(); RTC.peers[pid].pc&&RTC.peers[pid].pc.close(); }catch(_){} delete RTC.peers[pid]; }
   }
-  if(!RTC.pingT){
-    RTC.pingT = setInterval(rtcPingLoop, 2000);
-  }
+  if(!RTC.pingT) RTC.pingT = setInterval(rtcPingLoop, 2000);
 }
 function rtcConnect(peerPid, initiator){
   if(RTC.peers[peerPid]) return RTC.peers[peerPid];
-  let pc;
-  try{ pc = new RTCPeerConnection({ iceServers: ICE_SERVERS }); }catch(_){ return null; }
-  const entry = { pc, dc: null, open: false, rtt: 0, lastPing: 0 };
-  RTC.peers[peerPid] = entry;
-
+  let pc; try{ pc = new RTCPeerConnection({ iceServers: ICE_SERVERS }); }catch(_){ return null; }
+  const entry = { pc, dc: null, open: false, rtt: 0 }; RTC.peers[peerPid] = entry;
   function wireDc(dc){
     entry.dc = dc;
     dc.onopen = () => { entry.open = true; updateNetPill(); rtcSendOne(peerPid, { k:'pg', t: Math.round(performance.now()) }); };
@@ -1872,79 +1921,49 @@ function rtcConnect(peerPid, initiator){
       }catch(_){}
     };
   }
-
-  pc.onicecandidate = ev => {
-    if(ev.candidate && K && K.room){
-      try{ K.room.x('rtc', { to: peerPid, ice: ev.candidate.toJSON() }); }catch(_){}
-    }
-  };
-  pc.onconnectionstatechange = () => {
-    if(pc.connectionState === 'failed' || pc.connectionState === 'closed'){
-      entry.open = false; updateNetPill();
-    }
-  };
+  pc.onicecandidate = ev => { if(ev.candidate && K && K.room) try{ K.room.x('rtc', { to: peerPid, ice: ev.candidate.toJSON() }); }catch(_){} };
+  pc.onconnectionstatechange = () => { if(pc.connectionState === 'failed' || pc.connectionState === 'closed'){ entry.open = false; updateNetPill(); } };
   if(initiator){
-    /* Unordered + 0 retransmits = true UDP gaming channel for 5G/LTE! */
     const dc = pc.createDataChannel('offroad', { ordered: false, maxRetransmits: 0 });
     wireDc(dc);
-    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => {
-      if(K && K.room && pc.localDescription) K.room.x('rtc', { to: peerPid, sdp: pc.localDescription.toJSON() });
-    }).catch(()=>{});
-  } else {
-    pc.ondatachannel = ev => wireDc(ev.channel);
-  }
+    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => { if(K && K.room && pc.localDescription) K.room.x('rtc', { to: peerPid, sdp: pc.localDescription.toJSON() }); }).catch(()=>{});
+  } else pc.ondatachannel = ev => wireDc(ev.channel);
   return entry;
 }
 async function rtcSignal(d, from){
   if(!d || !from || !K || !K.me || d.to !== K.me.pid) return;
-  const entry = RTC.peers[from] || rtcConnect(from, false);
-  if(!entry) return;
+  const entry = RTC.peers[from] || rtcConnect(from, false); if(!entry) return;
   const pc = entry.pc;
   try{
     if(d.sdp){
       await pc.setRemoteDescription(new RTCSessionDescription(d.sdp));
       if(d.sdp.type === 'offer'){
-        const ans = await pc.createAnswer();
-        await pc.setLocalDescription(ans);
+        const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
         if(K && K.room) K.room.x('rtc', { to: from, sdp: pc.localDescription.toJSON() });
       }
-    } else if(d.ice){
-      await pc.addIceCandidate(new RTCIceCandidate(d.ice));
-    }
+    } else if(d.ice) await pc.addIceCandidate(new RTCIceCandidate(d.ice));
   }catch(_){}
 }
 function rtcSendOne(pid, obj){
   const e = RTC.peers[pid];
-  if(e && e.open && e.dc && e.dc.readyState === 'open'){
-    try{ e.dc.send(JSON.stringify(obj)); return true; }catch(_){}
-  }
+  if(e && e.open && e.dc && e.dc.readyState === 'open'){ try{ e.dc.send(JSON.stringify(obj)); return true; }catch(_){} }
   return false;
 }
-/* Dual-transport fanout: UDP P2P for connected peers, Supabase Realtime WS fallback for any remaining peer */
 function fastBroadcast(obj){
   if(!K || !K.room) return;
-  const raw = JSON.stringify(obj);
-  let needWs = false;
-  const S = K.S(), me = K.me.pid;
-  const peers = (S && S.roster ? S.roster : []).filter(m => m.p !== me && !m.bot);
+  const raw = JSON.stringify(obj); let needWs = false;
+  const S = K.S(), me = K.me.pid, peers = (S && S.roster ? S.roster : []).filter(m => m.p !== me && !m.bot);
   for(const m of peers){
     const e = RTC.peers[m.p];
-    if(e && e.open && e.dc && e.dc.readyState === 'open'){
-      try{ e.dc.send(raw); }catch(_){ needWs = true; }
-    } else {
-      needWs = true;
-    }
+    if(e && e.open && e.dc && e.dc.readyState === 'open'){ try{ e.dc.send(raw); }catch(_){ needWs = true; } }
+    else needWs = true;
   }
-  if(needWs){
-    try{ K.room.x('f', obj); }catch(_){}
-  }
+  if(needWs) try{ K.room.x('f', obj); }catch(_){}
 }
 function rtcPingLoop(){
   if(!K || !K.room) return;
   const now = Math.round(performance.now());
-  for(const pid in RTC.peers){
-    if(RTC.peers[pid].open) rtcSendOne(pid, { k:'pg', t: now });
-  }
+  for(const pid in RTC.peers) if(RTC.peers[pid].open) rtcSendOne(pid, { k:'pg', t: now });
   updateNetPill();
 }
 function updateNetPill(){
@@ -1952,10 +1971,7 @@ function updateNetPill(){
   if(!G.online || !K || !K.room){ el.hidden = true; return; }
   el.hidden = false;
   let openCnt = 0, sumRtt = 0, rttCnt = 0;
-  for(const pid in RTC.peers){
-    const e = RTC.peers[pid];
-    if(e.open){ openCnt++; if(e.rtt > 0){ sumRtt += e.rtt; rttCnt++; } }
-  }
+  for(const pid in RTC.peers){ const e = RTC.peers[pid]; if(e.open){ openCnt++; if(e.rtt > 0){ sumRtt += e.rtt; rttCnt++; } } }
   const totalPeers = Object.keys(RTC.peers).length;
   if(openCnt > 0 && openCnt >= totalPeers){
     const ms = rttCnt ? Math.round(sumRtt / rttCnt) : 20;
@@ -1970,172 +1986,95 @@ function updateNetPill(){
   }
 }
 
-/* ── Compact State Sync & Adaptive 5G/LTE Remote Interpolation ── */
 function packCar(c){
   const fl = (c.nitroT > 0 ? 1 : 0) | (c.inL ? 2 : 0) | (c.inR ? 4 : 0) | (c.inBrk ? 8 : 0) | (c.finished ? 16 : 0);
-  return [
-    c.slot, (++mpSendSeq) & 65535,
-    Math.round(c.x * 10), Math.round(c.y * 10),
-    Math.round(c.vx * 10), Math.round(c.vy * 10),
-    Math.round(c.ang * 100), Math.round(c.z * 10), Math.round(c.vz * 10),
-    fl, c.lap, c.cp
-  ];
+  return [c.slot, (++mpSendSeq) & 65535, Math.round(c.x*10), Math.round(c.y*10), Math.round(c.vx*10), Math.round(c.vy*10), Math.round(c.ang*100), Math.round(c.z*10), Math.round(c.vz*10), fl, c.lap, c.cp, c.nitro];
 }
 function mpSendState(force){
   if(!G.online || !K || !K.room || (G.screen !== 'race' && G.screen !== 'count')) return;
-  const me = G.cars[G.mySlot];
-  if(!me || me.isBot) return;
-  const now = performance.now();
-  if(!force && now - mpLastSendAt < 50) return; /* 20Hz */
-  mpLastSendAt = now;
-  fastBroadcast({ k:'s', d: packCar(me) });
+  const me = G.cars[G.mySlot]; if(!me || me.isBot) return;
+  const now = performance.now(); if(!force && now - mpLastSendAt < 50) return;
+  mpLastSendAt = now; fastBroadcast({ k:'s', d: packCar(me) });
 }
 function mpSendBots(){
   if(!G.online || !isMpHost() || G.screen !== 'race') return;
-  const now = performance.now();
-  if(now - mpLastBotAt < 66) return; /* 15Hz for CPU bots */
-  mpLastBotAt = now;
-  const arr = [];
+  const now = performance.now(); if(now - mpLastBotAt < 66) return;
+  mpLastBotAt = now; const arr = [];
   for(const c of G.cars) if(c.isBot) arr.push(packCar(c));
   if(arr.length) fastBroadcast({ k:'b', a: arr });
 }
 function applyNetPacket(arr, rxAt){
   if(!Array.isArray(arr) || arr.length < 12) return;
-  const c = G.cars[arr[0]];
-  if(!c || !c.isRemote) return;
-  const snap = {
-    t: rxAt,
-    x: arr[2] / 10, y: arr[3] / 10,
-    vx: arr[4] / 10, vy: arr[5] / 10,
-    ang: arr[6] / 100, z: arr[7] / 10, vz: arr[8] / 10,
-    fl: arr[9], lap: arr[10], cp: arr[11]
-  };
-  /* Trigger local nitro sparks when remote car bursts */
-  if((snap.fl & 1) && c.nitroT <= 0){ c.nitroT = 0.45; }
+  const c = G.cars[arr[0]]; if(!c || !c.isRemote) return;
+  const snap = { t: rxAt, x: arr[2]/10, y: arr[3]/10, vx: arr[4]/10, vy: arr[5]/10, ang: arr[6]/100, z: arr[7]/10, vz: arr[8]/10, fl: arr[9], lap: arr[10], cp: arr[11] };
+  if((snap.fl & 1) && c.nitroT <= 0){ c.nitroT = 0.45; spawnNitroPuffs(c, true); }
   c.inL = !!(snap.fl & 2); c.inR = !!(snap.fl & 4); c.inBrk = !!(snap.fl & 8);
   c.lap = snap.lap; c.cp = snap.cp;
+  if(arr[12] != null) c.nitro = arr[12];
   if(snap.fl & 16) c.finished = true;
-  c.netBuf.push(snap);
-  if(c.netBuf.length > 6) c.netBuf.shift();
+  c.netBuf.push(snap); if(c.netBuf.length > 6) c.netBuf.shift();
   c.lastNetAt = rxAt;
 }
 function stepRemoteInterp(c, tr, dt, nowMs){
-  const buf = c.netBuf;
-  if(!buf.length) return;
-  /* Adaptive 65ms render delay absorbs 5G/LTE jitter smoothly */
+  const buf = c.netBuf; if(!buf.length) return;
   const renderT = nowMs - (RTC.mode === 'p2p' ? 55 : 80);
   if(buf.length >= 2 && buf[0].t <= renderT){
-    let i = buf.length - 1;
-    while(i > 1 && buf[i - 1].t > renderT) i--;
+    let i = buf.length - 1; while(i > 1 && buf[i - 1].t > renderT) i--;
     const a = buf[i - 1], b = buf[i];
     if(renderT <= b.t){
-      const span = Math.max(1, b.t - a.t);
-      const u = Math.max(0, Math.min(1, (renderT - a.t) / span));
-      c.x = a.x + (b.x - a.x) * u;
-      c.y = a.y + (b.y - a.y) * u;
-      c.vx = a.vx + (b.vx - a.vx) * u;
-      c.vy = a.vy + (b.vy - a.vy) * u;
-      let da = b.ang - a.ang;
-      while(da > Math.PI) da -= Math.PI * 2;
-      while(da < -Math.PI) da += Math.PI * 2;
-      c.ang = a.ang + da * u;
-      c.z = a.z + (b.z - a.z) * u;
-      c.vz = a.vz + (b.vz - a.vz) * u;
+      const u = Math.max(0, Math.min(1, (renderT - a.t) / Math.max(1, b.t - a.t)));
+      c.x = a.x + (b.x - a.x)*u; c.y = a.y + (b.y - a.y)*u;
+      c.vx = a.vx + (b.vx - a.vx)*u; c.vy = a.vy + (b.vy - a.vy)*u;
+      let da = b.ang - a.ang; while(da > Math.PI) da -= Math.PI*2; while(da < -Math.PI) da += Math.PI*2;
+      c.ang = a.ang + da*u; c.z = a.z + (b.z - a.z)*u; c.vz = a.vz + (b.vz - a.vz)*u;
     } else {
-      /* Bounded dead-reckoning (max 140ms) if an LTE packet drops */
       const ex = Math.min(0.14, (renderT - b.t) / 1000);
-      c.x = b.x + b.vx * ex; c.y = b.y + b.vy * ex;
-      c.vx = b.vx; c.vy = b.vy; c.ang = b.ang;
-      c.z = Math.max(0, b.z + b.vz * ex - 270 * ex * ex);
+      c.x = b.x + b.vx*ex; c.y = b.y + b.vy*ex; c.vx = b.vx; c.vy = b.vy; c.ang = b.ang;
+      c.z = Math.max(0, b.z + b.vz*ex - 270*ex*ex);
     }
   } else {
     const b = buf[buf.length - 1];
-    c.x += (b.x - c.x) * Math.min(1, dt * 16);
-    c.y += (b.y - c.y) * Math.min(1, dt * 16);
+    c.x += (b.x - c.x)*Math.min(1, dt*16); c.y += (b.y - c.y)*Math.min(1, dt*16);
     c.vx = b.vx; c.vy = b.vy; c.ang = b.ang; c.z = b.z;
   }
-  if(c.nitroT > 0){
-    c.nitroT = Math.max(0, c.nitroT - dt);
-    const fx = Math.cos(c.ang), fy = Math.sin(c.ang);
-    if(Math.random() < 0.5) addPart({ x:c.x-fx*15, y:c.y-fy*15, vx:-fx*80, vy:-fy*80, r:4.5, life:0, max:0.24, col:'#ff8822' });
-  }
-  const nr = nearestSpline(tr, c.x, c.y, c.spIdx);
-  c.spIdx = nr.k;
+  if(c.nitroT > 0){ c.nitroT = Math.max(0, c.nitroT - dt); if(Math.random() < 0.5) spawnNitroPuffs(c, false); }
+  const nr = nearestSpline(tr, c.x, c.y, c.spIdx); c.spIdx = nr.k;
   if(!c.finished){
-    let frac = nr.k / tr.N;
-    if(c.cp === 0 && frac > 0.75) frac -= 1;
-    c.progress = (c.lap - 1) + Math.max(-0.2, Math.min(1.05, (c.cp / 8) * 0.25 + frac * 0.75));
+    let frac = nr.k / tr.N; if(c.cp === 0 && frac > 0.75) frac -= 1;
+    c.progress = (c.lap - 1) + Math.max(-0.2, Math.min(1.05, (c.cp/8)*0.25 + frac*0.75));
   }
 }
 
-/* ── Reliable Rooms v2 Race Control & Pickup Arbitration ── */
 function isMpHost(){ return !!(K && K.room && K.isHost); }
-function mpOnFastMsg(m, from){
-  if(!m) return;
-  const rx = performance.now();
-  if(m.k === 's') applyNetPacket(m.d, rx);
-  else if(m.k === 'b' && Array.isArray(m.a)) m.a.forEach(a => applyNetPacket(a, rx));
-}
-function mpBroadcastPickup(pk){
-  try{ K.room.x('pk', { id:pk.id, kind:pk.kind, x:pk.x, y:pk.y, val:pk.val }); }catch(_){}
-}
-function mpClaimPickup(pkId, slot){
-  try{ K.room.x('cl', { id:pkId, s:slot }); }catch(_){}
-}
-function mpConfirmPickup(pkId, slot){
-  try{ K.room.x('gt', { id:pkId, s:slot }); }catch(_){}
-}
-function mpSendFinish(ms){
-  if(!K || !K.room) return;
-  if(isMpHost()) mpHostRecordFinish(K.me.pid, ms);
-  else try{ K.room.x('fin', { r: mpRound, ms }); }catch(_){}
-}
-function mpSendUpg(){
-  if(!K || !K.room) return;
-  if(isMpHost()) mpPeerUpg[K.me.pid] = { upg: Object.assign({}, G.myUpg), nitro: G.myNitroStock, cash: G.myCash };
-  else try{ K.room.x('up', { u: G.myUpg, n: G.myNitroStock, c: G.myCash }); }catch(_){}
-}
-function mpSendShopReady(){
-  if(!K || !K.room) return;
-  if(isMpHost()){ G.shopReady[K.me.pid] = true; mpCheckShopDone(); }
-  else try{ K.room.x('sr', { r: mpRound }); }catch(_){}
-}
+function mpOnFastMsg(m){ if(!m) return; const rx = performance.now(); if(m.k==='s') applyNetPacket(m.d, rx); else if(m.k==='b'&&Array.isArray(m.a)) m.a.forEach(a=>applyNetPacket(a, rx)); }
+function mpBroadcastPickup(pk){ try{ K.room.x('pk', { id:pk.id, kind:pk.kind, x:pk.x, y:pk.y, val:pk.val }); }catch(_){} }
+function mpClaimPickup(pkId, slot){ try{ K.room.x('cl', { id:pkId, s:slot }); }catch(_){} }
+function mpConfirmPickup(pkId, slot){ try{ K.room.x('gt', { id:pkId, s:slot }); }catch(_){} }
+function mpSendFinish(ms){ if(!K||!K.room) return; if(isMpHost()) mpHostRecordFinish(K.me.pid, ms); else try{ K.room.x('fin', { r: mpRound, ms }); }catch(_){} }
+function mpSendUpg(){ if(!K||!K.room) return; if(isMpHost()) mpPeerUpg[K.me.pid]={upg:Object.assign({},G.myUpg),nitro:G.myNitroStock,cash:G.myCash}; else try{ K.room.x('up',{u:G.myUpg,n:G.myNitroStock,c:G.myCash}); }catch(_){} }
+function mpSendShopReady(){ if(!K||!K.room) return; if(isMpHost()){ G.shopReady[K.me.pid]=true; mpCheckShopDone(); } else try{ K.room.x('sr',{r:mpRound}); }catch(_){} }
 
-/* Mid-Race Refresh / Crash Snapshot Recovery */
 function mpSnapKey(){ return K && K.room && K.room.code ? ('lp_offroad_snap_' + K.room.code) : null; }
 function mpSaveSnap(force){
   try{
     if(!G.online || !K || !K.room || G.screen !== 'race') return;
-    const now = performance.now();
-    if(!force && now - mpLastSnapAt < 900) return;
-    mpLastSnapAt = now;
+    const now = performance.now(); if(!force && now - mpLastSnapAt < 900) return; mpLastSnapAt = now;
     const me = G.cars[G.mySlot]; if(!me || me.isBot) return;
     const key = mpSnapKey(); if(!key) return;
-    localStorage.setItem(key, JSON.stringify({
-      r: mpRound, pid: K.me.pid, t: Date.now(),
-      x: me.x, y: me.y, ang: me.ang, lap: me.lap, cp: me.cp, spIdx: me.spIdx,
-      nitro: me.nitro, cash: me.cash, upg: me.upg, fin: me.finished, fms: me.finishMs
-    }));
+    localStorage.setItem(key, JSON.stringify({ r: mpRound, pid: K.me.pid, t: Date.now(), x: me.x, y: me.y, ang: me.ang, lap: me.lap, cp: me.cp, spIdx: me.spIdx, nitro: me.nitro, cash: me.cash, upg: me.upg, fin: me.finished, fms: me.finishMs }));
   }catch(_){}
 }
 function mpLoadSnap(round){
-  try{
-    const key = mpSnapKey(); if(!key) return null;
-    const sn = JSON.parse(localStorage.getItem(key) || 'null');
-    if(!sn || sn.r !== round || sn.pid !== K.me.pid || Date.now() - (sn.t || 0) > 6e5) return null;
-    return sn;
-  }catch(_){ return null; }
+  try{ const key = mpSnapKey(); if(!key) return null; const sn = JSON.parse(localStorage.getItem(key) || 'null'); if(!sn || sn.r !== round || sn.pid !== K.me.pid || Date.now() - (sn.t||0) > 6e5) return null; return sn; }catch(_){ return null; }
 }
 function mpClearSnap(){ try{ const k = mpSnapKey(); if(k) localStorage.removeItem(k); }catch(_){} }
 
-/* Rooms v2 Turn/Realtime Kernel Spec (2~8 seats, Battle.net lobby ready gate + chat + ban) */
 function offroadSpec(){
   return {
     gameId: GAME_ID, kind: 'realtime', name: () => T('title'),
     seats: [2, 8], max: 12, lateJoin: 'nextRound', needGuest: true, migratable: false, bots: false, drive: 'game',
     options: [
       { key:'mode', values:['single','gp3','gp5'], def:'single', title:()=>'🏆', label:v => T(v) },
-      { key:'track', values:['rnd',0,1,2,3,4], def:'rnd', title:()=>'🗺️', label:v => v==='rnd'?'🎲':T('tracks')[+v] },
       { key:'laps', values:[3,5], def:3, title:()=>'🏁', label:n => n+'L' },
       { key:'bots', values:[0,4,8], def:4, title:()=>'🤖', label:n => n===0?'0':('→'+n) }
     ],
@@ -2144,21 +2083,13 @@ function offroadSpec(){
     client: { render: mpRender, x: mpOnX, onLeave: mpOnLeave }
   };
 }
-
 function mpLoad(cb){
-  const L = [
-    ['LpGames','/js/lpGames.js?v=1796169178'],
-    ['LpRooms','/js/lpRoomsCore.js?v=1796169178'],
-    ['LpFair','/js/lpFair.js?v=1796169178'],
-    ['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796169178']
-  ];
+  const L = [['LpGames','/js/lpGames.js?v=1796169178'],['LpRooms','/js/lpRoomsCore.js?v=1796169178'],['LpFair','/js/lpFair.js?v=1796169178'],['LpRoomsTurn','/js/lpRoomsTurn.js?v=1796169178']];
   let i = 0;
   (function nx(){
-    while(i < L.length && window[L[i][0]] && !String(window[L[i][0]].version || '').includes('stub')) i++;
+    while(i < L.length && window[L[i][0]] && !String(window[L[i][0]].version||'').includes('stub')) i++;
     if(i >= L.length) return cb();
-    const s = document.createElement('script'); s.src = L[i][1];
-    s.onload = () => { i++; nx(); }; s.onerror = () => { i = L.length; cb(); };
-    document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = L[i][1]; s.onload = ()=>{i++;nx()}; s.onerror = ()=>{i=L.length;cb()}; document.head.appendChild(s);
   })();
 }
 function mpReady(){
@@ -2168,8 +2099,7 @@ function mpReady(){
       K = LpRoomsTurn.mount(offroadSpec());
       const ds = document.documentElement.style;
       ds.setProperty('--lpt-hud-top', 'calc(env(safe-area-inset-top) + 46px)');
-      ds.setProperty('--lpt-hud-right', '8px');
-      ds.setProperty('--lpt-hud-left', 'auto');
+      ds.setProperty('--lpt-hud-right', '8px'); ds.setProperty('--lpt-hud-left', 'auto');
     }
     res(K);
   })));
@@ -2187,12 +2117,8 @@ async function mpHostStartRound(freshMatch){
     const gpTotal = mode === 'gp5' ? 5 : mode === 'gp3' ? 3 : 1;
     const gpRound = freshMatch ? 1 : Math.min(gpTotal, ((S.game && S.game.gpR) || 1) + 1);
     const laps = +o.laps === 5 ? 5 : 3;
-    let trIdx = o.track === 'rnd' ? Math.floor(Math.random() * TRACK_DEFS.length) : (+o.track % TRACK_DEFS.length);
-    if(!freshMatch && S.game) trIdx = ((S.game.tr | 0) + 1) % TRACK_DEFS.length;
-
-    /* Build up to 8 seated human racers + optional CPU bots */
-    const humans = K.seatList().slice(0, 8);
-    if(humans.length < 2) return;
+    const trIdx = 0; /* Course 01: SIDEWINDER */
+    const humans = K.seatList().slice(0, 8); if(humans.length < 2) return;
     const fillTo = Math.min(8, Math.max(humans.length, +o.bots || 0));
     const racers = [];
     humans.forEach((m, i) => {
@@ -2200,42 +2126,27 @@ async function mpHostStartRound(freshMatch){
       racers.push({
         slot: i, pid: m.p, name: m.n || ('P'+(i+1)), bot: false, colorIdx: i % 8,
         upg: pu ? pu.upg : (gpTotal > 1 ? {eng:1,spd:1,tir:1,spr:1} : {eng:2,spd:2,tir:2,spr:2}),
-        nitro: pu ? pu.nitro : 8,
-        cash: pu ? pu.cash : (gpTotal > 1 ? 15000 : 0)
+        nitro: pu ? pu.nitro : 10, cash: pu ? pu.cash : (gpTotal > 1 ? 15000 : 0)
       });
     });
     const botNames = T('botNames');
     for(let i = humans.length; i < fillTo; i++){
       const botLv = gpTotal > 1 ? Math.min(4, Math.floor((gpRound - 1) * 0.8 + 1)) : 2;
-      racers.push({
-        slot: i, pid: 'bot_'+i, name: botNames[(i - humans.length) % botNames.length], bot: true,
-        colorIdx: i === fillTo - 1 ? 7 : (i % 8),
-        upg: { eng:botLv, spd:botLv, tir:botLv, spr:botLv }, nitro: 6 + gpRound, cash: 0
-      });
+      racers.push({ slot: i, pid: 'bot_'+i, name: botNames[(i - humans.length) % botNames.length], bot: true, colorIdx: i === fillTo - 1 ? 3 : (i % 8), upg:{eng:botLv,spd:botLv,tir:botLv,spr:botLv}, nitro: 8 + gpRound, cash: 0 });
     }
     const round = ((S.game && S.game.r) | 0) + 1;
     const seed = (Math.random() * 4294967296) >>> 0;
-    const startAt = K.room.clock() + 3000; /* 3s synced countdown on host clock */
+    const startAt = K.room.clock() + 3000;
     const gpPts = freshMatch ? {} : Object.assign({}, (S.game && S.game.gpPts) || {});
     if(freshMatch){ for(const k in mpPeerUpg) delete mpPeerUpg[k]; }
-    const game = {
-      r: round, st: 'race', mode, gpR: gpRound, gpT: gpTotal, gpPts,
-      tr: trIdx, laps, seed, startAt, racers, fin: {}, res: null, shopDl: 0
-    };
-    if(lobby) await K.startGame(game);
-    else K.commit(() => game);
+    const game = { r: round, st: 'race', mode, gpR: gpRound, gpT: gpTotal, gpPts, tr: trIdx, laps, seed, startAt, racers, fin: {}, res: null, shopDl: 0 };
+    if(lobby) await K.startGame(game); else K.commit(() => game);
   } finally { mpStarting = false; }
 }
-
 function mpHostRecordFinish(pid, ms){
   const S = K && K.S(); if(!S || !S.game || S.game.st !== 'race' || S.game.res) return;
-  const g = S.game;
-  if(g.fin && g.fin[pid]) return;
-  K.commit(x => {
-    x.fin = x.fin || {};
-    x.fin[pid] = Math.max(100, Math.round(ms));
-    return x;
-  });
+  if(S.game.fin && S.game.fin[pid]) return;
+  K.commit(x => { x.fin = x.fin || {}; x.fin[pid] = Math.max(100, Math.round(ms)); return x; });
   mpCheckAllFinished();
 }
 function mpCheckAllFinished(){
@@ -2243,10 +2154,8 @@ function mpCheckAllFinished(){
   const S = K.S(); if(!S || !S.game || S.game.st !== 'race' || S.game.res) return;
   const g = S.game, humans = g.racers.filter(r => !r.bot);
   const finCount = Object.keys(g.fin || {}).filter(p => humans.some(h => h.pid === p)).length;
-  /* Finish immediately when all humans finish, or 12s grace after first finisher */
-  if(finCount >= humans.length){
-    mpHostFinalizeRace();
-  } else if(finCount === 1 && !g._grace){
+  if(finCount >= humans.length) mpHostFinalizeRace();
+  else if(finCount === 1 && !g._grace){
     g._grace = true;
     setTimeout(() => { if(isMpHost() && K.S() && K.S().game && K.S().game.r === g.r && !K.S().game.res) mpHostFinalizeRace(); }, 12000);
   }
@@ -2258,69 +2167,48 @@ function mpHostFinalizeRace(){
   const list = g.racers.map(r => {
     const car = G.cars[r.slot];
     const fms = (g.fin && g.fin[r.pid]) || (car && car.finished ? car.finishMs : 0);
-    const prog = fms ? (1e6 - fms) : (car ? car.progress : 0);
-    return { slot:r.slot, pid:r.pid, name:r.name, colorIdx:r.colorIdx, finishMs:fms, prog, bot:r.bot };
+    return { slot:r.slot, pid:r.pid, name:r.name, colorIdx:r.colorIdx, finishMs:fms, prog: fms ? (1e6 - fms) : (car ? car.progress : 0) };
   }).sort((a, b) => b.prog - a.prog);
   const gpPts = Object.assign({}, g.gpPts || {});
   const res = list.map((r, i) => {
-    const prize = PRIZE_TABLE[i] || 5000;
-    const pts = Math.max(1, 10 - i * 2);
+    const prize = PRIZE_TABLE[i] || 5000, pts = Math.max(1, 10 - i * 2);
     gpPts[r.pid] = (gpPts[r.pid] || 0) + pts;
     return { slot:r.slot, pid:r.pid, name:r.name, colorIdx:r.colorIdx, rank:i+1, finishMs:r.finishMs, prize, pts:gpPts[r.pid] };
   });
   K.commit(x => { x.res = res; x.gpPts = gpPts; x.st = 'result'; return x; });
 }
-function mpHostOpenShop(){
-  if(!isMpHost()) return;
-  G.shopReady = {};
-  const dl = K.room.clock() + 18000;
-  K.commit(x => { x.st = 'shop'; x.shopDl = dl; return x; });
-}
-function mpCheckShopDone(){
-  if(!isMpHost()) return;
-  const S = K.S(); if(!S || !S.game || S.game.st !== 'shop') return;
-  const humans = S.game.racers.filter(r => !r.bot);
-  if(humans.every(h => G.shopReady[h.pid])){
-    mpHostStartRound(false);
-  }
-}
+function mpHostOpenShop(){ if(!isMpHost()) return; G.shopReady = {}; const dl = K.room.clock() + 18000; K.commit(x => { x.st = 'shop'; x.shopDl = dl; return x; }); }
+function mpCheckShopDone(){ if(!isMpHost()) return; const S = K.S(); if(!S || !S.game || S.game.st !== 'shop') return; if(S.game.racers.filter(r=>!r.bot).every(h=>G.shopReady[h.pid])) mpHostStartRound(false); }
 
 function mpRender(Sk){
-  G.online = true;
-  rtcEnsureMesh();
+  G.online = true; rtcEnsureMesh();
   const lobby = Sk.phase === 'lobby' || !Sk.game;
   K.lobbyOv(lobby);
   if(lobby){
-    mpClearSnap();
-    G.screen = 'lobby'; SND.stopEngine();
-    showOv(null); $('hud').classList.add('off'); $('ctrl').classList.add('off'); $('rankBar').classList.add('off');
-    if(!G.track) G.track = buildTrack(0);
+    mpClearSnap(); G.screen = 'lobby'; SND.stopEngine();
+    showOv(null); $('hud').classList.add('off'); $('ctrl').classList.add('off');
+    if(!G.track) G.track = buildCourse(0);
     return;
   }
   const g = Sk.game;
   if(g.r !== mpRound){
     mpRound = g.r; mpShopShown = 0; mpResShown = 0;
     G.mode = g.mode; G.gpRound = g.gpR; G.gpTotal = g.gpT; G.lapsTotal = g.laps; G.trackIdx = g.tr;
-    G.track = buildTrack(g.tr);
-    G.pickups = []; G.parts = []; G.skids = []; G.floats = []; G.nextPickupId = 1; G.pickupTimer = 1.6;
+    G.track = buildCourse(g.tr); $('hudTrack').textContent = G.track.name;
+    G.pickups = []; G.parts = []; G.floats = []; G.nextPickupId = 1; G.pickupTimer = 1.6;
     rng = mulberry(g.seed >>> 0);
     let mySlot = -1;
     G.cars = g.racers.map(r => {
-      const isMe = !r.bot && r.pid === K.me.pid;
-      if(isMe) mySlot = r.slot;
-      const isBot = !!r.bot;
-      const isRemote = !isMe && !(isBot && isMpHost());
+      const isMe = !r.bot && r.pid === K.me.pid; if(isMe) mySlot = r.slot;
+      const isBot = !!r.bot, isRemote = !isMe && !(isBot && isMpHost());
       const upg = isMe && g.gpR > 1 ? Object.assign({}, G.myUpg) : Object.assign({}, r.upg);
       const nit = isMe && g.gpR > 1 ? G.myNitroStock : r.nitro;
       const cash = isMe && g.gpR > 1 ? G.myCash : r.cash;
       return makeCar(r.slot, { id:r.pid, name:r.name, isMe, isBot, isRemote, colorIdx:r.colorIdx, upg, nitro:nit, cash });
     });
-    G.mySlot = mySlot >= 0 ? mySlot : 0;
-    placeGrid(G.track, G.cars);
-    G.raceStartAt = g.startAt;
-    G.raceElapsed = 0; G.countVal = 4;
+    G.mySlot = mySlot >= 0 ? mySlot : 0; placeGrid(G.track, G.cars);
+    G.raceStartAt = g.startAt; G.raceElapsed = 0; G.countVal = 4;
 
-    /* Check for mid-race crash/reload snapshot! */
     const sn = mpLoadSnap(g.r);
     if(sn && mySlot >= 0 && g.st === 'race'){
       const me = G.cars[mySlot];
@@ -2333,66 +2221,33 @@ function mpRender(Sk){
     showOv(null); updateNitroUI(); updateNetPill();
     if(isMpHost()){ spawnPickup(true); spawnPickup(true); }
   }
-
   if(g.st === 'result' && g.res && mpResShown !== g.r){
     mpResShown = g.r; mpClearSnap();
     const gpFinal = g.gpT > 1 && g.gpR >= g.gpT;
     const rows = g.res.map(r => {
       const isMe = r.pid === K.me.pid;
-      if(isMe){
-        const me = G.cars[G.mySlot];
-        G.myCash = (me ? me.cash : G.myCash) + r.prize;
-        G.myNitroStock = Math.max(4, me ? me.nitro : G.myNitroStock);
-        mpSendUpg();
-      }
+      if(isMe){ const me = G.cars[G.mySlot]; G.myCash = (me ? me.cash : G.myCash) + r.prize; G.myNitroStock = Math.max(6, me ? me.nitro : G.myNitroStock); mpSendUpg(); }
       return Object.assign({}, r, { isMe });
     });
-    if(gpFinal){
-      rows.sort((a, b) => b.pts - a.pts);
-      rows.forEach((r, i) => r.rank = i + 1);
-    }
+    if(gpFinal){ rows.sort((a,b) => b.pts - a.pts); rows.forEach((r,i) => r.rank = i + 1); }
     showResults(rows, gpFinal);
   }
-  if(g.st === 'shop' && mpShopShown !== g.r){
-    mpShopShown = g.r;
-    openShop(g.shopDl);
-  }
+  if(g.st === 'shop' && mpShopShown !== g.r){ mpShopShown = g.r; openShop(g.shopDl); }
 }
 
 function mpOnX(k, d, from){
   if(!d) return;
   if(k === 'rtc'){ rtcSignal(d, from); return; }
   if(k === 'f'){ mpOnFastMsg(d, from); return; }
-  if(k === 'pk'){
-    if(!G.pickups.some(p => p.id === d.id)) G.pickups.push(Object.assign({}, d, { alive:true, born:performance.now() }));
-    return;
-  }
-  if(k === 'cl' && isMpHost()){
-    const p = G.pickups.find(x => x.id === d.id && x.alive);
-    if(p){ p.alive = false; mpConfirmPickup(p.id, d.s); }
-    return;
-  }
-  if(k === 'gt'){
-    const p = G.pickups.find(x => x.id === d.id);
-    if(p){ p.alive = false; const c = G.cars[d.s]; if(c) grantPickup(c, p); }
-    return;
-  }
-  if(k === 'fin' && isMpHost() && from && d.r === mpRound){
-    mpHostRecordFinish(from, d.ms);
-    return;
-  }
-  if(k === 'up' && isMpHost() && from){
-    mpPeerUpg[from] = { upg: d.u, nitro: d.n, cash: d.c };
-    return;
-  }
-  if(k === 'sr' && isMpHost() && from && d.r === mpRound){
-    G.shopReady[from] = true; mpCheckShopDone();
-  }
+  if(k === 'pk'){ if(!G.pickups.some(p => p.id === d.id)) G.pickups.push(Object.assign({}, d, { alive:true })); return; }
+  if(k === 'cl' && isMpHost()){ const p = G.pickups.find(x => x.id === d.id && x.alive); if(p){ p.alive = false; mpConfirmPickup(p.id, d.s); } return; }
+  if(k === 'gt'){ const p = G.pickups.find(x => x.id === d.id); if(p){ p.alive = false; const c = G.cars[d.s]; if(c) grantPickup(c, p); } return; }
+  if(k === 'fin' && isMpHost() && from && d.r === mpRound){ mpHostRecordFinish(from, d.ms); return; }
+  if(k === 'up' && isMpHost() && from){ mpPeerUpg[from] = { upg: d.u, nitro: d.n, cash: d.c }; return; }
+  if(k === 'sr' && isMpHost() && from && d.r === mpRound){ G.shopReady[from] = true; mpCheckShopDone(); }
 }
-
 function mpOnLeave(why, o){
-  mpClearSnap(); rtcReset();
-  G.online = false; mpRound = 0; G.screen = 'menu'; SND.stopEngine();
+  mpClearSnap(); rtcReset(); G.online = false; mpRound = 0; G.screen = 'menu'; SND.stopEngine();
   try{ const u = new URL(location.href); if(u.searchParams.has('r')){ u.searchParams.delete('r'); history.replaceState(null,'',u.pathname+u.search); } }catch(_){}
   showOv('menuOv');
   if(!(o && o.shown) && why === 'closed') toast('Room closed', 2200);
@@ -2405,112 +2260,66 @@ function loop(ts){
   if(!lastTs) lastTs = ts;
   const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
-
   const clkNow = G.online && K && K.room ? K.room.clock() : ts;
 
   if(G.shake > 0) G.shake = Math.max(0, G.shake - dt * 16);
   for(let i = G.parts.length - 1; i >= 0; i--){
-    const p = G.parts[i]; p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94;
+    const p = G.parts[i]; p.life += dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + (p.vz || 0) * dt);
+    if(p.kind !== 'puff') p.vz = (p.vz || 0) - 240 * dt;
+    p.vx *= 0.94; p.vy *= 0.94;
     if(p.life >= p.max) G.parts.splice(i, 1);
   }
-  for(let i = G.skids.length - 1; i >= 0; i--){ G.skids[i].t -= dt; if(G.skids[i].t <= 0) G.skids.splice(i, 1); }
   for(let i = G.floats.length - 1; i >= 0; i--){ G.floats[i].life += dt; if(G.floats[i].life >= G.floats[i].max) G.floats.splice(i, 1); }
 
   if(G.screen === 'count'){
-    const rem = (G.raceStartAt - clkNow) / 1000;
-    const n = Math.ceil(rem);
-    if(n !== G.countVal && n >= 1 && n <= 3){
-      G.countVal = n; SND.count(false); showCallout(String(n), T('tracks')[G.trackIdx], 900);
-    }
-    if(rem <= 0){
-      G.screen = 'race'; SND.count(true); showCallout(T('go'), '', 950);
-    }
+    const rem = (G.raceStartAt - clkNow) / 1000, n = Math.ceil(rem);
+    if(n !== G.countVal && n >= 1 && n <= 3){ G.countVal = n; SND.count(false); showCallout(String(n), G.track.name, 900); }
+    if(rem <= 0){ G.screen = 'race'; SND.count(true); showCallout(T('go'), '', 950); }
     updateHud(ts);
   } else if(G.screen === 'race'){
     G.raceElapsed = Math.max(0, (clkNow - G.raceStartAt) / 1000);
     syncControlsToCar();
     const tr = G.track;
     for(const c of G.cars){
-      if(c.isRemote){
-        stepRemoteInterp(c, tr, dt, ts);
-      } else {
+      if(c.isRemote) stepRemoteInterp(c, tr, dt, ts);
+      else {
         if(c.isBot) stepAI(c, tr, dt);
         stepCarPhysics(c, tr, dt, clkNow);
-        if(G.online && c.isBot && c.finished && isMpHost() && !(K.S().game.fin && K.S().game.fin[c.id])){
-          K.S().game.fin[c.id] = c.finishMs;
-        }
+        if(G.online && c.isBot && c.finished && isMpHost() && !(K.S().game.fin && K.S().game.fin[c.id])) K.S().game.fin[c.id] = c.finishMs;
       }
     }
-    resolveCollisions();
-    checkPickups();
-
-    /* Pickup spawning (solo or MP host) */
-    if(!G.online || isMpHost()){
-      G.pickupTimer -= dt;
-      if(G.pickupTimer <= 0){ spawnPickup(false); G.pickupTimer = 2.8 + rng() * 2.2; }
-    }
-
-    /* Solo finish check */
-    if(!G.online){
-      const me = G.cars[G.mySlot];
-      if(me && me.finished){ finishSoloRace(); }
-    } else {
-      mpSendState(false);
-      mpSendBots();
-      mpSaveSnap(false);
-    }
-
+    resolveCollisions(); checkPickups();
+    if(!G.online || isMpHost()){ G.pickupTimer -= dt; if(G.pickupTimer <= 0){ spawnPickup(false); G.pickupTimer = 2.6 + rng() * 2.2; } }
+    if(!G.online){ const me = G.cars[G.mySlot]; if(me && me.finished) finishSoloRace(); }
+    else { mpSendState(false); mpSendBots(); mpSaveSnap(false); }
     const me = G.cars[G.mySlot];
-    const spdR = me ? Math.min(1.2, Math.hypot(me.vx, me.vy) / 300) : 0;
-    SND.updateEngine(spdR, me && me.nitroT > 0, true);
+    SND.updateEngine(me ? Math.min(1.2, Math.hypot(me.vx, me.vy) / 280) : 0, me && me.nitroT > 0, true);
     updateHud(ts);
   } else if(G.screen === 'shop' && G.online){
     const rem = Math.max(0, Math.ceil((G.shopDl - clkNow) / 1000));
     $('shopTimer').textContent = rem + 's';
     if(rem <= 0 && isMpHost()) mpHostStartRound(false);
   } else if(G.screen === 'menu'){
-    /* Live demo preview background! */
     if(G.cars.length && G.track){
       for(const c of G.cars){ stepAI(c, G.track, dt); stepCarPhysics(c, G.track, dt, ts); }
       resolveCollisions();
     }
   }
-
   render(ts);
 }
 
 /* ════════════ 12. MENU UI, SETTINGS & BOOT ════════════ */
 function applyLang(){
-  $('mTitle').textContent = T('title');
-  $('mSub').textContent = T('sub');
-  $('lblMode').textContent = T('mode');
-  $('lblTrack').textContent = T('track');
-  $('lblRacers').textContent = T('racers');
-  $('lblLaps').textContent = T('laps');
-  $('lblColor').textContent = T('color');
-  $('lblNitro').textContent = T('nitro');
-  $('lblBrake').textContent = T('brake');
-  $('lblGas').textContent = T('gas');
-  $('btnSoloStart').textContent = T('solo');
-  $('btnMpCreate').textContent = T('mpCreate');
-  $('btnMpJoin').textContent = T('mpJoin');
-  $('btnHomeLink').textContent = T('home');
-  $('keyHint').textContent = T('keyHint');
+  $('mTitle').textContent = T('title'); $('mSub').textContent = T('sub');
+  $('lblMode').textContent = T('mode'); $('lblRacers').textContent = T('racers');
+  $('lblLaps').textContent = T('laps'); $('lblColor').textContent = T('color');
+  $('lblNitro').textContent = T('nitro'); $('lblBrake').textContent = T('brake'); $('lblGas').textContent = T('gas');
+  $('btnSoloStart').textContent = T('solo'); $('btnMpCreate').textContent = T('mpCreate');
+  $('btnMpJoin').textContent = T('mpJoin'); $('btnHomeLink').textContent = T('home'); $('keyHint').textContent = T('keyHint');
   document.querySelector('[data-mode="single"]').textContent = T('single');
   document.querySelector('[data-mode="gp3"]').textContent = T('gp3');
   document.querySelector('[data-mode="gp5"]').textContent = T('gp5');
-  /* Track selector chips */
-  const tc = $('trackChips'); tc.innerHTML = '';
-  T('tracks').forEach((nm, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (G.trackIdx === i ? ' on' : '');
-    b.textContent = nm;
-    b.onclick = () => {
-      G.trackIdx = i;
-      tc.querySelectorAll('.chip').forEach((x, k) => x.classList.toggle('on', k === i));
-      initMenuDemo();
-    };
-    tc.appendChild(b);
-  });
   syncAutoGasUI();
 }
 function syncAutoGasUI(){
@@ -2523,85 +2332,37 @@ function buildColorPicker(){
   PALETTE.forEach((p, i) => {
     const d = document.createElement('button'); d.type = 'button'; d.className = 'c-dot' + (G.myColor === i ? ' on' : '');
     d.style.background = p.body; d.setAttribute('aria-label', p.id);
-    d.onclick = () => {
-      G.myColor = i; try{ localStorage.setItem('lp_offroad_col', String(i)); }catch(_){}
-      row.querySelectorAll('.c-dot').forEach((x, k) => x.classList.toggle('on', k === i));
-    };
+    d.onclick = () => { G.myColor = i; try{ localStorage.setItem('lp_offroad_col', String(i)); }catch(_){} row.querySelectorAll('.c-dot').forEach((x,k)=>x.classList.toggle('on',k===i)); };
     row.appendChild(d);
   });
 }
 
 $('modeChips').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]'); if(!b) return;
-  G.mode = b.dataset.mode;
-  $('modeChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+  G.mode = b.dataset.mode; $('modeChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
 });
-document.querySelectorAll('[data-bots]').forEach(b => b.onclick = () => {
-  G.soloCount = +b.dataset.bots;
-  document.querySelectorAll('[data-bots]').forEach(x => x.classList.toggle('on', x === b));
-});
-document.querySelectorAll('[data-laps]').forEach(b => b.onclick = () => {
-  G.lapsTotal = +b.dataset.laps;
-  document.querySelectorAll('[data-laps]').forEach(x => x.classList.toggle('on', x === b));
-});
+document.querySelectorAll('[data-bots]').forEach(b => b.onclick = () => { G.soloCount = +b.dataset.bots; document.querySelectorAll('[data-bots]').forEach(x=>x.classList.toggle('on',x===b)); });
+document.querySelectorAll('[data-laps]').forEach(b => b.onclick = () => { G.lapsTotal = +b.dataset.laps; document.querySelectorAll('[data-laps]').forEach(x=>x.classList.toggle('on',x===b)); });
 
 $('btnSoloStart').onclick = startSoloMatch;
-$('btnMpCreate').onclick = async () => {
-  SND.unlock();
-  try{
-    await mpReady();
-    if(window.LpRoomsUI && LpRoomsUI.openCreate) LpRoomsUI.openCreate({ gameId: GAME_ID });
-    else await K.create({});
-  }catch(_){ toast('Network error', 2400); }
-};
-$('btnMpJoin').onclick = async () => {
-  SND.unlock();
-  try{
-    await mpReady();
-    if(window.LpRoomsUI && LpRoomsUI.openJoin) LpRoomsUI.openJoin({ gameId: GAME_ID });
-  }catch(_){ toast('Network error', 2400); }
-};
-
-$('btnAutoGas').onclick = () => {
-  G.autoGas = !G.autoGas;
-  try{ localStorage.setItem('lp_offroad_autogas', G.autoGas ? '1' : '0'); }catch(_){}
-  syncAutoGasUI();
-  toast(G.autoGas ? T('autoOn') : T('autoOff'), 1200);
-};
-$('btnRot').onclick = () => {
-  G.forceNoRot = !G.forceNoRot;
-  $('btnRot').classList.toggle('on', G.forceNoRot);
-  resize();
-};
-$('btnSnd').onclick = () => {
-  const m = SND.toggle();
-  $('btnSnd').textContent = m ? '🔇' : '🔊';
-};
+$('btnMpCreate').onclick = async () => { SND.unlock(); try{ await mpReady(); if(window.LpRoomsUI&&LpRoomsUI.openCreate) LpRoomsUI.openCreate({gameId:GAME_ID}); else await K.create({}); }catch(_){ toast('Network error',2400); } };
+$('btnMpJoin').onclick = async () => { SND.unlock(); try{ await mpReady(); if(window.LpRoomsUI&&LpRoomsUI.openJoin) LpRoomsUI.openJoin({gameId:GAME_ID}); }catch(_){ toast('Network error',2400); } };
+$('btnZoom').onclick = () => { G.zoomCam = !G.zoomCam; $('btnZoom').classList.toggle('on', G.zoomCam); toast(G.zoomCam ? T('zoomOn') : T('zoomOff'), 1300); };
+$('btnAutoGas').onclick = () => { G.autoGas = !G.autoGas; try{ localStorage.setItem('lp_offroad_autogas', G.autoGas?'1':'0'); }catch(_){} syncAutoGasUI(); toast(G.autoGas ? T('autoOn') : T('autoOff'), 1200); };
+$('btnSnd').onclick = () => { $('btnSnd').textContent = SND.toggle() ? '🔇' : '🔊'; };
 $('btnSnd').textContent = SND.muted ? '🔇' : '🔊';
-$('btnMenu').onclick = () => {
-  if(G.online && K){ K.leave(); return; }
-  G.screen = 'menu'; SND.stopEngine(); hideCallout(); showOv('menuOv');
-};
+$('btnMenu').onclick = () => { if(G.online && K){ K.leave(); return; } G.screen = 'menu'; SND.stopEngine(); hideCallout(); showOv('menuOv'); };
 window.addEventListener('pagehide', () => mpSaveSnap(true));
 document.addEventListener('visibilitychange', () => { if(document.hidden) mpSaveSnap(true); });
-document.addEventListener('lp:langchanged', e => {
-  const l = String((e.detail && e.detail.lang) || localStorage.getItem('luckyplz_lang') || 'ko').slice(0,2);
-  if(I18N[l]){ LANG = l; applyLang(); }
-});
+document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e.detail.lang)||localStorage.getItem('luckyplz_lang')||'ko').slice(0,2); if(I18N[l]){ LANG = l; applyLang(); } });
 
 function initMenuDemo(){
-  G.track = buildTrack(G.trackIdx);
-  G.cars = [0,1,2,7].map((ci, i) => makeCar(i, { id:'demo_'+i, name:T('botNames')[i], isBot:true, colorIdx:ci, upg:{eng:2,spd:2,tir:2,spr:2}, nitro:6 }));
+  G.track = buildCourse(0);
+  G.cars = [0,1,2,3].map((ci, i) => makeCar(i, { id:'demo_'+i, name:T('botNames')[i], isBot:true, colorIdx:ci, upg:{eng:2,spd:2,tir:2,spr:2}, nitro:10 }));
   placeGrid(G.track, G.cars);
 }
 
-/* Debug / Test Handle */
-window.__offroad = {
-  G, CAM, RTC, SND,
-  get K(){ return K; },
-  mpReady, mpHostStartRound, startSoloMatch, triggerNitro,
-  buildTrack, worldToScreen
-};
+window.__offroad = { G, CAM, RTC, SND, get K(){ return K; }, mpReady, mpHostStartRound, startSoloMatch, triggerNitro, buildCourse, proj };
 
 applyLang();
 buildColorPicker();
@@ -2609,7 +2370,6 @@ initMenuDemo();
 resize();
 requestAnimationFrame(loop);
 
-/* Boot Rooms v2 automatically if arriving via ?r=CODE or recovery */
 (function bootV2(){
   if(!LPV2) return;
   let hot = false;
@@ -2619,10 +2379,7 @@ requestAnimationFrame(loop);
     const rc = JSON.parse(localStorage.getItem('lpr_recovery') || 'null');
     hot = !!(q.get('r') || q.get('lpr') || (a && a.gameId === GAME_ID) || (rc && rc.gameId === GAME_ID && Date.now() - (rc.t||0) < 6e5));
   }catch(_){}
-  if(hot){
-    window.__lprBoot = window.__lprBoot || 'turn';
-    mpReady().then(k => k.boot()).catch(()=>{});
-  }
+  if(hot){ window.__lprBoot = window.__lprBoot || 'turn'; mpReady().then(k => k.boot()).catch(()=>{}); }
 })();
 })();
 </script>
@@ -2633,13 +2390,12 @@ requestAnimationFrame(loop);
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
-    <h2>방구차 오프로드 · Nitro Off Road (8P)</h2>
-    <p>전설의 1989년 아케이드·도스 명작 <strong>Ivan "Ironman" Stewart's Super Off Road(방구차)</strong>를 오마주한 풀스크린 스타디움 흙길 레이싱 게임입니다. 로그인이나 앱 설치 없이 모바일과 PC 브라우저에서 최대 8명까지 실시간 멀티플레이로 즐길 수 있습니다.</p>
+    <h2>방구차 오프로드 · Nitro Off Road 2.5D (8P)</h2>
+    <p>전설의 1989년 아케이드 명작 <strong>Ivan "Ironman" Stewart's Super Off Road(방구차)</strong>를 2.5D 입체 스타디움 시점으로 재현한 멀티플레이 오프로드 레이싱 게임입니다.</p>
     <h3>핵심 특징</h3>
     <ul>
-      <li><strong>전체 화면 스타디움 뷰 &amp; 오버레이 조작</strong>: 5종의 흙길 스타디움 트랙 전체가 한 화면에 펼쳐지며, 스마트폰 세로 화면에서도 90° 스마트 회전으로 화면 가득 플레이할 수 있습니다.</li>
-      <li><strong>5G/LTE 초저지연 최대 8인 멀티플레이</strong>: 내 차량은 0ms 로컬 60fps 물리 예측으로 즉각 반응하며, WebRTC UDP P2P 데이터 채널(통신사 NAT 차단 시 Supabase Realtime 자동 폴백)과 20Hz 경량 패킷으로 끊김 없는 8인 대결을 지원합니다.</li>
-      <li><strong>방구(니트로) &amp; 그랑프리 업그레이드 샵</strong>: 트랙에 떨어지는 니트로 캔과 돈다발을 쟁탈하고, 라운드 사이 피트스톱 샵에서 엔진·최고속도·타이어·스프링·니트로 5종을 업그레이드하세요.</li>
+      <li><strong>2.5D 비스듬한 공중 시점 &amp; 입체 가드레인</strong>: 하이트맵으로 조각된 언덕·점프 고원·워시보드 요철·진흙탕 위에서 입체 빨강/흰색 가드레일과 3D 투영 트럭이 어우러집니다.</li>
+      <li><strong>5G/LTE 초저지연 최대 8인 멀티플레이</strong>: 0ms 로컬 물리 예측 + WebRTC UDP P2P 데이터 채널(자동 Supabase 폴백) + 20Hz 경량 동기화 + 경기 중 새로고침 복구.</li>
     </ul>
   </div>
 </section>

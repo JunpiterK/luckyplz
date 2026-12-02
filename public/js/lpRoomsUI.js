@@ -454,6 +454,7 @@
         '.lpr-recbar .lpr-btn{min-height:36px;padding:0 11px;font-size:13px}' +
         /* 풀 대기실 */
         '.lpr-lobby{position:fixed;inset:0;z-index:9200;background:radial-gradient(ellipse at 50% 0%,rgba(0,217,255,.1),transparent 60%),#0A0A1A;display:flex;justify-content:center}' +
+        '@media(max-height:520px){.lpr-lb{overflow-y:auto}.lpr-body{flex:0 0 auto;min-height:76px}.lpr-chat-log{height:52px}.lpr-ft{position:sticky;bottom:0;background:rgba(10,10,26,.96);padding:6px 0 2px;z-index:3}}' +
         '.lpr-lb{width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px))}' +
         '@media(min-width:720px) and (min-height:600px){.lpr-lobby{align-items:center}.lpr-lb{height:min(calc(100% - 48px),780px);border:1px solid rgba(0,217,255,.22);border-radius:22px;' +
         'background:linear-gradient(160deg,rgba(24,24,52,.96),rgba(12,12,30,.98));box-shadow:0 24px 60px rgba(0,0,0,.55);padding:12px 16px 14px}}' +
