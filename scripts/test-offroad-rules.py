@@ -24,7 +24,7 @@ def visit(b,land=False):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.lastUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,applyNetPacket,driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -110,6 +110,47 @@ def camera_rules(b):
     if(full[0]<early[0]*2||full[1]<1000||full[2]<140||quiet[1]<800||done[0])throw Error(JSON.stringify([early,full,quiet,done]));
     return {early,full,reduced:quiet,expired:done};
   }"""),flush=True)
+  for motion in ['reduce','no-preference']:
+   p.emulate_media(reduced_motion=motion)
+   result=p.evaluate("""()=>{const {G:g,proj,CAM:cam,test:t}=__offroad,tr=g.track,s=tr.sp[0];
+     const b={x:s.x,y:s.y,sp:0,at:800},q=proj(s.x,s.y,tr.surfaceH(s.x,s.y,0)+1);
+     const cv=document.createElement('canvas');cv.width=cv.height=200;const c=cv.getContext('2d');
+     const scale=cam.scale;cam.scale=.44;
+     function frame(age){
+       c.clearRect(0,0,200,200);c.save();c.translate(100,100);c.scale(cam.scale,cam.scale);c.translate(-q[0],-q[1]);
+       t.drawMissileBlast(c,tr,b,age);c.restore();const data=c.getImageData(0,0,200,200).data;
+       let fire=0,whiteHot=0,smoke=0;
+       for(let i=0;i<data.length;i+=4){
+         const r=data[i],g=data[i+1],b=data[i+2];if(data[i+3]<25)continue;
+         if(r>200&&r-b>75)fire++;
+         if(r>234&&g>221&&b>137&&r-b>30)whiteHot++;
+         if(b>=r&&r<195)smoke++;
+       }
+       return [fire,whiteHot,smoke];
+     }
+     try{return [.16,.48,.85,1.13].map(frame);}finally{cam.scale=scale;}
+   }""")
+   peak,decay,smoke,end=result
+   assert peak[0]>340 and peak[1]>28 and decay[0]>180 and smoke[2]>70 and end==[0,0,0],(motion,result)
+   print('Missile fireball, hot core and smoke at phone overview scale',motion,result,flush=True)
+  p.evaluate("""()=>{const {G:g,proj,CAM:cam,test:t}=__offroad,tr=g.track,me=g.cars[0],s=tr.sp[0],now=t.raceClock();
+    const old={...cam},oldBursts=t.bursts.splice(0),q=proj(s.x,s.y,tr.surfaceH(s.x,s.y,0)+12);
+    const cv=document.createElement('canvas');cv.width=400;cv.height=240;const ctx=cv.getContext('2d');
+    function marker(offset,owner,elapsed){
+      cam.cx=q[0]-offset;
+      t.bursts.splice(0,t.bursts.length,{k:'flip',src:owner,at:now-elapsed,x:s.x,y:s.y,sp:0});
+      ctx.clearRect(0,0,400,240);t.drawDistantImpact(ctx,me,tr,now);
+      const data=ctx.getImageData(0,0,400,240).data;let left=0,right=0;
+      for(let j=3;j<data.length;j+=4){if(data[j]>30){if(((j>>2)%400)<200)left++;else right++;}}
+      return [left,right];
+    }
+    try{
+      Object.assign(cam,{w:400,h:240,ox:200,oy:120,cy:q[1],scale:1});
+      const left=marker(-500,me.slot,120),right=marker(500,me.slot,120);
+      if(left[0]<350||left[1]||right[0]||right[1]<350)throw Error('wrong impact direction');
+      if([...marker(5,me.slot,120),...marker(500,me.slot,800),...marker(500,me.slot+1,120)].some(Boolean))throw Error('unexpected impact marker');
+    }finally{Object.assign(cam,old);t.bursts.splice(0,t.bursts.length,...oldBursts);}
+  }""")
  finally:ctx.close()
 
 def local(b):
@@ -218,7 +259,18 @@ def local(b):
     packet(0,300,2);packet(1,240,1);
     ok(remote.netBuf.length===1&&remote.netBuf[0].x===300,'rejoined driver rejects previous session');
     cars[1]=v;
-    return 'six slots, counters, EMP boundary, dodged shots, stale and duplicate positions';}"""))
+    // A miss and a shielded shot still explode. Replayed network state must not replay audio.
+    const snd=__offroad.SND,launch=snd.missileLaunch,blast=snd.missileBlast,heard=[];
+    snd.missileLaunch=(level,pan)=>heard.push(['launch',level,pan]);
+    snd.missileBlast=(level,pan)=>heard.push(['blast',level,pan]);
+    try{
+      const shot={k:'flip',src:c.slot,dst:v.slot,x:v.x,y:v.y,sp:v.spIdx,at:now+60};
+      const landed={...shot,at:now+680,struck:[]};
+      for(let repeat=0;repeat<2;repeat++){t.playMissileAudio([shot],false,c,shot.at+40);t.playMissileAudio([landed],true,c,landed.at+30);}
+      t.playMissileAudio([{...landed,at:now+1000}],true,c,now+2000);
+      ok(heard.length===2&&heard[0][0]==='launch'&&heard[1][0]==='blast'&&heard.every(a=>a[1]===1&&Number.isFinite(a[2])),'missile flight/impact sound once per event');
+    }finally{snd.missileLaunch=launch;snd.missileBlast=blast;}
+    return 'six slots, counters, EMP boundary, dodged shots, missile audio, stale and duplicate positions';}"""))
   print('Recovery and rally',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[g.mySlot],clock=t.raceClock;
     const ok=(v,msg)=>{if(!v)throw Error(msg);};
     for(const k of ['flip','stun']){

@@ -46,6 +46,18 @@ async function renderVoice(i,mode,level){
   if(mode==='race'){speed=Math.min(1.12,clock*.7);o={vehicle:i,throttle:true,soil:'gravel',wheelspin:.25};}
   SND.updateEngine(speed,mode==='race'&&clock>1.95,true,o);
  }
+ return renderSamples();
+}
+async function renderCue(kind){
+ SND.unlock();SND.stopEngine();clock=.12;
+ if(kind==='blast')SND.missileBlast(1);
+ else if(kind==='launch')SND.missileLaunch(1);
+ else if(kind==='boost')SND.nitro(.68);
+ else if(kind==='draft')SND.slipstream();
+ else SND.itemHit(kind);
+ return renderSamples();
+}
+async function renderSamples(){
  const a=(await off.startRendering()).getChannelData(0);
  const bytes=new Uint8Array(a.buffer);let str='';
  for(let j=0;j<bytes.length;j+=0x4000)str+=String.fromCharCode(...bytes.subarray(j,j+0x4000));return btoa(str);
@@ -84,6 +96,19 @@ try:
   phone_distance=[round(float(np.sqrt(np.mean((a-c)**2))),2) for i,a in enumerate(spectra) for c in spectra[:i]]
   print('Equal-RPM band differences (dB):',phone_distance)
   assert min(phone_distance)>1.4
+  cues={}
+  for name in ['launch','blast','boost','draft','block','medkit','rally','oil','spike','stun','spin']:
+   g.goto(origin+'/engine-lab')
+   signal=np.frombuffer(base64.b64decode(g.evaluate('name=>renderCue(name)',name)),dtype='<f4')
+   assert np.isfinite(signal).all() and .001<rms(signal[:RATE]) and np.max(np.abs(signal))<.98,name
+   assert np.max(np.abs(signal[RATE*2:]))<.0001,name
+   cues[name]=signal
+  # The blast has a low body, the launch a rising pitch, and boost carries through the charge.
+  impact=cues['blast'][int(.14*RATE):int(.36*RATE)]
+  launch=cues['launch'][int(.14*RATE):int(.36*RATE)]
+  assert band_power(impact)[0]-band_power(launch)[0]>5
+  assert rms(cues['boost'][int(.56*RATE):int(.76*RATE)])>.003
+  print('Eleven action cues rendered, including the missile launch, blast tail and sustained N2O.',flush=True)
   # Compare each soundtrack at its race entry plus six seconds, at the production race gain.
   gain=float(re.search(r'const VOL = \{ race:([\d.]+)',html)[1])
   songs=[(int(n),float(at)) for n,at in re.findall(r'\{ n:(\d+),\s*at:(\d+)',html.split('const SONGS = {')[1].split('};',1)[0]) if n not in ['5','10']]

@@ -17,7 +17,7 @@ PREVIOUS=[4974,4295,3970,4684,4239,3922,4686,4910,4423,3967,4634,4490,3786,4456]
 HOOK = 'window.__offroad = {'
 INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
              'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
-             'makeTruckModel,impactPosition,holdAtImpact,')
+             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,')
 
 class Preview(SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
@@ -67,6 +67,7 @@ def exercise(refresh=False):
             speed=pg.evaluate(STRAIGHT)
             assert all(abs(v-.88)<.001 for v in speed), speed
             print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
+            print('Slipstream',pg.evaluate(DRAFT),flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
             for i in range(14):
                 guard=pg.evaluate(GUARDRAILS,i)
@@ -97,6 +98,52 @@ def exercise(refresh=False):
             browser.close()
     finally:
         server.shutdown();server.server_close();thread.join()
+
+DRAFT = """()=>{
+ const t=__offroad,g=t.G,oldTrack=g.track,oldCars=g.cars,oldParts=g.parts;
+ const tr={N:432,totalLen:432*20,hw:78,sp:Array.from({length:432},(_,i)=>({x:i*20,y:0,tx:1,ty:0,nx:0,ny:1,ang:0})),
+   surfaceH:()=>0,sampleH:()=>0,biome:'dirt',waterPools:[],iceZones:[],sandZones:[],gravelZones:[],muds:[],washboards:[],mounds:[]};
+ try{
+   g.track=tr;const c=t.makeCar(0,{}),lead=t.makeCar(1,{});g.cars=[c,lead];
+   function reset(){
+     Object.assign(c,{x:800,y:0,vx:220,vy:0,ang:0,spIdx:40,inGas:true,inBrk:false,z:0,nitroT:0,rallyUntil:0,
+       waterDepth:0,draftOn:false,draftCharge:0,draftGrace:0});
+     Object.assign(lead,{x:885,y:0,vx:220,vy:0,ang:0,spIdx:44,finished:false});
+   }
+   const step=(frames,hz)=>{for(let i=0;i<frames;i++)t.updateSlipstream(c,tr,1/hz,220)};
+   for(const hz of [30,60,120]){
+     reset();step(Math.floor(hz*.45),hz);if(c.draftOn)throw Error('premature draft');
+     step(Math.ceil(hz*.15),hz);if(!c.draftOn)throw Error('no draft');
+     lead.y=90;step(Math.floor(hz*.4),hz);if(!c.draftOn)throw Error('no passing window');
+     step(Math.ceil(hz*.3),hz);if(c.draftOn)throw Error('draft stuck on');
+   }
+   for(const change of [()=>lead.spIdx=247,()=>lead.y=85,()=>lead.ang=Math.PI,()=>lead.vx=0,()=>c.inBrk=true,
+      ()=>c.z=7,()=>c.waterDepth=.5,()=>c.nitroT=.4,()=>c.rallyUntil=1e12]){
+     reset();change();step(60,60);if(c.draftOn)throw Error('invalid wake '+change);
+   }
+   function run(inLine){
+     reset();c.vx=280;
+     for(let i=0;i<150;i++){
+       lead.x=c.x+85;lead.spIdx=(c.spIdx+4)%tr.N;lead.y=inLine?0:85;
+       t.stepCarPhysics(c,tr,1/60,i*1000/60);
+     }
+     return c.vx;
+   }
+   const solo=run(false),tow=run(true);
+   if(tow/solo<1.06||tow/solo>1.12)throw Error('passing pace '+[solo,tow]);
+   const snapshot=t.packCar(c);if(!(snapshot[9]&32))throw Error('slipstream missing on wire');
+   const guest=t.makeCar(c.slot,{isRemote:true});g.cars=[guest];g.parts=[];
+   t.applyNetPacket(snapshot,1000,'driver');
+   if(!guest.draftOn||guest.nitroT)throw Error('remote lost draft');
+   c.nitroT=.68;t.applyNetPacket(t.packCar(c),1050,'driver');const count=g.parts.length;
+   if(guest.draftOn||guest.nitroT<=0||!count)throw Error('remote boost ignition');
+   guest.nitroT=.22;t.applyNetPacket(t.packCar(c),1100,'driver');
+   if(g.parts.length!==count||guest.nitroT!==.22)throw Error('duplicate remote ignition');
+   c.draftOn=false;c.nitroT=0;t.applyNetPacket(t.packCar(c),1150,'driver');
+   if(guest.draftOn||guest.nitroT)throw Error('remote boost did not end');
+   return {solo,tow};
+ }finally{g.track=oldTrack;g.cars=oldCars;g.parts=oldParts;}
+}"""
 
 STRAIGHT = """()=>{
  const t=__offroad,N=432,sp=Array.from({length:N},(_,i)=>({x:(i-216)*40,y:0,tx:1,ty:0,nx:0,ny:1,ang:0}));
