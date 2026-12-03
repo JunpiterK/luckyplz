@@ -80,10 +80,58 @@ def user_profile(nickname):
     Flask server needs an explicit route to mirror that behaviour."""
     return send_file(os.path.join(PUBLIC, 'u', 'index.html'))
 
+with (Path(__file__).parent / 'scripts/og-assets/invite-share-text.json').open(encoding='utf8') as f:
+    INVITE_TEXT = json.load(f)
+
+
+def invite_share_language():
+    """Local equivalent of pickLang() in scripts/og-assets/invite-share.mjs."""
+    def supported(code):
+        code = 'en' if code == 'gb' else code
+        return code if code in INVITE_TEXT else None
+    explicit = share_language_code(request.args.get('lang'))
+    if explicit and supported(explicit):
+        return supported(explicit)
+    agent = request.headers.get('User-Agent', '')
+    if re.search(r'kakaotalk|kakaostory|kakaoscrap|kakaobot', agent, re.I):
+        return 'ko'
+    for tag, quality in request.accept_languages:
+        code = supported(share_language_code(tag) or '')
+        if code and quality > 0:
+            return code
+    if re.search(r'bot\b|crawler|spider|facebookexternalhit|meta-external|whatsapp|\bline(?:[-/ ]|$)|preview|unfurl|slack|discord|telegram', agent, re.I):
+        return 'en'
+    return supported(COUNTRY_LANGUAGES.get(request.headers.get('CF-IPCountry', ''), '')) or 'en'
+
+
 @app.route('/r/<path:code>')
 def room_invite(code):
-    """Serve the lobby at the original invitation URL, as functions/r/[code].js does on Pages."""
-    return send_file(os.path.join(PUBLIC, 'lobby', 'index.html'))
+    """Serve the lobby at the original invitation URL, as functions/r/[code].js does on Pages —
+    including the per-game link preview (scripts/og-assets/invite-share.mjs)."""
+    html = (Path(PUBLIC) / 'lobby' / 'index.html').read_text(encoding='utf8')
+    lang, g, name, image = invite_share_language(), request.args.get('g', ''), '', None
+    if re.fullmatch(r'[a-z0-9-]{1,32}', g) and g != 'lobby':
+        names = re.search(r"'" + re.escape(g) + r"'\s*:\s*\{([^}]*)\}", (Path(PUBLIC) / 'js' / 'lpGames.js').read_text(encoding='utf8'))
+        if names:
+            table = {k: re.sub(r'\\(.)', r'\1', v) for k, v in re.findall(r"([a-z]{2})\s*:\s*'((?:[^'\\]|\\.)*)'", names.group(1))}
+            name = table.get(lang) or table.get('en') or ''
+        page = Path(PUBLIC) / 'games' / g / 'index.html'
+        if name and page.exists():
+            m = re.search(r'<meta\s+property="og:image"\s+content="(https://luckyplz\.com/[^"<>\s]+)"', page.read_text(encoding='utf8')[:49152], re.I)
+            image = m.group(1) if m else None
+    text = INVITE_TEXT[lang]
+    title = (text['game'].replace('{g}', name) if name else text['room']) + ' | Lucky Please'
+    img = image or 'https://luckyplz.com/assets/lucky-please-game-night-v2.jpg'
+    slug = re.sub(r'[^0-9A-Za-z]', '', code)[:16]
+    values = {'og:title': title, 'og:description': text['desc'], 'description': text['desc'], 'og:image': img,
+              'twitter:image': img, 'og:url': 'https://luckyplz.com/r/' + slug + ('?g=' + g if name else '')}
+    head, separator, body = html.partition('</head>')
+    head = re.sub(r'<title>[^<]*</title>', '<title>' + escape(title) + '</title>', head, count=1)
+    head = re.sub(r'(<meta (?:property|name)="([^"]+)" content=")([^"]*)"',
+                  lambda m: m.group(1) + (escape(values[m.group(2)], quote=True) if m.group(2) in values else m.group(3)) + '"', head)
+    response = Response(head + separator + body, mimetype='text/html')
+    response.vary.update(('Accept-Language', 'User-Agent'))
+    return response
 
 @app.route('/api/p', methods=['POST', 'GET'])
 def stat_beacon():

@@ -15,7 +15,7 @@
 (function (root) {
 'use strict';
 
-const VERSION = 1;
+const VERSION = 2;   /* 2: '초대 링크' 경로 추가 — 바꾸면 /ops/ 의 저장된 평가를 다시 계산한다 */
 const DAY = 864e5, KOFF = 9 * 36e5, CUT = 6 * 36e5, WINDOW = 28;
 
 /* 클라우드·호스팅 회선. 수집 단계 dc 목록(functions/api/p.js)보다 넓다 —
@@ -23,6 +23,8 @@ const DAY = 864e5, KOFF = 9 * 36e5, CUT = 6 * 36e5, WINDOW = 28;
 const CLOUD = /naver cloud|palo alto|aceville|collyer quay|hostroyale|tencent|huawei|hetzner|digitalocean|ovh|amazon|aws|google llc|google cloud|microsoft corp|azure|guanghuan|sinnet|ntt america|nhn-net|bluevps|akamai|melbikomas|alibaba|linode|vultr|cloudflare|oracle|m247|contabo|leaseweb|choopa|scaleway|datacamp|cdn77|zenlayer|hostinger|ionos|kamatera|psychz|colocrossing|quadranet/i;
 
 const CHANNELS = [
+  /* 초대 링크(/r/CODE)는 Referrer-Policy: no-referrer 라 출처가 '직접'으로 찍힌다 — 첫 페이지로 따로 센다(2026-12-03 유입 진단) */
+  { k: 'invite', n: '초대 링크', m: (s, e) => /^\/r\//.test(e || '') },
   { k: 'direct', n: '직접', m: s => s === 'direct' },
   { k: 'ai', n: 'AI 추천', m: s => /chatgpt|openai|perplexity|gemini|claude|copilot/.test(s) },
   { k: 'search', n: '검색', m: s => /^(google|naver|daum|bing|yahoo|duckduckgo|baidu|yandex|ecosia)$/.test(s) },
@@ -31,7 +33,7 @@ const CHANNELS = [
   { k: 'pwa', n: '홈 화면 앱', m: s => s === 'pwa' },
   { k: 'ref', n: '다른 사이트', m: () => true },
 ];
-function channelOf(src) { for (const c of CHANNELS) if (c.m(src || 'unknown')) return c.k; return 'ref'; }
+function channelOf(src, entry) { for (const c of CHANNELS) if (c.m(src || 'unknown', entry)) return c.k; return 'ref'; }
 
 /* ---------- 날짜 (모두 한국 시간) ---------- */
 const kday = ms => new Date(ms + KOFF).toISOString().slice(0, 10);
@@ -272,7 +274,7 @@ function evaluate(rows, opt) {
   const peopleS = S.filter(s => s.cls === 'human' && !s.cohort && inDays.has(s.day));
   const chan = CHANNELS.map(c => ({ k: c.k, n: c.n, prev: 0, recent: 0 }));
   const ci = Object.fromEntries(chan.map((c, i) => [c.k, i]));
-  peopleS.forEach(s => { const c = chan[ci[channelOf(s.src)]]; if (inR.has(s.day)) c.recent++; else if (inP.has(s.day)) c.prev++; });
+  peopleS.forEach(s => { const c = chan[ci[channelOf(s.src, s.entry)]]; if (inR.has(s.day)) c.recent++; else if (inP.has(s.day)) c.prev++; });
   const oldRefs = new Set(peopleS.filter(s => !inR.has(s.day) && s.ref).map(s => s.ref));
   const newRefs = {}; peopleS.filter(s => inR.has(s.day) && s.ref && !oldRefs.has(s.ref)).forEach(s => { newRefs[s.ref] = (newRefs[s.ref] || 0) + 1; });
 
