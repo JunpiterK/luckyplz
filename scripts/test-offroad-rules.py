@@ -59,7 +59,9 @@ def camera_rules(b):
     const tap=()=>{const q=t.gearPoint(v,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
       cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));frame();};
     pose(me,100);pose(v,104);frame();const whole=cam.scale;
-    arm('stun');ok(cam.scale===whole&&!cam.follow,'full-course player stays put');tap();
+    arm('stun');ok(cam.scale===whole&&!cam.follow,'full-course player stays put');
+    const emp=document.querySelector('[data-item="stun"]');
+    ok(!emp.textContent && !emp.title && emp.getAttribute('aria-label').includes('EMP탄'),'silent accessible EMP slot');tap();
     document.querySelector('#btnZoom').click();frame();ok(cam.follow&&cam.scale>whole*1.6,'manual follow');
     for(const k of ['flip','stun']){
       arm(k);ok(!cam.follow&&cam.scale===whole,'aim overview '+k);
@@ -90,6 +92,24 @@ def camera_rules(b):
     document.querySelector('[data-slot="0"]').click();frame();
    }""")
   print('Automatic rule cameras, saved choices, manual override and targeted item framing passed in portrait and landscape.',flush=True)
+  print('EMP discharge',p.evaluate("""()=>{const {G:g,proj,test:t}=__offroad,tr=g.track,s=tr.sp[0];
+    const burst={x:s.x,y:s.y,sp:0,r:110,at:800,struck:[]},p=proj(s.x,s.y,tr.surfaceH(s.x,s.y,0)+1.5);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=400;const ctx=canvas.getContext('2d');
+    function pixels(age,still){
+      ctx.clearRect(0,0,400,400);ctx.save();ctx.translate(200-p[0],200-p[1]);
+      t.art.empFloor(ctx,tr,burst,age,still);ctx.restore();
+      const data=ctx.getImageData(0,0,400,400).data;let lit=0,violet=0,core=0;
+      for(let i=0;i<data.length;i+=4){
+        if(data[i+3]<50)continue;lit++;
+        if(data[i+2]>data[i+1]+35 && data[i]>65)violet++;
+        if(data[i]>200&&data[i+1]>145&&data[i+2]>225)core++;
+      }
+      return [lit,violet,core];
+    }
+    const early=pixels(0,false),full=pixels(.35,false),quiet=pixels(.35,true),done=pixels(1.26,false);
+    if(full[0]<early[0]*2||full[1]<1000||full[2]<140||quiet[1]<800||done[0])throw Error(JSON.stringify([early,full,quiet,done]));
+    return {early,full,reduced:quiet,expired:done};
+  }"""),flush=True)
  finally:ctx.close()
 
 def local(b):
@@ -166,7 +186,9 @@ def local(b):
    reset(c);c.bag=['spike'];t.useGear(c,0,'spike',-1);trap=t.traps[0];trap.arm=0;v.x=v2.x=trap.x;v.y=v2.y=trap.y;t.drawTraps(g.track);t.raceTick(.016);
    ok(!t.traps.includes(trap)&&[v,v2].filter(z=>z.hit.spike>now).length===1,'one punctured victim');
    const original=cars.map(z=>[z.x,z.y]);for(const z of cars)reset(z);
-   c.x=v.x=500;c.y=v.y=500;v2.x=700;v2.y=500;
+   // Put the center of the blast on this course, including when the tour is randomized.
+   const center=g.track.sp[24];c.x=v.x=Math.round(center.x);c.y=v.y=Math.round(center.y);
+   c.spIdx=v.spIdx=24;v2.x=v.x+200;v2.y=v.y;
    t.detonate({k:'stun',src:0,dst:1},now);const burst=t.bursts.at(-1);
    ok(v.hit.stun-v.hit.stunAt===3000&&c.hit.stun-c.hit.stunAt===1800,'direct hit and area duration');
    ok(burst.r>90&&burst.r<120&&burst.struck.includes(0)&&burst.struck.includes(1)&&!burst.struck.includes(2),'EMP target and shooter, outside unaffected');
@@ -248,7 +270,10 @@ def local(b):
   p.evaluate('__offroad.test.driverVisibility(false)')
   p.wait_for_function('__offroad.G.raceElapsed>parked && !__offroad.G.cars[0].retired')
   print('Responsive layout and symmetric touch circles passed.')
-  print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track,sp=tr.sp[20],road={...tr,biome:'dirt',muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],sampleH:()=>0,surfaceH:()=>0,waterPools:[{...sp,rx:1e4,ry:1e4,maxDepth:1.2}]};
+  # Isolate the ford. A driver holding the gas without steering can otherwise hit a bend.
+  print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;
+   const line=Array.from({length:tr.N},(_,i)=>({x:i*20,y:0,ang:0,tx:1,ty:0,nx:0,ny:1})),sp=line[20];
+   const road={...tr,sp:line,nearbyRails:null,junction:null,biome:'dirt',muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],sampleH:()=>0,surfaceH:()=>0,waterPools:[{...sp,rx:1e4,ry:1e4,maxDepth:1.2}]};
    const result=[3,4].map(id=>{const c=t.makeCar(id,{vIdx:id});Object.assign(c,{x:sp.x,y:sp.y,ang:sp.ang,spIdx:20,inGas:true});let repair=0,dist=0;
    for(let j=0;j<300;j++){let x=c.x,y=c.y;t.stepCarPhysics(c,road,1/60,j*1000/60);dist+=Math.hypot(c.x-x,c.y-y);repair=Math.max(repair,c.repair);}return [repair,dist];});
    if(result[0][0]!==0||result[1][0]<1.6||result[1][0]>2||result[0][1]<result[1][1]*1.4)throw Error(JSON.stringify(result));return result;}"""))

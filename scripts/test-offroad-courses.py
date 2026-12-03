@@ -16,7 +16,8 @@ PUBLIC = Path(__file__).resolve().parents[1] / 'public'
 PREVIOUS=[4974,4295,3970,4684,4239,3922,4686,4910,4423,3967,4634,4490,3786,4456]
 HOOK = 'window.__offroad = {'
 INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
-             'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,')
+             'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
+             'makeTruckModel,impactPosition,holdAtImpact,')
 
 class Preview(SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
@@ -68,6 +69,8 @@ def exercise(refresh=False):
             print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
             for i in range(14):
+                guard=pg.evaluate(GUARDRAILS,i)
+                print('Guardrails',i,guard,flush=True)
                 row=pg.evaluate(LAP,i)
                 print(json.dumps(row),flush=True)
                 assert row['length']>PREVIOUS[i]*1.30 and row['halfWidth']>=[65,70,73,71,70,72,68,68,68,75,70,72,67,65][i]*1.07,row
@@ -81,12 +84,14 @@ def exercise(refresh=False):
                 assert row['railIntersections']==0 and row['hidden'][0]>0,row
                 pg.evaluate(FRAME,i)
             print('Landscape overview on portrait phone',pg.evaluate(VIEW),flush=True)
+            print('Player marker at a foreground rail',pg.evaluate(MARKER),flush=True)
             before=pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             pg.set_viewport_size({'width':844,'height':390})
             pg.wait_for_function('__offroad.CAM.w===844 && __offroad.G.track.off.width>__offroad.G.track.off.height')
             assert before==pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             for i in range(14):
                 pg.evaluate(FRAME,i)
+            pg.evaluate(MARKER)
             print('All 14 circuits fit in portrait and landscape, from countdown to racing. Live rotation preserves the same course and coordinates.')
             print('Grade and camber response',pg.evaluate(GRADES),flush=True)
             browser.close()
@@ -123,6 +128,92 @@ ADHESION = """()=>{const t=__offroad,tr=t.buildCourse(0),out=[];
   if(!(A[0]+.07<B[0]&&A[1]>B[1]&&A[2]+.02<B[2]))throw Error(soil+' '+JSON.stringify([A,B]));
   out.push([soil,A,B]);
  }return out;}"""
+
+GUARDRAILS = """i=>{
+ const t=__offroad,g=t.G,tr=g.track=t.buildCourse(i),dt=1/60;
+ // Measure the tires and bumpers independently from the finished meshes.
+ const boxes=window.testTruckBoxes??=t.VEHICLES.map((v,id)=>{
+   const verts=t.makeTruckModel(v,id).v,box=[Infinity,-Infinity,Infinity,-Infinity];
+   for(let j=0;j<verts.length;j+=7){
+     if(verts[j+2]>15)continue;
+     box[0]=Math.min(box[0],verts[j]);box[1]=Math.max(box[1],verts[j]);
+     box[2]=Math.min(box[2],verts[j+1]);box[3]=Math.max(box[3],verts[j+1]);
+   }
+   return box.map(x=>x*1.12);
+ });
+ let poses=0;
+ function check(c,label){
+   const [left,right,top,bottom]=boxes[c.vIdx],fx=Math.cos(c.ang),fy=Math.sin(c.ang);
+   for(const w of tr.walls){
+     if(Math.max(w.x1,w.x2)<c.x-34||Math.min(w.x1,w.x2)>c.x+34||
+        Math.max(w.y1,w.y2)<c.y-34||Math.min(w.y1,w.y2)>c.y+34)continue;
+     // Clip the finite rail segment to the truck rectangle in truck coordinates.
+     const ax=w.x1-c.x,ay=w.y1-c.y,dx=w.x2-w.x1,dy=w.y2-w.y1;
+     let lo=0,hi=1;
+     for(const [p,d,mn,mx] of [[ax*fx+ay*fy,dx*fx+dy*fy,left,right],[ay*fx-ax*fy,dy*fx-dx*fy,top,bottom]]){
+       if(Math.abs(d)<1e-9){if(p<mn||p>mx){hi=-1;break;}}
+       else {const a=(mn-p)/d,b=(mx-p)/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}
+     }
+     if(hi>lo+.001)throw Error([tr.id,label,'body crossed panel',w.k,w.side,c.vIdx,c.spIdx,c.x,c.y,c.ang]);
+   }
+   poses++;
+ }
+ function pose(c,w,inset,heading){
+   const s=tr.sp[w.k];
+   Object.assign(c,{x:(w.x1+w.x2)/2-w.nx*inset,y:(w.y1+w.y2)/2-w.ny*inset,ang:s.ang+heading,
+     vx:w.tx*110+w.nx*160,vy:w.ty*110+w.ny*160,spIdx:w.k,steerHold:0,lastSteer:0});
+ }
+ const grid=Array.from({length:12},(_,j)=>t.makeCar(j,{}));
+ t.placeGrid(tr,grid);
+ for(const c of grid)for(const travel of [13,6.5,0]){
+   check({...c,x:c.x-Math.cos(c.ang)*travel,y:c.y-Math.sin(c.ang)*travel},'grid roll-in');
+ }
+ const cars=t.VEHICLES.map((_,vIdx)=>t.makeCar(vIdx,{vIdx}));
+ let slide=false;
+ for(let j=0;j<tr.walls.length;j++){
+   const w=tr.walls[j];
+   for(const c of cars){
+     const angle=[0,.48,Math.PI/2,-.72,Math.PI][(j+c.vIdx)%5];
+     pose(c,w,13,angle);
+     c.z=j%3===0?.8:18;c.vz=j%3===0?-85:0;c.nitroT=.32;
+     const x=c.x,y=c.y,carAngle=c.ang;
+     t.stepCarPhysics(c,tr,dt,1000);
+     check(c,'boost/landing');
+     if(Math.hypot(c.x-x,c.y-y)>48)throw Error(tr.id+' excessive rail correction '+j);
+     if(!slide && Math.abs(angle)<1e-6 && Math.abs(c.ang-carAngle)<.02 && c.vx*w.tx+c.vy*w.ty>90)slide=true;
+   }
+ }
+ if(!slide)throw Error(tr.id+' no sliding contact preserved forward speed');
+ const w=tr.walls[Math.floor(tr.walls.length*.6)],a=cars[0],b=cars[2];
+ pose(a,w,16,Math.PI/2);pose(b,w,27,Math.PI/2);g.cars=[a,b];a.z=b.z=0;
+ t.resolveCollisions();check(a,'pileup');check(b,'pileup');
+ const s=tr.sp[24];
+ for(const distance of [37,0]){
+   Object.assign(a,{x:s.x,y:s.y,ang:s.ang,spIdx:24,z:0,vx:0,vy:0});
+   Object.assign(b,{x:s.x+distance*s.tx,y:s.y+distance*s.ty,ang:s.ang,spIdx:24,z:0,vx:0,vy:0});
+   t.resolveCollisions();const dx=b.x-a.x,dy=b.y-a.y;
+   if(distance && dx*s.tx+dy*s.ty<boxes[a.vIdx][1]-boxes[b.vIdx][0])throw Error(tr.id+' bumpers overlap');
+   if(!distance && Math.hypot(dx,dy)<24)throw Error(tr.id+' coincident trucks still stacked');
+   check(a,'pack');check(b,'pack');
+ }
+ const remote=t.makeCar(1,{vIdx:1,isRemote:true}),now=performance.now();
+ pose(remote,w,4,Math.PI/2);
+ const snap={t:now-96,x:remote.x,y:remote.y,vx:w.nx*320,vy:w.ny*320,ang:remote.ang,z:3,vz:0,k:w.k};
+ remote.netBuf=[{...snap,t:now-160},snap];t.stepRemoteInterp(remote,tr,dt,now+105);check(remote,'network drift');
+ const pos=t.impactPosition(remote);check({...pos,vIdx:remote.vIdx,ang:remote.ang},'host impact prediction');
+ remote.hit={pinX:snap.x,pinY:snap.y,pinAng:snap.ang,pinSp:snap.k};t.holdAtImpact(remote);check(remote,'legacy stun pin');
+ const pin=[remote.x,remote.y];t.holdAtImpact(remote);
+ if(Math.hypot(remote.x-pin[0],remote.y-pin[1])>.1)throw Error(tr.id+' drifting stun pin');
+ remote.hit={pinX:3700,pinY:-2000,pinAng:.7,pinSp:w.k};t.holdAtImpact(remote);
+ if(t.nearestSpline(tr,remote.x,remote.y,remote.spIdx).dist>tr.hw)throw Error(tr.id+' saved pose stayed off course');
+ check(remote,'off-course saved pose');
+ const end=tr.sp[120],start=tr.sp[72];
+ remote.hit={};remote.netBuf=[{...snap,t:now-450,x:start.x,y:start.y,k:72},
+   {...snap,t:now,x:end.x,y:end.y,ang:end.ang,k:120}];
+ t.stepRemoteInterp(remote,tr,dt,now);
+ if(remote.spIdx!==120||Math.hypot(remote.x-end.x,remote.y-end.y)>.1)throw Error(tr.id+' rejoin cut across infield');
+ g.parts=[];g.cars=[];return poses;
+}"""
 
 LAP = """i=>{
  const t=__offroad,g=t.G,tr=t.buildCourse(i),sp=tr.sp,N=tr.N;
@@ -164,7 +255,7 @@ LAP = """i=>{
      const A=t.makeCar(0,{}),B=t.makeCar(1,{});
      Object.assign(A,{x,y,spIdx:j});Object.assign(B,{x:x+6,y,spIdx:k});g.cars=[A,B];
      t.resolveCollisions();
-     require(height<1 && Math.abs(A.x-x)>.1,'missing at-grade collision');
+     require(height<1 && Math.hypot(A.x-x,A.y-y)>.1,'missing at-grade collision');
      Object.assign(A,{x,y,spIdx:j});g.cars=[A];g.pickups=[{id:1,alive:true,kind:'nitro',val:1,x,y,k}];
      t.checkPickups();require(!g.pickups[0].alive,'pickup missing at grade crossing');
      A.spIdx=k;
@@ -188,6 +279,38 @@ LAP = """i=>{
  const rises=sp.filter(p=>Math.abs(p.camber)>.11).map(p=>{const n=Math.sign(p.camber)*tr.hw*.78;return tr.sampleH(p.x+p.nx*n,p.y+p.ny*n)-tr.sampleH(p.x-p.nx*n,p.y-p.ny*n);}).sort((a,b)=>a-b);
  return {railIntersections,hidden:tr.hiddenRailPixels,outerRise:+rises[Math.floor(rises.length*.5)].toFixed(1),airborne,heightRange:Math.round(Math.max(...heights)-Math.min(...heights)),steep:+Math.max(...grade).toFixed(2),depth:+depth.toFixed(2),cover:+(tr.totalLen*tr.hw*2/(1620*1272)).toFixed(3),id:tr.id,length:Math.round(tr.totalLen),halfWidth:tr.hw,minRadius:Math.round(minRadius),
    clearance:Math.round(clearance),finishers:cars.filter(c=>c.finished).length,largestStep,crossings};
+}"""
+
+MARKER = """()=>{
+ const t=__offroad,g=t.G,C=t.CAM,tr=g.track=t.buildCourse(0),cv=document.querySelector('#cv'),ctx=cv.getContext('2d');
+ const w=tr.walls.find(w=>w.ny>.85 && w.y1>900 && w.x1>550),s=tr.sp[w.k],c=t.makeCar(0,{isMe:true});
+ Object.assign(g,{cars:[c],trackIdx:0,mySlot:0,screen:'race',viewMode:'follow',roundView:null,parts:[],pickups:[],floats:[],shake:0});
+ const stroke=ctx.stroke;let strokes=0;
+ ctx.stroke=function(...args){
+   if(this.strokeStyle.replaceAll(' ','')!=='rgba(255,241,169,0.9)')return stroke.apply(this,args);
+   this.save();this.strokeStyle='#00ffdb';this.lineWidth=3;stroke.apply(this,args);this.restore();strokes++;
+ };
+ try{
+   const counts=[];
+   for(const inset of [72,45,24]){
+     Object.assign(c,{x:(w.x1+w.x2)/2-w.nx*inset,y:(w.y1+w.y2)/2-w.ny*inset,ang:s.ang+.28,spIdx:w.k});
+     C.ready=false;t.render(20000);
+     const screen=p=>[(C.ox+(p[0]-C.cx)*C.scale)*C.dpr,(C.oy+(p[1]-C.cy)*C.scale)*C.dpr];
+     const [x,y]=screen(t.proj(w.x1,w.y1,w.h1+10)),[xx,yy]=screen(t.proj(w.x2,w.y2,w.h2+10));
+     const dx=xx-x,dy=yy-y,len=Math.hypot(dx,dy),px=ctx.getImageData(0,0,cv.width,cv.height).data;
+     let markers=0,outside=0;
+     for(let j=0;j<px.length;j+=4){
+       if(px[j]>4||px[j+1]<250||Math.abs(px[j+2]-219)>5)continue;
+       markers++;const rx=j/4%cv.width+.5-x,ry=Math.floor(j/4/cv.width)+.5-y;
+       const u=(rx*dx+ry*dy)/(len*len);
+       if(u>0 && u<1 && (dx*ry-dy*rx)*Math.sign(dx)/len>1)outside++;
+     }
+     if(outside)throw Error('player marker visible through foreground rail '+outside);
+     counts.push(markers);
+   }
+   if(strokes!==3 || !counts[0])throw Error('player marker control missing '+counts);
+   return counts;
+ }finally{ctx.stroke=stroke;g.screen='menu';}
 }"""
 
 FRAME = """i=>{
