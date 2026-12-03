@@ -217,6 +217,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Removed URLs (410 Gone).** 2026-08-18 분리로 사라진 `/blog/*`·`/tools/*`·`/labs/*`·`/all*`·`/unsubscribe/*` 는 `public/_redirects` 에서 **410 Gone** 을 반환한다. 404 로 오래 방치하면 크롤 예산과 품질 평가에 불리하므로, 의도적 제거임을 알려 색인에서 빠르게 내리기 위함이다. 콘텐츠가 다른 도메인에 다시 올라가면 그때 301 로 교체한다. 410 은 `public/404.html` 을 본문으로 쓴다.
 
+**자리 비움 처리 — 전화·앱 전환·다른 창 (2026-12-03, [docs/stability/LIFECYCLE_AUDIT_2026-12-03.md](docs/stability/LIFECYCLE_AUDIT_2026-12-03.md)).** 기준은 오프로드(1인 시계 정지·blur 감지·입력 리셋·소리 정지·멀티 자리비움 유예). 공용 장치 3개:
+- **소리 가드** — 게임 31종 `<head>` 의 `<!--lp-away-guard:start/end-->` 펜스(원천 `scripts/lp_away_guard.js`, `python scripts/inject-away-guard.py` 로 인라인, 멱등·`--check`). 숨김·일시정지 창 동안 WebAudio 는 스피커 앞 게이트 게인 0, HTMLAudio 는 멈췄다 되살림, iOS 통화 뒤 'interrupted' 문맥은 다음 터치에 resume. `ctx.suspend()` 로 바꾸지 말 것 — 숨은 동안 타이머가 예약한 소리가 재개 순간 한꺼번에 터진다. 게임 스크립트보다 먼저 실행돼야 해서 인라인이다. **새 게임은 주입 스크립트를 다시 돌린다.** 오프로드는 자체 처리라 제외
+- **`lpAutoPause`** — 1인 조작 게임은 `LpAutoPauseQ` 에 등록. 숨김·freeze·창 blur(페이지 안 클릭 직후 300ms 의 blur 는 confirm·공유 시트라 무시)에 멈추고, 창이 떠 있는 동안 `LpAway.hold('pause')` 로 소리를 막는다
+- **`lpRoomsCore` 경기 중 숨김 좌석** — 마지막 hb 가 '숨김'이면 60초(`TM.awayPlay`)까지 'away', 넘으면 'off'(그 뒤 턴 커널이 8초 뒤 봇 대행). 보이던 좌석은 기존대로 20초. 숨김 hb 로는 되살리지 않고 보이는 hb 가 와야 'on'. 하네스 `node scripts/mp/away_grace.test.mjs`
+- 남은 운영자 판단: 레이스 커널(`lpRoomsRace`) 숨김 즉시 종료에 짧은 유예를 줄지, 경기 중 방장 60초 유예·방장 넘김(지금 오프로드 전용)을 일반화할지
+
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
 **Auth / backend.** Supabase 가 유일한 백엔드. 공용 클라이언트는 [public/js/supabase-config.js](public/js/supabase-config.js) 에 있고 `getSupabase()`, `signUp/signIn/signOut`, `getUser`, `onAuthChange`, `getDisplayName` 를 노출한다. anon/publishable 키는 공개 설계라 의도적으로 커밋돼 있다. **핵심 게임은 로그인 없이 플레이 가능해야 한다** — 인증은 소셜/멀티플레이 전용(`public/auth/`). 기존 게임에 로그인 게이트를 추가하지 말 것.

@@ -47,13 +47,14 @@
     function unlock() {
         if (_unlocked) {
             const c = ctx();
-            if (c && c.state === 'suspended') { try { c.resume(); } catch (_) {} }
+            /* iOS 는 통화 중 'interrupted' 가 된다 — 'suspended' 만 보면 통화 뒤 효과음이 안 돌아온다(2026-12-03) */
+            if (c && c.state !== 'running' && c.state !== 'closed') { try { c.resume(); } catch (_) {} }
             return;
         }
         const c = ctx();
         if (!c) return;
         try {
-            if (c.state === 'suspended') c.resume();
+            if (c.state !== 'running' && c.state !== 'closed') c.resume();
             if (!_silenceBuf) _silenceBuf = c.createBuffer(1, 1, 22050);
             const src = c.createBufferSource();
             src.buffer = _silenceBuf;

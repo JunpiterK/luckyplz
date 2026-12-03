@@ -158,7 +158,7 @@
     var TM = {
         hostHb: 5000, hostHbAlone: 15000, gLobby: 20000, gPlay: 8000, gHidden: 30000,
         wd1: 12000, wd2: 20000, wd3: 30000, wdEnd: 300000,
-        offLobby: 45000, offLobbyHidden: 90000, rmLobby: 120000, offPlay: 20000, offSpec: 60000,
+        offLobby: 45000, offLobbyHidden: 90000, rmLobby: 120000, offPlay: 20000, offSpec: 60000, awayPlay: 60000,
         helloGap: 300, rosterGap: 100, snapWait: 250, snapPer: 2000, conflictWin: 400, collideWin: 1200,
         resend: [200, 400, 600], joinRetry: [2000, 4000, 7000], joinTimeout: 10000, pendingMax: 180000,
         wakeGap: 3000, prevHostWin: 120000   /* [+ 2026-10-01] 깨어남 판정(타이머 공백) · 원방장 복귀 인정 창 */
@@ -1307,7 +1307,8 @@
         try { d = await this._openBody(env, 'y'); } catch (e) { if (e && e.nokey) this._resendRekey(env.p); return; }
         mb.seen = now(); mb.bye = false;
         var m = this._member(env.p);
-        if (m && m.c === 'off' && env.e !== 'bye') { m.c = mb.vis === 'hidden' ? 'away' : 'on'; this._rosterDirty(); }
+        /* 숨은 채 60초 넘어 'off' 로 돌린 좌석(awayOff)은 숨김 hb 로는 되살리지 않는다 — 보이는 hb 가 와야 돌아온다(아래 hb) */
+        if (m && m.c === 'off' && env.e !== 'bye' && !(mb.awayOff && mb.vis === 'hidden')) { m.c = mb.vis === 'hidden' ? 'away' : 'on'; mb.awayOff = 0; this._rosterDirty(); }
         switch (env.e) {
             case 'hb':
                 if (!d) break;
@@ -1321,7 +1322,9 @@
                 if(offLobby(this._S)&&Number.isFinite(d.lobbyIdle)&&d.lobbyIdle>=0)
                     mb.lobbyAct=Math.max(mb.lobbyAct||0,now()-Math.min(900000,d.lobbyIdle));
                 if (d.vis === 'hidden' || d.vis === 'visible') {
+                    if (d.vis === 'hidden') { if (mb.vis !== 'hidden' || !mb.hidAt) mb.hidAt = now(); } else mb.hidAt = 0;
                     mb.vis = d.vis;
+                    if (m && m.c === 'off' && mb.awayOff && d.vis === 'visible') { m.c = 'on'; mb.awayOff = 0; this._rosterDirty(); }
                     if (m && m.c !== 'off') { var nc = d.vis === 'hidden' ? 'away' : 'on'; if (m.c !== nc) { m.c = nc; this._rosterDirty(); } }
                 }
                 this.emit('hb', env.p, d);
@@ -1449,7 +1452,7 @@
             if (x.av !== undefined) m.av = Math.max(0, Math.min(15, x.av | 0));
         }
         var mb = H.members[p] || (H.members[p] = memRec(m.k, 0));
-        mb.lobbyAct=t; mb.k = m.k; mb.lastC = Math.max(mb.lastC, env.c); mb.seen = t; mb.bye = false; mb.vis = 'visible';
+        mb.lobbyAct=t; mb.k = m.k; mb.lastC = Math.max(mb.lastC, env.c); mb.seen = t; mb.bye = false; mb.vis = 'visible'; mb.hidAt = 0; mb.awayOff = 0;
         mb.fastUntil = t + 15000;
         if (typeof d.t0 === 'number') { mb.t0 = null; }
         H.known[p] = 1;
@@ -1773,8 +1776,12 @@
                 else if (silent > TM.offLobby && m.c !== 'off') { m.c = 'off'; mb.offAt = t; ch = true; }
                 return;
             }
-            var offAfter = inPlay && m.seat != null ? TM.offPlay : (hidden ? TM.offLobbyHidden : TM.offLobby);
-            if (m.c !== 'off' && (silent > offAfter || mb.bye)) { m.c = 'off'; mb.offAt = mb.offAt || t; ch = true; }
+            /* 경기 중 좌석: 보이던 사람이 20초 조용하면 끊김. 마지막 hb 가 '숨김'이었으면(전화·앱 전환) 60초까지는
+               'away' 로 기다린다 — 숨은 게스트 hb 는 30초 간격이라 20초 컷이면 숨자마자 끊김 → 8초 뒤 봇 대행이었다(2026-12-03).
+               숨은 채 hb 만 계속 오는 경우(안드로이드 백그라운드)도 60초가 넘으면 끊김으로 본다(awayOff) — 무제한 대기 방지 */
+            var offAfter = inPlay && m.seat != null ? (hidden ? TM.awayPlay : TM.offPlay) : (hidden ? TM.offLobbyHidden : TM.offLobby);
+            var awayLong = inPlay && m.seat != null && hidden && mb.hidAt && t - mb.hidAt > TM.awayPlay;
+            if (m.c !== 'off' && (silent > offAfter || mb.bye || awayLong)) { m.c = 'off'; mb.offAt = mb.offAt || t; if (awayLong && !mb.bye) mb.awayOff = 1; ch = true; }
             if (m.c === 'off' && !inPlay && t - Math.max(mb.offAt, mb.seen) > TM.rmLobby) rm.push(m.p);
         });
         if (rm.length) {

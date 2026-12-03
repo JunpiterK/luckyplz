@@ -12,6 +12,8 @@
  *   });
  * - 화면이 숨겨지는 순간(visibilitychange·pagehide) isActive() 면 pause() 를 부르고,
  *   다시 보이면 '계속하기 / 그만하기' 창을 띄운다. 게임이 이미 자기 정지 화면을 띄웠어도 그 위에 뜬다.
+ * - 2026-12-03: freeze·창 blur(다른 창 클릭·알림창·통화 배너)도 멈춘다. 창이 떠 있는 동안은 게임 <head> 의
+ *   자리비움 가드(LpAway, scripts/lp_away_guard.js)로 소리를 막고, '계속하기'에서 푼다.
  * - 멀티·방장 모드는 게임이 isActive 에서 false 를 돌려 제외한다(남의 판을 멈추면 안 된다).
  * - 캔버스 게임의 touchstart preventDefault 함정을 피하려고 창 안 터치는 전파를 멈추고 pointerup 에서도 동작한다.
  */
@@ -92,7 +94,7 @@
             lastAct = now;
             if (e.type === 'pointerup') window.__lpSwallowClickUntil = now + 450;
             e.preventDefault(); e.stopPropagation();
-            var c = pending; hideDialog(); pending = null;
+            var c = pending; hideDialog(); pending = null; away(false);
             if (!c) return;
             if (b.getAttribute('data-ap') === 'go') { try { c.resume(); } catch (_) {} }
             else quit(c);
@@ -109,6 +111,7 @@
             var c = pending;
             hideDialog();
             pending = null;
+            away(false);
             if (c) quit(c);
         } });
     }
@@ -129,6 +132,10 @@
         try { ov.querySelector('[data-ap="go"]').focus({ preventScroll: true }); } catch (_) {}
     }
     function hideDialog() { if (ov) ov.classList.remove('on'); }
+    /* 2026-12-03 — 일시정지 창이 떠 있는 동안 소리를 막는다(게임 <head> 의 자리비움 가드 LpAway).
+       없으면(오프로드·가드 없는 페이지) 아무 일도 안 한다. 창을 닫을 때 게임 resume() 보다 먼저 풀어야
+       게임이 다시 트는 BGM 이 바로 나온다 */
+    function away(on) { try { if (window.LpAway) window.LpAway[on ? 'hold' : 'release']('pause'); } catch (_) {} }
 
     function onHide() {
         if (pending) return;
@@ -138,6 +145,7 @@
             if (active) {
                 try { c.pause(); } catch (_) {}
                 pending = c;
+                away(true);
                 return;
             }
         }
@@ -150,8 +158,17 @@
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'hidden') onHide(); else onShow();
     });
+    document.addEventListener('freeze', onHide);
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', function () { if (document.visibilityState !== 'hidden') onShow(); });
+    /* 2026-12-03 — 창은 보이는데 포커스만 잃는 경우(데스크탑에서 다른 창 클릭, 폰 알림창 내리기·통화 배너)도
+       멈춘다. 오프로드가 blur 로 1인 경주를 멈추는 것과 같다. 돌아오면(focus) 같은 '계속하기' 창 */
+    /* 페이지 안을 누른 직후의 blur 는 무시 — 게임이 그 클릭으로 confirm()·공유 시트·새 창을 연 것이지 자리를 뜬 게 아니다
+       (다른 창 클릭·알림창 내리기는 이 페이지에 포인터 이벤트가 오지 않는다) */
+    var lastPtr = 0;
+    ['pointerdown', 'click'].forEach(function (t) { window.addEventListener(t, function () { lastPtr = Date.now(); }, true); });
+    window.addEventListener('blur', function (e) { if (e.target === window && Date.now() - lastPtr > 300) onHide(); });
+    window.addEventListener('focus', function (e) { if (e.target === window && document.visibilityState !== 'hidden') onShow(); });
     /* Esc/Enter — PC 에서 창이 떠 있을 때만 */
     window.addEventListener('keydown', function (e) {
         if (!ov || !ov.classList.contains('on')) return;
