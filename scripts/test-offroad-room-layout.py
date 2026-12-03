@@ -1,18 +1,101 @@
-"""Exercise Offroad's landscape room UI. Uses an unlisted, temporary room for two browsers.
+"""Exercise Offroad's landscape room UI, seven drivers and repeat races.
 
 Local static files by default. --live uses the production site. --screens DIR saves previews.
 """
 import argparse
-import functools
+from contextlib import contextmanager
 import runpy
-import threading
-from http.server import ThreadingHTTPServer
+import socket
+import subprocess
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 lib = runpy.run_path(str(Path(__file__).with_name('test-offroad-trucks.py')))
 sizes = [(844, 390), (640, 320), (390, 844), (1280, 720)]
+
+def visible_trucks(page):
+    # Tint only the nontransparent pixels of each real race sprite for one frame.
+    # Checking the final canvas catches bank clipping and foreground/nameplate occlusion.
+    counts=page.evaluate("""async ()=>{
+      const ctx=document.getElementById('cv').getContext('2d'),draw=ctx.drawImage;
+      const mask=document.createElement('canvas'),g=mask.getContext('2d');
+      let count=0;
+      ctx.drawImage=function(img,...args){
+        if(args.length===4 && img instanceof HTMLCanvasElement && [88,94].includes(img.width) && img.width===img.height){
+          mask.width=mask.height=img.width;g.drawImage(img,0,0);
+          g.globalCompositeOperation='source-in';g.fillStyle='rgb('+((++count)*29)+',1,217)';g.fillRect(0,0,mask.width,mask.height);
+          return draw.call(this,mask,...args);
+        }
+        return draw.call(this,img,...args);
+      };
+      await new Promise(requestAnimationFrame);
+      ctx.drawImage=draw;
+      const rgba=ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height).data,pixels=Array(count).fill(0);
+      for(let i=0;i<rgba.length;i+=4)if(rgba[i+1]===1 && rgba[i+2]===217 && rgba[i]%29===0){
+        const slot=rgba[i]/29-1;if(slot>=0&&slot<count)pixels[slot]++;
+      }
+      return pixels;
+    }""")
+    assert len(counts)==7 and min(counts)>=4,counts
+    return counts
+
+
+def emp_round(pages):
+    host,guest=pages[:2]
+    host.keyboard.down('ArrowDown')
+    for dodge in [True,False]:
+        guest.wait_for_function("""()=>{const {G,K}=__offroad;
+          return (G.cars[1].hit.stun||0)<=K.room.clock() && (G.cars[1].useAt||0)<=K.room.clock()}""")
+        # Place a test pickup at the guest and use the normal claim/use messages.
+        setup=host.evaluate("""dodge=>{
+          const {G,K}=__offroad,driver=G.cars[1],me=G.cars[0];
+          const pk=G.pickups.find(p=>p.alive);driver.bag=[];
+          Object.assign(pk,{kind:'stun',x:driver.x,y:driver.y});
+          Object.assign(me,{vx:0,vy:0,z:0,vz:0});
+          if(dodge){
+            const off=K.room.on('state',s=>{
+              if(!s.game?.gear?.shots.some(m=>m.k==='stun'&&!m.done))return;
+              off();const i=G.track.sp.findIndex(p=>Math.hypot(p.x-me.x,p.y-me.y)>350);
+              Object.assign(me,{x:G.track.sp[i].x,y:G.track.sp[i].y,spIdx:i,vx:0,vy:0,z:0});
+            });
+          }
+          return {id:pk.id,last:Math.max(0,...K.S().game.gear.bursts.map(b=>b.at))};
+        }""",dodge)
+        guest.evaluate("id=>{const k=__offroad.K;k.room.x('cl',{id,r:k.S().game.r})}",setup['id'])
+        guest.wait_for_function("__offroad.G.cars[1].bag.includes('stun')")
+        guest.evaluate("""()=>{const {G,K}=__offroad,g=K.S().game;
+          K.room.x('gearUse',{r:g.r,rev:g.gear.rev,i:G.cars[1].bag.indexOf('stun'),k:'stun',dst:0});
+        }""")
+        for p in pages:
+            p.wait_for_function("t=>__offroad.K.S().game.gear.bursts.some(b=>b.k==='stun'&&b.at>t)",arg=setup['last'])
+            hit=p.evaluate("__offroad.K.S().game.gear.bursts.at(-1).struck.includes(0)")
+            assert hit != dodge,(dodge,hit)
+    host.keyboard.up('ArrowDown')
+    print('All seven clients agreed on an evaded EMP and a direct hit.',flush=True)
+
+
+@contextmanager
+def local_relay():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    program = """
+        import {startRelay, ROOT} from './scripts/mp/relay.mjs';
+        import path from 'node:path';
+        const relay=await startRelay({port:Number(process.argv[1])});
+        relay.pageFor=p=>p==='/games/offroad/'?path.join(ROOT,'public/games/offroad/index.html'):null;
+        console.log(relay.base);
+    """
+    proc = subprocess.Popen(['node','--input-type=module','-e',program,str(port)],
+                            cwd=lib['PUBLIC'].parent,stdout=subprocess.PIPE,text=True)
+    try:
+        origin=proc.stdout.readline().strip()
+        assert origin.startswith('http://127.0.0.1:'), origin
+        yield origin
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
 
 
 def visible(page, selectors):
@@ -33,19 +116,28 @@ def resize(p, w, h):
     p.wait_for_timeout(180)
 
 
-def run(pw, origin, screens):
+def run(pw, origin, screens, seven=False):
     try:
-        b = pw.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-timer-throttling'])
+        b = pw.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
     except Exception:
         b = pw.chromium.launch(args=['--mute-audio', '--disable-background-timer-throttling'])
     errors = []
-    def visit(lang):
+    def visit(lang, relay_only=False):
         c = b.new_context(viewport=dict(width=844,height=390), is_mobile=True, has_touch=True, locale=lang)
+        if origin.startswith('http://127.0.0.1:'):
+            c.route('https://**/*',lambda route:route.abort())
+        if relay_only:
+            c.add_init_script('window.RTCPeerConnection=undefined')
         p = c.new_page()
         p.set_default_timeout(18000)
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
         p.wait_for_function('!!window.__offroad')
+        if origin.startswith('http://127.0.0.1:'):
+            # Hidden-room tests only browse an empty directory. The relay shim models broadcasts.
+            p.evaluate("""()=>{const sb=getSupabase(),channel=sb.channel.bind(sb);
+              sb.channel=(...args)=>{const ch=channel(...args);ch.presenceState??=()=>({});return ch};
+            }""")
         return p
     h, g = visit('ko'), visit('en')
     def shot(p,name):
@@ -55,8 +147,19 @@ def run(pw, origin, screens):
     try:
         for w,height in sizes:
             resize(h,w,height)
-            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart'])
+            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart','#openSettings','#btnHomeLink','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
+            sizes_px=h.locator('.launch-actions button').evaluate_all("bs=>bs.map(b=>[b.offsetWidth,b.offsetHeight])")
+            assert all(abs(w-sizes_px[0][0])<=1 and ht==sizes_px[0][1] for w,ht in sizes_px),sizes_px
+            h.click('#openSettings')
+            visible(h,['#botLevel','#engineSlider','#menuView','.settings-done'])
+            h.click('.settings-done')
             if w==844: shot(h,'room-menu')
+            h.click('[aria-controls="mainPaint"]')
+            visible(h,['#mainPaint .paint-apply'])
+            assert h.locator('#colorRow button').evaluate_all("bs=>bs.every(b=>b.offsetHeight>=44&&b.offsetTop===bs[0].offsetTop)")
+            h.locator('#colorRow button').last.click()
+            if w==844: shot(h,'room-paint')
+            h.click('#mainPaint .paint-apply')
             h.click('#btnMpCreate')
             h.select_option('#roomAccess','named')
             visible(h,['#roomAccess','#roomRule','#roomTitle','#roomPin','#roomContinue','.room-close'])
@@ -93,8 +196,14 @@ def run(pw, origin, screens):
             resize(h,w,height)
             if w==640: shot(h,'room-small')
             visible(h,['.lpr-code','.lpr-tools button:nth-child(2)',
-                '.lpr-body .lpr-m','.lpr-chat-in','.lpr-ft>.wide','#btnMpVeh','#btnMpTour']+
-                [f'.lpr-settings select[data-key="{k}"]' for k in ['rule','botLevel','mode','course','laps','bots']])
+                '.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh']+
+                [f'.lpr-settings select[data-key="{k}"]' for k in ['rule','course']])
+            h.click('.room-advanced summary')
+            for key in ['mode','laps','bots','botLevel']:
+                field=h.locator(f'.lpr-settings select[data-key="{key}"]')
+                field.scroll_into_view_if_needed()
+                visible(h,[f'.lpr-settings select[data-key="{key}"]'])
+            h.click('.room-advanced summary')
             h.click('.lpr-emotes summary')
             visible(h,['.lpr-emotes button:first-child','.lpr-emotes button:last-child'])
             h.click('.lpr-emotes button:last-child')
@@ -104,13 +213,22 @@ def run(pw, origin, screens):
             if w==844: shot(h,'room-invite')
             h.click('.lpr-invite-sheet .lpr-x')
             h.click('#btnMpVeh')
-            visible(h,['#mpVehGrid button','#mpCourseGrid button','#btnMpCfgDone'])
-            assert h.locator('#mpCourseGrid .c-item').first.evaluate("e=>e.offsetHeight>=100 && e.querySelector('.ci-map').offsetHeight>=60")
+            visible(h,['#mpVehGrid button','#btnMpCfgDone'])
+            assert not h.locator('.mp-tour-panel').is_visible()
             if w==844: shot(h,'room-garage')
             h.click('#btnMpCfgDone')
+            h.click('.room-advanced summary')
             h.click('#btnMpTour')
             visible(h,['#mpPresets button','#mpCourseGrid button','#btnMpCfgDone'])
+            if w==844:
+                h.click('#mpPresets [data-preset="rand3"]')
+                h.locator('#mpRandomCount').fill('8')
+                h.locator('#mpRandomCount').press('Enter')
+                assert h.locator('#mpCourseGrid .c-item.on').count()==8
+                h.click('#mpPresets [data-preset="one"]')
+            assert h.locator('#mpCourseGrid .c-item').first.evaluate("e=>e.offsetHeight>=100 && e.querySelector('.ci-map').offsetHeight>=60")
             h.click('#btnMpCfgDone')
+            h.click('.room-advanced summary')
         resize(h,844,390)
         h.select_option('.lpr-field select[data-key="course"]',index=2)
         g.click('#btnMpJoin')
@@ -124,32 +242,93 @@ def run(pw, origin, screens):
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
         h.select_option('.lpr-field select[data-key="rule"]',index=1)
         g.wait_for_function("document.querySelector('[data-key=rule]').selectedIndex===1")
+        g.click('.lpr-chat-toggle')
+        g.fill('.lpr-chat-in','Ready')
+        g.click('.lpr-chat-toggle')
+        assert not g.locator('.lpr-chat-in').is_visible()
+        g.click('.lpr-chat-toggle')
+        assert g.locator('.lpr-chat-in').input_value()=='Ready'
         g.fill('.lpr-chat-in','Ready to race')
         g.locator('.lpr-chat-form button').click()
+        h.wait_for_function("document.querySelector('.lpr-chat-toggle').textContent.includes('(1)')")
+        h.click('.lpr-chat-toggle')
         h.locator('.lpr-chat-log').get_by_text('Ready to race').wait_for()
+        h.click('.lpr-chat-toggle')
+        pages=[h,g]
+        if seven:
+            for i in range(2,7):
+                p=visit('ko',relay_only=i==6)
+                p.click('#btnMpJoin')
+                p.locator('.lpr-cells input').fill(code)
+                p.locator('.lpr-prof input').fill('Racer '+str(i))
+                p.locator('.lpr-join-sheet .pri').click()
+                p.locator('.lpr-ft > .wide').click()
+                pages.append(p)
         g.locator('.lpr-ft > .wide').click()
         h.wait_for_function("!document.querySelector('.lpr-ft>.go').disabled")
         shot(h,'room-lobby')
         h.click('.lpr-tools button:last-child')
         visible(h,['.lpr-manage-sheet .danger','.lpr-manage-sheet .lpr-x'])
         h.click('.lpr-manage-sheet .lpr-x')
+        for p in pages:
+            p.evaluate("""()=>setInterval(()=>{
+              if(__offroad.G.screen==='race')window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',code:'ArrowLeft'}));
+            },500)""")
         h.click('.lpr-ft>.go')
-        for p in (h,g):p.wait_for_function("__offroad.G.screen==='race'")
+        for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
+        if seven:
+            for p in pages:
+                assert p.evaluate("__offroad.G.cars.length===7&&__offroad.G.cars.every(c=>!c.isBot)")
+                p.keyboard.down('ArrowLeft')
+            h.wait_for_function("__offroad.G.cars.filter(c=>c.isRemote).every(c=>c.lastNetAt>0)")
+            for p in pages[1:]:
+                p.wait_for_function("__offroad.G.cars[0].lastNetAt>0")
+            h.wait_for_function("Object.values(__offroad.RTC.peers).some(p=>p.open)")
+            for p in [h,g,pages[-1]]:print('Truck body pixels:',visible_trucks(p),flush=True)
+            emp_round(pages)
+            # Finish the round together so the result UI is tested without waiting three laps.
+            h.evaluate("""()=>{const {K,G}=__offroad,last=G.cars.at(-1);
+              K.commit(g=>{g.fin=Object.fromEntries(G.cars.slice(0,-1).map(c=>[c.id,60000+c.slot]));return g});
+              last.lap=G.lapsTotal;G.raceElapsed=61;
+              K.spec.client.x('fin',{r:K.S().game.r,ms:61000},last.id);
+            }""")
+            for p,idx in [(h,3),(g,4)]:
+                p.locator('#btnResVeh').click()
+                p.locator(f'#mpVehGrid [data-veh="{idx}"]').click()
+                p.locator('[aria-controls="garagePaint"]').click()
+                p.locator('#mpColorRow button').nth(idx).click()
+                p.locator('#garagePaint .paint-apply').click()
+                p.locator('.garage-options summary').click()
+                p.select_option('#garageView','follow')
+                p.locator('#garageVolume').press('End')
+                assert p.locator('#engineSlider').input_value()=='200'
+                p.locator('#btnMpCfgDone').click()
+                p.wait_for_selector('#resOv.show')
+            h.locator('#btnResNext').click()
+            for p in pages:
+                p.wait_for_function("__offroad.G.screen==='race'&&__offroad.G.cars[0].vIdx===3&&__offroad.G.cars[1].vIdx===4")
+                assert p.evaluate('LpRoomsUI.room().code')==code
+                assert p.evaluate('__offroad.K.S().game.racers.slice(0,2).map(c=>c.colorIdx)')==[3,4]
+            print('Seven independent drivers, host and relay-only positions, and both rematch vehicle choices passed.',flush=True)
         assert not errors,errors
         print('Hidden room, QR, garage, host settings, late join, chat, ready and race start passed.',flush=True)
+    except Exception:
+        print('Host screen:',h.locator('body').inner_text()[-750:],'Browser errors:',errors,flush=True)
+        shot(h,'room-failure')
+        raise
     finally:
-        try: h.evaluate('()=>window.LpRoomsUI?.room()?.close()')
+        try: h.evaluate('()=>{const r=window.LpRoomsUI?.room();if(r?.isHost)return r.close();}')
         finally: b.close()
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--seven',action='store_true',help='Include a seven-driver rematch on the isolated relay')
     parser.add_argument('--screens',type=Path)
     args=parser.parse_args()
-    server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(lib['LocalFiles'],directory=str(lib['PUBLIC'])))
-    threading.Thread(target=server.serve_forever,daemon=True).start()
-    try:
-        with sync_playwright() as pw:
-            run(pw,'https://luckyplz.com' if args.live else 'http://127.0.0.1:'+str(server.server_port),args.screens)
-    finally: server.shutdown()
+    with sync_playwright() as pw:
+        if args.live:
+            run(pw,'https://luckyplz.com',args.screens)
+        else:
+            with local_relay() as origin:run(pw,origin,args.screens,args.seven)

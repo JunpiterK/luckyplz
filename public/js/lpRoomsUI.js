@@ -1371,7 +1371,7 @@
         var ch = choices(room), S = room.state(), me = room.roster().filter(function (m) { return m.p === room.me.pid; })[0];
         var w = E('div', 'lpr-ch'), any = false;
         (ch.picks || []).forEach(function (pk) {
-            if (!pk.options || !pk.options.length || !me || me.r === 'spec') return;
+            if (pk.customPicker || !pk.options || !pk.options.length || !me || me.r === 'spec') return;
             any = true;
             var r = E('div', 'lpr-chr'); r.appendChild(E('span', 'lpr-chl', chTitle(pk)));
             var v = E('div', 'lpr-chv'); v.setAttribute('role', 'radiogroup'); v.setAttribute('aria-label', chTitle(pk));
@@ -1440,7 +1440,16 @@
     }
     function createChatBox(room, o) {
         o = o || {};
-        var wrap = E('div', 'lpr-chat');
+        var wrap = E(o.toggleLabel ? 'details' : 'div', 'lpr-chat');
+        var summary, unread = 0;
+        if (o.toggleLabel) {
+            summary = E('summary', 'lpr-chat-toggle', o.toggleLabel(false));
+            wrap.appendChild(summary);
+            wrap.addEventListener('toggle', function () {
+                if (wrap.open) { unread = 0; log.scrollTop = log.scrollHeight; }
+                summary.textContent = o.toggleLabel(wrap.open) + (unread ? ' (' + unread + ')' : '');
+            });
+        }
         var log = E('div', 'lpr-chat-log');
         if (o.height) log.style.height = o.height + 'px';
         log.setAttribute('role', 'log'); log.setAttribute('aria-live', 'polite');
@@ -1467,6 +1476,7 @@
             log.appendChild(renderChatMsg(room, m));
             while (log.children.length > 30) log.firstChild.remove();
             log.scrollTop = log.scrollHeight;
+            if (summary && !wrap.open && m.p !== room.me.pid) summary.textContent = o.toggleLabel(false) + ' (' + (++unread) + ')';
         }
         fill();
         wrap.appendChild(log); wrap.appendChild(form);
@@ -1531,10 +1541,11 @@
         root.appendChild(lb);
         var specOpen = false;
         /* 로비 채팅 위젯은 DOM 을 유지해 명단 갱신 시에도 입력 중인 텍스트·모바일 키보드 포커스가 끊기지 않게 한다 */
-        var chat = createChatBox(room, { height: 88 });
+        var board = boardCfg();
+        var chat = createChatBox(room, { height: 88, toggleLabel: board && board.chatLabel });
         var topSlot = E('div', 'lpr-lobby-head'), bodySlot = E('div', 'lpr-body'), chSlot = E('div', 'lpr-settings'), ftSlot = E('div', 'lpr-ft');
         lb.appendChild(topSlot); lb.appendChild(bodySlot); lb.appendChild(chSlot); lb.appendChild(chat.el); lb.appendChild(ftSlot);
-        var board = boardCfg(), dock = board && board.accessory(), anchor, lastOptions, emotes;
+        var dock = board && board.accessory(), anchor, lastOptions, emotes;
         if (board && boardGeneric()) root.classList.add('lpr-board');   /* 게임이 판 객체를 주면(오프로드) 일반 클래스를 붙이지 않는다 */
         var notice = board && E('div', 'lpr-lobby-status');
         if (board) {
@@ -1585,8 +1596,10 @@
                 lastOptions = signature;
                 var ch = S.gameId !== 'lobby' ? choicesEl(room) : null;
                 var focusKey = chSlot.contains(D.activeElement) && D.activeElement.dataset.key;
+                var expanded = !!chSlot.querySelector('details[open]');
                 chSlot.replaceChildren();
                 if (board) chSlot.appendChild(E('h3', 'lpr-panel-title', board.settings()));
+                if (ch && board && board.arrangeOptions) board.arrangeOptions(ch, expanded);
                 if (ch) chSlot.appendChild(ch);
                 if (focusKey) Array.from(chSlot.querySelectorAll("select")).some(function(el){ if(el.dataset.key !== focusKey) return false; el.focus({preventScroll:true}); return true; });
             }

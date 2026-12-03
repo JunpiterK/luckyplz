@@ -111,8 +111,16 @@ def verify(pg):
     # result tabs with five drivers who have chosen different body colours.
     selected='#vehGrid .on canvas'
     before=pg.locator(selected).evaluate('c=>c.toDataURL()')
+    pg.locator('[aria-controls="mainPaint"]').click()
+    pg.wait_for_function("showroomCv.height===Math.round(showroomCv.clientHeight*Math.min(2,devicePixelRatio))")
+    pg.evaluate("window.beforePreview=showroomCv.toDataURL()")
     pg.locator('#colorRow [aria-label="blue"]').click()
+    pg.wait_for_function("showroomCv.toDataURL()!==window.beforePreview")
     assert pg.locator(selected).evaluate('c=>c.toDataURL()') != before
+    assert pg.evaluate('__offroad.G.myColor!==2')
+    assert pg.locator('.sr-paint').evaluate("picker=>showroomCv.offsetHeight<=picker.offsetTop+1")
+    pg.locator('#mainPaint .paint-apply').click()
+    assert not pg.locator('#mainPaint').is_visible()
     pg.reload(wait_until='domcontentloaded')
     pg.wait_for_function('__offroad.G.myVeh===4 && __offroad.G.myColor===2')
     assert pg.evaluate("""()=>{

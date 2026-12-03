@@ -106,8 +106,9 @@ try:
   page.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded')
   page.wait_for_function('!!window.__offroad')
   for i,name in enumerate(voices):
-   page.locator('#vehGrid [data-veh]').nth(i).click();page.locator('#btnEngineListen').click()
+   page.locator('#vehGrid [data-veh]').nth(i).click();page.click('#openSettings');page.click('#btnEngineListen')
    page.wait_for_function('id=>__offroad.SND.active && __offroad.SND.testVoice===id',arg=name)
+   page.click('.settings-done')
   page.wait_for_function('!__offroad.SND.active',timeout=6500)
   for w,h in [(390,844),(844,390)]:
    page.set_viewport_size({'width':w,'height':h});page.locator('#btnCourseToggle').click()

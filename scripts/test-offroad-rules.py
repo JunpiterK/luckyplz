@@ -24,6 +24,7 @@ def visit(b,land=False):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.lastUseRev])]},leases:()=>leases},')
+  src=src.replace('test:{driverVisibility','test:{applyNetPacket,driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -46,14 +47,31 @@ def local(b):
    box=cells.nth(3).bounding_box();p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
    p.keyboard.insert_text('9');assert ''.join(cells.all_text_contents())=='ABC952'
    p.locator('.lpr-sheet .lpr-x').first.click()
-  assert p.locator('#botLevel').input_value()=='1'
+  assert not p.locator('#botLevel').is_visible() and p.locator('#soloCount').input_value()=='4'
+  p.click('#openSettings')
+  assert p.locator('#botLevel').input_value()=='5'
+  p.select_option('#botLevel','7')
+  p.locator('#engineSlider').press('End')
+  p.click('.settings-done')
+  count=p.locator('#soloCount')
+  count.fill('21');count.press('Enter');assert count.input_value()=='12'
+  p.locator('.count-field [data-step="-1"]').click();assert count.input_value()=='11'
+  count.fill('3');count.press('Enter')
+  p.locator('.count-field [data-step="1"]').click()
+  p.click('#btnCourseToggle');p.click('#coursePresets [data-preset="rand3"]')
+  random_count=p.locator('#soloRandomCount');random_count.fill('7');random_count.press('Enter')
+  assert p.locator('#courseGrid .on').count()==7
+  p.click('#courseDone');p.reload(wait_until='domcontentloaded')
+  assert p.locator('#botLevel').input_value()=='7' and p.locator('#engineSlider').input_value()=='200'
+  assert p.evaluate('new Set(__offroad.G.playlist).size===7 && __offroad.G.soloCount===4')
+  p.click('#btnCourseToggle');p.click('#coursePresets [data-preset="one"]');p.click('#courseDone')
   p.select_option('#soloRule','items');p.locator('#btnSoloStart').click();p.wait_for_function("__offroad.G.screen==='race'")
   p.evaluate('window.firstGrid=__offroad.G.cars;window.firstTrack=__offroad.G.track.id')
   print('Rules',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[0],v=g.cars[1],now=t.raceClock();
    function ok(x,m){if(!x)throw Error(m)}
    for(const k of ['flip','oil','stun','cage','seal','spike','spin'])t.grantPickup(c,{kind:k,x:c.x,y:c.y,k:c.spIdx});
    ok(c.bag.length===6&&c.bag[5]==='spike','six slots');
-   t.chooseItem(0);ok(document.querySelector('.item-arc .aim'),'target UI');
+    t.chooseItem(0);ok(document.querySelector('.item-arc .aim'),'target UI');
    const cars=g.cars,shieldPairs=[['flip','cage'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
    ok(Object.keys(t.art.sprites).length===10&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'ten loaded sprites');
@@ -91,17 +109,45 @@ def local(b):
    const last=t.bursts.at(-1);ok(!v.hit.stun&&last.struck.includes(2)&&last.struck.includes(0),'insulated target propagates to radius boundary');
    for(const z of [c,v2]){const d=z.hit.stun-z.hit.stunAt;ok(d>=5000&&d<=10000,'bounded independent EMP duration');}
    t.drawTraps(g.track);t.drawItemFlight(g.track,now+200);t.drawTruck3D(c,g.track,now/1000);
+    for(const k of ['flip','stun']){
+      for(const z of cars)reset(z);
+      Object.assign(v,{x:500,y:500,vx:0,vy:0});Object.assign(c,{x:260,y:500,bag:[k]});
+      ok(t.useGear(c,0,k,v.slot),'fire fixed shot');const shot=t.shots.at(-1);
+      ok(shot.tx===500&&shot.ty===500,'fixed landing point');
+      v.x=790;v2.x=505;v2.y=500;t.detonate(shot,now);
+      ok(!v.hit[k]&&!c.hit[k]&&t.bursts.at(-1).x===500,'dodged the marked blast');
+      ok(k==='stun'?v2.hit.stun>now&&v2.hit.empSplash:!v2.hit.flip,'only EMP has area damage');
+    }
    cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
    for(const [k,duration] of [['spike',10000],['spin',5000],['oil',10000]]){
      const states=[3,4].map(id=>{const z=t.makeCar(id,{vIdx:id});t.impact(z,k,now);ok(z.hit[k]-z.hit[k+'At']===duration,'fixed timer');return t.raceEffects(z,.01);});
      ok(k==='oil'?states[0].grip>states[1].grip:states[0].speed>states[1].speed,'class resistance '+k);
    }
-   return 'ten graphics, six slots, water jet, missile stop, EMP boundary and shielding, oil two victims, spikes, five counters, chassis resistance';}"""))
+    const remote=t.makeCar(1,{id:'peer',isRemote:true});cars[1]=remote;
+    const packet=(seq,x,session)=>t.applyNetPacket([1,seq,x*10,0,0,0,0,0,0,0,1,0,10,0,0,0,session],performance.now(),'peer');
+    packet(65535,200,1);packet(0,220,1);packet(65535,200,1);packet(0,220,1);
+    ok(remote.netBuf.length===2&&remote.netBuf.at(-1).x===220,'late relay duplicate and 16-bit wrap');
+    packet(0,300,2);packet(1,240,1);
+    ok(remote.netBuf.length===1&&remote.netBuf[0].x===300,'rejoined driver rejects previous session');
+    cars[1]=v;
+    return 'six slots, counters, EMP boundary, dodged shots, stale and duplicate positions';}"""))
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
    p.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),a=rect('btnLeft'),b=rect('btnRight');if(Math.abs(a.width-a.height)>1||a.width<74||(innerHeight>innerWidth?Math.abs(a.y+b.bottom-innerHeight):Math.abs(a.x+b.right-innerWidth))>2)throw Error('steering circles');
-   const nodes=[...document.querySelectorAll('.item-arc button,.grip .steer-btn,.grip .nitro-btn,.grip .side-brake')].map(el=>el.getBoundingClientRect());
+    const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};
+    const fans=[...document.querySelectorAll('.grip')].map(g=>{
+      const [x,y]=center(g.querySelector('.steer-btn'));
+      return [...g.querySelectorAll('.item-arc button')].map(b=>{const [bx,by]=center(b);return [bx-x,by-y]});
+    });
+    const radii=fans.flat().map(([x,y])=>Math.hypot(x,y));
+    if(a.width<87||Math.max(...radii)-Math.min(...radii)>.1)throw Error('unequal thumb radii');
+    for(let i=0;i<3;i++){
+      const [x,y]=fans[0][i],[u,v]=fans[1][2-i],rot=innerHeight>innerWidth;
+      if(Math.abs(rot?x-u:x+u)>.1||Math.abs(rot?y+v:y-v)>.1)throw Error('fans not mirrored');
+    }
+    const [u,v,w]=fans[0];if(Math.abs(Math.hypot(u[0]-v[0],u[1]-v[1])-Math.hypot(w[0]-v[0],w[1]-v[1]))>.1)throw Error('unequal item spacing');
+    const nodes=[...document.querySelectorAll('.item-arc button,.grip .steer-btn,.grip .nitro-btn,.grip .side-brake')].map(el=>el.getBoundingClientRect());
    const ends=nodes.map(r=>[r.x+r.width/2,r.y+r.height/2,r.width/2]);for(let i=0;i<ends.length;i++){const [x,y,r]=ends[i];if(x-r<0||y-r<0||x+r>innerWidth||y+r>innerHeight)throw Error('out of bounds');for(let j=i+1;j<ends.length;j++){const [a,b,s]=ends[j];if(Math.hypot(x-a,y-b)<r+s-1)throw Error('overlapping controls '+[i,j]);}}}""")
   p.evaluate("__offroad.test.driverVisibility(true);window.parked=__offroad.G.raceElapsed;window.parkPos=__offroad.G.cars[0].x")
   p.wait_for_timeout(450)
