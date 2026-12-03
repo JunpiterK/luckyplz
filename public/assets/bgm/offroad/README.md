@@ -1,4 +1,4 @@
-# 방구차 오프로드 BGM (운영자 제작 10곡, 2026-12-02)
+# 방구차 레이스 BGM (운영자 제작 10곡, 2026-12-02)
 
 원본 wav(48kHz/16bit) → mp3 128kbps 44.1kHz. 곡마다 통합 음량을 −16 LUFS 로 맞춰(단순 게인, 압축 없음) 인코딩했다.
 재생 로직은 `public/games/offroad/index.html` 의 `BGM` 모듈(`SONGS`·`COURSE_SONG`). lpBgm 은 이 폴더의 track1 을 보고

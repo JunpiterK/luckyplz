@@ -24,7 +24,7 @@ PAD = 0.04
 SIZES = (160, 256, 384)   # srcset 축소판 폭 — public/assets/tiles/s<N>/toy-<id>.webp
 
 
-def build(gid):
+def build(gid, *, preview=None):
     im = Image.open(os.path.join(SRC, gid + ".png")).convert("RGBA")
     a = im.getchannel("A")
     solid = a.point(lambda v: 255 if v >= 200 else 0)
@@ -44,6 +44,9 @@ def build(gid):
     # 세로는 바닥 쪽을 약간 더 붙인다(그림자가 아래에 있어 시각 중심이 위로 뜬다)
     sq.paste(im, ((s - w) // 2, (s - h) // 2 + int((s - h) * 0.08)))
     sq = sq.resize((OUT, OUT), Image.LANCZOS)
+    if preview:
+        sq.save(preview)
+        return
     os.makedirs(DST, exist_ok=True)
     out = os.path.join(DST, "toy-%s.webp" % gid)
     sq.save(out, "WEBP", quality=88, method=6)

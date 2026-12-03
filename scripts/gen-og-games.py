@@ -117,8 +117,8 @@ GAMES = {
     "starship-lander": dict(title="STARSHIP LANDER", sub="우주선 착륙 — 추력 조절의 미학", cat="RETRO", top=(8, 12, 24), bot=(3, 5, 10), accent=(255, 160, 60)),
     "lucky-merge":     dict(title="LUCKY MERGE", sub="행성 합체 — 우주 2048 퍼즐", cat="PUZZLE", top=(14, 10, 28), bot=(6, 4, 12), accent=(167, 139, 250)),
     "orbit":           dict(title="DELTA-V", sub="델타-브이 — 로켓 회사 연대기 6미션", cat="SIM", top=(4, 6, 14), bot=(1, 2, 5), accent=(56, 232, 200)),
-    # 2026-12-03 유입 진단 — 카톡 공유가 몰리는 HOT 게임인데 공용 그림을 쓰고 있었다. 그림은 홈 타일(세 대 흙길 레이스)
-    "offroad":         dict(title="NITRO OFF ROAD", sub="방구차 오프로드 — 흙길 트럭 레이스, 최대 12명", cat="RACING", top=(40, 22, 10), bot=(14, 8, 4), accent=(255, 176, 56)),
+    # 2026-12-03 유입 진단 — 카톡 공유가 몰리는 HOT 게임인데 공용 그림을 쓰고 있었다. 그림은 홈 타일 원화
+    "offroad":         dict(title="NITRO OFF ROAD", sub="방구차 레이스 — 흙길 트럭 레이스, 최대 12명", cat="RACING", top=(40, 22, 10), bot=(14, 8, 4), accent=(255, 176, 56)),
     "bingo":           dict(title="BINGO", sub="빙고 — 친구와 실시간 한 판", cat="PARTY", top=(24, 10, 18), bot=(10, 4, 8), accent=(255, 99, 132)),
     "quiz":            dict(title="LIVE QUIZ", sub="라이브 퀴즈 — 같이 풀고 겨루기", cat="PARTY", top=(14, 10, 30), bot=(6, 4, 13), accent=(167, 139, 250)),
 }

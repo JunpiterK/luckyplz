@@ -41,6 +41,28 @@ def visible_trucks(page):
     return counts
 
 
+def guest_recovery(host, guest):
+    # Seed a stopped guest on the authority; recover and accelerate through the real HUD.
+    host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],now=K.room.clock();
+      c.bag=['medkit','rally'];c.hit={stun:now+3000,stunAt:now,pinX:c.x,pinY:c.y,pinAng:c.ang,pinSp:c.spIdx};
+      c.useAt=now+450;c.guardUntil=now+4800;
+      K.commit(g=>{g.gear.rev++;g.gear.cars[1]=[c.bag,c.hit,{},c.guardUntil,c.useAt,0];return g;});
+    }""")
+    guest.locator('.item-arc button.aid-ready').click()
+    for p in [host,guest]:
+        p.wait_for_function("""()=>{const {G,K}=__offroad,c=G.cars[1],n=K.room.clock();
+          return c.hit.stun<=n&&c.guardUntil>n&&!c.bag.includes('medkit');}""",timeout=3000)
+    guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
+    guest.locator('.item-arc button[title="Rally boost"]').first.click()
+    for p in [host,guest]:
+        p.wait_for_function('__offroad.G.cars[1].rallyUntil>__offroad.K.room.clock()')
+    assert host.evaluate('__offroad.G.cars[1].rallyUntil')==guest.evaluate('__offroad.G.cars[1].rallyUntil')
+    guest.evaluate('__offroad.G.cars[1].repair=1.5')
+    host.wait_for_function('__offroad.G.cars[1].repair>0')
+    host.wait_for_function('__offroad.G.cars[1].repair===0')
+    print('Guest recovery, protection, rally boost and flood repair synchronized.',flush=True)
+
+
 def emp_round(pages):
     host,guest=pages[:2]
     host.keyboard.down('ArrowDown')
@@ -276,6 +298,8 @@ def run(pw, origin, screens, seven=False):
             },500)""")
         h.click('.lpr-ft>.go')
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
+        if origin.startswith('http://127.0.0.1:'):
+            guest_recovery(h,g)
         if seven:
             for p in pages:
                 assert p.evaluate("__offroad.G.cars.length===7&&__offroad.G.cars.every(c=>!c.isBot)")

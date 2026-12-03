@@ -69,19 +69,20 @@ def local(b):
   p.evaluate('window.firstGrid=__offroad.G.cars;window.firstTrack=__offroad.G.track.id')
   print('Rules',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[0],v=g.cars[1],now=t.raceClock();
    function ok(x,m){if(!x)throw Error(m)}
+   for(const gate of [1,9])ok(g.pickups.some(p=>p.gate===gate&&p.kind==='medkit'),'repair kit station '+gate);
    for(const k of ['flip','oil','stun','cage','seal','spike','spin'])t.grantPickup(c,{kind:k,x:c.x,y:c.y,k:c.spIdx});
    ok(c.bag.length===6&&c.bag[5]==='spike','six slots');
     t.chooseItem(0);ok(document.querySelector('.item-arc .aim'),'target UI');
    const cars=g.cars,shieldPairs=[['flip','cage'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
-   ok(Object.keys(t.art.sprites).length===10&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'ten loaded sprites');
+   ok(Object.keys(t.art.sprites).length===12&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'twelve loaded sprites');
    ok(document.querySelectorAll('.item-arc button svg').length===6,'six actual HUD icons');
    ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
-   ok(v.hit.flip-v.hit.flipAt===10000,'missile clock');const until=v.hit.flip;
+   ok(v.hit.flip-v.hit.flipAt===3600,'missile clock');const until=v.hit.flip;
    const before=[v.x,v.y,v.ang];v.inL=v.inGas=true;t.stepCarPhysics(v,g.track,1/30,now+60);
    ok(before.every((n,i)=>n===[v.x,v.y,v.ang][i])&&!v.vx&&!v.vy,'immobilizes steering and propulsion');
-   ok(!t.impact(v,'stun',until-1)&&!t.impact(v,'stun',until+1999)&&v.hit.flip===until,'no overlap or immediate chain');
-   ok(t.creditStop(v,until+500,now-18000,now)===now-18000+10000,'idle exemption');
+   ok(!t.impact(v,'stun',until-1)&&!t.impact(v,'stun',until+1799)&&v.hit.flip===until,'no overlap or immediate chain');
+   ok(t.creditStop(v,until+500,now-18000,now)===now-18000+3600,'idle exemption');
    for(const z of cars)reset(z);
    for(const [attack,counter] of shieldPairs){
      reset(v);v.bag=[counter];ok(t.useGear(v,0,counter,-1),'armed '+counter);
@@ -89,25 +90,28 @@ def local(b):
      ok(t.impact(v,attack,now+1),'consumed shield '+counter);
    }
    for(const z of cars)reset(z);
-   c.bag=['spin'];ok(t.useGear(c,0,'spin',1),'water mount');let w=t.shots.find(m=>m.k==='spin');
+   c.bag=['spin'];const savedX=v.x;v.x=c.x+321;
+   ok(!t.useGear(c,0,'spin',1)&&c.bag[0]==='spin','out-of-range water shot keeps its charge');v.x=savedX;
+   ok(t.useGear(c,0,'spin',1),'water mount');let w=t.shots.find(m=>m.k==='spin');
    t.drawItemFlight(g.track,w.at+100);w.end=now;t.raceTick(.016);
-   ok(v.hit.spin-v.hit.spinAt===5000&&w.done&&t.shots.includes(w),'water jet persists after hit');
+   ok(v.hit.spin-v.hit.spinAt===2800&&w.done&&t.shots.includes(w),'water jet persists after hit');
    c.useAt=0;c.bag=['oil'];ok(t.useGear(c,0,'oil',-1),'trap');let trap=t.traps[0];trap.arm=0;
    cars.forEach((z,j)=>{reset(z);z.x=trap.x+200+j*70;z.y=trap.y;});
    v.x=trap.x;t.drawTraps(g.track);t.raceTick(.016);const oilEnd=v.hit.oil;
    t.raceTick(.016);ok(trap.victims.length===1&&v.hit.oil===oilEnd,'same wheels do not consume twice');
    const v2=cars[2];v2.x=trap.x;t.raceTick(.016);
-   ok(!t.traps.includes(trap)&&oilEnd-v.hit.oilAt===10000&&v2.hit.oil-v2.hit.oilAt===10000,'two oil victims');
+   ok(!t.traps.includes(trap)&&oilEnd-v.hit.oilAt===3600&&v2.hit.oil-v2.hit.oilAt===3600,'two oil victims');
    reset(c);c.bag=['spike'];t.useGear(c,0,'spike',-1);trap=t.traps[0];trap.arm=0;v.x=v2.x=trap.x;v.y=v2.y=trap.y;t.drawTraps(g.track);t.raceTick(.016);
    ok(!t.traps.includes(trap)&&[v,v2].filter(z=>z.hit.spike>now).length===1,'one punctured victim');
    const original=cars.map(z=>[z.x,z.y]);for(const z of cars)reset(z);
    c.x=v.x=500;c.y=v.y=500;v2.x=700;v2.y=500;
    t.detonate({k:'stun',src:0,dst:1},now);const burst=t.bursts.at(-1);
+   ok(v.hit.stun-v.hit.stunAt===3000&&c.hit.stun-c.hit.stunAt===1800,'direct hit and area duration');
    ok(burst.r>90&&burst.r<120&&burst.struck.includes(0)&&burst.struck.includes(1)&&!burst.struck.includes(2),'EMP target and shooter, outside unaffected');
    cars.forEach(z=>reset(z));v2.x=v.x+burst.r;v2.y=v.y;
    v.bag=['ground'];t.useGear(v,0,'ground',-1);t.detonate({k:'stun',src:0,dst:1},now+1);
    const last=t.bursts.at(-1);ok(!v.hit.stun&&last.struck.includes(2)&&last.struck.includes(0),'insulated target propagates to radius boundary');
-   for(const z of [c,v2]){const d=z.hit.stun-z.hit.stunAt;ok(d>=5000&&d<=10000,'bounded independent EMP duration');}
+   for(const z of [c,v2]){const d=z.hit.stun-z.hit.stunAt;ok(d===1800,'EMP splash duration');}
    t.drawTraps(g.track);t.drawItemFlight(g.track,now+200);t.drawTruck3D(c,g.track,now/1000);
     for(const k of ['flip','stun']){
       for(const z of cars)reset(z);
@@ -119,7 +123,7 @@ def local(b):
       ok(k==='stun'?v2.hit.stun>now&&v2.hit.empSplash:!v2.hit.flip,'only EMP has area damage');
     }
    cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
-   for(const [k,duration] of [['spike',10000],['spin',5000],['oil',10000]]){
+   for(const [k,duration] of [['spike',4200],['spin',2800],['oil',3600]]){
      const states=[3,4].map(id=>{const z=t.makeCar(id,{vIdx:id});t.impact(z,k,now);ok(z.hit[k]-z.hit[k+'At']===duration,'fixed timer');return t.raceEffects(z,.01);});
      ok(k==='oil'?states[0].grip>states[1].grip:states[0].speed>states[1].speed,'class resistance '+k);
    }
@@ -131,6 +135,33 @@ def local(b):
     ok(remote.netBuf.length===1&&remote.netBuf[0].x===300,'rejoined driver rejects previous session');
     cars[1]=v;
     return 'six slots, counters, EMP boundary, dodged shots, stale and duplicate positions';}"""))
+  print('Recovery and rally',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[g.mySlot],clock=t.raceClock;
+    const ok=(v,msg)=>{if(!v)throw Error(msg);};
+    for(const k of ['flip','stun']){
+      c.hit={};c.shield={};c.guardUntil=0;c.useAt=clock()+450;c.bag=['medkit','rally'];c.repair=0;
+      ok(!t.useGear(c,0,'medkit',-1)&&c.bag.length===2,'unused kit retained');
+      ok(t.impact(c,k,clock()),'apply stop');t.syncBag();
+      ok(document.querySelector('[data-slot="0"].aid-ready:enabled')&&document.querySelector('[data-slot="1"]:disabled'),'only kit available');
+      document.querySelector('[data-slot="0"]').click();
+      ok(c.hit[k]<=clock()&&!t.raceEffects(c,0).locked&&c.bag.join()==='rally','immediate recovery');
+      ok(!t.impact(c,'flip',clock()+1700),'recovery guard');
+    }
+    c.useAt=0;c.bag=['rally','rally'];ok(t.useGear(c,0,'rally',-1),'use boost');
+    const end=c.rallyUntil;c.useAt=0;ok(end-clock()>2400&&!t.useGear(c,0,'rally',-1)&&c.bag.length===1,'boost cannot stack');
+    const straight={...g.track,sampleH:()=>0,surfaceH:()=>0,biome:'dirt',waterPools:[],muds:[],sandZones:[],gravelZones:[],iceZones:[],washboards:[]};
+    const sp=straight.sp[20];
+    function speed(boost,nitro,ticks){
+      const car=t.makeCar(0,{vIdx:0});car.inGas=true;car.ang=sp.ang;
+      car.rallyUntil=boost?end:0;car.nitroT=nitro?.68:0;
+      for(let j=0;j<ticks;j++){car.x=sp.x;car.y=sp.y;car.spIdx=20;t.stepCarPhysics(car,straight,1/60,j*1000/60);}
+      return Math.hypot(car.vx,car.vy);
+    }
+    ok(speed(true,false,24)>1.15*speed(false,false,24),'boost acceleration');
+    ok(speed(true,false,180)>1.10*speed(false,false,180),'boost top speed');
+    ok(Math.abs(speed(true,true,24)-speed(false,true,24))<.001,'nitro speed does not stack');
+    c.bag=['medkit'];c.repair=1;ok(!t.useGear(c,0,'medkit',-1)&&c.repair===1,'kit reserved for attack stops');
+    c.repair=0;c.bag=[];c.rallyUntil=c.useAt=c.guardUntil=0;c.hit={};t.syncBag();
+    return 'kit, HUD, input cooldown, immunity, boost duration and stock';}"""))
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
@@ -158,7 +189,7 @@ def local(b):
   print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track,sp=tr.sp[20],road={...tr,biome:'dirt',muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],sampleH:()=>0,surfaceH:()=>0,waterPools:[{...sp,rx:1e4,ry:1e4,maxDepth:1.2}]};
    const result=[3,4].map(id=>{const c=t.makeCar(id,{vIdx:id});Object.assign(c,{x:sp.x,y:sp.y,ang:sp.ang,spIdx:20,inGas:true});let repair=0,dist=0;
    for(let j=0;j<300;j++){let x=c.x,y=c.y;t.stepCarPhysics(c,road,1/60,j*1000/60);dist+=Math.hypot(c.x-x,c.y-y);repair=Math.max(repair,c.repair);}return [repair,dist];});
-   if(result[0][0]!==0||result[1][0]<2||result[0][1]<result[1][1]*1.7)throw Error(JSON.stringify(result));return result;}"""))
+   if(result[0][0]!==0||result[1][0]<1.6||result[1][0]>2||result[0][1]<result[1][1]*1.4)throw Error(JSON.stringify(result));return result;}"""))
   print('AI',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;const rows=[];for(let lv=1;lv<=10;lv++){g.botLevel=lv;const c=t.makeCar(1,{isBot:true});t.placeGrid(tr,[c]);let coasts=0;for(let i=0;i<450;i++){t.stepAI(c,tr,1/60);if(!c.inGas)coasts++;}rows.push([c.aiSkill,coasts]);}if(rows.some((r,i)=>i&&r[0]<=rows[i-1][0])||rows[0][1]<20||rows[9][1])throw Error(JSON.stringify(rows));return rows;}"""))
   p.evaluate("""()=>{const {G:g,test:t}=__offroad;t.checkLeases(t.raceClock()+20002);if(!g.cars[0].retired)throw Error('idle');}""")
  finally:ctx.close()
