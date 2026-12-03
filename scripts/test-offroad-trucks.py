@@ -20,7 +20,7 @@ GAME = PUBLIC / 'games/offroad/index.html'
 HOOK = 'window.__offroad = {'
 ATLAS = re.compile(r"(raceAtlas\.src='data:image/webp;base64,)[^']+")
 TOOLS = """window.truckLab={photographTruck,truckSprite,raceAtlas,truckPaints,rasterCtx,
-  makeTruckModel,VEHICLES,PALETTE,RACE_ELEVATION,tintRaceFrame,renderResultRows};"""
+  makeTruckModel,VEHICLES,PALETTE,RACE_ELEVATION,tintRaceFrame,renderResultRows,drawTruckPicture};"""
 
 class LocalFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -79,13 +79,10 @@ def verify(pg):
           const mesh=makeTruckModel(VEHICLES[m],m),verts=mesh.v.length/7;
           if(verts>=65536||!mesh.v.every(Number.isFinite)||mesh.indices.some(x=>x>=verts))
             throw Error('Invalid indexed mesh: '+VEHICLES[m].id);
-          const c=document.createElement('canvas');
-          const g=c.getContext('2d',{willReadFrequently:true});
           let maxErr=0,minOverlap=1,minMargin=94;
           for(let step=0;step<48;step++){
             const paint=step%12;
-            tintRaceFrame(c,m,paint,step);
-            const small=g.getImageData(0,0,94,94).data;
+            const small=tintRaceFrame(m,paint,step).data;
             photographTruck(m,paint,step*Math.PI/24,RACE_ELEVATION,94);
             const live=rasterCtx.getImageData(0,0,94,94).data;
             let intersection=0,union=0,err=0;
@@ -141,6 +138,57 @@ def verify(pg):
     }""")
     print('Selected paint persists and both result tabs show the chosen truck and paint for each driver.')
 
+
+def verify_resume(pg):
+    pg.reload(wait_until='domcontentloaded')
+    pg.wait_for_function('!!window.__offroad')
+    pg.evaluate('truckLab.raceAtlas.decode()')
+    pg.evaluate("""()=>{
+      const g=__offroad.G;g.playlist=[13];g.soloCount=12;g.viewMode='whole';
+      __offroad.startSoloMatch();window.driversBefore=g.cars;
+      window.frameChecksums=()=>{
+        const sums=[];
+        for(const close of [false,true])for(let i=0;i<5;i++){
+          const c=truckLab.truckSprite(i,i,.4*i,close),pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          let sum=0;for(let j=0;j<pixels.length;j+=4)if(pixels[j+3])sum+=pixels[j]+pixels[j+1]+pixels[j+2];
+          sums.push(sum);
+        }
+        return sums;
+      };
+    }""")
+    baseline=pg.evaluate('frameChecksums()')
+    assert min(baseline)>0,baseline
+    assert pg.evaluate("""()=>{
+      // The screen may restore before the offscreen upload surface.
+      const proto=CanvasRenderingContext2D.prototype,original=proto.isContextLost;
+      const c=document.createElement('canvas');c.width=c.height=94;
+      const g=c.getContext('2d',{willReadFrequently:true});
+      try{
+        proto.isContextLost=function(){return !this.canvas.isConnected || original.call(this);};
+        truckLab.drawTruckPicture(g,2,3,.6,false,0,0,94,94);
+        return g.getImageData(0,0,94,94).data.filter((v,i)=>i%4===3&&v>0).length>1000;
+      }finally{proto.isContextLost=original;}
+    }""")
+    session=pg.context.new_cdp_session(pg)
+    for hide,show in [('pagehide','pageshow'),('freeze','resume'),('pagehide','pageshow')]:
+        # A restored 2D context can have the same size with a transparent bitmap.
+        # Wipe already-used frames, the visible canvas and the course, keeping the JS race intact.
+        pg.evaluate("""hide=>{
+          (hide==='freeze'?document:window).dispatchEvent(new Event(hide));
+          for(const close of [false,true])for(let i=0;i<5;i++){
+            const c=truckLab.truckSprite(i,i,.4*i,close);c.width=c.width;
+          }
+          const g=__offroad.G;g.track.off.width=g.track.off.width;cv.width=0;
+        }""",hide)
+        session.send('Page.setWebLifecycleState',{'state':'frozen'})
+        session.send('Page.setWebLifecycleState',{'state':'active'})
+        pg.evaluate("show=>(show==='resume'?document:window).dispatchEvent(new Event(show))",show)
+        pg.wait_for_function("""()=>{const t=__offroad.G.track;return t.off.getContext('2d').getImageData(0,0,1,1).data[3]===255}""")
+        assert pg.evaluate('frameChecksums()')==baseline
+        assert pg.evaluate('driversBefore===__offroad.G.cars && driversBefore.length===12 && !driversBefore.some(c=>c.retired)')
+    pg.wait_for_function("__offroad.G.screen==='race' && __offroad.G.raceElapsed>.1")
+    print('After three frozen/background returns all five truck models matched their original pixels in both resolutions; terrain, 12 drivers and racing recovered.')
+
 def run(refresh=False, callback=None, src_path=None):
     with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(LocalFiles,directory=str(PUBLIC))) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -167,6 +215,7 @@ def run(refresh=False, callback=None, src_path=None):
                         bake(pg,src)
                     else:
                         verify(pg)
+                        verify_resume(pg)
                 finally:
                     browser.close()
         finally:
