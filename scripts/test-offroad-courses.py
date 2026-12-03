@@ -86,6 +86,7 @@ def exercise(refresh=False):
                 pg.evaluate(FRAME,i)
             print('Landscape overview on portrait phone',pg.evaluate(VIEW),flush=True)
             print('Player marker at a foreground rail',pg.evaluate(MARKER),flush=True)
+            print('Ravine ridge and ford',pg.evaluate(RAVINE_VIEW),flush=True)
             before=pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             pg.set_viewport_size({'width':844,'height':390})
             pg.wait_for_function('__offroad.CAM.w===844 && __offroad.G.track.off.width>__offroad.G.track.off.height')
@@ -93,6 +94,7 @@ def exercise(refresh=False):
             for i in range(14):
                 pg.evaluate(FRAME,i)
             pg.evaluate(MARKER)
+            pg.evaluate(RAVINE_VIEW)
             print('All 14 circuits fit in portrait and landscape, from countdown to racing. Live rotation preserves the same course and coordinates.')
             print('Grade and camber response',pg.evaluate(GRADES),flush=True)
             browser.close()
@@ -326,6 +328,51 @@ LAP = """i=>{
  const rises=sp.filter(p=>Math.abs(p.camber)>.11).map(p=>{const n=Math.sign(p.camber)*tr.hw*.78;return tr.sampleH(p.x+p.nx*n,p.y+p.ny*n)-tr.sampleH(p.x-p.nx*n,p.y-p.ny*n);}).sort((a,b)=>a-b);
  return {railIntersections,hidden:tr.hiddenRailPixels,outerRise:+rises[Math.floor(rises.length*.5)].toFixed(1),airborne,heightRange:Math.round(Math.max(...heights)-Math.min(...heights)),steep:+Math.max(...grade).toFixed(2),depth:+depth.toFixed(2),cover:+(tr.totalLen*tr.hw*2/(1620*1272)).toFixed(3),id:tr.id,length:Math.round(tr.totalLen),halfWidth:tr.hw,minRadius:Math.round(minRadius),
    clearance:Math.round(clearance),finishers:cars.filter(c=>c.finished).length,largestStep,crossings};
+}"""
+
+RAVINE_VIEW = """()=>{
+ const t=__offroad,g=t.G,C=t.CAM,tr=g.track=t.buildCourse(13),cv=document.querySelector('#cv'),ctx=cv.getContext('2d');
+ const car=t.makeCar(0,{vIdx:0}),mask=document.createElement('canvas'),reference=document.createElement('canvas');
+ const m=mask.getContext('2d'),ref=reference.getContext('2d',{willReadFrequently:true}),draw=ctx.drawImage;
+ reference.width=cv.width;reference.height=cv.height;
+ Object.assign(g,{trackIdx:13,cars:[car],screen:'race',rule:'items',mySlot:0,grid:null,parts:[],pickups:[],floats:[],roundView:null,shake:0});
+ // Stamp the same opaque body pixels on a clear canvas without the scene clip.
+ // The ratio measures how much of the real truck survives in the final race frame.
+ ctx.drawImage=function(img,...args){
+   if(args.length!==4||img.width!==img.height||![88,94].includes(img.width))return draw.call(this,img,...args);
+   mask.width=mask.height=img.width;m.drawImage(img,0,0);m.globalCompositeOperation='source-in';
+   m.fillStyle='#ff00e9';m.fillRect(0,0,img.width,img.height);
+   ref.save();ref.setTransform(this.getTransform());ref.drawImage(mask,...args);ref.restore();
+   return draw.call(this,mask,...args);
+ };
+ let checks=0,minRear=1;
+ try{
+   for(const mode of ['whole','follow']){
+     g.viewMode=mode;
+     // Approach and crest of the foreground ridge, then the rear straight into the ford.
+     for(const [k,offset] of [[92,0],[100,0],[106,0],[250,0],[254,40],[258,40],[262,0],[266,0],[270,0]]){
+       const s=tr.sp[k];Object.assign(car,{x:s.x+s.nx*offset,y:s.y+s.ny*offset,spIdx:k,ang:s.ang});
+       const visible=[];
+       for(const role of ['local','remote','bot']){
+         Object.assign(car,{isMe:role==='local',isRemote:role==='remote',isBot:role==='bot'});
+         ref.clearRect(0,0,cv.width,cv.height);C.ready=false;t.render(12000);
+         const p=t.proj(car.x,car.y,tr.sampleH(car.x,car.y));
+         const x=Math.round((C.ox+(p[0]-C.cx)*C.scale)*C.dpr),y=Math.round((C.oy+(p[1]-C.cy)*C.scale)*C.dpr);
+         const r=Math.ceil(40*C.scale*C.dpr),box=[x-r,y-r,2*r,2*r];
+         const pixels=c=>{const data=c.getImageData(...box).data;let n=0;
+           for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===0&&data[i+2]===233&&data[i+3]>248)n++;
+           return n;};
+         const total=pixels(ref),fraction=pixels(ctx)/total;
+         if(!total||fraction<(k<200?.85:.25))throw Error('Ravine truck obscured '+[mode,k,offset,role,fraction]);
+         if(k>=250)minRear=Math.min(minRear,fraction);
+         visible.push(fraction);checks++;
+       }
+       if(Math.max(...visible)-Math.min(...visible)>.06)throw Error('Ravine driver depth differs '+[mode,k,visible]);
+       if(k===258 && visible[0]>.88)throw Error('Ravine foreground rail painted behind the truck '+mode);
+     }
+   }
+   return {checks,minRear:+minRear.toFixed(2)};
+ }finally{ctx.drawImage=draw;g.screen='menu';}
 }"""
 
 MARKER = """()=>{
