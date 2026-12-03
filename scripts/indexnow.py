@@ -29,6 +29,8 @@ HOST = "luckyplz.com"
 KEY = "32bfef3b86be2f44acee0f8129409817"
 KEY_URL = "https://%s/%s.txt" % (HOST, KEY)
 ENDPOINT = "https://api.indexnow.org/indexnow"   # 참여 검색엔진 전체에 공유된다
+# Cloudflare 가 기본 이름 'Python-urllib' 을 403 으로 막는다(2026-12-03 실측) — 일반 이름을 붙인다
+UA = {"User-Agent": "luckyplz-indexnow/1.0"}
 
 if sys.platform == "win32":
     try:
@@ -66,7 +68,7 @@ def main():
 
     # 배포된 키 파일 확인 — 없으면 받는 쪽이 403 을 준다
     try:
-        with urllib.request.urlopen(KEY_URL, timeout=15) as r:
+        with urllib.request.urlopen(urllib.request.Request(KEY_URL, headers=UA), timeout=15) as r:
             live = r.read().decode("utf-8").strip()
     except Exception as e:
         sys.exit("배포된 키 파일을 못 읽었어요(%s): %s — 먼저 배포하세요" % (KEY_URL, e))
@@ -75,7 +77,7 @@ def main():
 
     body = json.dumps({"host": HOST, "key": KEY, "keyLocation": KEY_URL, "urlList": urls}).encode("utf-8")
     req = urllib.request.Request(ENDPOINT, data=body, method="POST",
-                                 headers={"Content-Type": "application/json; charset=utf-8"})
+                                 headers=dict(UA, **{"Content-Type": "application/json; charset=utf-8"}))
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             print("\n응답 %d — 접수됨(200 = 바로 처리, 202 = 소유 확인 대기)" % r.status)
