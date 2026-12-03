@@ -192,7 +192,7 @@ LAP = """i=>{
 
 FRAME = """i=>{
  const t=__offroad,g=t.G,C=t.CAM,tr=g.track=t.buildCourse(i);g.trackIdx=i;g.grid=[];g.pickups=[];g.parts=[];g.floats=[];
- const c=t.makeCar(0,{isMe:true});g.cars=[c];g.mySlot=0;g.zoomCam=false;g.shake=0;
+ const c=t.makeCar(0,{isMe:true});g.cars=[c];g.mySlot=0;g.viewMode='whole';g.shake=0;
  let before;
  for(const [screen,k,elapsed] of [['count',0,0],['race',180,.2],['race',329,6]]){
    Object.assign(c,{x:tr.sp[k].x,y:tr.sp[k].y,spIdx:k});g.screen=screen;g.countVal=3;g.raceElapsed=elapsed;
@@ -210,14 +210,14 @@ FRAME = """i=>{
  const wide=C.scale,poses=[];
  for(const k of [80,210]){
    Object.assign(c,{x:tr.sp[k].x,y:tr.sp[k].y,spIdx:k,ang:tr.sp[k].ang,vx:100*tr.sp[k].tx,vy:100*tr.sp[k].ty});
-   g.zoomCam=true;C.ready=false;t.render(11000);
+   g.viewMode='follow';C.ready=false;t.render(11000);
    if(C.scale/wide<1.64||C.scale/wide>1.86)throw Error('driver view magnification '+tr.id);
    const pt=t.proj(c.x,c.y,tr.sampleH(c.x,c.y)),px=C.ox+(pt[0]-C.cx)*C.scale,py=C.oy+(pt[1]-C.cy)*C.scale;
    if(px<0||px>C.w||py<0||py>C.h)throw Error('truck outside driver camera '+tr.id);
    poses.push([C.cx,C.cy]);
  }
  if(Math.hypot(poses[0][0]-poses[1][0],poses[0][1]-poses[1][1])<3)throw Error('stuck follow camera');
- g.zoomCam=false;g.screen='menu';return true;
+ g.viewMode='whole';g.screen='menu';t.render(11016);return true;
 }"""
 
 GRADES = """()=>{
@@ -238,7 +238,7 @@ VIEW = """()=>{
  const t=__offroad,tr=t.G.track,wall=tr.walls,pts=wall.map(w=>t.proj(w.x1,w.y1,w.h1));
  const w=tr.off.width,h=tr.off.height,span=a=>Math.max(...a)-Math.min(...a);
  const fx=span(pts.map(p=>p[0]))/w,fy=span(pts.map(p=>p[1]))/h;
- if(w<=h||t.CAM.w<=t.CAM.h||fx<.82||fy<.79||t.G.zoomCam)throw Error('portrait arena margins '+[fx,fy]);
+ if(w<=h||t.CAM.w<=t.CAM.h||fx<.82||fy<.79||t.CAM.follow)throw Error('portrait arena margins '+[fx,fy]);
  const s=tr.sp[0],p=t.proj(s.x,s.y,0),up=t.proj(s.x,s.y,35);
  if(Math.abs(up[0]-p[0])>.001||p[1]-up[1]<35)throw Error('height projection');
  return [w,h,fx,fy];}"""

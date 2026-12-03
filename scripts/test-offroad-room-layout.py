@@ -63,6 +63,27 @@ def guest_recovery(host, guest):
     print('Guest recovery, protection, rally boost and flood repair synchronized.',flush=True)
 
 
+def guest_aim_camera(host, guest):
+    host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
+      K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
+    }""")
+    guest.click('#btnZoom')
+    guest.wait_for_function('__offroad.CAM.follow')
+    guest.locator('.item-arc button[title="Missile"]').first.click()
+    guest.wait_for_function("!__offroad.CAM.follow && document.querySelector('.item-arc .aim')")
+    assert not host.evaluate('__offroad.CAM.follow')
+    guest.evaluate("""()=>{const {G,CAM,proj}=__offroad,c=G.cars[0],cv=document.getElementById('cv');
+      const q=proj(c.x,c.y,G.track.surfaceH(c.x,c.y,c.spIdx)+c.z+15),r=cv.getBoundingClientRect();
+      cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+CAM.ox+(q[0]-CAM.cx)*CAM.scale,
+        clientY:r.top+CAM.oy+(q[1]-CAM.cy)*CAM.scale}));
+    }""")
+    for p in [host,guest]:
+        p.wait_for_function("!__offroad.G.cars[1].bag.includes('flip')")
+    guest.wait_for_function('__offroad.CAM.follow')
+    assert not host.evaluate('__offroad.CAM.follow')
+    print('Guest aimed across the course, fired and returned to follow without changing the host camera.',flush=True)
+
+
 def emp_round(pages):
     host,guest=pages[:2]
     host.keyboard.down('ArrowDown')
@@ -300,6 +321,8 @@ def run(pw, origin, screens, seven=False):
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
         if origin.startswith('http://127.0.0.1:'):
             guest_recovery(h,g)
+            if not seven:
+                guest_aim_camera(h,g)
         if seven:
             for p in pages:
                 assert p.evaluate("__offroad.G.cars.length===7&&__offroad.G.cars.every(c=>!c.isBot)")

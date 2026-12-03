@@ -24,13 +24,74 @@ def visit(b,land=False):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.lastUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{applyNetPacket,driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,applyNetPacket,driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded',timeout=65000)
  p.wait_for_function('!!window.__offroad')
  return ctx,p
+def camera_rules(b):
+ ctx,p=visit(b)
+ try:
+  view=p.locator('#menuView')
+  assert view.input_value()=='auto'
+  for old,mode in [('1','follow'),('0','whole')]:
+   p.evaluate("v=>localStorage.setItem('lp_offroad_view3_follow',v)",old)
+   p.reload(wait_until='domcontentloaded');assert view.input_value()==mode
+  p.click('#openSettings');view.select_option('auto');p.click('.settings-done')
+  p.reload(wait_until='domcontentloaded');assert view.input_value()=='auto'
+  p.select_option('#soloRule','clean');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='count'&&!__offroad.CAM.follow")
+  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
+  p.click('#btnZoom');p.wait_for_function('!__offroad.CAM.follow')
+  p.click('#btnMenu');assert view.input_value()=='auto'
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'&&!__offroad.CAM.follow")
+  p.evaluate("__offroad.test.driverVisibility(true)")
+  for w,h in [(390,844),(844,390)]:
+   p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
+   p.evaluate("""()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
+    g.cars=[me,v];g.roundView=null;const tr=g.track,cv=document.querySelector('#cv');
+    const frame=()=>t.render(performance.now()),ok=(v,m)=>{if(!v)throw Error(m)};
+    const arm=k=>{me.bag=[k];me.useAt=0;t.syncBag();document.querySelector('[data-slot="0"]').click();frame();};
+    const pose=(c,i)=>Object.assign(c,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,ang:tr.sp[i].ang,z:0,vx:0,vy:0});
+    const tap=()=>{const q=t.gearPoint(v,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
+      cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));frame();};
+    pose(me,100);pose(v,104);frame();const whole=cam.scale;
+    arm('stun');ok(cam.scale===whole&&!cam.follow,'full-course player stays put');tap();
+    document.querySelector('#btnZoom').click();frame();ok(cam.follow&&cam.scale>whole*1.6,'manual follow');
+    for(const k of ['flip','stun']){
+      arm(k);ok(!cam.follow&&cam.scale===whole,'aim overview '+k);
+      document.querySelector('[data-slot="0"]').click();frame();ok(cam.follow,'cancel restores follow');
+      arm(k);tap();ok(cam.follow&&!me.bag.length,'fire restores follow');
+    }
+    arm('oil');ok(cam.follow&&!me.bag.length,'trap stays in follow');
+    // Find two real positions on this course at cannon range, one tappable and one hidden.
+    let visible,hidden;
+    for(let i=0;i<tr.N&&(!visible||!hidden);i+=8){
+      pose(me,i);frame();
+      for(let j=0;j<tr.N;j+=4){
+        pose(v,j);const d=Math.hypot(me.x-v.x,me.y-v.y);if(d<35||d>319)continue;
+        const q=t.gearPoint(v,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
+        const hit=document.elementFromPoint(rot?r.right-y:r.left+x,rot?r.top+x:r.top+y);
+        if(x<0||y<0||x>cam.w||y>cam.h)hidden=[i,j];
+        else if(x>20&&y>20&&x<cam.w-20&&y<cam.h-20&&hit===cv)visible=[i,j];
+      }
+    }
+    ok(visible&&hidden,'on-course, in-range camera fixtures');
+    pose(me,visible[0]);pose(v,visible[1]);frame();arm('spin');ok(cam.follow,'visible water target');
+    pose(me,hidden[0]);pose(v,hidden[1]);frame();ok(!cam.follow,'moving rival goes out of view');
+    pose(me,visible[0]);pose(v,visible[1]);frame();ok(!cam.follow,'aiming stays steady');
+    tap();ok(cam.follow&&!me.bag.length,'water fired from overview');
+    pose(me,hidden[0]);pose(v,hidden[1]);frame();arm('spin');ok(!cam.follow,'hidden target on selection');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(cam.follow,'escape restores view');
+    v.x=me.x+500;frame();arm('spin');ok(cam.follow,'out-of-range rivals do not change view');
+    document.querySelector('[data-slot="0"]').click();frame();
+   }""")
+  print('Automatic rule cameras, saved choices, manual override and targeted item framing passed in portrait and landscape.',flush=True)
+ finally:ctx.close()
+
 def local(b):
  ctx,p=visit(b)
  try:
@@ -77,6 +138,7 @@ def local(b):
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
    ok(Object.keys(t.art.sprites).length===12&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'twelve loaded sprites');
    ok(document.querySelectorAll('.item-arc button svg').length===6,'six actual HUD icons');
+   v.vx=v.vy=v.z=0; // A stationary target stays at the missile's predicted impact point.
    ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
    ok(v.hit.flip-v.hit.flipAt===3600,'missile clock');const until=v.hit.flip;
    const before=[v.x,v.y,v.ang];v.inL=v.inGas=true;t.stepCarPhysics(v,g.track,1/30,now+60);
@@ -358,7 +420,8 @@ def capacity(b):
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
-  if not (args.live or args.rooms or args.capacity or args.hosting):local(b)
+  if not (args.live or args.rooms or args.capacity or args.hosting):
+   local(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
