@@ -67,7 +67,8 @@ def guest_aim_camera(host, guest):
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
       K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
     }""")
-    guest.click('#raceOptions summary');guest.click('#btnZoom')
+    assert guest.locator('#btnZoom').inner_text()=='+'
+    guest.click('#btnZoom')
     guest.wait_for_function('__offroad.CAM.follow')
     guest.locator('#itemRack button[title="Missile"]').first.click()
     guest.wait_for_function("!__offroad.CAM.follow && document.querySelector('#itemRack .aim')")
@@ -191,7 +192,7 @@ def run(pw, origin, screens, seven=False):
     try:
         for w,height in sizes:
             resize(h,w,height)
-            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart','#openSettings','#btnHomeLink','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
+            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart','#openSettings','#btnHomeLink','#startView','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
             sizes_px=h.locator('.launch-actions button').evaluate_all("bs=>bs.map(b=>[b.offsetWidth,b.offsetHeight])")
             assert all(abs(w-sizes_px[0][0])<=1 and ht==sizes_px[0][1] for w,ht in sizes_px),sizes_px
             h.click('#openSettings')
@@ -240,7 +241,7 @@ def run(pw, origin, screens, seven=False):
             resize(h,w,height)
             if w==640: shot(h,'room-small')
             visible(h,['.lpr-code','.lpr-tools button:nth-child(2)',
-                '.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh']+
+                '.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh','#lobbyView']+
                 [f'.lpr-settings select[data-key="{k}"]' for k in ['rule','course']])
             h.click('.room-advanced summary')
             for key in ['mode','laps','bots','botLevel']:
@@ -281,6 +282,8 @@ def run(pw, origin, screens, seven=False):
         g.locator('.lpr-join-sheet .pri').click()
         g.wait_for_selector('.lpr-settings select:disabled')
         h.wait_for_function("document.querySelectorAll('.lpr-body .lpr-m').length===2")
+        h.select_option('#lobbyView','whole')
+        g.select_option('#lobbyView','follow')
         assert g.locator('.lpr-settings select:disabled').count()==6
         assert g.locator('.lpr-field select[data-key="course"]').input_value()=='2'
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
@@ -320,6 +323,12 @@ def run(pw, origin, screens, seven=False):
             },500)""")
         h.click('.lpr-ft>.go')
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
+        h.wait_for_function("!__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='+'")
+        g.wait_for_function("__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='−'")
+        visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary','#btnZoom'])
+        assert g.locator('.hud-left #roomHudSlot .lpr-hud').count()==1
+        g.click('#btnZoom');g.wait_for_function('!__offroad.CAM.follow')
+        assert h.locator('#btnZoom').inner_text()=='+'
         if origin.startswith('http://127.0.0.1:'):
             guest_recovery(h,g)
             if not seven:

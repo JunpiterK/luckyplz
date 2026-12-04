@@ -72,6 +72,11 @@ try:
             touch('touchStart',left);touch('touchStart',left,right)
             assert state()[:2]==[False,True]
             touch('touchEnd',right);assert state()[:2]==[True,False]
+            zoom=(2,'btnZoom')
+            for focused in (True,False):
+                touch('touchStart',left,zoom);touch('touchEnd',zoom)
+                page.wait_for_function('f=>__offroad.CAM.follow===f',arg=focused)
+                assert state()[:2]==[True,False]
             touch('touchCancel');assert state()[:2]==[False,False]
         page.set_viewport_size({'width':844,'height':390})
         page.locator('#raceOptions summary').tap()

@@ -45,8 +45,23 @@ def camera_rules(b):
   p.select_option('#soloRule','clean');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='count'&&!__offroad.CAM.follow")
   p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
-  p.click('#raceOptions summary');p.click('#btnZoom');p.wait_for_function('!__offroad.CAM.follow')
+  zoom=p.locator('#btnZoom')
+  assert zoom.inner_text()=='−' and zoom.get_attribute('title')=='줌아웃'
+  zoom.click();p.wait_for_function('!__offroad.CAM.follow')
+  assert zoom.inner_text()=='+' and not p.locator('#raceOptions').evaluate('d=>d.open')
+  nitro=p.evaluate('__offroad.G.cars[0].nitro')
+  zoom.press('Space');p.wait_for_function('__offroad.CAM.follow')
+  assert p.evaluate('__offroad.G.cars[0].nitro')==nitro
   p.click('#raceOptions summary');p.click('#btnMenu');assert view.input_value()=='auto'
+  start_view=p.locator('#startView')
+  start_view.select_option('follow')
+  p.reload(wait_until='domcontentloaded')
+  assert start_view.input_value()==view.input_value()=='follow'
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.follow")
+  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
+  p.click('#raceOptions summary');p.click('#btnMenu')
+  start_view.select_option('whole')
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='race'&&!__offroad.CAM.follow")
   p.evaluate("__offroad.test.driverVisibility(true)")
@@ -307,9 +322,11 @@ def local(b):
     const logical=el=>{const r=rect(el);return rot?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.x,y:r.y,w:r.width,h:r.height}};
     const slots=[...document.querySelectorAll('#itemRack button')].map(logical);
     if(slots.length!==4||slots[0].x>20||slots[0].y>90||slots.some((r,i)=>r.w<44||r.h<44||r.y!==slots[0].y||(i&&r.x<slots[i-1].x+slots[i-1].w)))throw Error('top-left rack layout');
-    const menu=logical(document.querySelector('#raceOptions summary')),laps=logical(document.querySelector('#sbBox'));
-    if(menu.x<laps.x+laps.w||menu.y>laps.y+laps.h||menu.w<44)throw Error('options beside timing');
-    const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#raceOptions summary')].map(rect);
+    const menu=logical(document.querySelector('#raceOptions summary')),zoom=logical(document.querySelector('#btnZoom'));
+    const laps=logical(document.querySelector('#sbBox')),rank=logical(document.querySelector('#hudPos'));
+    if(Math.abs(laps.x-rank.x-rank.w)>10||Math.abs(laps.y-rank.y)>10)throw Error('time and laps beside rank on left');
+    if(menu.w<44||zoom.w<44||zoom.x!==menu.x||zoom.y<menu.y+menu.h||(rot?innerHeight:innerWidth)-menu.x-menu.w>20)throw Error('zoom below settings on right');
+    const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#sbBox,#raceOptions summary,#btnZoom')].map(rect);
     for(const [i,r] of nodes.entries()){
       if(r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)throw Error('control out of bounds');
       if(nodes.slice(i+1).some(s=>s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top))throw Error('controls overlap');
