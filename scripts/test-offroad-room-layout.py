@@ -160,6 +160,41 @@ def resize(p, w, h):
     p.wait_for_timeout(180)
 
 
+def garage_layout(page):
+    visible(page,['#vehGrid button:first-child','#vehGrid button:last-child',
+                  '#vehMeta .veh-stat:first-child','#vehMeta .veh-stat:last-child','#courseMini img'])
+    actions=page.locator('.launch-actions button').evaluate_all("""buttons=>buttons.map(b=>({
+        left:b.offsetLeft,top:b.offsetTop,width:b.offsetWidth,height:b.offsetHeight
+    }))""")
+    first,last=actions[0],actions[-1]
+    toolbar=page.locator('.launch-actions').evaluate("e=>e.clientWidth")
+    assert len(actions)==4 and first['width']>=44 and first['height']>=44,actions
+    for i,button in enumerate(actions):
+        assert button['top']==first['top'] and button['height']==first['height'],actions
+        assert abs(button['width']-first['width'])<=1,actions
+        if i:
+            prev=actions[i-1]
+            assert 0<=button['left']-prev['left']-prev['width']<=10,actions
+    assert first['left']<toolbar*.06 and last['left']+last['width']<toolbar*.55,actions
+    assert page.locator('#courseMini').evaluate("e=>e.offsetWidth>=e.parentElement.clientWidth*.36")
+    assert page.locator('#btnCourseToggle').evaluate("e=>e.offsetHeight>=88")
+
+
+def garage_selections(page):
+    for model,bars in enumerate(page.evaluate('__offroad.VEHICLES.map(v=>v.bars)')):
+        page.locator(f'#vehGrid [data-veh="{model}"]').click()
+        stats=page.locator('#vehMeta [role="meter"]').evaluate_all("""meters=>meters.map(m=>[
+            Number(m.getAttribute('aria-valuenow')),m.querySelectorAll('i.on').length])""")
+        assert stats==[[value,value] for value in bars],(model,stats)
+    page.click('#btnCourseToggle')
+    page.click('#courseGrid [data-course="1"]')
+    page.click('#courseGrid [data-course="0"]')
+    page.click('#courseDone')
+    assert page.locator('#courseSum').inner_text()==page.evaluate('__offroad.COURSES[1].name')
+    assert page.locator('#courseMini img').evaluate("""img=>img.naturalWidth>0 &&
+        img.src===document.querySelector('#courseGrid [data-course="1"] img').src""")
+
+
 def run(pw, origin, screens, seven=False):
     try:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
@@ -190,11 +225,11 @@ def run(pw, origin, screens, seven=False):
             screens.mkdir(parents=True,exist_ok=True)
             p.screenshot(path=str(screens/(name+'.png')))
     try:
+        garage_selections(g)
         for w,height in sizes:
             resize(h,w,height)
             visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart','#openSettings','#btnHomeLink','#startView','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
-            sizes_px=h.locator('.launch-actions button').evaluate_all("bs=>bs.map(b=>[b.offsetWidth,b.offsetHeight])")
-            assert all(abs(w-sizes_px[0][0])<=1 and ht==sizes_px[0][1] for w,ht in sizes_px),sizes_px
+            garage_layout(h)
             h.click('#openSettings')
             visible(h,['#botLevel','#engineSlider','#menuView','.settings-done'])
             h.click('.settings-done')
