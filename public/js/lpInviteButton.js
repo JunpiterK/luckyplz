@@ -79,12 +79,12 @@
     };
     function words() { return extra[locale()] || extra.en; }
     const friendActions = {
-        ko:['메시지','같이 플레이','지금은 참가할 수 없는 방이에요.','서버 연결을 확인하고 다시 시도해 주세요.'],
-        en:['Message','Join game','This room is no longer available.','Check your connection and try again.'],
-        ja:['メッセージ','一緒に遊ぶ','この部屋には現在参加できません。','接続を確認してもう一度お試しください。'],
-        zh:['发消息','加入游戏','当前无法加入此房间。','请检查网络连接并重试。'],
-        es:['Mensaje','Unirse','Esta sala ya no está disponible.','Comprueba tu conexión e inténtalo de nuevo.'],
-        pt:['Mensagem','Entrar','Esta sala não está mais disponível.','Confira a conexão e tente novamente.']
+        ko:['메시지','따라가기','지금은 참가할 수 없는 방이에요.','서버 연결을 확인하고 다시 시도해 주세요.'],
+        en:['Message','Follow','This room is no longer available.','Check your connection and try again.'],
+        ja:['メッセージ','ついていく','この部屋には現在参加できません。','接続を確認してもう一度お試しください。'],
+        zh:['发消息','跟随加入','当前无法加入此房间。','请检查网络连接并重试。'],
+        es:['Mensaje','Seguir','Esta sala ya no está disponible.','Comprueba tu conexión e inténtalo de nuevo.'],
+        pt:['Mensagem','Seguir','Esta sala não está mais disponível.','Confira a conexão e tente novamente.']
     };
     function actions() { return friendActions[locale()] || friendActions.en; }
     let acceptedRows = null, authoritative = false, selectedFriend = null, returnFocus = null;

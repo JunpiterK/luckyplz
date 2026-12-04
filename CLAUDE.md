@@ -223,6 +223,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **`lpRoomsCore` 경기 중 숨김 좌석** — 마지막 hb 가 '숨김'이면 60초(`TM.awayPlay`)까지 'away', 넘으면 'off'(그 뒤 턴 커널이 8초 뒤 봇 대행). 보이던 좌석은 기존대로 20초. 숨김 hb 로는 되살리지 않고 보이는 hb 가 와야 'on'. 하네스 `node scripts/mp/away_grace.test.mjs`
 - 남은 운영자 판단: 레이스 커널(`lpRoomsRace`) 숨김 즉시 종료에 짧은 유예를 줄지, 경기 중 방장 60초 유예·방장 넘김(지금 오프로드 전용)을 일반화할지
 
+**친구 따라가기 — 게임별 기준 (2026-12-05, 새 멀티 게임 필수).** 메신저의 `따라가기` 버튼은 "친구가 있는 방에 지금 들어가는 게 의미가 있는가"를 게임마다 다르게 판정한다. **기준의 원천은 `public/js/lpGames.js` 의 `mp.follow`(FOLLOW 표) 한 곳**이고, 판정은 순수 함수 `LpGames.followMode()` — 방 코어(`Room._followMode`)·방장 hello(`fo`)·입장 직전 재검사(`_handleJoin`)가 전부 이 함수를 쓴다.
+- 결과 4가지: `play` 자리에 앉는다 · `bot` 봇 자리를 이어받는다 · `watch` 관전 · `next` 지금 판을 보며 다음 판에 낀다. 그 밖은 버튼이 안 켜진다
+- 공통 전제(완화 금지): **공개 방** · 잠금/승인/PIN 없음 · 정원 여유 · 방장 연결 정상 · 카운트다운 중 아님. 친구의 친구가 초대 전용 방에 들어오는 길을 열지 말 것
+- 묶음: 추첨(언제든 같이 보기) · 빙고(진행 중 관전) · 풍선(다음 판) · 점수 레이스(남은 2분 이내만 다음 판 대기) · 봇 보드(봇 자리 이어받기, 없으면 관전) · 2인 대국·구미(관전) · 오프로드(대기실만) · 레거시(dodge·quiz·허브 — 지원 안 함)
+- **새 멀티 게임은 설계 단계에서 이 기준을 정한다.** 판단 질문 3개: ① 늦게 온 사람이 앉을 수 있나 ② 못 앉으면 볼 게 있나(관전 화면·숨은 정보) ③ 다음 판까지 얼마나 기다리나. `mp.follow` 없이 등록하면 `LpGames.followIssues()` 가 잡고 `node scripts/mp/follow_policy.test.mjs` 가 실패한다 — 이 테스트의 `EXPECT` 표에도 한 줄을 넣어야 통과한다(표가 곧 명세)
+- 기준을 바꾸면 같은 테스트의 판정표를 같이 고친다. 실제 입장 검증은 `node scripts/mp/follow_modes.test.mjs`
+- 친구 목록에는 모드가 안 보인다(DB 에 방 코드만 있음). 모드는 누르는 순간 방장의 서명된 응답으로 확인해 안내한다 — 목록에 모드를 보이려면 SQL 마이그레이션이 필요하다
+
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
 **Auth / backend.** Supabase 가 유일한 백엔드. 공용 클라이언트는 [public/js/supabase-config.js](public/js/supabase-config.js) 에 있고 `getSupabase()`, `signUp/signIn/signOut`, `getUser`, `onAuthChange`, `getDisplayName` 를 노출한다. anon/publishable 키는 공개 설계라 의도적으로 커밋돼 있다. **핵심 게임은 로그인 없이 플레이 가능해야 한다** — 인증은 소셜/멀티플레이 전용(`public/auth/`). 기존 게임에 로그인 게이트를 추가하지 말 것.

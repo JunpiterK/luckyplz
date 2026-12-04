@@ -22,6 +22,23 @@
      choices?: { picks?: {key:string, options?:string[], unique?:boolean, botYield?:boolean}[],
                  options?: {key:string, values:any[], def:any}[] };   // 대기실 선택 스키마(어댑터가 덮어쓸 수 있음)
      later?: boolean;          // 멀티 예정(시드화 필요 등) — mp() 목록에서 제외
+     follow: FollowSpec;       // [필수] 친구 '따라가기' 기준 — 아래 FOLLOW 표. 빠지면 LpGames.followIssues() 가 잡고 테스트가 실패한다
+   }
+   // 친구 따라가기(2026-12-05): "친구가 이 게임 방에 있을 때, 지금 따라 들어가는 게 의미가 있는가"를 게임마다 정한다.
+   // 결과(모드) = 'play' 자리에 앉아 같이 한다 · 'bot' 봇 자리를 이어받는다 · 'watch' 관전한다 · 'next' 지금 판을 보며 다음 판에 낀다 · null 불가
+   // 공통 전제(코어 Room._followMode): 공개 방 · 잠금/승인/PIN 없음 · 정원 여유 · 방장 연결 정상. 'starting'(카운트다운)은 항상 불가.
+   interface FollowSpec {
+     lobbyFull: 'watch'|'off'; // 대기실인데 앉을 자리가 없을 때
+     live: 'bot'|'watch'|'next'|'off';   // 판이 진행 중일 때
+     liveElse: 'watch'|'off';  // live:'bot' 인데 이어받을 봇 자리가 없을 때
+     nextWithin: number;       // live:'next' — 판이 이 초 이내로 남았을 때만(0 = 언제든). remain() 필요
+     result: 'play'|'off';     // 결과 화면 + 자리 있음
+     resultFull: 'watch'|'off';// 결과 화면 + 자리 없음
+     botYield: boolean;        // 대기실·결과에서 봇 자리를 사람에게 내주는가(턴 커널 _norm)
+     busy?: (game) => boolean; // 방 phase 가 계속 'lobby' 인 게임(추첨류)에서 '진행 중'을 가르는 판정
+     remain?: (game, clock) => number|null;   // 이번 판 남은 ms
+     off?: string;             // 따라가기를 아예 지원하지 않는 이유(레거시 채널 등)
+     why: string;              // 이 기준의 근거 한 줄 — 새 게임은 반드시 적는다
    }
    interface GameEntry {
      id: string; path: string; cat: 'random'|'draw'|'arcade'|'mission'|'board'|'hub';
@@ -92,56 +109,88 @@
         o = o || {};
         return { kind: kind, v: v, v1: !!o.v1, adapter: o.adapter || kind, seats: o.seats || null, max: Math.min(12, o.max || 12),
             lateJoin: o.late || 'anytime', migr: o.migr !== false, hidden: !!o.hidden, trust: 'A',
-            choices: o.choices || undefined, later: !!o.later };
+            choices: o.choices || undefined, later: !!o.later, follow: o.follow || null };
     }
+    /* ── 친구 따라가기 기준 (2026-12-05) ─────────────────────────────────────────
+       새 멀티 게임은 아래 묶음 중 하나를 고르거나 fl({...}) 로 직접 적는다. 기준 없이 등록하면 followIssues() 에 걸린다.
+       판단 질문: ① 늦게 온 사람이 앉을 수 있나 ② 못 앉으면 볼 게 있나(관전 화면·숨은 정보) ③ 다음 판까지 얼마나 기다리나 */
+    function fl(o) {
+        return { lobbyFull: o.lobbyFull || 'off', live: o.live || 'off', liveElse: o.liveElse || 'off', nextWithin: o.nextWithin || 0,
+            result: o.result || 'play', resultFull: o.resultFull || 'off', botYield: !!o.botYield,
+            busy: o.busy || null, remain: o.remain || null, off: o.off || null, why: o.why || '' };
+    }
+    function raceRemain(g, clock) { return g && g.st === 'run' && g.t0 && g.dur ? g.t0 + g.dur - clock : null; }
+    var FOLLOW = {
+        /* 추첨: 좌석이 없고 방은 늘 대기실 단계. 늦게 와도 인증된 결과를 같은 시각으로 이어 본다 → 언제든 같이 보기 */
+        draw: fl({ why: '좌석 없음 · 진행 중에 와도 같은 추첨을 이어 본다 — 언제든 같이 보기' }),
+        /* 빙고: 카드는 시작할 때 있던 사람만 받는다 → 진행 중에는 관전(카드는 다음 판) */
+        bingo: fl({ live: 'watch', busy: function (g) { return !!(g && g.run && !g.run.end); },
+            why: '카드는 시작 때 확정 — 진행 중에는 호출만 같이 보고 다음 판에 카드를 받는다' }),
+        /* 풍선: 한 판이 1~3분. 진행 중에는 보다가 다음 판에 낀다(기다리는 사람이 있으면 대기실로 돌아간다) */
+        round: fl({ live: 'next', why: '한 판이 짧다 — 지금 판을 보다가 다음 판에 낀다' }),
+        /* 점수 레이스: 중간 합류는 다음 판 대기. 볼 것이 선두 점수 한 줄뿐이라 남은 시간이 2분 이내일 때만 */
+        race: fl({ live: 'next', nextWithin: 120, remain: raceRemain,
+            why: '같은 시드 동시 대결 — 진행 중 합류는 다음 판 대기. 관전 화면이 없어 남은 시간 2분 이내일 때만' }),
+        /* 봇이 빈자리를 채우는 보드: 진행 중에도 봇 자리를 이어받는다. 봇이 없으면 관전하며 다음 판을 기다린다 */
+        takeBot: fl({ live: 'bot', liveElse: 'watch', lobbyFull: 'watch', botYield: true,
+            why: '봇 자리를 바로 이어받는다 · 봇이 없으면 관전 — 결과 화면에서 자리가 없으면 들어갈 이유가 없다' }),
+        /* 2인 대국: 자리가 차면 관전이 곧 목적. 숨은 정보가 없어 언제든 볼 수 있다 */
+        duel: fl({ live: 'watch', lobbyFull: 'watch', resultFull: 'watch', botYield: true,
+            why: '2인 대국 · 숨은 정보 없음 — 자리가 차면 언제든 관전. 나간 사람 자리를 봇이 지키고 있으면 대기실·결과에서 그 자리에 앉는다' }),
+        /* 구미: 2인 실시간 대전, 관전 화면 있음. 첫 판 뒤로 방이 계속 진행 단계라 진행 중 = 관전 */
+        gummy: fl({ live: 'watch', lobbyFull: 'watch', why: '2인 실시간 대전 · 관전 화면 있음' }),
+        /* 오프로드: 관전 카메라가 없고 그랑프리가 길다 → 대기실에서만 */
+        lobbyOnly: fl({ why: '관전 화면이 없고 한 번 시작하면 길다 — 대기실에서만' }),
+        legacy: fl({ off: 'legacy', why: '옛 방식 채널(서명된 방 정보 없음) — 방 v2 로 옮기면 기준을 정한다' })
+    };
     var TURN_SEC = { key: 'turnSec', values: [15, 30, 60], def: 30 };
     function g(id, cat, m) { return { id: id, path: id === 'lobby' ? '/lobby/' : '/games/' + id + '/', cat: cat, icon: id === 'lobby' ? T('cat-random') : T(id), name: N[id] || { en: id }, mp: m }; }
 
     var LP_GAMES = [
         /* 추첨(draw) — §6.1.8 */
-        g('roulette', 'random', mp('draw', 'v2', { v1: true })),
-        g('car-racing', 'random', mp('draw', 'v2', { v1: true, adapter: 'draw-tick', migr: false })),
-        g('glory-racing', 'random', mp('draw', 'v2', { adapter: 'draw-tick', migr: false })),
-        g('dice', 'random', mp('draw', 'v2')),
-        g('ladder', 'random', mp('draw', 'v2', { v1: true })),
-        g('team', 'random', mp('draw', 'v2', { v1: true })),
-        g('balloon', 'random', mp('turn', 'v2', { seats: [2, 8], late: 'nextRound', migr: false, hidden: true })),
-        g('lots', 'random', mp('draw', 'v2')),
-        g('bingo', 'draw', mp('draw', 'v2', { v1: true, adapter: 'draw-session', migr: false })),
-        g('lotto', 'draw', mp('draw', 'v2', { v1: true })),
+        g('roulette', 'random', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
+        g('car-racing', 'random', mp('draw', 'v2', { v1: true, adapter: 'draw-tick', migr: false, follow: FOLLOW.draw })),
+        g('glory-racing', 'random', mp('draw', 'v2', { adapter: 'draw-tick', migr: false, follow: FOLLOW.draw })),
+        g('dice', 'random', mp('draw', 'v2', { follow: FOLLOW.draw })),
+        g('ladder', 'random', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
+        g('team', 'random', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
+        g('balloon', 'random', mp('turn', 'v2', { seats: [2, 8], late: 'nextRound', migr: false, hidden: true, follow: FOLLOW.round })),
+        g('lots', 'random', mp('draw', 'v2', { follow: FOLLOW.draw })),
+        g('bingo', 'draw', mp('draw', 'v2', { v1: true, adapter: 'draw-session', migr: false, follow: FOLLOW.bingo })),
+        g('lotto', 'draw', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
         /* 아케이드 — race(같은 시드 대결) · realtime */
-        g('lucky-merge', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
-        g('dodge', 'arcade', mp('realtime', 'v1', { v1: true, adapter: 'szx', seats: [1, 8], late: 'nextRound' })),
-        g('tetris', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', choices: { options: [{ key: 'mode', values: ['sprint40', 'score120'], def: 'score120' }] } })),
-        g('starship-lander', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
-        g('brick', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
-        g('snake', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true })),
-        g('pacman', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true })),
-        g('burger', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
-        g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true })),
-        g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false })),
-        g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 12], max: 12, late: 'nextRound', migr: false })),
+        g('lucky-merge', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
+        g('dodge', 'arcade', mp('realtime', 'v1', { v1: true, adapter: 'szx', seats: [1, 8], late: 'nextRound', follow: FOLLOW.legacy })),
+        g('tetris', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race, choices: { options: [{ key: 'mode', values: ['sprint40', 'score120'], def: 'score120' }] } })),
+        g('starship-lander', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
+        g('brick', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
+        g('snake', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true, follow: FOLLOW.race })),
+        g('pacman', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true, follow: FOLLOW.race })),
+        g('burger', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
+        g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true, follow: FOLLOW.race })),
+        g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false, follow: FOLLOW.gummy })),
+        g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 12], max: 12, late: 'nextRound', migr: false, follow: FOLLOW.lobbyOnly })),
         /* 미션 */
-        g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate' })),
+        g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate', follow: FOLLOW.legacy })),
         g('orbit', 'mission', null),
         /* 보드 — turn (§6.2.6) */
-        g('yut', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot',
+        g('yut', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
             choices: { picks: [{ key: 'char', unique: true, botYield: true }], options: [TURN_SEC] } })),
-        g('ludo', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot',
+        g('ludo', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
             choices: { picks: [{ key: 'color', options: ['r', 'g', 'b', 'y'], unique: true, botYield: true }], options: [TURN_SEC] } })),
-        g('reversi', 'board', mp('turn', 'v2', { v1: true, seats: [2, 2], late: 'spectate',
+        g('reversi', 'board', mp('turn', 'v2', { v1: true, seats: [2, 2], late: 'spectate', follow: FOLLOW.duel,
             choices: { picks: [{ key: 'side', options: ['b', 'w'], unique: true }], options: [{ key: 'turnSec', values: [0, 30, 60], def: 0 }] } })),
-        g('prism-hex', 'board', mp('turn', 'v2', { v1: true, seats: [2, 6], late: 'takeBot', choices: { options: [TURN_SEC] } })),
-        g('mahjong-tw', 'board', mp('turn', 'v2', { v1: true, seats: [4, 4], max: 8, late: 'takeBot', migr: false, hidden: true })),
-        g('mahjong-solitaire', 'board', mp('race', 'v2', { seats: [2, 8], late: 'nextRound' })),
+        g('prism-hex', 'board', mp('turn', 'v2', { v1: true, seats: [2, 6], late: 'takeBot', follow: FOLLOW.takeBot, choices: { options: [TURN_SEC] } })),
+        g('mahjong-tw', 'board', mp('turn', 'v2', { v1: true, seats: [4, 4], max: 8, late: 'takeBot', migr: false, hidden: true, follow: FOLLOW.takeBot })),
+        g('mahjong-solitaire', 'board', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
         /* 요트 다이스 (2026-09-30) — v2 전용(처음부터 lpRoomsTurn). 굴림 = LpFair.chain */
-        g('yacht', 'board', mp('turn', 'v2', { seats: [2, 4], max: 8, late: 'takeBot',
+        g('yacht', 'board', mp('turn', 'v2', { seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
             choices: { picks: [{ key: 'color', options: ['r', 'y', 'g', 'b'], unique: true, botYield: true }],
                 options: [{ key: 'turnSec', values: [30, 45, 60], def: 45 }, { key: 'botLv', values: ['easy', 'normal', 'hard'], def: 'normal' }, { key: 'hint', values: [false, true], def: false }] } })),
-        g('omok', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', choices: { options: [{ key: 'side', values: ['b', 'w', 'r'], def: 'b' }, { key: 'rule', values: ['free', 'std', 'renju'], def: 'free' }, { key: 'size', values: [15, 19], def: 15 }, { key: 'turnSec', values: [0, 30, 60], def: 30 }] } })),
-        g('janggi', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', choices: { options: [{ key: 'rule', values: ['j', 'x'], def: 'j' }, { key: 'side', values: ['a', 'b', 'r'], def: 'a' }, { key: 'turnSec', values: [0, 30, 60, 120], def: 60 }, { key: 'fCho', values: [0, 1, 2, 3], def: 2 }, { key: 'fHan', values: [0, 1, 2, 3], def: 2 }] } })),
+        g('omok', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', follow: FOLLOW.duel, choices: { options: [{ key: 'side', values: ['b', 'w', 'r'], def: 'b' }, { key: 'rule', values: ['free', 'std', 'renju'], def: 'free' }, { key: 'size', values: [15, 19], def: 15 }, { key: 'turnSec', values: [0, 30, 60], def: 30 }] } })),
+        g('janggi', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', follow: FOLLOW.duel, choices: { options: [{ key: 'rule', values: ['j', 'x'], def: 'j' }, { key: 'side', values: ['a', 'b', 'r'], def: 'a' }, { key: 'turnSec', values: [0, 30, 60, 120], def: 60 }, { key: 'fCho', values: [0, 1, 2, 3], def: 2 }, { key: 'fHan', values: [0, 1, 2, 3], def: 2 }] } })),
         /* 허브 — "먼저 모이기" 방 (방장이 나중에 게임을 고름) */
-        g('lobby', 'hub', mp('lobby', 'v1', { v1: true }))
+        g('lobby', 'hub', mp('lobby', 'v1', { v1: true, follow: FOLLOW.legacy }))
     ];
 
     var byId = {};
@@ -180,6 +229,48 @@
         return l === 'gb' ? 'en' : l;
     }
 
+    /* 친구 따라가기 판정 — 순수 함수(코어·테스트가 같이 쓴다). c = { phase, seat, bot, game, clock }
+       seat: 앉을 자리가 있는가(좌석 없는 게임은 true) · bot: 사람에게 내줄 수 있는 봇 좌석이 있는가(진행 중에는 '원래 주인이 돌아올 자리'를 뺀다) · game: 방 상태의 game · clock: 방 시계(ms) */
+    var FOLLOW_OUT = { play: 1, bot: 1, watch: 1, next: 1 };
+    function followMode(id, c) {
+        var e = get(id), m = e && e.mp, f = m && m.follow; c = c || {};
+        if (!f || f.off || m.v !== 'v2' || m.later) return null;
+        function out(x) { return FOLLOW_OUT[x] ? x : null; }
+        function safe(fn, a, b) { try { return fn(a, b); } catch (_) { return null; } }
+        var ph = c.phase, seat = !!c.seat || (!!c.bot && f.botYield);
+        var live = ph === 'playing' || ph === 'paused' || (ph === 'lobby' && !!f.busy && !!safe(f.busy, c.game));
+        if (live) {
+            if (f.live === 'bot') return c.bot && ph === 'playing' ? 'bot' : out(f.liveElse);   /* 일시정지 중에는 자리를 못 넘겨받는다 */
+            if (f.live === 'next' && f.nextWithin) {
+                var left = f.remain ? safe(f.remain, c.game, +c.clock) : null;
+                return typeof left === 'number' && left === left && left <= f.nextWithin * 1000 ? 'next' : null;
+            }
+            return out(f.live);
+        }
+        if (ph === 'lobby') return seat ? 'play' : out(f.lobbyFull);
+        if (ph === 'result') return seat ? out(f.result) : out(f.resultFull);
+        return null;   /* starting(카운트다운) · 모르는 단계 */
+    }
+    /* 등록 검사 — 멀티 게임인데 기준이 없거나 값이 틀리면 여기 걸린다(scripts/mp/follow_policy.test.mjs 가 0건을 요구) */
+    function followIssues() {
+        var bad = [], V = { lobbyFull: ['watch', 'off'], live: ['bot', 'watch', 'next', 'off'], liveElse: ['watch', 'off'], result: ['play', 'off'], resultFull: ['watch', 'off'] };
+        LP_GAMES.forEach(function (e) {
+            if (!e.mp) return;
+            var f = e.mp.follow;
+            if (!f) { bad.push(e.id + ': follow 기준 없음'); return; }
+            if (!f.why) bad.push(e.id + ': why(근거) 없음');
+            Object.keys(V).forEach(function (k) { if (V[k].indexOf(f[k]) < 0) bad.push(e.id + ': ' + k + '=' + f[k]); });
+            if (f.live === 'bot' && e.mp.lateJoin !== 'takeBot') bad.push(e.id + ": live 'bot' 은 lateJoin 'takeBot' 게임만");
+            if (f.botYield && e.mp.kind !== 'turn') bad.push(e.id + ": botYield 는 턴 커널(kind 'turn') 게임만 — 봇을 사람과 바꿔 주는 것은 턴 커널 _norm 이다");
+            if (f.live === 'next' && e.mp.lateJoin !== 'nextRound') bad.push(e.id + ": live 'next' 는 lateJoin 'nextRound' 게임만");
+            if (f.nextWithin && typeof f.remain !== 'function') bad.push(e.id + ': nextWithin 에는 remain() 이 필요');
+            if (f.live === 'watch' && e.mp.hidden && e.mp.kind !== 'turn') bad.push(e.id + ': 숨은 정보가 있는 게임의 관전은 커널이 가려 주는지 확인 필요');
+            if (!f.off && e.mp.v !== 'v2' && !e.mp.later) bad.push(e.id + ': 방 v2 가 아닌 게임은 off 로 적는다');
+        });
+        return bad;
+    }
+    (function () { var bad = followIssues(); if (bad.length && G.console) G.console.error('[lpGames] 따라가기 기준 오류', bad); })();
+
     G.LP_GAMES = LP_GAMES;
     G.LpGames = {
         version: '2.0.0',
@@ -203,10 +294,13 @@
             var c = String(code || '').replace(/[^0-9A-Z]/g, '');
             return e.path + (c ? '?r=' + c : '');
         },
-        cats: function () { return ['random', 'draw', 'arcade', 'mission', 'board']; }
+        cats: function () { return ['random', 'draw', 'arcade', 'mission', 'board']; },
+        followMode: followMode,
+        followIssues: followIssues
     };
 })(typeof window !== 'undefined' ? window : globalThis);
 /* CHANGE LOG
+   2026-12-05  친구 따라가기 기준 — mp.follow(필수) · followMode() · followIssues(). 새 멀티 게임은 기준 없이 등록할 수 없다.
    2026-09-30  API freeze — 전 게임 mp.v 는 기존 방식('v1') 또는 'off'. 어떤 페이지도 아직 로드하지 않음.
    2026-09-30  v() 오버라이드 통일 — ?rooms=v2 를 인식(전에는 v1 만), 이 탭 고정 sessionStorage lpr_v2, localStorage 값 'v1'/'v2' 도 인정.
                우선순위 링크 > 탭 > 개인 저장 > 표. [+] override(). 로드 시 ?rooms= 를 보고 lpr_v2 를 로더와 같게 맞춘다.

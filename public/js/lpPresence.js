@@ -170,6 +170,16 @@
         loadingJoinTools = Promise.resolve(work).finally(() => { loadingJoinTools = null; });
         return loadingJoinTools;
     }
+    // What the follower is told before entering in anything other than a plain seat.
+    const FOLLOW_NOTE = {
+        ko:{bot:'게임이 진행 중이에요. 봇 자리를 이어받아 바로 참여합니다.',watch:'지금은 바로 참여할 수 없어 관전으로 들어갑니다.',next:'이번 판은 진행 중이에요. 들어가서 기다렸다가 다음 판부터 참여합니다.'},
+        en:{bot:'A game is in progress. You will take over a bot seat and play right away.',watch:'You cannot play in this one right now, so you will join as a spectator.',next:'This round is in progress. You will wait inside and play from the next round.'},
+        ja:{bot:'ゲームが進行中です。ボットの席を引き継いですぐに参加します。',watch:'いまはすぐに参加できないため、観戦で入ります。',next:'このラウンドは進行中です。中で待って、次のラウンドから参加します。'},
+        zh:{bot:'游戏正在进行。你将接替一个机器人的座位并立即参加。',watch:'现在无法直接参加，你将以观战方式进入。',next:'本局正在进行。你将在房间内等待，从下一局开始参加。'},
+        es:{bot:'La partida está en curso. Ocuparás el asiento de un bot y jugarás enseguida.',watch:'Ahora no puedes jugar en esta partida. Entrarás como espectador.',next:'Esta ronda está en curso. Esperarás dentro y jugarás desde la siguiente.'},
+        pt:{bot:'A partida está em andamento. Você assume o lugar de um bot e joga na hora.',watch:'Agora não dá para jogar nesta partida. Você entra como espectador.',next:'Esta rodada está em andamento. Você espera lá dentro e joga a partir da próxima.'}
+    };
+    const FOLLOW_ASK = {ko:'따라갈까요?',en:'Follow?',ja:'ついていきますか？',zh:'要跟随加入吗？',es:'¿Seguir?',pt:'Seguir?'};
     let joining = false;
     async function joinFriend(friendId, activity, expectedUserId) {
         const id = _accountId, epoch = _generation;
@@ -189,15 +199,20 @@
             await ensureJoinTools();
             const {room_code:code, room_fp:fp, game_id:game} = target;
             const url = window.LpGames?.url(game, code);
-            if (!url || window.LpGames.get(game)?.mp?.v !== 'v2' ||
-                !await window.LpRooms.probeFriendRoom(code, fp, game)) return fail('unavailable');
+            if (!url || window.LpGames.get(game)?.mp?.v !== 'v2') return fail('unavailable');
+            // The live host says what following means right now: sit down, take a bot seat, watch, or wait for the next round.
+            const probed = await window.LpRooms.probeFriendRoom(code, fp, game);
+            const mode = probed === true ? 'play' : probed;
+            if (!['play','bot','watch','next'].includes(mode)) return fail('unavailable');
             if (!await sessionFor(id) || epoch !== _generation) return fail('cancelled');
             const room = window.LpRooms.current();
             if (room?.code === code && room.fp === fp) return {ok:true};
+            const lang = (new URLSearchParams(location.search).get('lang') || localStorage.getItem('luckyplz_lang') || document.documentElement.lang || 'en').slice(0,2);
+            const note = mode === 'play' ? '' : (FOLLOW_NOTE[lang] || FOLLOW_NOTE.en)[mode];
+            if (note && !room && !window.confirm(note + ' ' + (FOLLOW_ASK[lang] || FOLLOW_ASK.en))) return fail('cancelled');
             if (room) {
                 const prompt = {ko:'현재 방을 떠나 친구의 방에 참가할까요?',en:'Leave this room to join your friend?',ja:'今の部屋を退出してフレンドの部屋に参加しますか？',zh:'离开当前房间并加入好友的房间吗？',es:'¿Salir de esta sala para unirte a tu amigo?',pt:'Sair desta sala para entrar na sala do seu amigo?'};
-                const lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('luckyplz_lang') || document.documentElement.lang;
-                if (!window.confirm(prompt[lang] || prompt.en)) return fail('cancelled');
+                if (!window.confirm((note ? note + '\n' : '') + (prompt[lang] || prompt.en))) return fail('cancelled');
             }
             let nick;
             if (!window.LpRooms.profile.get().nick && window.ensureProfile) {
@@ -205,7 +220,7 @@
                 if (identity?.signedIn && !identity.needsSetup && identity.profile?.id === id) nick = identity.profile.nickname;
                 if (!await sessionFor(id) || epoch !== _generation) return fail('cancelled');
             }
-            sessionStorage.setItem('lp_friend_join', JSON.stringify({viewer:id, friend:friendId, activity:activity.activity_id, game, code, fp, nick}));
+            sessionStorage.setItem('lp_friend_join', JSON.stringify({viewer:id, friend:friendId, activity:activity.activity_id, game, code, fp, nick, mode}));
             location.assign(url + '&fj=1#k=' + fp);
             return {ok:true};
         } catch (_) { return fail('network'); }

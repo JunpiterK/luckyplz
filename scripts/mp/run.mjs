@@ -37,6 +37,8 @@ async function main() {
         ok('D5-D7', r.status === 0, 'fair.test.mjs (Node)', 'exit ' + r.status);
         const r2 = spawnSync(process.execPath, [path.join(HERE, 'core.test.mjs')], { stdio: 'inherit' });
         ok('CK-RP', r2.status === 0, 'core.test.mjs (Node: clock filter · replay window)', 'exit ' + r2.status);
+        const r3 = spawnSync(process.execPath, [path.join(HERE, 'follow_policy.test.mjs')], { stdio: 'inherit' });
+        ok('FOLLOW', r3.status === 0, 'follow_policy.test.mjs (Node: per-game friend-follow criteria)', 'exit ' + r3.status);
         want = want.filter(w => w !== 'fair');
     }
     if (want.length) {

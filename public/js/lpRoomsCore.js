@@ -1291,25 +1291,37 @@
         H.helloT = setTimeout(function () { H.helloT = 0; self._sendHello(); }, wait);
     };
     Room.prototype._helloData = function () {
-        var S = this._S, H = this._H;
+        var S = this._S, H = this._H, fm = this._followMode();   /* friendOpen(불리언)은 옛 클라이언트용 — 새 클라이언트는 fo(모드)를 읽는다 */
         return { v: 2, code: this.code, ep: this.ep, rpk: this._rpk, hk: { sig: this._hostPk, dh: this._hostDh }, chain: this._chain && this._chain.length ? this._chain : undefined,
             gameId: S.gameId, kind: kindFor(S.gameId), phase: S.phase, lock: !!S.lock, appr: !!(S.appr || now() < H.apprAuto), pinReq: !!H.pinReq,
-            count: this._humans().length, max: H.max, friendOpen: this._openPlayerSeat(), succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
+            count: this._humans().length, max: H.max, friendOpen: fm === 'play', fo: fm || undefined, succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
     };
     Room.prototype._sendHello = function () { if (!this._H || this._left) return; this._H.helloAt = now(); this._hsend('hello', this._helloData()); };
     Room.prototype._humans = function () { return this._S.roster.filter(function (m) { return m.r !== 'bot'; }); };
-    Room.prototype._openPlayerSeat = function () {
+    /* 친구 따라가기 — 지금 이 방에 친구가 따라 들어오면 무엇이 되는가: 'play' | 'bot' | 'watch' | 'next' | null(불가).
+       공통 전제는 여기서, 게임별 기준은 LpGames.followMode(lpGames.js mp.follow)에서 정한다. 방장·게스트가 같은 함수를 쓰고,
+       방장은 hello(fo)와 입장 직전(_handleJoin)에 다시 계산한다 — 게스트 쪽 값은 '게시해도 되는가'의 근사일 뿐이다. */
+    Room.prototype._followMode = function () {
         var S = this._S, H = this._H;
-        if (!S || this._left || this._wd || this._netOk === false || S.phase !== 'lobby' ||
+        if (!S || this._left || this._wd || this._netOk === false ||
             !S.opts || S.opts.access !== 'public' || S.lock || S.appr || S.pinReq ||
-            (H && (H.pinReq || now() < H.apprAuto))) return false;
+            (H && (H.pinReq || now() < H.apprAuto))) return null;
         var max = H ? H.max : S.roomMax;
-        return this._humans().length < max && this._freeSeat(S.gameId) !== -1;
+        if (this._humans().length >= max) return null;
+        var seat = this._freeSeat(S.gameId) !== -1;
+        if (!(G.LpGames && G.LpGames.followMode)) return S.phase === 'lobby' && seat ? 'play' : null;
+        /* 내줄 수 있는 봇 좌석: 진행 중에는 턴 커널 좌석표에서, 접속 중인 원래 주인(was)이 돌아올 자리를 뺀다(_claim 이 'reserved' 로 거절) */
+        var self = this, tk = S.phase === 'playing' && S.tk && S.tk.seats;
+        var bot = tk ? tk.some(function (sp) { if (!sp || !sp.bot) return false; var w = sp.was && self._member(sp.was); return !(w && w.c !== 'off'); })
+            : S.roster.some(function (m) { return m.r === 'bot' && m.seat != null; });
+        return G.LpGames.followMode(S.gameId, { phase: S.phase, seat: seat, game: S.game, clock: this.clock(), bot: bot });
     };
+    Room.prototype._openPlayerSeat = function () { return this._followMode() === 'play'; };
     Room.prototype.friendJoinable = function () {
         var member = this._S && this._member(this.me.pid);
-        return !!member && (member.r === 'host' || member.r === 'player') && member.c !== 'off' && this._openPlayerSeat();
+        return !!member && (member.r === 'host' || member.r === 'player') && member.c !== 'off' && !!this._followMode();
     };
+    Room.prototype.followMode = function () { return this.friendJoinable() ? this._followMode() : null; };
 
     Room.prototype._hostG = async function (env) {
         var H = this._H;
@@ -1411,7 +1423,11 @@
         // Recheck after decrypting the handshake, immediately before assigning the seat.
         // A room may have filled, started, or become private since the signed hello.
         var retransmit = inRoster && prev && prev.lastC === env.c;
-        if (d.want === 'friend' && !retransmit && (d.g !== S.gameId || !this._openPlayerSeat() ||
+        // The mode the follower agreed to (fm; absent from older clients = 'play') must still hold,
+        // unless the room can now seat them outright.
+        var fmNow = d.want === 'friend' ? this._followMode() : null;
+        if (d.want === 'friend' && !retransmit && (d.g !== S.gameId || !fmNow ||
+            (fmNow !== 'play' && fmNow !== (FOLLOW_MODES.indexOf(d.fm) >= 0 ? d.fm : 'play')) ||
             (inRoster && this._member(p).r === 'spec'))) return this._deny(p, 'denied');
         if (known) return this._admit(p, d, x, env);                                         /* 4 알려진 pid → 복귀 */
         if (S.lock) return this._deny(p, 'locked');                                          /* 5 잠금·정원 */
@@ -2258,7 +2274,7 @@
         if (o.tok) x.tok = o.tok;
         if (o.pin) x.pin = String(o.pin);
         var hdh = this._hostDh;
-        return { v: 2, dpk: { sig: this._dev.sig.pub, dh: this._dev.dh.pub }, g: o.g || undefined, want: o.want || this._want || 'play', t0: now(), x: hdh ? await eciesEnc(hdh, this.code, 'join', x) : undefined };
+        return { v: 2, dpk: { sig: this._dev.sig.pub, dh: this._dev.dh.pub }, g: o.g || undefined, fm: o.fm || undefined, want: o.want || this._want || 'play', t0: now(), x: hdh ? await eciesEnc(hdh, this.code, 'join', x) : undefined };
     };
 
     /* 멤버: welcome 적용 (최초 참가·재참가 공용) */
@@ -2581,14 +2597,16 @@
             if (pr.conflict) throw err('host_conflict');
             if (pr.none) throw err(pr.badFp ? 'bad_fp' : 'not_found');
             var h = pr.h;
-            if (friendRoute && (!h.friendOpen || h.gameId !== intent.game)) throw err('denied');
+            var fm = friendRoute ? helloFollow(h) : null;
+            /* 누르기 전에 본 모드와 달라졌으면 멈춘다(관전에 동의했는데 자리가 난 경우만 그대로 앉는다) */
+            if (friendRoute && (!fm || h.gameId !== intent.game || (fm !== 'play' && fm !== (intent.mode || 'play')))) throw err('denied');
             room._rpk = h.rpk; room._hostPk = h.hk.sig; room._hostDh = h.hk.dh; room._chain = h.chain || null;
             room.fp = fpOfF(pr.F); room.seal = sealOfF(pr.F); room.gameId = h.gameId; room.ep = h.ep;
             if (_adapter && _adapter.gameId && h.gameId !== _adapter.gameId && h.gameId !== 'lobby' && !o.anyGame) throw err('wrong_game', { gameId: h.gameId, url: urlFor(h.gameId, code) });
             /* PIN 켠 방이라도 일단 시도 — 알려진 pid(재접속)는 PIN 없이 통과, 아니면 방장이 pin_required 로 답한다 */
             st('joining', { hello: h });
             room._jbuf = [];
-            var res = await room._handshake(inv, friendRoute ? Object.assign({}, o, {want:'friend', friendGame:intent.game}) : o, st);
+            var res = await room._handshake(inv, friendRoute ? Object.assign({}, o, {want:'friend', friendGame:intent.game, fm:fm}) : o, st);
             await room._onWelcome(res.env, res.inner);
             room._state = 'member';
             var buf = room._jbuf || []; room._jbuf = null;
@@ -2601,6 +2619,7 @@
         }
         _current = room;
         if (friendRoute) {
+            room.followed = fm;   /* 턴 커널이 'bot' 이면 봇 자리를 바로 이어받는다 */
             ssSet('lp_friend_join', null);
             url.searchParams.delete('fj');
             G.history.replaceState(G.history.state, '', url.pathname + url.search);
@@ -2620,7 +2639,7 @@
             var fin = false, pending = false, timers = [];
             function end(fn, v) { if (fin) return; fin = true; timers.forEach(clearTimeout); self._joinW = null; fn(v); }
             var env;
-            try { env = await self._genv('join', await self._joinPayload({ tok: inv && inv.tok, pin: o.pin, want: o.want, g: o.friendGame || (_adapter && _adapter.gameId) }), { plain: true }); }
+            try { env = await self._genv('join', await self._joinPayload({ tok: inv && inv.tok, pin: o.pin, want: o.want, fm: o.fm, g: o.friendGame || (_adapter && _adapter.gameId) }), { plain: true }); }
             catch (e) { return end(rej, err('error')); }
             self._joinW = function (e) {
                 if (fin) return;
@@ -2837,13 +2856,17 @@
         return !!current.data?.session && current.data.session.user.id === intent.viewer && !answer.error && !!target &&
             target.game_id === intent.game && target.room_code === intent.code && target.room_fp === intent.fp;
     }
+    var FOLLOW_MODES = ['play', 'bot', 'watch', 'next'];
+    /* hello → 따라가기 모드. 옛 방장은 fo 없이 friendOpen(불리언)만 보낸다 = 'play' */
+    function helloFollow(h) { if (!h) return null; if (h.fo !== undefined) return FOLLOW_MODES.indexOf(h.fo) >= 0 ? h.fo : null; return h.friendOpen === true ? 'play' : null; }
+    /* 따라갈 수 있으면 모드 문자열('play'|'bot'|'watch'|'next'), 아니면 false */
     async function probeFriendRoom(code, fp, gid) {
         if (!CODE_RE.test(code) || !hasLetter(code) || !/^[a-zA-Z0-9_-]{22}$/.test(fp)) return false;
         if (_current && !_current._left && _current.code === code)
-            return _current.fp === fp && _current.gameId === gid && _current.friendJoinable();
+            return _current.fp === fp && _current.gameId === gid && (_current.followMode() || false);
         await ready();
         var reply = await probeV2(code, {fp:fp}, 3500, true);
-        return !!(reply && reply.h && reply.h.gameId === gid && reply.h.friendOpen === true);
+        return (reply && reply.h && reply.h.gameId === gid && helloFollow(reply.h)) || false;
     }
     async function probeV2(code, inv, ms, fresh) {
         var T = await openTopic(PFX + code);

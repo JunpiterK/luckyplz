@@ -208,7 +208,7 @@ class Messenger(unittest.TestCase):
         # A friend can directly join the exact displayed activity.
         activity={'friend_id':A,'game_id':'offroad','can_join':True,'activity_id':'first','online_since':now(),'status':'online'}
         receiver.evaluate('row=>publish({[row.friend_id]:row})',activity)
-        expect(receiver.locator('[data-join-friend]')).to_have_text('같이 플레이')
+        expect(receiver.locator('[data-join-friend]')).to_have_text('따라가기')
         receiver.locator('[data-join-friend]').click()
         self.assertEqual(receiver.evaluate('joinAttempt'),[A,'first',B])
         receiver.locator('.friend-entry [data-friend-id]').click()

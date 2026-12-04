@@ -227,6 +227,8 @@
         on('closed', function (x) { self._left(x && x.reason === 'left' ? 'left' : 'closed'); });
         on('detached', function () { self._left('detached'); });
         on('join', function () { if (self.isHost) self._norm(); });
+        /* 친구 따라가기로 들어왔고 방장이 '봇 자리 이어받기'를 약속했다 → 한 번만 바로 청한다 */
+        if (r.followed === 'bot') { r.followed = null; setTimeout(function () { if (self.room === r) self._followClaim(); }, 500); }
         on('x', function (k, d, from) { if (self.spec.client && self.spec.client.x) { try { self.spec.client.x(k, d, from); } catch (e) { dbg(e); } } });
         r.onIntent(function (from, a, x, ctx) { return self._onIntent(from, a, x, ctx); });
         if (r.isHost) this._hostOn();
@@ -555,6 +557,16 @@
     P.back = function () { return this.room ? this.room.intent('back') : null; };
     P.watch = function (on) { return this.room ? this.room.intent('role', on ? 'watch' : 'play') : null; };
     P.claim = function (seat) { return this.room ? this.room.intent('claim', { seat: seat }) : null; };
+    P._followClaim = function () {
+        var S = this.S(), me = this.room && this.room.me && this.room.me.pid;
+        if (!S || !S.tk || !S.tk.seats || S.phase !== 'playing' || this.seatOf(me, S) != null) return null;
+        for (var i = S.tk.seats.length - 1; i >= 0; i--) {
+            var sp = S.tk.seats[i]; if (!sp || !sp.bot) continue;
+            if (sp.was && sp.was !== me) { var wm = member(S, sp.was); if (wm && wm.c !== 'off') continue; }   /* 돌아올 주인이 있는 자리는 건너뛴다 */
+            return this.claim(i);
+        }
+        return null;
+    };
     P.setOpt = function (key, v) { if (!this.isHost) return; this.room.setState(function (S) { S.opts = S.opts || {}; S.opts[key] = v; }); try { G.localStorage.setItem('lpt_' + this.spec.gameId + '_' + key, JSON.stringify(v)); } catch (_) {} };
     P.addBot = function () {
         var S = this.S(), spec = this.spec; if (!this.isHost || !S || !(S.phase === 'lobby' || S.phase === 'result')) return;
