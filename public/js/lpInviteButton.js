@@ -78,6 +78,17 @@
         pt:{friends: 'Amigos', manage: 'Gerenciar amigos', chooseGame: 'Jogo para convidar', openInvite: 'Abrir sala e convidar', newRoomHint: 'Crie uma sala para enviar o convite.', signIn: 'Entre para ver seus amigos', leaveRoom: 'Sair desta sala nesta aba e abrir uma para o outro jogo?', sent: 'Convite enviado.', roomFailed: 'Abra uma sala e tente de novo.'}
     };
     function words() { return extra[locale()] || extra.en; }
+    const friendActions = {
+        ko:['메시지','같이 플레이','지금은 참가할 수 없는 방이에요.','서버 연결을 확인하고 다시 시도해 주세요.'],
+        en:['Message','Join game','This room is no longer available.','Check your connection and try again.'],
+        ja:['メッセージ','一緒に遊ぶ','この部屋には現在参加できません。','接続を確認してもう一度お試しください。'],
+        zh:['发消息','加入游戏','当前无法加入此房间。','请检查网络连接并重试。'],
+        es:['Mensaje','Unirse','Esta sala ya no está disponible.','Comprueba tu conexión e inténtalo de nuevo.'],
+        pt:['Mensagem','Entrar','Esta sala não está mais disponível.','Confira a conexão e tente novamente.']
+    };
+    function actions() { return friendActions[locale()] || friendActions.en; }
+    let acceptedRows = null, authoritative = false, selectedFriend = null, returnFocus = null;
+    let lastFriendMarkup = '';
     let _responseUnsub = null;
     let _presenceUnsub = null;
     let watchingAccount = false;
@@ -97,12 +108,13 @@
         .lp-ib-game[hidden]{display:none}.lp-ib-game select{min-width:0;max-width:66%;border-radius:8px;padding:6px;color:white;background:#182231}
         .lp-ib-card a{color:#69e3fa;text-decoration:underline}.lp-ib-card [role=status]:not(:empty){padding:8px 16px;color:#ccdce4;font-size:.8rem}
         .lp-ib-modal{
-            position:fixed;inset:0;background:rgba(5,5,15,.72);
+            position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:none;box-sizing:border-box;background:rgba(5,5,15,.72);
             display:none;align-items:center;justify-content:center;
             z-index:9996;padding:16px;backdrop-filter:blur(4px);
             animation:lpibFade .18s ease-out;
         }
         .lp-ib-modal.on{display:flex}
+        .lp-ib-modal::backdrop{background:transparent}
         @keyframes lpibFade{from{opacity:0}to{opacity:1}}
         .lp-ib-card{font-family:system-ui,sans-serif;
             width:100%;max-width:420px;max-height:80vh;overflow:hidden;
@@ -119,9 +131,10 @@
         .lp-ib-body{overflow-y:auto;max-height:60vh;padding:6px 8px}
         .lp-ib-section-label{padding:10px 14px 4px;font-size:.68em;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.35);font-weight:800}
         .lp-ib-empty{padding:22px 16px;text-align:center;color:rgba(255,255,255,.45);font-size:.9em;line-height:1.55}
-        .lp-ib-row{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;transition:background .15s}
+        .lp-ib-row{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:6px 11px;padding:10px 12px;border-radius:12px;transition:background .15s}
         .lp-ib-row:hover{background:rgba(255,255,255,.04)}
-        .lp-ib-row.disabled{opacity:.45;cursor:not-allowed}
+        .lp-ib-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+        .lp-ib-actions a{padding:6px 2px;font-size:.8em;font-weight:600}
         .lp-ib-av{
             width:38px;height:38px;border-radius:50%;flex-shrink:0;position:relative;overflow:hidden;
             background:linear-gradient(135deg,#FF6B35,#FF6B8B);
@@ -158,7 +171,7 @@
     }
 
     function _mountPill() {
-        if (_pillEl) return;
+        if (_pillEl || !/^\/(games\/|lobby(?:\/|$))/.test(location.pathname)) return;
         _ensureStyles();
         const btn = document.createElement('button');
         btn.id = 'lpGameFriends';
@@ -170,11 +183,17 @@
         btn.addEventListener('click', _openModal);
         document.body.appendChild(btn);
         _pillEl = btn;
+        window.dispatchEvent(new Event('lp:friends-ready'));
     }
 
-    async function _openModal() {
+    async function _openModal(options) {
+        selectedFriend = typeof options?.friendId === 'string' ? options.friendId : null;
         _ensureStyles();
         _buildModalShell();
+        if (!_modalEl.open) {
+            returnFocus = document.activeElement;
+            _modalEl.showModal();
+        }
         _modalEl.classList.add('on');
         _modalEl.querySelector('.close').focus();
         const body = _modalEl.querySelector('#lpIbBody');
@@ -191,6 +210,8 @@
                 return;
             }
             accountId = user.id;
+            acceptedRows = null;
+            authoritative = false;
             _subscribe();
             _fillGames();
             await _renderFriendsList();
@@ -198,13 +219,19 @@
     }
 
     function _closeModal() {
-        if (_modalEl) _modalEl.classList.remove('on');
-        _pillEl?.focus();
+        if (_modalEl) {
+            _modalEl.classList.remove('on');
+            if (_modalEl.open) _modalEl.close();
+        }
+        if (_presenceUnsub) _presenceUnsub();
+        _presenceUnsub = null;
+        if (returnFocus?.isConnected) returnFocus.focus();
+        returnFocus = null;
     }
 
     function _buildModalShell() {
         if (_modalEl) return;
-        const wrap = document.createElement('div');
+        const wrap = document.createElement('dialog');
         wrap.className = 'lp-ib-modal';
         wrap.setAttribute('role','dialog');
         wrap.setAttribute('aria-modal','true');
@@ -213,11 +240,16 @@
             + '<a href="/messages/?tab=friends">' + words().manage + '</a><button class="close" type="button" aria-label="Close">✕</button></div>'
             + '<label class="lp-ib-game" hidden>' + words().chooseGame + '<select id="lpIbGame"></select></label>'
             + '<div class="lp-ib-body" id="lpIbBody"></div><div id="lpIbNote" role="status"></div></div>';
-        wrap.addEventListener('keydown', e => { if (e.key === 'Escape') _closeModal(); });
-        wrap.querySelector('select').addEventListener('change', () => { _renderFriendsList(); });
+        wrap.addEventListener('keydown', e => {
+            e.stopPropagation();
+            if (e.key === 'Escape') { e.preventDefault(); _closeModal(); }
+        });
+        wrap.addEventListener('keyup', e => e.stopPropagation());
+        wrap.addEventListener('cancel', e => { e.preventDefault(); _closeModal(); });
+        wrap.querySelector('select').addEventListener('change', () => { if (acceptedRows) paintFriends(); });
         wrap.addEventListener('click', (e) => { if (e.target === wrap) _closeModal(); });
         wrap.querySelector('.close').addEventListener('click', _closeModal);
-        document.body.appendChild(wrap);
+        document.documentElement.appendChild(wrap);
         _modalEl = wrap;
     }
 
@@ -243,13 +275,19 @@
     async function _renderFriendsList() {
         const version = ++listVersion;
         const body = _modalEl.querySelector('#lpIbBody');
+        delete body.dataset.ready;
         body.innerHTML = '<div class="lp-ib-empty">' + IBT().loading + '</div>';
         if (!window.LpSocial) { body.innerHTML = '<div class="lp-ib-empty">' + IBT().noSocial + '</div>'; return; }
         const r = await LpSocial.getFriends();
         if (version !== listVersion || !_modalEl) return;
         if (!r.ok) { body.innerHTML = '<div class="lp-ib-empty">' + IBT().loadFail + '</div>'; return; }
-        const accepted = (r.rows || []).filter(f => f.direction === 'accepted');
-        if (!accepted.length) {
+        acceptedRows = (r.rows || []).filter(f => f.direction === 'accepted' && (!selectedFriend || f.friend_id === selectedFriend));
+        paintFriends();
+    }
+
+    function paintFriends() {
+        const body = _modalEl.querySelector('#lpIbBody');
+        if (!acceptedRows.length) {
             _modalEl.querySelector('#lpIbNote').textContent = '';
             body.innerHTML = '<div class="lp-ib-empty">' + IBT().noFriends + '</div>';
             return;
@@ -257,8 +295,9 @@
 
         /* Group by presence — online first (invitable), then greyed. */
         const buckets = { online: [], dnd: [], offline: [] };
-        for (const f of accepted) {
-            const s = (window.LpPresence && LpPresence.getStatus(f.friend_id)) || 'offline';
+        for (const f of acceptedRows) {
+            const s = authoritative ? LpPresence.getActivity(f.friend_id)?.status || 'offline' :
+                (window.LpPresence && LpPresence.getStatus(f.friend_id)) || 'offline';
             buckets[s] = buckets[s] || [];
             buckets[s].push(f);
         }
@@ -278,9 +317,33 @@
             html += '<div class="lp-ib-section-label">' + IBT().secOffline + '</div>';
             html += buckets.offline.map(f => _friendRowHtml(f, 'offline', true)).join('');
         }
+        if (body.dataset.ready === '1' && html === lastFriendMarkup) return;
         body.innerHTML = html;
+        body.dataset.ready = '1';
+        lastFriendMarkup = html;
         body.querySelectorAll('[data-invite-to]').forEach(btn => {
             btn.addEventListener('click', () => _sendOne(btn.dataset.inviteTo, btn));
+        });
+        body.querySelectorAll('[data-message-friend]').forEach(link => {
+            link.addEventListener('click', e => {
+                if (!window.LpMessengerPanel?.openChat || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                _closeModal();
+                window.LpMessengerPanel.openChat(link.dataset.messageFriend);
+            });
+        });
+        body.querySelectorAll('[data-join-friend]').forEach(btn => {
+            const id = btn.dataset.joinFriend, snapshot = LpPresence.getActivity(id);
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                const owner = accountId, result = await LpPresence.joinFriend(id, snapshot, owner);
+                if (!owner || owner !== accountId || !_modalEl) return;
+                if (result.ok) { _closeModal(); return; }
+                if (result.error === 'unavailable') await LpPresence.refreshFriendActivities();
+                if (_modalEl && accountId === owner && result.error !== 'cancelled')
+                    _modalEl.querySelector('#lpIbNote').textContent = actions()[result.error === 'unavailable' ? 2 : 3];
+                btn.disabled = false;
+            });
         });
     }
 
@@ -289,7 +352,8 @@
             ? '<div class="lp-ib-av"><img src="' + _esc(f.avatar_url) + '" referrerpolicy="no-referrer" alt=""><span class="sd ' + status + '"></span></div>'
             : '<div class="lp-ib-av">' + _esc((f.nickname || '?').trim()[0] || '?').toUpperCase() + '<span class="sd ' + status + '"></span></div>';
         const sub = status === 'dnd' ? IBT().subDnd : status === 'offline' ? IBT().subOffline : '';
-        const detail = [f.battle_tag, sub].filter(Boolean).join(' · ');
+        const activity = window.LpPresence?.getActivity?.(f.friend_id);
+        const detail = [f.battle_tag, activity?.game_id && LpGames.name(activity.game_id,locale()), sub].filter(Boolean).join(' · ');
         const pending = _pendingByFriend.has(f.friend_id) || activeSends.has(f.friend_id);
         const action = pending ? IBT().waiting : roomAddress(_modalEl.querySelector('select').value) ? IBT().act : words().openInvite;
         const btn = disabled
@@ -301,7 +365,10 @@
                 + '<div class="lp-ib-nick">' + _esc(f.nickname || '(deleted)') + '</div>'
                 + (detail ? '<div class="lp-ib-sub">' + _esc(detail) + '</div>' : '')
             + '</div>'
-            + btn
+            + '<div class="lp-ib-actions">'
+            + '<a data-message-friend="' + _esc(f.friend_id) + '" href="/messages/?friend=' + encodeURIComponent(f.friend_id) + '">' + actions()[0] + '</a>'
+            + (activity?.can_join ? '<button type="button" class="lp-ib-act" data-join-friend="' + _esc(f.friend_id) + '" data-activity="' + _esc(activity.activity_id) + '">' + actions()[1] + '</button>' : '')
+            + btn + '</div>'
             + '</div>';
     }
 
@@ -409,12 +476,19 @@
     function _esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
     function _subscribe() {
         if (!_responseUnsub && window.LpInvite) _responseUnsub = LpInvite.onResponse(_handleResponse);
-        if (!_presenceUnsub && window.LpPresence) _presenceUnsub = LpPresence.onChange(() => {
-            if (_modalEl?.classList.contains('on') && accountId) _renderFriendsList();
-        });
+        if (!_presenceUnsub && window.LpPresence && _modalEl?.classList.contains('on')) {
+            const watch = LpPresence.watchFriendActivities || LpPresence.onChange;
+            _presenceUnsub = watch(() => {
+                authoritative = !!LpPresence.watchFriendActivities;
+                if (_modalEl?.classList.contains('on') && accountId && acceptedRows) paintFriends();
+            });
+        }
     }
     function _resetAccount() {
         accountId = null;
+        acceptedRows = null;
+        authoritative = false;
+        selectedFriend = null;
         _pendingByFriend.clear();
         listVersion++;
         if (_responseUnsub) _responseUnsub();

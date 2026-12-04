@@ -21,6 +21,7 @@
 
     /* ---- Cache helpers --------------------------------------- */
     const _cache = { friends: null, inbox: null, uid: null };
+    let _accountGeneration = 0;
 
     function _setUid(uid){
         if (_cache.uid !== uid) {
@@ -41,8 +42,19 @@
             _incomingChannelUid = null;
         }
         _incomingListeners.length = 0;
+        for (const entry of _typingChannels.values()) {
+            entry.listeners.clear();
+            getSupabase().removeChannel(entry.channel);
+        }
+        _typingChannels.clear();
         /* Also drop the mute cache — the next user has their own list. */
-        if (_muteCache) { _muteCache.ready = false; _muteCache.set = new Set(); }
+        ++_accountGeneration;
+        _muteCache.ready = false; _muteCache.set = new Set(); _muteLoadPromise = null;
+    }
+
+    function invalidateFriends(userId) {
+        _cache.friends = null;
+        window.dispatchEvent(new CustomEvent('lp:friendships-invalidated', {detail:{userId}}));
     }
 
     /* ---- Friend list ----------------------------------------- */
@@ -56,8 +68,9 @@
      *   'blocked-by-me' / 'blocked-by-them'
      */
     async function getFriends({ force = false } = {}) {
-        const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        const generation = _accountGeneration;
+        const user = (await getSession())?.user;
+        if (!user || generation !== _accountGeneration) return { ok: false, error: 'not_authenticated' };
         _setUid(user.id);
 
         if (!force && _cache.friends && Date.now() - _cache.friends.savedAt < FRIENDS_TTL_MS) {
@@ -74,7 +87,8 @@
             if (error) return { ok: false, error: error.message };
 
             const otherIds = new Set();
-            fs.forEach(r => {
+            const mine = fs.filter(r => r.user_a === user.id || r.user_b === user.id);
+            mine.forEach(r => {
                 otherIds.add(r.user_a === user.id ? r.user_b : r.user_a);
             });
             let profiles = {};
@@ -87,7 +101,7 @@
                 result.data.forEach(p => profiles[p.id] = p);
             }
 
-            const rows = fs.map(r => {
+            const rows = mine.map(r => {
                 const otherId = r.user_a === user.id ? r.user_b : r.user_a;
                 const p = profiles[otherId] || {};
                 let direction;
@@ -106,7 +120,7 @@
                     accepted_at: r.accepted_at
                 };
             });
-            if (_cache.uid !== user.id) return { ok: false, error: 'not_authenticated' };
+            if (_cache.uid !== user.id || generation !== _accountGeneration) return { ok: false, error: 'not_authenticated' };
             _cache.friends = { rows, savedAt: Date.now() };
             return { ok: true, rows };
         } catch (e) {
@@ -130,7 +144,7 @@
             const { data, error } = await getSupabase().rpc('send_friend_request', { target_nickname: identifier })
                 .setHeader('Authorization', 'Bearer ' + session.access_token);
             if (error) return { ok: false, error: error.message };
-            _cache.friends = null;
+            invalidateFriends(user.id);
             return data || { ok: true };
         } catch (e) {
             return { ok: false, error: String(e) };
@@ -138,33 +152,37 @@
     }
 
     /** Accept an incoming request by friend's user_id. */
-    async function acceptFriendRequest(friendId) {
-        const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+    async function acceptFriendRequest(friendId, {expectedUserId} = {}) {
+        const session = await getSession();
+        const user = session?.user;
+        if (!session?.access_token || !user || (expectedUserId && user.id !== expectedUserId)) return {ok:false,error:'not_authenticated'};
         const a = user.id < friendId ? user.id : friendId;
         const b = user.id < friendId ? friendId : user.id;
         try {
-            const { error } = await getSupabase()
+            const { data, error } = await getSupabase()
                 .from('friendships')
                 .update({ status: 'accepted', accepted_at: new Date().toISOString() })
-                .eq('user_a', a).eq('user_b', b);
+                .eq('user_a', a).eq('user_b', b).eq('status','pending')
+                .eq('requester_id',friendId).select('user_a').setHeader('Authorization','Bearer '+session.access_token);
             if (error) return { ok: false, error: error.message };
-            _cache.friends = null;
+            invalidateFriends(user.id);
+            if (!data?.length) return {ok:false, error:'request_unavailable'};
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
     /** Hard-delete the friendship row (unfriend / reject request). */
-    async function removeFriend(friendId) {
-        const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+    async function removeFriend(friendId, {expectedUserId} = {}) {
+        const session = await getSession();
+        const user = session?.user;
+        if (!session?.access_token || !user || (expectedUserId && user.id !== expectedUserId)) return {ok:false,error:'not_authenticated'};
         const a = user.id < friendId ? user.id : friendId;
         const b = user.id < friendId ? friendId : user.id;
         try {
             const { error } = await getSupabase()
-                .from('friendships').delete().eq('user_a', a).eq('user_b', b);
+                .from('friendships').delete().eq('user_a', a).eq('user_b', b).setHeader('Authorization','Bearer '+session.access_token);
             if (error) return { ok: false, error: error.message };
-            _cache.friends = null;
+            invalidateFriends(user.id);
             _cache.inbox = null;
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
@@ -172,9 +190,10 @@
 
     /** Block a friend / user. Status flips to 'blocked'; the block_by
         column records who did it so unblocking can check. */
-    async function blockFriend(friendId) {
-        const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+    async function blockFriend(friendId, {expectedUserId} = {}) {
+        const session = await getSession();
+        const user = session?.user;
+        if (!session?.access_token || !user || (expectedUserId && user.id !== expectedUserId)) return {ok:false,error:'not_authenticated'};
         const a = user.id < friendId ? user.id : friendId;
         const b = user.id < friendId ? friendId : user.id;
         try {
@@ -188,9 +207,9 @@
                     status: 'blocked',
                     blocked_by: user.id,
                     blocked_at: new Date().toISOString()
-                }, { onConflict: 'user_a,user_b' });
+                }, { onConflict: 'user_a,user_b' }).setHeader('Authorization','Bearer '+session.access_token);
             if (error) return { ok: false, error: error.message };
-            _cache.friends = null;
+            invalidateFriends(user.id);
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -198,8 +217,9 @@
     /* ---- Inbox + messages ------------------------------------ */
     /** Conversation list with unread counts. Cached 60 s. */
     async function getInbox({ force = false } = {}) {
-        const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        const generation = _accountGeneration;
+        const user = (await getSession())?.user;
+        if (!user || generation !== _accountGeneration) return { ok: false, error: 'not_authenticated' };
         _setUid(user.id);
         if (!force && _cache.inbox && Date.now() - _cache.inbox.savedAt < INBOX_TTL_MS) {
             return { ok: true, rows: _cache.inbox.rows };
@@ -207,6 +227,7 @@
         try {
             const { data, error } = await getSupabase().rpc('dm_inbox');
             if (error) return { ok: false, error: error.message };
+            if (_cache.uid !== user.id || generation !== _accountGeneration) return { ok:false, error:'not_authenticated' };
             _cache.inbox = { rows: data || [], savedAt: Date.now() };
             return { ok: true, rows: data || [] };
         } catch (e) { return { ok: false, error: String(e) }; }
@@ -269,7 +290,7 @@
 
     async function sendMessage(friendId, body, attachment, opts) {
         const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        if (!user || (opts?.expectedUserId && user.id !== opts.expectedUserId)) return { ok: false, error: 'not_authenticated' };
         const trimmed = String(body || '').trim();
         if (!trimmed && !attachment) return { ok: false, error: 'empty' };
         if (trimmed && trimmed.length > 2000) return { ok: false, error: 'too_long' };
@@ -283,9 +304,11 @@
                 row.attachment_name = attachment.name;
             }
             if (opts && opts.replyToId) row.reply_to_id = opts.replyToId;
+            const session = await getSession();
+            if (!session?.access_token || session.user?.id !== user.id) return { ok:false, error:'not_authenticated' };
             const { data, error } = await getSupabase()
                 .from('direct_messages')
-                .insert(row).select(DM_COLUMNS).single();
+                .insert(row).select(DM_COLUMNS).single().setHeader('Authorization','Bearer '+session.access_token);
             if (error) {
                 const msg = String(error.message || '').toLowerCase();
                 if (msg.includes('not_friends')) return { ok: false, error: 'not_friends' };
@@ -315,18 +338,21 @@
     }
 
     /** Mark all unread messages FROM a friend as read. */
-    async function markThreadRead(friendId) {
+    async function markThreadRead(friendId, {through, expectedUserId} = {}) {
         const user = await getUser();
-        if (!user) return { ok: false };
+        if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false };
         try {
-            const { error } = await getSupabase()
+            let query = getSupabase()
                 .from('direct_messages')
                 .update({ read_at: new Date().toISOString() })
                 .eq('from_id', friendId)
                 .eq('to_id', user.id)
                 .is('read_at', null);
+            if (through) query = query.lte('created_at', through);
+            const { error } = await query;
             if (error) return { ok: false, error: error.message };
             _cache.inbox = null;
+            window.dispatchEvent(new CustomEvent('lp:inbox-invalidated', {detail:{userId:user.id}}));
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -359,25 +385,43 @@
             _incomingChannel = null;
         }
         _incomingChannelUid = userId;
-        _incomingChannel = sb.channel('lp_inbox_' + userId.slice(0, 8))
+        const chan = sb.channel('lp_inbox_' + userId)
             .on('postgres_changes',
                 { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: 'to_id=eq.' + userId },
                 (payload) => {
+                    if (_incomingChannel !== chan || payload.new.to_id !== userId) return;
                     _cache.inbox = null;
                     for (const cb of _incomingListeners) {
                         try { cb(payload.new); } catch (_) {}
                     }
                 });
-        _incomingChannel.subscribe();
+        const inboxChanged = () => {
+            if (_incomingChannel !== chan) return;
+            _cache.inbox = null;
+            window.dispatchEvent(new CustomEvent('lp:inbox-invalidated', {detail:{userId}}));
+        };
+        chan.on('postgres_changes', {event:'UPDATE',schema:'public',table:'direct_messages',filter:'to_id=eq.'+userId}, inboxChanged);
+        for (const column of ['user_a','user_b']) {
+            chan.on('postgres_changes', {event:'*',schema:'public',table:'friendships',filter:column+'=eq.'+userId},
+                () => { if (_incomingChannel === chan) invalidateFriends(userId); });
+        }
+        _incomingChannel = chan;
+        chan.subscribe(status => {
+            if (status === 'SUBSCRIBED' && _incomingChannel === chan) {
+                invalidateFriends(userId);
+                inboxChanged();
+            }
+        });
     }
 
     function subscribeToIncoming(onMessage) {
+        const generation = _accountGeneration;
         if (onMessage) _incomingListeners.push(onMessage);
         const sb = getSupabase();
         let cleaned = false;
         (async () => {
             const user = await getUser();
-            if (!user || cleaned) return;
+            if (!user || cleaned || generation !== _accountGeneration) return;
             await _ensureIncomingChannel(sb, user.id);
         })();
         return function unsubscribe() {
@@ -409,8 +453,9 @@
         (async () => {
             const user = await getUser();
             if (!user || cleaned) return;
-            const threadId = await _computeThreadId(user.id, friendId);
-            chan = sb.channel('lp_thread_' + threadId.slice(0, 8))
+            const threadId = dmThreadId(user.id, friendId);
+            if (cleaned) return;
+            chan = sb.channel('lp_thread_' + threadId + '_' + (++threadSubscription))
                 .on('postgres_changes',
                     { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: 'thread_id=eq.' + threadId },
                     (payload) => {
@@ -421,7 +466,7 @@
                     (payload) => {
                         if (onMessage) try { onMessage({kind:'update', row: payload.new, old: payload.old}); } catch (_) {}
                     })
-                .subscribe();
+                .subscribe(status => { if (!cleaned && status === 'SUBSCRIBED') onMessage?.({kind:'ready'}); });
         })();
         return function unsubscribe() {
             cleaned = true;
@@ -437,27 +482,33 @@
        LpNotify's show() path can consult it synchronously on every
        incoming message without a round-trip.
        ================================================================ */
+    let threadSubscription = 0;
     const _muteCache = { ready: false, set: new Set() };
-    async function _loadMutes() {
+    async function _loadMutes(generation) {
         const user = await getUser();
+        if (generation !== _accountGeneration) return;
         if (!user) { _muteCache.ready = true; return; }
         try {
             const { data, error } = await getSupabase()
                 .from('thread_mutes')
                 .select('kind, thread_key')
                 .eq('user_id', user.id);
+            if (generation !== _accountGeneration) return;
             if (!error && data) {
                 _muteCache.set = new Set(data.map(r => r.kind + ':' + r.thread_key));
             }
         } catch (_) {}
-        _muteCache.ready = true;
+        if (generation === _accountGeneration) _muteCache.ready = true;
     }
     /* Kick off cache load once per session — idempotent. */
     let _muteLoadPromise = null;
     function _ensureMutesLoaded() {
         if (_muteCache.ready) return Promise.resolve();
         if (_muteLoadPromise) return _muteLoadPromise;
-        _muteLoadPromise = _loadMutes().finally(() => { _muteLoadPromise = null; });
+        const generation = _accountGeneration;
+        _muteLoadPromise = _loadMutes(generation).finally(() => {
+            if (generation === _accountGeneration) _muteLoadPromise = null;
+        });
         return _muteLoadPromise;
     }
 
@@ -467,6 +518,19 @@
     function isMuted(kind, threadKey) {
         return _muteCache.set.has(kind + ':' + threadKey);
     }
+
+    function updateMute(uid, kind, threadKey, muted) {
+        const key = kind+':'+threadKey;
+        if (muted) _muteCache.set.add(key); else _muteCache.set.delete(key);
+        try { localStorage.setItem('lp_mute_'+uid,JSON.stringify({key,muted,at:Date.now()})); } catch (_) {}
+    }
+    window.addEventListener('storage', e => {
+        if (!_cache.uid || e.key !== 'lp_mute_'+_cache.uid || !e.newValue) return;
+        try {
+            const {key,muted} = JSON.parse(e.newValue);
+            if (muted) _muteCache.set.add(key); else _muteCache.set.delete(key);
+        } catch (_) {}
+    });
 
     /** Public: fetch (and cache) the user's mute list. Returns an
         array of { kind, thread_key } rows. */
@@ -479,6 +543,7 @@
     }
 
     async function muteThread(kind, threadKey) {
+        const generation = _accountGeneration;
         const user = await getUser();
         if (!user) return { ok: false, error: 'not_authenticated' };
         try {
@@ -487,12 +552,13 @@
                 .upsert({ user_id: user.id, kind, thread_key: threadKey },
                         { onConflict: 'user_id,kind,thread_key' });
             if (error) return { ok: false, error: error.message };
-            _muteCache.set.add(kind + ':' + threadKey);
+            if (generation === _accountGeneration) updateMute(user.id,kind,threadKey,true);
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
     async function unmuteThread(kind, threadKey) {
+        const generation = _accountGeneration;
         const user = await getUser();
         if (!user) return { ok: false, error: 'not_authenticated' };
         try {
@@ -502,7 +568,7 @@
                 .eq('kind', kind)
                 .eq('thread_key', threadKey);
             if (error) return { ok: false, error: error.message };
-            _muteCache.set.delete(kind + ':' + threadKey);
+            if (generation === _accountGeneration) updateMute(user.id,kind,threadKey,false);
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -538,80 +604,42 @@
        we already use as the reactions subscribe key, so reusing that
        partition keeps the client-side channel map simple.
        ================================================================ */
-    const _typingChannels = new Map(); /* threadKey -> channel (send side, cached) */
-    const _typingLastSent = new Map(); /* threadKey -> ts for throttle */
+    const _typingChannels = new Map();
 
-    function _getOrCreateTypingChannel(threadKey) {
-        if (_typingChannels.has(threadKey)) return _typingChannels.get(threadKey);
-        const sb = getSupabase();
-        const ch = sb.channel('lp_typing_' + threadKey.slice(0, 12), {
-            config: { broadcast: { self: false, ack: false } }
-        });
-        ch.subscribe();
-        _typingChannels.set(threadKey, ch);
-        return ch;
-    }
-
-    /** Called from the composer's input handler. Throttles internally
-        so a rapid-fire typing user only generates one broadcast per
-        3 seconds — keeps Realtime quota + network usage trivial. */
     async function sendTyping(threadKey) {
-        if (!threadKey) return;
-        const now = Date.now();
-        const last = _typingLastSent.get(threadKey) || 0;
-        if (now - last < 2800) return;      /* throttle window */
-        _typingLastSent.set(threadKey, now);
-        const user = await getUser();
-        if (!user) return;
-        const ch = _getOrCreateTypingChannel(threadKey);
+        const entry = _typingChannels.get(threadKey);
+        if (!entry || Date.now()-entry.lastSent < 2800) return;
+        entry.lastSent = Date.now();
         try {
-            await ch.send({ type: 'broadcast', event: 'typing',
-                            payload: { from: user.id, at: now } });
+            const session = await getSession();
+            if (!session?.user?.id || _typingChannels.get(threadKey) !== entry) return;
+            await entry.channel.send({type:'broadcast',event:'typing',payload:{from:session.user.id,at:entry.lastSent}});
         } catch (_) {}
     }
 
-    /** Subscribe to typing events on the given thread. Callback gets
-        { from, at } for each ping. Callers are expected to auto-hide
-        the indicator themselves after ~5s of no ping — this module
-        doesn't own that timer because UI animations differ per page. */
     function subscribeToTyping(threadKey, onPing) {
         if (!threadKey) return function(){};
-        const sb = getSupabase();
-        const ch = sb.channel('lp_typing_' + threadKey.slice(0, 12), {
-            config: { broadcast: { self: false, ack: false } }
-        });
-        ch.on('broadcast', { event: 'typing' }, (msg) => {
-            try { onPing && onPing(msg.payload || {}); } catch (_) {}
-        });
-        ch.subscribe();
-        return function unsubscribe() {
-            try { sb.removeChannel(ch); } catch (_) {}
+        let entry = _typingChannels.get(threadKey);
+        if (!entry){
+            const channel = getSupabase().channel('lp_typing_'+threadKey.slice(0,12),{config:{broadcast:{self:false,ack:false}}});
+            entry = {channel,lastSent:0,listeners:new Set()};
+            _typingChannels.set(threadKey,entry);
+            channel.on('broadcast',{event:'typing'}, msg=>{
+                for (const cb of entry.listeners) try {cb(msg.payload || {});} catch (_) {}
+            }).subscribe();
+        }
+        entry.listeners.add(onPing);
+        return () => {
+            entry.listeners.delete(onPing);
+            if (!entry.listeners.size && _typingChannels.get(threadKey) === entry) {
+                _typingChannels.delete(threadKey);
+                getSupabase().removeChannel(entry.channel);
+            }
         };
     }
 
-    /* ---- Util ------------------------------------------------ */
-    /** Client-side thread_id computation (matches the DB trigger).
-        md5(a_uuid || '_' || b_uuid) cast to uuid. */
-    async function _computeThreadId(uidA, uidB) {
-        const a = uidA < uidB ? uidA : uidB;
-        const b = uidA < uidB ? uidB : uidA;
-        const text = a + '_' + b;
-        const enc = new TextEncoder().encode(text);
-        const digest = await crypto.subtle.digest('MD5', enc).catch(() => null);
-        if (digest) {
-            const bytes = Array.from(new Uint8Array(digest))
-                .map(b => b.toString(16).padStart(2, '0'));
-            return bytes.slice(0,4).join('') + '-'
-                 + bytes.slice(4,6).join('') + '-'
-                 + bytes.slice(6,8).join('') + '-'
-                 + bytes.slice(8,10).join('') + '-'
-                 + bytes.slice(10,16).join('');
-        }
-        /* Fallback: subtle crypto MD5 may not be supported in all
-           browsers. Use a lightweight implementation — thread id
-           must match DB's md5() exactly. */
-        return _md5ToUuid(text);
-    }
+    /* The database uses md5(least_uuid || '_' || greatest_uuid)::uuid. */
+    function dmThreadId(a,b) { return _md5ToUuid(a < b ? a+'_'+b : b+'_'+a); }
     /* Pure-JS MD5 — only used when SubtleCrypto doesn't support MD5
        (Safari). Output format matches postgres md5()::uuid. */
     function _md5ToUuid(str) {
@@ -686,8 +714,11 @@
     /* ---- Wire auth cache invalidation ------------------------ */
     (function wire() {
         try {
-            getSupabase().auth.onAuthStateChange((event) => {
-                if (event === 'SIGNED_OUT') _clearCache();
+            let uid;
+            getSupabase().auth.onAuthStateChange((event, session) => {
+                const next = session?.user?.id || null;
+                if (event === 'SIGNED_OUT' || (uid && next !== uid)) _clearCache();
+                uid = next;
             });
         } catch (_) {}
     })();
@@ -1003,7 +1034,7 @@
         removeFriend, blockFriend,
         getInbox, getUnreadCount, getThreadMessages, sendMessage, markThreadRead,
         getDmById, deleteDm,
-        subscribeToIncoming, subscribeToThread,
+        dmThreadId, subscribeToIncoming, subscribeToThread,
         /* Typing indicator (Realtime broadcast, thread-key partitioned) */
         sendTyping, subscribeToTyping,
         /* Per-thread mute (DM + group) */

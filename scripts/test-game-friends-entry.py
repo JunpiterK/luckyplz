@@ -36,19 +36,27 @@ async def check(browser, origin, path, semaphore):
             page = await context.new_page()
             page.set_default_timeout(15000)
             await page.goto(origin + path, wait_until="domcontentloaded")
-            entry = page.locator("#lpGameFriends")
-            await entry.wait_for(state="attached")
-            try:
-                await entry.click(timeout=1800)
-            except Error:
-                await page.locator(".lp-dock.is-compact .lp-dock-handle").click()
-                await entry.click()
-            modal = page.locator(".lp-ib-modal.on")
-            await modal.wait_for()
-            login = modal.locator('#lpIbBody a[href*="/auth/"]')
-            await login.wait_for()
+            entry = page.locator("#lpMessengerLauncher")
+            await entry.click()
+            modal = page.locator("#lpMessengerSheet:modal")
+            await modal.locator('a[href*="/auth/"]').wait_for()
+            assert await entry.count() == 1, f"duplicate launcher at {path}"
             assert urlsplit(page.url).path == path, f"guest redirected from {path}"
-            assert await entry.count() == 1, f"duplicate entry at {path}"
+            bounds = await modal.bounding_box()
+            assert bounds and abs(bounds["width"] - 390) <= 2 and bounds["height"] > 800, (path, bounds)
+            await modal.locator(".lp-m-tool").last.click()
+            await entry.wait_for(state="visible")
+            if path == "/games/offroad/":
+                # A native game modal makes outside content inert. The launcher must
+                # remain usable on that modal and the messenger must remain upright.
+                await page.evaluate("document.getElementById('itemGuide').showModal()")
+                await entry.click()
+                await modal.locator('a[href*="/auth/"]').wait_for()
+                await page.set_viewport_size({"width":844,"height":390})
+                bounds = await modal.bounding_box()
+                assert bounds and bounds["width"] >= 840 and bounds["height"] <= 392
+                await modal.locator(".lp-m-tool").last.click()
+                assert await page.locator("#itemGuide:modal").count() == 1
             print(f"OK {path}", flush=True)
         except Exception as error:
             print(f"FAIL {path} {str(error).splitlines()[0]}", flush=True)
@@ -59,6 +67,10 @@ async def check(browser, origin, path, semaphore):
 
 async def run(origin):
     paths = [f"/games/{file.parent.name}/" for file in sorted((PUBLIC / "games").glob("*/index.html"))]
+    for f in PUBLIC.rglob("*.html"):
+        source = f.read_text(encoding="utf-8-sig")
+        assert "siteFooter.js" in source or "lpMessengerBar.js" in source, f"Missing messenger entry on {f}"
+    paths += ["/about/", "/auth/", "/events/year-end-quiz/", "/messages/", "/404.html"]
     async with async_playwright() as pw:
         try:
             browser = await pw.chromium.launch(channel="chrome", args=["--mute-audio"])
@@ -71,7 +83,7 @@ async def run(origin):
             failures = [f"{path} {result}" for path, result in zip(paths, results) if isinstance(result, BaseException)]
             if failures:
                 raise AssertionError("\n".join(failures))
-            print(f"Shared guest friends entry and sign-in action passed on all {len(paths)} games.")
+            print(f"Shared guest friends entry and sign-in action passed on all {len(paths)} game and site routes.")
         finally:
             await browser.close()
 

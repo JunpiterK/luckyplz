@@ -43,7 +43,7 @@ try{
             ||('TelegramWebview' in window)||('TelegramWebviewProxy' in window));
         if(!hit&&!/[?&]openExternalBrowser=1/.test(location.search))return;
         var s=document.createElement('script');
-        s.src='/js/lpInApp.js?v=1796380847';
+        s.src='/js/lpInApp.js?v=1796382399';
         (document.head||document.documentElement).appendChild(s);
     })();
 }catch(_){}
@@ -108,12 +108,12 @@ try{
         if(lprP)return lprP;
         lprP=Promise.all([
             socialScript('/vendor/supabase.min.js',function(){return !!window.supabase;}),
-            socialScript('/js/lpGames.js?v=1796380847',function(){return !!window.LpGames;})
+            socialScript('/js/lpGames.js?v=1796382399',function(){return !!window.LpGames;})
         ]).then(function(){return new Promise(function(res,rej){
             var list=[];
-            if(!(window.LpRooms&&window.LpRooms.version&&window.LpRooms.version.indexOf('stub')<0))list.push('/js/lpRoomsCore.js?v=1796380847');
-            if(!(window.LpFair&&window.LpFair.version&&window.LpFair.version.indexOf('stub')<0))list.push('/js/lpFair.js?v=1796380847');
-            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796380847&rev=3');
+            if(!(window.LpRooms&&window.LpRooms.version&&window.LpRooms.version.indexOf('stub')<0))list.push('/js/lpRoomsCore.js?v=1796382399');
+            if(!(window.LpFair&&window.LpFair.version&&window.LpFair.version.indexOf('stub')<0))list.push('/js/lpFair.js?v=1796382399');
+            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796382399&rev=3');
             if(!list.length){res(window.LpRoomsUI);return}
             var last=null,failed=false;
             list.forEach(function(u){last=lprAdd(u);last.onerror=function(){failed=true;rej(new Error('load '+u))}});
@@ -217,7 +217,7 @@ try{
        and is idempotent across multiple loads. */
     if(!window.LpFullscreen){
         var fs=document.createElement('script');
-        fs.src='/js/lpFullscreen.js?v=1796380847';
+        fs.src='/js/lpFullscreen.js?v=1796382399';
         document.body.appendChild(fs);
     }
 
@@ -225,7 +225,7 @@ try{
        🎮(topNav) 도 플레이·스크롤·주 버튼 겹침 때 숨긴다. 버튼 모듈보다 늦게 와도 붙어 있는 버튼을 옮긴다. */
     if(isGamePage && !window.LpChrome){
         var ch=document.createElement('script');
-        ch.src='/js/lpChrome.js?v=1796380847';
+        ch.src='/js/lpChrome.js?v=1796382399';
         document.body.appendChild(ch);
     }
 
@@ -239,7 +239,7 @@ try{
             if(!isGamePage || window.LpHelp || document.getElementById('lpHelpJs') || !document.querySelector('.lp-game-about'))return;
             var hp=document.createElement('script');
             hp.id='lpHelpJs';
-            hp.src='/js/lpHelp.js?v=1796380847';
+            hp.src='/js/lpHelp.js?v=1796382399';
             document.body.appendChild(hp);
         }
         if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addHelp);else addHelp();
@@ -248,13 +248,13 @@ try{
     /* 정지·종료 화면 공통 이동 버튼(게임 홈 · 전체 홈 · 모든 게임) */
     if(isGamePage && !window.LpNav){
         var gn=document.createElement('script');
-        gn.src='/js/lpGameNav.js?v=1796380847';
+        gn.src='/js/lpGameNav.js?v=1796382399';
         document.body.appendChild(gn);
     }
     /* 자리 비움 자동 일시정지 + 계속하기/그만하기 — 조작형 게임이 LpAutoPauseQ 에 등록한다 */
     if(isGamePage && !window.LpAutoPause){
         var ap=document.createElement('script');
-        ap.src='/js/lpAutoPause.js?v=1796380847';
+        ap.src='/js/lpAutoPause.js?v=1796382399';
         document.body.appendChild(ap);
     }
 
@@ -270,7 +270,7 @@ try{
        재생 시작. */
     if(isGamePage&&!window.LpBgm){
         var bgm=document.createElement('script');
-        bgm.src='/js/lpBgm.js?v=1796380847';
+        bgm.src='/js/lpBgm.js?v=1796382399';
         bgm.defer=true;
         document.body.appendChild(bgm);
     }
@@ -283,12 +283,12 @@ try{
        without waiting on script-load. */
     if(isGamePage&&!window.LpWakeLock){
         var wl=document.createElement('script');
-        wl.src='/js/lpWakeLock.js?v=1796380847';
+        wl.src='/js/lpWakeLock.js?v=1796382399';
         document.body.appendChild(wl);
     }
     if(isGamePage&&!window.LpPhaseTimer){
         var pt=document.createElement('script');
-        pt.src='/js/lpPhaseTimer.js?v=1796380847';
+        pt.src='/js/lpPhaseTimer.js?v=1796382399';
         document.body.appendChild(pt);
     }
 
@@ -302,7 +302,7 @@ try{
     var robotsNoindex=robotsMeta&&/noindex/i.test(robotsMeta.content||'');
     if(!adPolicyOff&&!robotsNoindex&&document.querySelector('[data-lp-ad]')){
         var s=document.createElement('script');
-        s.src='/js/adSlots.js?v=1796380847';
+        s.src='/js/adSlots.js?v=1796382399';
         s.defer=true;
         document.body.appendChild(s);
     }
@@ -311,7 +311,7 @@ try{
        pages can write results on finish and home page can read them. */
     if(!window.LpRecent){
         var rr=document.createElement('script');
-        rr.src='/js/recentResults.js?v=1796380847';
+        rr.src='/js/recentResults.js?v=1796382399';
         document.body.appendChild(rr);
     }
 
@@ -319,20 +319,20 @@ try{
        and isn't useful mid-race anyway). Home/blog still get it. */
     if(!isGamePage){
         var pwa=document.createElement('script');
-        pwa.src='/js/pwaInstall.js?v=1796380847';
+        pwa.src='/js/pwaInstall.js?v=1796382399';
         pwa.defer=true;
         document.body.appendChild(pwa);
     }
 
     /* Analytics event helper — delegated listeners + LpRecent bridge. */
     var tr=document.createElement('script');
-    tr.src='/js/lpTrack.js?v=1796380847';
+    tr.src='/js/lpTrack.js?v=1796382399';
     tr.defer=true;
     document.body.appendChild(tr);
 
     /* Share helper — Web Share API + clipboard fallback for Kakao. */
     var sh=document.createElement('script');
-    sh.src='/js/lpShare.js?v=1796380847';
+    sh.src='/js/lpShare.js?v=1796382399';
     sh.defer=true;
     document.body.appendChild(sh);
 
@@ -346,7 +346,7 @@ try{
     function lprLoadV1(){
         if(window.supabase){
             var rr2=document.createElement('script');
-            rr2.src='/js/lpRoom.js?v=1796380847';
+            rr2.src='/js/lpRoom.js?v=1796382399';
             rr2.defer=true;
             document.body.appendChild(rr2);
 
@@ -355,7 +355,7 @@ try{
                every online game can `LpHostCtl.install({role,room,...})`
                without per-game script tag bookkeeping. */
             var hc=document.createElement('script');
-            hc.src='/js/lpHostCtl.js?v=1796380847';
+            hc.src='/js/lpHostCtl.js?v=1796382399';
             hc.defer=true;
             document.body.appendChild(hc);
 
@@ -363,7 +363,7 @@ try{
                `lp-room-host-ready` / `lp-room-guest-ready` CustomEvents
                fired by lpRoom; auto-mounts without any per-game wiring. */
             var mp=document.createElement('script');
-            mp.src='/js/lpMultiplayer.js?v=1796380847';
+            mp.src='/js/lpMultiplayer.js?v=1796382399';
             mp.defer=true;
             document.body.appendChild(mp);
         }
@@ -391,21 +391,34 @@ try{
     }
     function gameAuth() {
         return socialScript('/vendor/supabase.min.js', function () { return !!window.supabase; })
-            .then(function () { return socialScript('/js/supabase-config.js?v=1796380847', function () { return typeof getSupabase === 'function'; }); });
+            .then(function () { return socialScript('/js/supabase-config.js?v=1796382399', function () { return typeof getSupabase === 'function'; }); });
     }
+    function loadMemberSocial() {
+        return gameAuth().then(function () {
+            return Promise.all([
+                socialScript('/js/lpSocial.js?v=1796382399', function () { return !!window.LpSocial; }),
+                socialScript('/js/lpPresence.js?v=1796382399', function () { return !!window.LpPresence; }),
+                socialScript('/js/lpInvite.js?v=1796382399', function () { return !!window.LpInvite; }),
+                socialScript('/js/lpGames.js?v=1796382399', function () { return !!window.LpGames; })
+            ]);
+        });
+    }
+    function startMessenger() {
+        return loadMemberSocial().then(function () {
+            return socialScript('/js/lpNotify.js?v=1796382399', function () { return !!window.LpNotify; });
+        });
+    }
+    window.lpMemberNotifyReady = startMessenger;
+    window.lpMessengerInvitesReady = function () {
+        return loadMemberSocial().then(function () {
+            return socialScript('/js/lpInviteButton.js?v=1796382399', function () { return !!window.LpInviteButton; });
+        });
+    };
+    socialScript('/js/lpMessengerBar.js?v=1796382399', function () { return !!window.LpMessengerBar; }).catch(function () {});
+    window.lpGameSocialReady = loadMemberSocial;
     if (isGamePage) {
-        window.lpGameSocialReady = function () {
-            return gameAuth().then(function () {
-                return Promise.all([
-                    socialScript('/js/lpSocial.js?v=1796380847', function () { return !!window.LpSocial; }),
-                    socialScript('/js/lpPresence.js?v=1796380847', function () { return !!window.LpPresence; }),
-                    socialScript('/js/lpInvite.js?v=1796380847', function () { return !!window.LpInvite; }),
-                    socialScript('/js/lpGames.js?v=1796380847', function () { return !!window.LpGames; })
-                ]);
-            });
-        };
         function loadFriendsPanel() {
-            return socialScript('/js/lpInviteButton.js?v=1796380847', function () { return !!window.LpInviteButton; });
+            return socialScript('/js/lpInviteButton.js?v=1796382399', function () { return !!window.LpInviteButton; });
         }
         window.lpOpenFriends = function () {
             return loadFriendsPanel().then(function () { return window.LpInviteButton.open(); },
@@ -444,12 +457,12 @@ try{
             }catch(_){lgV1();}
         };
         setTimeout(lgV1,4500);
-        var lgCore=function(){var c=lprAdd('/js/lpRoomsCore.js?v=1796380847',true);c.onload=lgProbe;c.onerror=lgV1;};
+        var lgCore=function(){var c=lprAdd('/js/lpRoomsCore.js?v=1796382399',true);c.onload=lgProbe;c.onerror=lgV1;};
         if(window.supabase)lgCore();else{var lgSb=lprAdd('/vendor/supabase.min.js',true);lgSb.onload=lgCore;lgSb.onerror=lgV1;}
     }
     else{
         /* 레지스트리 판정 — lpGames.js 하나만 먼저 */
-        var registryReady=socialScript('/js/lpGames.js?v=1796380847',function(){return !!window.LpGames;});
+        var registryReady=socialScript('/js/lpGames.js?v=1796382399',function(){return !!window.LpGames;});
         var lgDone=false;
         var lgGo=function(){if(lgDone)return;lgDone=true;
             var v='v1';try{v=window.LpGames.v(lprMode.gid)}catch(_){}
@@ -458,15 +471,6 @@ try{
         registryReady.then(lgGo,lgGo);
     }
 
-    /* Social layer (friends + DM) — loaded EVERYWHERE including game
-       pages, so the room-status "+ friend" shortcut (Phase 9) can call
-       LpSocial.sendFriendRequest(). Bundle is ~8 KB gzipped. */
-    if(!isGamePage&&window.supabase&&!window.LpSocial){
-        var ls=document.createElement('script');
-        ls.src='/js/lpSocial.js?v=1796380847';
-        ls.defer=true;
-        document.body.appendChild(ls);
-    }
     /* Site-wide activity counter — logs one play per (game × device ×
        5-min window) to public.game_plays so the home page can render
        honest "⚡ 오늘 N번 · 누적 M번" social-proof stats. autoLog() only
@@ -474,7 +478,7 @@ try{
        index.html's own script. */
     if(window.supabase&&!window.LpActivity){
         var la=document.createElement('script');
-        la.src='/js/lpActivity.js?v=1796380847';
+        la.src='/js/lpActivity.js?v=1796382399';
         la.defer=true;
         la.onload=function(){
             if(isGamePage&&window.LpActivity){
@@ -483,35 +487,28 @@ try{
         };
         document.body.appendChild(la);
     }
-    /* Presence layer — online/dnd/offline status for the current user
-       plus live friend presence map. Loaded everywhere so every page
-       can colour avatar indicators and the invite modal can filter
-       for online-only friends. Requires Supabase. */
-    if(!isGamePage&&window.supabase&&!window.LpPresence){
-        var lp=document.createElement('script');
-        lp.src='/js/lpPresence.js?v=1796380847';
-        lp.defer=true;
-        document.body.appendChild(lp);
     }
-    /* Game invite layer — listens for incoming invites and pops a
-       cross-page toast with Accept/Decline. MUST be everywhere
-       (including game pages) so a user in a different room still
-       sees their friend's invite. Requires Supabase + LpPresence. */
-    if(!isGamePage&&window.supabase&&!window.LpInvite){
-        var li=document.createElement('script');
-        li.src='/js/lpInvite.js?v=1796380847';
-        li.defer=true;
-        document.body.appendChild(li);
+    var authKey = /^sb-.+-auth-token$/;
+    function hasMemberSession() {
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                if (authKey.test(localStorage.key(i))) return true;
+            }
+        } catch (_) {}
+        return false;
     }
-    /* Notifications (in-page toast + foreground OS Notification API,
-       no Service Worker — see CLAUDE.md SW policy). Skipped on game
-       pages — a toast sliding in mid-race would be jarring. */
-    if(window.supabase&&!isGamePage&&!window.LpNotify){
-        var ln=document.createElement('script');
-        ln.src='/js/lpNotify.js?v=1796380847';
-        ln.defer=true;
-        document.body.appendChild(ln);
-    }
+    var hasSession = hasMemberSession();
+    if (hasSession) startMessenger().catch(function () {});
+    window.addEventListener('storage', function (e) {
+        if (e.newValue && authKey.test(e.key || '')) startMessenger().catch(function () {});
+    });
+    // OAuth callbacks can establish the first session in this very tab.
+    if (!hasSession && window.supabase && typeof getSupabase === 'function') {
+        getSupabase().auth.onAuthStateChange(function (event, session) {
+            if (session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
+                setTimeout(function () { startMessenger().catch(function () {}); }, 0);
+            }
+        });
     }
     if(!isGamePage&&window.__LP_LAZY_SOCIAL===1&&lprQuietVisitor()){
         var lprSocialDone=false,lprSocialEv=['pointerdown','keydown','touchstart'];
@@ -526,18 +523,9 @@ try{
     }else if (isGamePage) {
         // Begin listening immediately for members. Guests can open Friends on demand
         // without downloading the social stack just to play a standalone game.
-        var authKey = /^sb-.+-auth-token$/;
-        var hasSession = false;
-        try { for (var sk = 0; sk < localStorage.length; sk++) {
-            if (authKey.test(localStorage.key(sk))) { hasSession = true; break; }
-        } } catch (_) {}
         if (hasSession) {
             gameAuth().then(lprSocialLoad, lprSocialLoad);
-            window.lpGameSocialReady().catch(function () {});
         } else lprSocialLoad();
-        window.addEventListener('storage',function (e) {
-            if (e.newValue && authKey.test(e.key || '')) window.lpGameSocialReady().catch(function () {});
-        });
     }else lprSocialLoad();
 
     /* Reading aids (sticky TOC + top progress bar) — only on blog post
@@ -550,7 +538,7 @@ try{
        i18n 이 있어 필요 없고, 불필요한 요청을 만들지 않기 위해서다. */
     if (isGamePage && document.documentElement.dataset.gameText !== 'native' && !window.LpGameText) {
         var gt = document.createElement('script');
-        gt.src = '/js/lpGameText.js?v=1796380847';
+        gt.src = '/js/lpGameText.js?v=1796382399';
         gt.defer = true;
         document.body.appendChild(gt);
     }

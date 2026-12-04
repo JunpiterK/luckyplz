@@ -146,6 +146,16 @@ try:
         resume.tap()
         assert not resume.is_visible() and state()[:2]==[False,False]
         page.keyboard.up('ArrowRight')
+        # A solo driver can turn the phone upright to chat, then resume explicitly.
+        page.locator('#lpMessengerLauncher').tap()
+        sheet=page.locator('#lpMessengerSheet:modal')
+        assert sheet.is_visible() and resume.is_visible()
+        page.set_viewport_size({'width':390,'height':844})
+        sheet.locator('.lp-m-tool').last.tap()
+        assert resume.is_visible() and not sheet.is_visible()
+        page.set_viewport_size({'width':844,'height':390})
+        resume.tap()
+        assert not resume.is_visible() and state()[:2]==[False,False]
         for id in ['btnNitroLeft','btnNitro']:
             n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1
             page.wait_for_function('__offroad.G.cars[0].nitroT<=0.12')

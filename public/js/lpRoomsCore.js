@@ -374,6 +374,14 @@
     }
 
     /* ── 프로필 (§2.4) ──────────────────────────────────────── */
+    function friendJoinIntent() {
+        if (!G.location || !G.location.search) return null;
+        var query = new URLSearchParams(G.location.search);
+        if (query.get('fj') !== '1') return null;
+        var intent = jparse(ssGet('lp_friend_join'), null);
+        return intent && intent.code === query.get('r') && CODE_RE.test(intent.code) && intent.fp &&
+            intent.friend && intent.activity && intent.viewer ? intent : null;
+    }
     var profile = {
         get: function () {
             var p = jparse(lsGet('lp_profile'), null);
@@ -381,7 +389,8 @@
                 var n = lsGet('luckyplz_nick') || lsGet('lp_qlive_nick') || lsGet('szx_nick') || '';
                 p = { nick: cleanNick(n), av: 0, v: 1 };
             }
-            return { nick: cleanNick(p.nick || ''), av: Math.max(0, Math.min(15, p.av | 0)) };
+            var handoff = !p.nick && friendJoinIntent();
+            return { nick: cleanNick(p.nick || (handoff && handoff.nick) || ''), av: Math.max(0, Math.min(15, p.av | 0)) };
         },
         set: function (q) {
             var p = profile.get();
@@ -1285,10 +1294,22 @@
         var S = this._S, H = this._H;
         return { v: 2, code: this.code, ep: this.ep, rpk: this._rpk, hk: { sig: this._hostPk, dh: this._hostDh }, chain: this._chain && this._chain.length ? this._chain : undefined,
             gameId: S.gameId, kind: kindFor(S.gameId), phase: S.phase, lock: !!S.lock, appr: !!(S.appr || now() < H.apprAuto), pinReq: !!H.pinReq,
-            count: this._humans().length, max: H.max, succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
+            count: this._humans().length, max: H.max, friendOpen: this._openPlayerSeat(), succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
     };
     Room.prototype._sendHello = function () { if (!this._H || this._left) return; this._H.helloAt = now(); this._hsend('hello', this._helloData()); };
     Room.prototype._humans = function () { return this._S.roster.filter(function (m) { return m.r !== 'bot'; }); };
+    Room.prototype._openPlayerSeat = function () {
+        var S = this._S, H = this._H;
+        if (!S || this._left || this._wd || this._netOk === false || S.phase !== 'lobby' ||
+            !S.opts || S.opts.access !== 'public' || S.lock || S.appr || S.pinReq ||
+            (H && (H.pinReq || now() < H.apprAuto))) return false;
+        var max = H ? H.max : S.roomMax;
+        return this._humans().length < max && this._freeSeat(S.gameId) !== -1;
+    };
+    Room.prototype.friendJoinable = function () {
+        var member = this._S && this._member(this.me.pid);
+        return !!member && (member.r === 'host' || member.r === 'player') && member.c !== 'off' && this._openPlayerSeat();
+    };
 
     Room.prototype._hostG = async function (env) {
         var H = this._H;
@@ -1387,6 +1408,11 @@
         if (H.bans[p]) return this._deny(p, 'banned');                                        /* 2 차단 */
         if (d.v != null && d.v !== 2) return this._deny(p, 'version');
         var inRoster = !!this._member(p), known = inRoster || !!H.known[p];
+        // Recheck after decrypting the handshake, immediately before assigning the seat.
+        // A room may have filled, started, or become private since the signed hello.
+        var retransmit = inRoster && prev && prev.lastC === env.c;
+        if (d.want === 'friend' && !retransmit && (d.g !== S.gameId || !this._openPlayerSeat() ||
+            (inRoster && this._member(p).r === 'spec'))) return this._deny(p, 'denied');
         if (known) return this._admit(p, d, x, env);                                         /* 4 알려진 pid → 복귀 */
         if (S.lock) return this._deny(p, 'locked');                                          /* 5 잠금·정원 */
         if (this._humans().length >= H.max) return this._deny(p, 'full');
@@ -1530,6 +1556,7 @@
         S.bans = Object.keys(this._H.bans);
         S.banInfo = clone(this._H.banInfo || {});
         S.pinReq = !!this._H.pinReq;
+        S.roomMax = this._H.max;
         return S;
     };
     Room.prototype.setState = function (fn, o) {
@@ -2405,7 +2432,7 @@
     function sameLineage(a, b) { return a.rpk.sig === b.rpk.sig && a.rpk.dh === b.rpk.dh; }
 
     /* 참가 전 탐색: hello_req → hello(서명·지문) → 400ms 이중 응답 감지 (§2.6·§3.3) */
-    function probeHello(T, code, inv, total) {
+    function probeHello(T, code, inv, total, fresh) {
         return new Promise(function (res) {
             var best = null, conflict = false, badFp = false, fin = false, timers = [];
             function end(v) { if (fin) return; fin = true; timers.forEach(clearTimeout); res(v); }
@@ -2416,6 +2443,7 @@
                     if (fin) return;
                     var h = jparse(env.j, null), v = await verifyHello(code, h, env, inv);
                     if (!v.ok) { if (v.badFp) badFp = true; return; }
+                    if (fresh && (!Array.isArray(h.n) || !h.n.includes(n))) return;
                     if (!best) {
                         best = { h: h, env: env, F: v.F };
                         timers.push(setTimeout(function () { end(conflict ? { conflict: true } : best); }, TM.conflictWin));
@@ -2528,9 +2556,16 @@
         if (inAppEscaping()) throw err('inapp');
         await ready();
         var dev = await loadDevice();
+        var url = new URL(G.location.href);
+        var friendRoute = url.searchParams.get('fj') === '1' && url.searchParams.get('r') === code;
+        var intent;
+        if (friendRoute) {
+            intent = friendJoinIntent();
+            if (!intent || !(await confirmFriendTarget(intent))) throw err('denied');
+        }
         if (_current && _current.code === code && !_current._left && _current._state === 'member') return _current;
         if (_current && !_current._left) _current.leave();
-        var inv = o.inv || invFromSession(code);
+        var inv = friendRoute ? { fp: intent.fp } : o.inv || invFromSession(code);
         var st = function (s, extra) { var v = { st: s, code: code }; if (extra) for (var k in extra) v[k] = extra[k]; try { o.onStatus && o.onStatus(v); } catch (_) {} GLOBAL.emit('status', v); };
         var seat = await acquireLock('lpr-seat-' + code, !!o.steal);
         if (!seat.ok) throw err('other_tab');
@@ -2542,17 +2577,18 @@
             var T = await openTopic(PFX + code);
             room._attach(T); room._state = 'joining';
             if (!(await T.ready)) throw err('network');
-            var pr = await probeHello(T, code, inv, TM.joinTimeout);
+            var pr = await probeHello(T, code, inv, TM.joinTimeout, friendRoute);
             if (pr.conflict) throw err('host_conflict');
             if (pr.none) throw err(pr.badFp ? 'bad_fp' : 'not_found');
             var h = pr.h;
+            if (friendRoute && (!h.friendOpen || h.gameId !== intent.game)) throw err('denied');
             room._rpk = h.rpk; room._hostPk = h.hk.sig; room._hostDh = h.hk.dh; room._chain = h.chain || null;
             room.fp = fpOfF(pr.F); room.seal = sealOfF(pr.F); room.gameId = h.gameId; room.ep = h.ep;
             if (_adapter && _adapter.gameId && h.gameId !== _adapter.gameId && h.gameId !== 'lobby' && !o.anyGame) throw err('wrong_game', { gameId: h.gameId, url: urlFor(h.gameId, code) });
             /* PIN 켠 방이라도 일단 시도 — 알려진 pid(재접속)는 PIN 없이 통과, 아니면 방장이 pin_required 로 답한다 */
             st('joining', { hello: h });
             room._jbuf = [];
-            var res = await room._handshake(inv, o, st);
+            var res = await room._handshake(inv, friendRoute ? Object.assign({}, o, {want:'friend', friendGame:intent.game}) : o, st);
             await room._onWelcome(res.env, res.inner);
             room._state = 'member';
             var buf = room._jbuf || []; room._jbuf = null;
@@ -2564,6 +2600,11 @@
             throw e.reason ? e : err('error', { cause: e });
         }
         _current = room;
+        if (friendRoute) {
+            ssSet('lp_friend_join', null);
+            url.searchParams.delete('fj');
+            G.history.replaceState(G.history.state, '', url.pathname + url.search);
+        }
         syncUrlCode(code);
         var savedInv = (inv && inv.fp) ? inv : { fp: room.fp, tok: (room._S && room._S.inv) || undefined };
         setActive({ code: code, role: 'guest', gameId: room.gameId, want: room._want, inv: savedInv });
@@ -2579,7 +2620,7 @@
             var fin = false, pending = false, timers = [];
             function end(fn, v) { if (fin) return; fin = true; timers.forEach(clearTimeout); self._joinW = null; fn(v); }
             var env;
-            try { env = await self._genv('join', await self._joinPayload({ tok: inv && inv.tok, pin: o.pin, want: o.want, g: _adapter && _adapter.gameId }), { plain: true }); }
+            try { env = await self._genv('join', await self._joinPayload({ tok: inv && inv.tok, pin: o.pin, want: o.want, g: o.friendGame || (_adapter && _adapter.gameId) }), { plain: true }); }
             catch (e) { return end(rej, err('error')); }
             self._joinW = function (e) {
                 if (fin) return;
@@ -2783,11 +2824,32 @@
         return null;
     }
     function withTimeout(p, ms, v) { return Promise.race([p, sleep(ms).then(function () { return v; })]); }
-    async function probeV2(code, inv, ms) {
+    async function confirmFriendTarget(intent) {
+        if (G.lpGameSocialReady) await G.lpGameSocialReady();
+        var sb = typeof getSupabase === 'function' && getSupabase();
+        if (!sb) return false;
+        var auth = await sb.auth.getSession(), session = auth.data && auth.data.session;
+        if (!session || session.user.id !== intent.viewer) return false;
+        var answer = await sb.rpc('get_friend_join_target', { p_friend_id:intent.friend, p_activity_id:intent.activity })
+            .setHeader('Authorization', 'Bearer ' + session.access_token);
+        var target = answer.data && answer.data[0];
+        var current = await sb.auth.getSession();
+        return !!current.data?.session && current.data.session.user.id === intent.viewer && !answer.error && !!target &&
+            target.game_id === intent.game && target.room_code === intent.code && target.room_fp === intent.fp;
+    }
+    async function probeFriendRoom(code, fp, gid) {
+        if (!CODE_RE.test(code) || !hasLetter(code) || !/^[a-zA-Z0-9_-]{22}$/.test(fp)) return false;
+        if (_current && !_current._left && _current.code === code)
+            return _current.fp === fp && _current.gameId === gid && _current.friendJoinable();
+        await ready();
+        var reply = await probeV2(code, {fp:fp}, 3500, true);
+        return !!(reply && reply.h && reply.h.gameId === gid && reply.h.friendOpen === true);
+    }
+    async function probeV2(code, inv, ms, fresh) {
         var T = await openTopic(PFX + code);
         try {
             if (!(await withTimeout(T.ready, 3000, false))) return null;
-            var r = await probeHello(T, code, inv, ms || 3500);
+            var r = await probeHello(T, code, inv, ms || 3500, fresh);
             if (r.conflict) return { conflict: true };
             return r.h ? r : null;
         } finally { T.close(); }
@@ -2920,6 +2982,8 @@
         profile: profile,
         create: create,
         join: join,
+        probeFriendRoom: probeFriendRoom,
+        friendJoinIntent: friendJoinIntent,
         resolve: resolve,
         parseInvite: parseInvite,
         resume: resume,
@@ -2942,6 +3006,7 @@
         _t: { TM: TM, Room: Room, diffOps: diffOps, applyOps: applyOps, chainKey: chainKey, VQ: VQ, CLK: CLK, clkEstimate: clkEstimate, memRec: memRec, replayOk: replayOk, replaySeen: replaySeen,
             lockMode: function () { var L = G.navigator && G.navigator.locks; return (L && typeof L.request === 'function') ? 'weblocks' : tabBus().mode; } }
     };
+    if (G.dispatchEvent && typeof Event === 'function') G.dispatchEvent(new Event('lp:rooms-ready'));
 })(typeof window !== 'undefined' ? window : globalThis);
 /* CHANGE LOG
    2026-12-04  memberCard intent and optional roster card/alias. Older peers may omit these fields.

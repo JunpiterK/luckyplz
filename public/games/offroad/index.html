@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796380847">
+<meta name="lp-build" content="1796382399">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796380847";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796382399";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -60,6 +60,9 @@ body.has-top-nav #stageWrap{top:56px;height:calc(100% - 56px)}
 #hud{position:fixed;top:calc(var(--sat) + 6px);left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);
   z-index:40;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;pointer-events:none;transition:opacity .2s}
 body.has-top-nav #hud{top:62px;left:12px}
+/* Keep the browser chat control beside race tools and clear of the steering zone. */
+@media(orientation:landscape){html:has(#hud:not(.off)) #lpMessengerLauncher{inset:calc(env(safe-area-inset-top) + 106px) calc(env(safe-area-inset-right) + 8px) auto auto}}
+@media(orientation:portrait){html:has(#hud:not(.off)) #lpMessengerLauncher{inset:auto calc(env(safe-area-inset-right) + 106px) calc(env(safe-area-inset-bottom) + 8px) auto}}
 #hud.off{display:none}
 .hud-left{display:flex;align-items:center;gap:5px;flex-wrap:wrap;pointer-events:none;min-width:0}
 .hud-left{position:relative}
@@ -3929,7 +3932,24 @@ window.addEventListener('pageshow',resize);
 window.visualViewport?.addEventListener('resize',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('stageWrap'));
 const mobileScreen=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const tryLandscape=()=>{if(mobileScreen&&!document.hidden){try{screen.orientation?.lock?.('landscape')?.catch(()=>{});}catch(_){}}};
+let gameLandscapeLocked=false;
+const chatOpen=()=>document.documentElement.hasAttribute('data-lp-chat-open');
+function tryLandscape(){
+ if(!mobileScreen||document.hidden||chatOpen())return;
+ try{screen.orientation?.lock?.('landscape')?.then(()=>{
+   if(chatOpen()){screen.orientation.unlock();return;}
+   gameLandscapeLocked=true;
+ }).catch(()=>{});}catch(_){}
+}
+let restoreChatLandscape=false;
+window.addEventListener('lp:messenger-visibility',({detail})=>{
+ if(detail.open){
+   restoreChatLandscape=gameLandscapeLocked;
+   try{screen.orientation?.unlock?.();}catch(_){}
+   gameLandscapeLocked=false;
+   if(!G.online)driverVisibility(true);
+ }else if(restoreChatLandscape){restoreChatLandscape=false;tryLandscape();}
+});
 tryLandscape();
 document.addEventListener('fullscreenchange',()=>{resize();tryLandscape();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){resize();tryLandscape();}});
@@ -6406,7 +6426,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796380847';
+      script.src = '/js/lpRoomsTurn.js?v=1796382399';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -8547,15 +8567,20 @@ requestAnimationFrame(loop);
   if(hot){
     setMenuMode('multi');
     window.__lprBoot = window.__lprBoot || 'turn';
-    showEntryGuide().then(()=>mpReady()).then(k=>k.boot()).catch(()=>{});
+    const joiningFriend = new URLSearchParams(location.search).get('fj') === '1';
+    const ready = joiningFriend ? mpReady().then(async k=>{
+      if(!window.LpRooms?.friendJoinIntent?.()) await showEntryGuide();
+      return k;
+    }) : showEntryGuide().then(()=>mpReady());
+    ready.then(k=>k.boot()).catch(()=>{});
   }
 })();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796380847"></script>
+<script src="/js/supabase-config.js?v=1796382399"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796380847" defer></script>
+<script src="/js/siteFooter.js?v=1796382399" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

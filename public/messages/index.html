@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796380847">
+<meta name="lp-build" content="1796382399">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796380847";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796382399";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Messages · Lucky Please</title>
@@ -38,17 +38,17 @@ body{
    at a time; data-pane toggles which slide is visible.
    ================================================================ */
 .msg-app{
-    max-width:1200px;margin:0 auto;min-height:100dvh;
+    max-width:1200px;margin:0 auto;height:100dvh;min-height:0;
     display:grid;grid-template-columns:360px 1fr;gap:0;
     border-left:1px solid var(--panel-br);border-right:1px solid var(--panel-br);
     background:var(--dark)
 }
 .msg-sidebar{
     border-right:1px solid var(--panel-br);display:flex;flex-direction:column;
-    min-height:100dvh;background:linear-gradient(180deg,rgba(14,14,28,.4),rgba(10,10,26,.2))
+    min-height:0;background:linear-gradient(180deg,rgba(14,14,28,.4),rgba(10,10,26,.2))
 }
 .msg-main{
-    display:flex;flex-direction:column;min-height:100dvh;
+    display:flex;flex-direction:column;min-height:0;min-width:0;
     background:linear-gradient(180deg,rgba(14,14,28,.2),rgba(10,10,26,.4))
 }
 
@@ -128,6 +128,11 @@ body{
    status. Click opens a tiny menu anchored below it with the 3 state
    choices. Built inline (no react-style popover) so it doesn't need
    a dependency. Mobile: becomes a button without the label (icon-only). */
+.friend-entry{display:flex;align-items:center;gap:6px}
+.friend-entry .row-item{flex:1;min-width:0}
+.friend-activity{display:block;font-size:.76em;color:#a4e6ef;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friend-join{margin-right:8px;background:#113b45;border:1px solid #317584;border-radius:9px;color:#aff4fa;padding:8px;cursor:pointer;font:inherit;font-size:.78em}
+.friend-join:disabled{opacity:.6}
 .status-picker{position:relative}
 .status-picker .status-btn{
     display:inline-flex;align-items:center;gap:6px;
@@ -575,7 +580,10 @@ body{
 }
 /* Mobile: stack, swipe between panes */
 @media(max-width:760px){
-    .msg-app{grid-template-columns:1fr;border:0}
+    .msg-app{position:fixed;left:0;right:0;top:var(--msg-top,0px);height:var(--msg-height,100dvh);grid-template-columns:minmax(0,1fr);border:0}
+    .chat-thread-header,.msg-header{padding-top:max(12px,env(safe-area-inset-top))}
+    .composer{flex-shrink:0}
+    .composer textarea{min-width:0}
     .msg-sidebar,.msg-main{border:0}
     .msg-app[data-pane="sidebar"] .msg-main{display:none}
     .msg-app[data-pane="chat"]    .msg-sidebar{display:none}
@@ -648,6 +656,7 @@ body{
                         <span class="sd offline"></span>
                         <div><div class="label">숨김</div><div class="desc">오프라인처럼 표시</div></div>
                     </button>
+                    <button type="button" id="loginAlerts" role="menuitemcheckbox" aria-checked="true"></button>
                 </div>
             </div>
             <button class="icon-btn" id="newGroupBtn" title="New group" aria-label="New group">👥</button>
@@ -703,7 +712,7 @@ body{
                 <div class="mention-pop" id="mentionPop"></div>
                 <button type="button" class="attach-btn" id="attachBtn" aria-label="Attach image" title="Attach image">📎</button>
                 <input type="file" id="attachInput" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/heic">
-                <textarea id="composerInput" rows="1" placeholder="Type a message…" maxlength="2000"></textarea>
+                <textarea id="composerInput" rows="1" enterkeyhint="enter" placeholder="Type a message…" maxlength="2000"></textarea>
                 <button type="submit" class="send-btn" id="sendBtn" aria-label="Send" disabled>➤</button>
             </form>
         </div>
@@ -767,14 +776,15 @@ body{
     </div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796380847"></script>
+<script src="/js/supabase-config.js?v=1796382399"></script>
 <!-- Explicit ?v= cache-buster so the bump-cache.sh script updates
      these refs on every commit. Without it, browsers (especially
      mobile Safari / Chrome) cling to old JS across deploys. -->
-<script src="/js/lpSocial.js?v=1796380847"></script>
-<script src="/js/lpPresence.js?v=1796380847"></script>
-<script src="/js/lpInvite.js?v=1796380847"></script>
-<script src="/js/lpNotify.js?v=1796380847"></script>
+<script src="/js/lpSocial.js?v=1796382399"></script>
+<script src="/js/lpGames.js?v=1796382399"></script>
+<script src="/js/lpPresence.js?v=1796382399"></script>
+<script src="/js/lpInvite.js?v=1796382399"></script>
+<script src="/js/lpNotify.js?v=1796382399"></script>
 <script>
 /* ================================================================
    Messages controller
@@ -979,6 +989,18 @@ function detectLang(){
 }
 const lang=detectLang();
 const t=T[lang]||T.en;
+const activityText=({
+    en:{online:'Online',dnd:'Do not disturb',offline:'Offline',hidden:'Appear offline',playing:g=>'Playing '+g,join:'Join game',gone:'This room is no longer available.',network:'Could not connect. Try again.',alerts:'Friend sign-in alerts',status:'My status'},
+    ko:{online:'온라인',dnd:'방해금지',offline:'오프라인',hidden:'숨김',playing:g=>g+' 플레이 중',join:'같이 플레이',gone:'지금은 이 방에 참가할 수 없어요.',network:'연결하지 못했어요. 다시 시도해 주세요.',alerts:'친구 접속 알림',status:'내 상태'},
+    ja:{online:'オンライン',dnd:'取り込み中',offline:'オフライン',hidden:'オフライン表示',playing:g=>g+'をプレイ中',join:'参加する',gone:'現在この部屋には参加できません。',network:'接続できませんでした。もう一度お試しください。',alerts:'友達のログイン通知',status:'自分の状態'},
+    zh:{online:'在线',dnd:'请勿打扰',offline:'离线',hidden:'隐身',playing:g=>'正在玩'+g,join:'加入游戏',gone:'暂时无法加入此房间。',network:'无法连接，请重试。',alerts:'好友上线提醒',status:'我的状态'}
+});
+const act=activityText[lang]||activityText.en;
+let composing=false, compositionEnded=-Infinity;
+function imeKey(e){return e.isComposing || e.keyCode===229 || composing || performance.now()-compositionEnded<50}
+function activityLabel(row){
+    return row?.game_id ? act.playing(LpGames.name(row.game_id,lang)) : act[row?.status] || act.offline;
+}
 document.title=t.msgs+' · Lucky Please';
 
 function $(id){return document.getElementById(id)}
@@ -1006,7 +1028,9 @@ $('addFriendBtn').title=t.addFriend;
 
 /* ---- State --------------------------------------------------- */
 let me=null;
-let currentTab=new URLSearchParams(location.search).get('tab')==='friends'?'friends':'chats';
+const requestedTab=new URLSearchParams(location.search).get('tab');
+let currentTab=['friends','requests'].includes(requestedTab)?requestedTab:'chats';
+const joining=new Set();
 /* currentThread is a discriminated union:
      {kind:'dm',    friend_id, friend_nickname, friend_avatar, friend_authed}
      {kind:'group', room_id, name, icon_emoji, member_count, my_role} */
@@ -1036,44 +1060,73 @@ const QUICK_EMOJI=['👍','❤️','😂','😮','😢','🔥'];
 /* ---- Auth gate ----------------------------------------------- */
 async function boot(){
     const state=await ensureProfile();
+    const next=encodeURIComponent(location.pathname+location.search);
+    const originalUid=state.authUser?.id || null;
+    getSupabase().auth.onAuthStateChange((_event,session)=>{
+        if ((session?.user?.id || null) === originalUid) return;
+        me=null; closeThread(); incomingUnsub?.();
+        $('app').style.display='none'; $('chatMessages').replaceChildren(); $('sidebarBody').replaceChildren();
+        location.reload();
+    });
     if(!state.signedIn){
         $('signedOutRoot').querySelector('h2').textContent=t.signOutRootH;
         $('signedOutRoot').querySelector('p').textContent=t.signOutRootP;
         $('signedOutRoot').querySelector('.primary').textContent=t.signIn;
+        $('signedOutRoot').querySelector('.primary').href='/auth/?next='+next;
         $('signedOutRoot').querySelector('.home-link').textContent=t.backHome;
         $('signedOutRoot').style.display='block';
         return;
     }
     if(state.needsSetup){
-        location.replace('/auth/setup/?next='+encodeURIComponent('/messages/'));
+        location.replace('/auth/setup/?next='+next);
         return;
     }
     me=state;
     $('app').style.display='grid';
     wireEvents();
-    await refresh();
-    /* Global incoming-message subscription keeps inbox + unread counts
-       fresh without polling. Thread subscription is separate, set up
-       when the user opens a specific conversation. The callback only
-       refetches the inbox (not friends / groups) — nothing about a
-       new message changes the friends list, and the thread sub has
-       already updated the room if it's currently open. This saves
-       ~2 round trips per incoming message. */
-    incomingUnsub=LpSocial.subscribeToIncoming(async()=>{
-        const inb=await LpSocial.getInbox({force:true});
-        if(inb.ok){latestInbox=inb.rows;renderSidebar()}
+    window.addEventListener('lp:friendships-changed',e=>{
+        if(me?.authUser.id!==e.detail.userId)return;
+        latestFriends=e.detail.rows;
+        updateRequestBadge(); renderSidebar();
     });
-    /* Presence wiring — boot ensures the module is initialised, then
-       we subscribe to changes so avatar dots flip in real time whenever
-       a friend signs in / out / changes status. */
+    window.addEventListener('lp:messenger-inbox',e=>{
+        if(me?.authUser.id!==e.detail.userId)return;
+        latestInbox=e.detail.rows;
+        renderSidebar();
+        const thread=currentThread;
+        if(thread?.kind==='dm' && thread.loaded){
+            const summary=latestInbox.find(r=>r.friend_id===thread.friend_id);
+            if(Number(summary?.unread_count)>0 && summary.last_created_at!==thread.lastInbox){
+                thread.lastInbox=summary.last_created_at;
+                reconcileDm(thread);
+            }
+        }
+    });
+    incomingUnsub=LpSocial.subscribeToIncoming(msg=>{
+        const thread=currentThread;
+        if(!me || thread?.kind!=='dm' || msg.from_id!==thread.friend_id || msg.to_id!==me.authUser.id) return;
+        if(!thread.loaded){thread.buffer.set(msg.id,msg);return}
+        appendIncomingDm(msg);
+    });
+    const onReturn=()=>{ if(!document.hidden && currentThread?.kind==='dm' && currentThread.loaded) reconcileDm(currentThread); };
+    window.addEventListener('focus',onReturn);
+    window.addEventListener('lp:messenger-visibility',e=>{ if(!e.detail.open)onReturn(); });
+    document.addEventListener('visibilitychange',onReturn);
+    $('chatMessages').addEventListener('scroll',readVisibleDm,{passive:true});
     if(window.LpPresence){
-        try{await LpPresence.boot()}catch(_){}
-        _updateStatusButton(LpPresence.getMyStatus());
-        LpPresence.onChange(()=>{
-            refreshStatusDots();
+        LpPresence.boot().catch(()=>{});
+        const paintActivity=()=>{
+            if(!me)return;
+            if(currentTab==='friends')renderSidebar(); else refreshStatusDots();
+            if(currentThread?.kind==='dm')paintPeerActivity(currentThread);
             _updateStatusButton(LpPresence.getMyStatus());
-        });
+        };
+        LpPresence.onChange(paintActivity);
+        LpPresence.watchFriendActivities?.(paintActivity);
+        paintActivity();
     }
+    await refresh();
+    if(!me)return;
     /* Notification permission banner — first visit only, shown when
        the browser permission is still 'default' (never asked) AND
        the user hasn't explicitly declined in our local pref. */
@@ -1154,7 +1207,19 @@ function wireEvents(){
         sp.classList.toggle('open');
         $('statusBtn').setAttribute('aria-expanded',sp.classList.contains('open')?'true':'false');
     });
+    const loginToggle=$('loginAlerts');
+    const updateToggle=()=>{
+        const enabled=window.LpNotify?.loginAlertsEnabled()!==false;
+        loginToggle.textContent=(enabled?'✓ ':'')+act.alerts;
+        loginToggle.setAttribute('aria-checked',String(enabled));
+    };
+    updateToggle();
+    loginToggle.addEventListener('click',()=>{LpNotify.setLoginAlerts(!LpNotify.loginAlertsEnabled());updateToggle()});
+    window.addEventListener('storage',updateToggle);
+    $('statusBtn').title=act.status;
     $('statusMenu').querySelectorAll('button[data-status]').forEach(b=>{
+        b.querySelector('.label').textContent=b.dataset.status==='offline'?act.hidden:act[b.dataset.status];
+        if(lang!=='ko')b.querySelector('.desc').hidden=true;
         b.addEventListener('click',async(e)=>{
             e.stopPropagation();
             sp.classList.remove('open');
@@ -1186,13 +1251,25 @@ function wireEvents(){
         $('addFriendMsg').textContent='';
     });
     $('addFriendSend').addEventListener('click',submitAddFriend);
-    $('addFriendInput').addEventListener('keydown',(e)=>{if(e.key==='Enter')submitAddFriend()});
+    $('addFriendInput').addEventListener('keydown',(e)=>{if(e.key==='Enter'&&!imeKey(e))submitAddFriend()});
     $('addFriendModal').addEventListener('click',(e)=>{if(e.target===$('addFriendModal'))closeAddFriend()});
 
     $('chatBackBtn').addEventListener('click',()=>{
         $('app').dataset.pane='sidebar';
         closeThread();
     });
+    const viewport=window.visualViewport;
+    const sizeChat=()=>{
+        if(!viewport || viewport.scale!==1)return;
+        $('app').style.setProperty('--msg-height',viewport.height+'px');
+        $('app').style.setProperty('--msg-top',viewport.offsetTop+'px');
+    };
+    sizeChat();
+    viewport?.addEventListener('resize',sizeChat);
+    viewport?.addEventListener('scroll',sizeChat);
+    $('composerInput').addEventListener('compositionstart',()=>{composing=true});
+    $('composerInput').addEventListener('compositionend',()=>{composing=false;compositionEnded=performance.now()});
+    $('composerInput').addEventListener('blur',()=>{composing=false});
     $('composerInput').addEventListener('input',(e)=>{
         autoGrowComposer();
         maybeShowMentionPop();
@@ -1203,6 +1280,9 @@ function wireEvents(){
         }
     });
     $('composerInput').addEventListener('keydown',(e)=>{
+        if(imeKey(e))return;
+        const touch=matchMedia('(pointer:coarse)').matches;
+        if(e.key==='Enter' && touch && !e.ctrlKey && !e.metaKey)return;
         if(mentionPopOpen()){
             /* Arrow keys + Enter + Escape navigate/select mention
                candidates when the popup is open. Enter WITHOUT the
@@ -1327,14 +1407,17 @@ async function refresh(){
         LpSocial.getFriends({force:true}),
         LpSocial.getGroupChats({force:true})
     ]);
+    if(!me)return;
     if(inb.ok)latestInbox=inb.rows;
     if(fri.ok)latestFriends=fri.rows;
     if(grp.ok)latestGroups=grp.rows;
+    updateRequestBadge(); renderSidebar();
+}
+function updateRequestBadge(){
     const pendingIn=latestFriends.filter(f=>f.direction==='incoming-pending').length;
     const badge=$('requestsBadge');
     if(pendingIn>0){badge.textContent=pendingIn;badge.style.display='inline-flex'}
     else badge.style.display='none';
-    renderSidebar();
 }
 
 function renderSidebar(){
@@ -1377,6 +1460,18 @@ function renderSidebar(){
             });
         });
     });
+    body.querySelectorAll('[data-join-friend]').forEach(btn=>{
+        const id=btn.dataset.joinFriend, activity=window.LpPresence?.getActivity(id);
+        btn.addEventListener('click',async()=>{
+            if(!me || joining.has(id) || !activity?.can_join)return;
+            const uid=me.authUser.id;
+            joining.add(id); btn.disabled=true;
+            try{
+                const result=await LpPresence.joinFriend(id,activity,uid);
+                if(me?.authUser.id===uid && !result.ok && result.error!=='cancelled')_toast(result.error==='network'?act.network:act.gone,{error:true});
+            }finally{joining.delete(id); if(me?.authUser.id===uid) renderSidebar()}
+        });
+    });
     /* Group chat rows open via room_id. */
     body.querySelectorAll('[data-room-id]').forEach(el=>{
         el.addEventListener('click',()=>{
@@ -1401,8 +1496,8 @@ function renderSidebar(){
                If the RPC later fails, we call refresh() to recover truth
                from the DB. */
             if(act==='accept'){
-                const f=latestFriends.find(x=>x.friend_id===fid);
-                if(f){f.direction='accepted';f.status='accepted';f.accepted_at=new Date().toISOString()}
+                latestFriends=latestFriends.map(f=>f.friend_id===fid
+                    ? {...f,direction:'accepted',status:'accepted',accepted_at:new Date().toISOString()} : f);
             }else{
                 /* reject / unfriend / block all remove the row from the
                    current view (block keeps a blocked entry in the DB
@@ -1413,7 +1508,7 @@ function renderSidebar(){
             const fn=act==='accept'?LpSocial.acceptFriendRequest
                     :act==='block' ?LpSocial.blockFriend
                                    :LpSocial.removeFriend;
-            fn(fid).then(res=>{if(!res.ok)refresh()}).catch(()=>refresh());
+            fn(fid,{expectedUserId:me.authUser.id}).then(res=>{if(!res.ok && me)refresh()}).catch(()=>{if(me)refresh()});
         });
     });
     /* Apply current presence statuses to freshly-rendered avatars.
@@ -1441,7 +1536,7 @@ function refreshStatusDots(){
     document.querySelectorAll('.status-dot[data-uid]').forEach(el=>{
         const uid=el.dataset.uid;
         if(!uid)return;
-        const s=LpPresence.getStatus(uid);
+        const s=LpPresence.getActivity?.(uid)?.status||'offline';
         if(el.dataset.status!==s){
             el.classList.remove('online','dnd','offline');
             el.classList.add(s);
@@ -1458,7 +1553,7 @@ function _updateStatusButton(status){
     btn.classList.remove('online','dnd','offline');
     btn.classList.add(status||'offline');
     const lbl=$('statusBtnLabel');
-    if(lbl)lbl.textContent = status==='dnd'?'방해금지' : status==='offline'?'숨김' : '온라인';
+    if(lbl)lbl.textContent=status==='offline'?act.hidden:act[status]||act.online;
     /* Mark the active option in the menu so the user can see which is
        currently selected even if the button is collapsed on mobile. */
     document.querySelectorAll('#statusMenu button[data-status]').forEach(b=>{
@@ -1500,11 +1595,13 @@ function groupRow(g){
         +'</div></button>';
 }
 function friendRow(f){
-    return '<button class="row-item" data-friend-id="'+escape(f.friend_id)+'" data-nickname="'+escape(f.nickname)
+    const row=window.LpPresence?.getActivity?.(f.friend_id);
+    const join=row?.can_join?'<button type="button" class="friend-join" data-join-friend="'+escape(f.friend_id)+'" '+(joining.has(f.friend_id)?'disabled':'')+'>'+escape(act.join)+'</button>':'';
+    return '<div class="friend-entry"><button class="row-item" data-friend-id="'+escape(f.friend_id)+'" data-nickname="'+escape(f.nickname)
         +'" data-avatar="'+escape(f.avatar_url||'')+'" data-authed="'+(f.profile_complete?'1':'0')+'">'
         +avatarHtml(f.avatar_url,f.nickname,f.profile_complete,f.friend_id)
-        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'</div>'
-        +'</button>';
+        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'<span class="friend-activity">'+escape(activityLabel(row))+'</span></div>'
+        +'</button>'+join+'</div>';
 }
 function requestRow(f,kind){
     const actions=kind==='incoming'
@@ -1532,7 +1629,10 @@ async function submitAddFriend(){
     if(val.length<2)return;
     $('addFriendSend').disabled=true;
     $('addFriendMsg').className='msg';$('addFriendMsg').textContent='…';
-    const res=await LpSocial.sendFriendRequest(val);
+    if(!me)return;
+    const sender=me.authUser.id;
+    const res=await LpSocial.sendFriendRequest(val,{expectedUserId:sender});
+    if(me?.authUser.id!==sender)return;
     if(res.ok){
         $('addFriendMsg').className='msg ok';
         $('addFriendMsg').textContent=res.auto_accepted?t.ok_auto_accepted:t.ok_requested;
@@ -1551,7 +1651,11 @@ async function submitAddFriend(){
 
 /* ---- Thread view --------------------------------------------- */
 async function openThread(meta){
-    if(threadUnsub){threadUnsub();threadUnsub=null}
+    if(!me)return;
+    closeThread();
+    $('composerInput').value='';autoGrowComposer();clearAttachment();_cancelReply();
+    meta.buffer=new Map();
+    meta.loaded=false;
     currentThread=meta;
     /* Persist so refresh/reopen lands back in this conversation. */
     _persistOpenThread(meta);
@@ -1606,21 +1710,28 @@ async function openThread(meta){
     const res=meta.kind==='dm'
         ? await LpSocial.getThreadMessages(meta.friend_id)
         : await LpSocial.getGroupMessages(meta.room_id);
+    if(!me || currentThread!==meta)return;
     if(res.ok){
         /* Bulk-fetch reactions for these messages BEFORE rendering so
            the chip row is populated on first paint rather than
            popping in a frame later. */
         const msgIds=res.rows.map(r=>r.id);
         const rx=await LpSocial.getReactions(meta.kind,msgIds);
+        if(!me || currentThread!==meta)return;
         if(rx.ok){
             Object.entries(rx.byId).forEach(([mid,byEmoji])=>{
                 const bucket=reactionsByMsg[mid]={};
                 Object.entries(byEmoji).forEach(([e,uids])=>{bucket[e]=new Set(uids)});
             });
         }
-        renderMessages(res.rows);
+        const rows=new Map(res.rows.map(r=>[r.id,r]));
+        for(const [id,row] of meta.buffer)rows.set(id,row);
+        renderMessages([...rows.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)));
         scrollToBottom();
     }
+    meta.loaded=true;
+    if(!res.ok)for(const msg of meta.buffer.values())appendMessage(msg);
+    meta.buffer.clear();
     /* Mark unread as read + refresh sidebar in the background. Neither
        blocks the user from typing, scrolling, or reacting — and the
        thread subscription below is what actually keeps the bubbles
@@ -1628,9 +1739,7 @@ async function openThread(meta){
        We also zero the unread count locally so the sidebar badge
        updates on the same frame rather than after the server echo. */
     if(meta.kind==='dm'){
-        const row=latestInbox.find(r=>r.friend_id===meta.friend_id);
-        if(row&&row.unread_count){row.unread_count=0;renderSidebar()}
-        LpSocial.markThreadRead(meta.friend_id);
+        readVisibleDm();
     }else{
         const row=latestGroups.find(r=>r.room_id===meta.room_id);
         if(row&&row.unread_count){row.unread_count=0;renderSidebar()}
@@ -1639,18 +1748,14 @@ async function openThread(meta){
     /* Live updates for this thread / room */
     if(meta.kind==='dm'){
         threadUnsub=LpSocial.subscribeToThread(meta.friend_id,(ev)=>{
+            if(!me || currentThread!==meta)return;
+            if(ev.kind==='ready'){reconcileDm(meta);return}
             if(ev.kind==='insert'){
                 /* Skip self-echoes: our own sends are already rendered
                    optimistically and promoted on the RPC response — the
                    Realtime echo is just a duplicate in that case. */
                 if(ev.row.from_id===me.authUser.id)return;
-                appendMessage(ev.row);scrollToBottom();
-                /* Peer just messaged me while I'm looking at this
-                   thread — mark read server-side + keep the sidebar
-                   badge at 0 locally so it doesn't flicker up. */
-                LpSocial.markThreadRead(meta.friend_id);
-                const row=latestInbox.find(r=>r.friend_id===meta.friend_id);
-                if(row){row.unread_count=0}
+                appendIncomingDm(ev.row);
             }else if(ev.kind==='update'){
                 /* Peer marked one of my messages read → flip my ✓ to ✓✓
                    live. Find the bubble by id and mutate the tick
@@ -1664,6 +1769,7 @@ async function openThread(meta){
         });
     }else{
         threadUnsub=LpSocial.subscribeToGroupRoom(meta.room_id,(m)=>{
+            if(!me || currentThread!==meta)return;
             /* Skip self-echoes — RPC-response path already rendered
                the bubble optimistically (submitMessage → _sendNow). */
             if(m.from_id===me.authUser.id)return;
@@ -1677,15 +1783,16 @@ async function openThread(meta){
     /* Reactions + typing share the same thread_key partition (DM
        thread_id or group room_id) so realtime channels line up. */
     const threadKey=meta.kind==='dm'
-        ? await computeThreadIdLocal(me.authUser.id,meta.friend_id)
+        ? LpSocial.dmThreadId(me.authUser.id,meta.friend_id)
         : meta.room_id;
+    if(!me || currentThread!==meta)return;
     if(threadKey){
         reactionsUnsub=LpSocial.subscribeToReactions(threadKey,applyReactionEvent);
         _subscribeTyping(threadKey);
     }
     /* Live peer status line — DM only for now. Refreshes when
        LpPresence changes OR every 60s to keep "3분 전" accurate. */
-    if(meta.kind==='dm')_startPeerStatusRefresh(meta);
+    if(meta.kind==='dm')paintPeerActivity(meta);
     currentThreadKey=threadKey;
     _syncMuteButton();
     $('composerInput').focus();
@@ -1735,7 +1842,8 @@ function _subscribeTyping(threadKey){
     if(!window.LpSocial||!LpSocial.subscribeToTyping)return;
     typingUnsub=LpSocial.subscribeToTyping(threadKey,(p)=>{
         if(!p||!p.from)return;
-        if(me&&me.authUser&&p.from===me.authUser.id)return; /* ignore self-echo even though self:false is set */
+        if (!me || currentThreadKey!==threadKey || p.from===me.authUser.id)return;
+        if(currentThread?.kind==='dm' && p.from!==currentThread.friend_id)return;
         _showTyping();
         if(typingHideTimer)clearTimeout(typingHideTimer);
         typingHideTimer=setTimeout(_hideTyping,4500);
@@ -1755,81 +1863,67 @@ function _hideTyping(){
     if(el.dataset.origText!=null){el.textContent=el.dataset.origText;delete el.dataset.origText}
 }
 
-/* ---- Peer last-seen line (DM only) ------------------------- */
-let peerStatusTimer=null;
-async function _startPeerStatusRefresh(meta){
-    if(peerStatusTimer){clearInterval(peerStatusTimer);peerStatusTimer=null}
-    const render=async()=>{
-        if(!currentThread||currentThread.kind!=='dm'||currentThread.friend_id!==meta.friend_id)return;
-        const live=window.LpPresence?LpPresence.getStatus(meta.friend_id):'offline';
-        let label;
-        if(live==='online') label='온라인';
-        else if(live==='dnd') label='방해금지';
-        else{
-            /* Offline → show "마지막 접속 N분 전" from profiles.last_seen_at. */
-            try{
-                const {data}=await getSupabase().from('profiles')
-                    .select('last_seen_at').eq('id',meta.friend_id).maybeSingle();
-                if(data&&data.last_seen_at){
-                    label='마지막 접속 '+_relTime(data.last_seen_at);
-                }else{
-                    label=meta.friend_authed?t.verified:t.peerGuest;
-                }
-            }catch(_){label=meta.friend_authed?t.verified:t.peerGuest}
-        }
-        const el=$('peerSub');
-        /* Don't overwrite the typing indicator — it takes precedence
-           until the 5 s timeout clears it. */
-        if(el&&!el.classList.contains('typing')){el.textContent=label;el.dataset.origText=label}
-    };
-    await render();
-    peerStatusTimer=setInterval(render,60*1000);
+function paintPeerActivity(meta){
+    const label=activityLabel(window.LpPresence?.getActivity?.(meta.friend_id));
+    const el=$('peerSub');
+    if(el.classList.contains('typing'))el.dataset.origText=label;
+    else el.textContent=label;
 }
-function _relTime(iso){
-    const d=new Date(iso), now=Date.now(), diffMs=now-d.getTime();
-    if(diffMs<60*1000) return '방금';
-    const mins=Math.floor(diffMs/60000);
-    if(mins<60)return mins+'분 전';
-    const hrs=Math.floor(mins/60);
-    if(hrs<24)return hrs+'시간 전';
-    const days=Math.floor(hrs/24);
-    if(days<7)return days+'일 전';
-    return d.toLocaleDateString(lang||'ko');
+async function reconcileDm(meta){
+    if(meta.reconciling) { meta.recheck=true; return; }
+    meta.reconciling=true;
+    try{
+        do{
+            meta.recheck=false;
+            const res=await LpSocial.getThreadMessages(meta.friend_id);
+            if(!me || currentThread!==meta || !res.ok)return;
+            const follow=nearLatestDm();
+            const rendered=new Map(Array.from($('chatMessages').querySelectorAll('.bubble-row'),el=>[el.dataset.mid,el]));
+            for(const msg of res.rows){
+                const el=rendered.get(msg.id);
+                if(!el){
+                    // Self-sends have a temporary id until the insert returns.
+                    if(msg.from_id===me.authUser.id && $('chatMessages').querySelector('.pending'))continue;
+                    appendMessage(msg);
+                }else if(msg.read_at && !el.dataset.readAt){
+                    el.dataset.readAt=msg.read_at;updateBubbleRead(el);
+                }
+            }
+            if(follow)scrollToBottom();
+            readVisibleDm();
+        }while(meta.recheck && currentThread===meta);
+    }finally{ meta.reconciling=false; }
+}
+function nearLatestDm(){
+    const list=$('chatMessages');
+    return list.scrollHeight-list.clientHeight-list.scrollTop<60;
+}
+function appendIncomingDm(msg){
+    const follow=nearLatestDm();
+    appendMessage(msg);
+    if(follow)scrollToBottom();
+    readVisibleDm();
+}
+function readVisibleDm(){
+    const meta=currentThread;
+    if(document.documentElement.hasAttribute('data-lp-chat-open'))return;
+    if(!me || meta?.kind!=='dm' || !meta.loaded || document.hidden || !document.hasFocus() || !nearLatestDm())return;
+    const received=$('chatMessages').querySelectorAll('.bubble-row.them');
+    const last=received[received.length-1];
+    if(!last || last.dataset.readAt || meta.readThrough===last.dataset.createdAt)return;
+    const through=last.dataset.createdAt;
+    meta.readThrough=through;
+    LpSocial.markThreadRead(meta.friend_id,{through,expectedUserId:me.authUser.id}).then(r=>{
+        if(!r.ok && meta.readThrough===through)meta.readThrough=null;
+    });
 }
 
-/* Client-side thread_id for DM reactions — mirrors the DB trigger
-   (md5(least_uuid||'_'||greatest_uuid)) so our Realtime filter
-   value matches the stored thread_key. Uses the same MD5 helper
-   path LpSocial does internally (SubtleCrypto when available). */
-async function computeThreadIdLocal(a,b){
-    const lo=a<b?a:b, hi=a<b?b:a;
-    const text=lo+'_'+hi;
-    try{
-        const enc=new TextEncoder().encode(text);
-        const digest=await crypto.subtle.digest('MD5',enc);
-        const bytes=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0'));
-        return bytes.slice(0,4).join('')+'-'+bytes.slice(4,6).join('')+'-'+bytes.slice(6,8).join('')+'-'+bytes.slice(8,10).join('')+'-'+bytes.slice(10,16).join('');
-    }catch(_){
-        /* Fallback for browsers without MD5 support (Safari). Read
-           LpSocial's internal JS-MD5 via a test message id query —
-           simpler: ask the DB by fetching our most recent DM row's
-           thread_id. Round-trip-cheaper than a JS MD5 reimpl here. */
-        try{
-            const u=await getUser();
-            const { data } = await getSupabase()
-                .from('direct_messages').select('thread_id')
-                .or('and(from_id.eq.'+u.id+',to_id.eq.'+b+'),and(from_id.eq.'+b+',to_id.eq.'+u.id+')')
-                .limit(1).single();
-            return data&&data.thread_id||null;
-        }catch(_){return null}
-    }
-}
 function closeThread(){
     if(threadUnsub){threadUnsub();threadUnsub=null}
     if(reactionsUnsub){reactionsUnsub();reactionsUnsub=null}
     if(typingUnsub){typingUnsub();typingUnsub=null}
     if(typingHideTimer){clearTimeout(typingHideTimer);typingHideTimer=null}
-    if(peerStatusTimer){clearInterval(peerStatusTimer);peerStatusTimer=null}
+    _hideTyping();delete $('peerSub').dataset.origText;
     reactionsByMsg={};
     currentThread=null;
     currentThreadKey=null;
@@ -1896,6 +1990,7 @@ function appendMessage(m){
     if(existing)return;
     const myId=me.authUser.id;
     const container=$('chatMessages');
+    container.querySelector('.empty-state')?.remove();
     /* Maybe insert day divider if the day just rolled over. */
     const dk=dayKey(m.created_at);
     const lastDividerText=container.querySelector('.day-divider:last-of-type')?.textContent;
@@ -2120,6 +2215,7 @@ document.addEventListener('click',(e)=>{
    because they'd fire while the user is typing in the composer.
    Letting browser defaults win inside inputs is the safest rule. */
 document.addEventListener('keydown',(e)=>{
+    if(e.defaultPrevented || imeKey(e))return;
     /* Esc — progressive close: most specific UI first. */
     if(e.key==='Escape'){
         if(_openMenuEl)         { _closeActionMenu(); return; }
@@ -2509,15 +2605,16 @@ async function submitMessage(){
    perpetual 'pending'. */
 async function _sendNow(tmpId,body,stagedFile,previewUrl,replyToId){
     try{
-        const thread=currentThread;
-        if(!thread){_markBubbleFailed(tmpId,'no_thread');return}
+        const thread=currentThread, sender=me?.authUser.id;
+        if(!sender || !thread){_markBubbleFailed(tmpId,'no_thread');return}
         let attachment=null;
         if(stagedFile){
             const up=await LpSocial.uploadAttachment(stagedFile);
             if(!up.ok){_markBubbleFailed(tmpId,up.error||'upload_failed');return}
             attachment=up;
         }
-        const opts=replyToId?{replyToId}:undefined;
+        if(me?.authUser.id!==sender)return;
+        const opts={replyToId,expectedUserId:sender};
         const res=thread.kind==='dm'
             ? await LpSocial.sendMessage(thread.friend_id,body,attachment,opts)
             : await LpSocial.sendGroupMessage(thread.room_id,body,attachment,opts);
@@ -2847,5 +2944,6 @@ window.addEventListener('beforeunload',()=>{
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
+<script defer src="/js/lpMessengerBar.js?v=1796382399"></script>
 </body>
 </html>
