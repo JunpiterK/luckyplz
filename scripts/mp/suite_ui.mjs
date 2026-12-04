@@ -188,7 +188,11 @@ async function uiRun(ctx) {
         }
         try {
             await Promise.all([H, G].map(p => p.nav('/games/offroad/')));
+            await Promise.all([H, G].map(p => p.click('#guideDone')));
             await H.click('#btnMpCreate');
+            await H.wait("document.querySelector('#raceRooms').open");
+            await H.ev("document.querySelector('#roomAccess').value='hidden'");
+            await H.click('#roomContinue');
             await H.wait("document.querySelector('.lpr-sheet .lpr-btn.go')");
             const { code } = await createNow(H);
             await G.click('#btnMpJoin');
@@ -212,23 +216,28 @@ async function uiRun(ctx) {
             await tapAction(H);
             await Promise.all([H, G].map(p => p.wait("window.__offroad.G.screen === 'race'", 20000)));
             ok('U16b', true, 'offroad: two separate players enter the same lobby, ready up and start racing');
-            for (const [driver, peer, steering, boost, flag] of [
-                [H, G, 'btnRight', 'btnNitro', 'inR'], [G, H, 'btnLeft', 'btnNitroLeft', 'inL']
+            for (const [driver, peer, half, boost, flag] of [
+                [H, G, .75, 'btnNitro', 'inR'], [G, H, .25, 'btnNitroLeft', 'inL']
             ]) {
                 const slot = await driver.ev('__offroad.G.mySlot');
                 const car = `__offroad.G.cars[${slot}]`;
                 const stock = await driver.ev(car + '.nitro');
-                const [start, end] = await driver.ev(`${J([steering, boost])}.map(id => {
-                    const r = document.getElementById(id).getBoundingClientRect();
-                    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-                })`);
+                const [start, pedal] = await driver.ev(`(() => {
+                    const r = document.getElementById('cv').getBoundingClientRect();
+                    const rotated = matchMedia('(orientation:portrait)').matches;
+                    const b = document.getElementById(${J(boost)}).getBoundingClientRect();
+                    return [
+                        {id:1, x:r.x + r.width * (rotated ? .5 : ${half}), y:r.y + r.height * (rotated ? ${half} : .5)},
+                        {id:2, x:b.x + b.width/2, y:b.y + b.height/2}
+                    ];
+                })()`);
                 await driver.c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-                await driver.c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+                await driver.c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start,pedal] });
                 await peer.wait(`${car}.${flag} && ${car}.nitro === ${stock - 1}`);
                 await driver.c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await peer.wait(`!${car}.${flag}`);
             }
-            ok('U16c', true, 'offroad: both inward thumb slides boost once and steering releases on the other player’s screen');
+            ok('U16c', true, 'offroad: steering with a second thumb on boost and releasing sync to the other player');
         } finally { relay.pageFor = pageFor; await closeAll(E, [H, G]); }
     }
 

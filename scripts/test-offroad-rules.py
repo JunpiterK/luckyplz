@@ -30,6 +30,7 @@ def visit(b,land=False):
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded',timeout=65000)
  p.wait_for_function('!!window.__offroad')
+ if p.locator('#driveGuide[open]').count(): p.click('#guideDone')
  return ctx,p
 def camera_rules(b):
  ctx,p=visit(b)
@@ -44,8 +45,8 @@ def camera_rules(b):
   p.select_option('#soloRule','clean');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='count'&&!__offroad.CAM.follow")
   p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
-  p.click('#btnZoom');p.wait_for_function('!__offroad.CAM.follow')
-  p.click('#btnMenu');assert view.input_value()=='auto'
+  p.click('#raceOptions summary');p.click('#btnZoom');p.wait_for_function('!__offroad.CAM.follow')
+  p.click('#raceOptions summary');p.click('#btnMenu');assert view.input_value()=='auto'
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='race'&&!__offroad.CAM.follow")
   p.evaluate("__offroad.test.driverVisibility(true)")
@@ -193,12 +194,12 @@ def local(b):
    function ok(x,m){if(!x)throw Error(m)}
    for(const gate of [1,9])ok(g.pickups.some(p=>p.gate===gate&&p.kind==='medkit'),'repair kit station '+gate);
    for(const k of ['flip','oil','stun','cage','seal','spike','spin'])t.grantPickup(c,{kind:k,x:c.x,y:c.y,k:c.spIdx});
-   ok(c.bag.length===6&&c.bag[5]==='spike','six slots');
-    t.chooseItem(0);ok(document.querySelector('.item-arc .aim'),'target UI');
+   ok(c.bag.join()==='flip,oil,stun,cage','four slots retain collection order');
+    t.chooseItem(0);ok(document.querySelector('#itemRack .aim'),'target UI');
    const cars=g.cars,shieldPairs=[['flip','cage'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
    ok(Object.keys(t.art.sprites).length===12&&Object.values(t.art.sprites).every(im=>im.complete&&im.naturalWidth>0),'twelve loaded sprites');
-   ok(document.querySelectorAll('.item-arc button svg').length===6,'six actual HUD icons');
+   ok(document.querySelectorAll('#itemRack button svg').length===4,'four actual HUD icons');
    v.vx=v.vy=v.z=0; // A stationary target stays at the missile's predicted impact point.
    ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
    ok(v.hit.flip-v.hit.flipAt===3600,'missile clock');const until=v.hit.flip;
@@ -270,7 +271,7 @@ def local(b):
       t.playMissileAudio([{...landed,at:now+1000}],true,c,now+2000);
       ok(heard.length===2&&heard[0][0]==='launch'&&heard[1][0]==='blast'&&heard.every(a=>a[1]===1&&Number.isFinite(a[2])),'missile flight/impact sound once per event');
     }finally{snd.missileLaunch=launch;snd.missileBlast=blast;}
-    return 'six slots, counters, EMP boundary, dodged shots, missile audio, stale and duplicate positions';}"""))
+    return 'four slots, counters, EMP boundary, dodged shots, missile audio, stale and duplicate positions';}"""))
   print('Recovery and rally',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[g.mySlot],clock=t.raceClock;
     const ok=(v,msg)=>{if(!v)throw Error(msg);};
     for(const k of ['flip','stun']){
@@ -301,27 +302,25 @@ def local(b):
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
-   p.evaluate("""()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),a=rect('btnLeft'),b=rect('btnRight');if(Math.abs(a.width-a.height)>1||a.width<74||(innerHeight>innerWidth?Math.abs(a.y+b.bottom-innerHeight):Math.abs(a.x+b.right-innerWidth))>2)throw Error('steering circles');
-    const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};
-    const fans=[...document.querySelectorAll('.grip')].map(g=>{
-      const [x,y]=center(g.querySelector('.steer-btn'));
-      return [...g.querySelectorAll('.item-arc button')].map(b=>{const [bx,by]=center(b);return [bx-x,by-y]});
-    });
-    const radii=fans.flat().map(([x,y])=>Math.hypot(x,y));
-    if(a.width<87||Math.max(...radii)-Math.min(...radii)>.1)throw Error('unequal thumb radii');
-    for(let i=0;i<3;i++){
-      const [x,y]=fans[0][i],[u,v]=fans[1][2-i],rot=innerHeight>innerWidth;
-      if(Math.abs(rot?x-u:x+u)>.1||Math.abs(rot?y+v:y-v)>.1)throw Error('fans not mirrored');
+   p.evaluate("""()=>{
+    const rect=el=>el.getBoundingClientRect(),rot=innerHeight>innerWidth;
+    const logical=el=>{const r=rect(el);return rot?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.x,y:r.y,w:r.width,h:r.height}};
+    const slots=[...document.querySelectorAll('#itemRack button')].map(logical);
+    if(slots.length!==4||slots[0].x>20||slots[0].y>90||slots.some((r,i)=>r.w<44||r.h<44||r.y!==slots[0].y||(i&&r.x<slots[i-1].x+slots[i-1].w)))throw Error('top-left rack layout');
+    const menu=logical(document.querySelector('#raceOptions summary')),laps=logical(document.querySelector('#sbBox'));
+    if(menu.x<laps.x+laps.w||menu.y>laps.y+laps.h||menu.w<44)throw Error('options beside timing');
+    const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#raceOptions summary')].map(rect);
+    for(const [i,r] of nodes.entries()){
+      if(r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)throw Error('control out of bounds');
+      if(nodes.slice(i+1).some(s=>s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top))throw Error('controls overlap');
     }
-    const [u,v,w]=fans[0];if(Math.abs(Math.hypot(u[0]-v[0],u[1]-v[1])-Math.hypot(w[0]-v[0],w[1]-v[1]))>.1)throw Error('unequal item spacing');
-    const nodes=[...document.querySelectorAll('.item-arc button,.grip .steer-btn,.grip .nitro-btn,.grip .side-brake')].map(el=>el.getBoundingClientRect());
-   const ends=nodes.map(r=>[r.x+r.width/2,r.y+r.height/2,r.width/2]);for(let i=0;i<ends.length;i++){const [x,y,r]=ends[i];if(x-r<0||y-r<0||x+r>innerWidth||y+r>innerHeight)throw Error('out of bounds');for(let j=i+1;j<ends.length;j++){const [a,b,s]=ends[j];if(Math.hypot(x-a,y-b)<r+s-1)throw Error('overlapping controls '+[i,j]);}}}""")
+   }""")
   p.evaluate("__offroad.test.driverVisibility(true);window.parked=__offroad.G.raceElapsed;window.parkPos=__offroad.G.cars[0].x")
   p.wait_for_timeout(450)
   assert p.evaluate("parked===__offroad.G.raceElapsed&&parkPos===__offroad.G.cars[0].x")
   p.evaluate('__offroad.test.driverVisibility(false)')
   p.wait_for_function('__offroad.G.raceElapsed>parked && !__offroad.G.cars[0].retired')
-  print('Responsive layout and symmetric touch circles passed.')
+  print('Responsive four-slot rack, pedals and race options passed.')
   # Isolate the ford. A driver holding the gas without steering can otherwise hit a bend.
   print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;
    const line=Array.from({length:tr.N},(_,i)=>({x:i*20,y:0,ang:0,tx:1,ty:0,nx:0,ny:1})),sp=line[20];
@@ -379,7 +378,7 @@ def rooms(b):
      print('Water cannon was intercepted once on host and guest.',flush=True)
      g.wait_for_timeout(550)
      h.evaluate("""()=>{const {G:g,test:t}=__offroad;g.cars[1].bag=['stun'];t.gearSave();}""")
-     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click();g.wait_for_selector('.item-arc button.aim')
+     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click();g.wait_for_selector('#itemRack button.aim')
      g.evaluate("""()=>{const {G:g,CAM,proj}=__offroad,c=g.cars[0],p=proj(c.x,c.y,g.track.surfaceH(c.x,c.y,c.spIdx)+15);
       const cv=document.getElementById('cv'),r=cv.getBoundingClientRect(),x=CAM.ox+(p[0]-CAM.cx)*CAM.scale,y=CAM.oy+(p[1]-CAM.cy)*CAM.scale,rot=innerHeight>innerWidth;cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));}""")
      for p in [h,g]:p.wait_for_function("__offroad.G.cars[0].hit.stun>0 && !__offroad.G.cars[1].bag.includes('stun')",timeout=10000)

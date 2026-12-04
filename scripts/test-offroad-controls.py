@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,makeCar,resetControls};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,makeCar,driverVisibility,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -24,11 +24,17 @@ try:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
-        for lang,label in [('en','Booster'),('ja','ブースター'),('zh','加速器'),('ko','부스터')]:
+        for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
+            assert page.locator('#driveGuide:modal h2').inner_text()==heading
+            assert page.locator('#driveGuide .guide-columns p:visible').count()==2
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
+        page.click('#guideDone')
+        page.reload(wait_until='domcontentloaded')
+        assert not page.locator('#driveGuide').is_visible()
+        page.select_option('#soloRule','items')
         page.locator('#btnSoloStart').click()
         page.wait_for_function("__offroad.G.screen==='race' && __offroad.G.cars[0].inGas && Math.hypot(__offroad.G.cars[0].vx,__offroad.G.cars[0].vy)>8")
         print('Dry dirt sample speeds from 200 world units/s:',page.evaluate("""()=>{
@@ -50,8 +56,33 @@ try:
         center=lambda id:page.locator('#'+id).evaluate("el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}")
         cdp=ctx.new_cdp_session(page)
         def touch(kind,*contacts):
-            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[dict(center(id),id=n) for n,id in contacts]})
-        for side,opposite,steering in [('L','R','btnRight'),('R','L','btnLeft')]:
+            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[dict(center(pos) if isinstance(pos,str) else pos,id=n) for n,pos in contacts]})
+        for w,h in [(844,390),(390,844)]:
+            page.set_viewport_size({'width':w,'height':h})
+            page.wait_for_function('__offroad.CAM.w===844')
+            def track_point(x,y):
+                return {'x':x,'y':y} if w>h else {'x':w-y,'y':x}
+            for x,y in [(421,95),(422,195),(423,320),(90,300),(750,120)]:
+                p=(1,track_point(x,y))
+                touch('touchStart',p)
+                assert state()[:2]==[x<422,x>=422],(w,h,x,y,state())
+                touch('touchEnd')
+                assert state()[:2]==[False,False]
+            left,right=(1,track_point(200,196)),(2,track_point(630,196))
+            touch('touchStart',left);touch('touchStart',left,right)
+            assert state()[:2]==[False,True]
+            touch('touchEnd',right);assert state()[:2]==[True,False]
+            touch('touchCancel');assert state()[:2]==[False,False]
+        page.set_viewport_size({'width':844,'height':390})
+        page.locator('#raceOptions summary').tap()
+        page.wait_for_selector('#raceOptions .lp-dock')
+        sound=page.locator('#btnSnd')
+        was=sound.get_attribute('aria-pressed');sound.tap()
+        assert sound.get_attribute('aria-pressed')!=was
+        assert state()[:2]==[False,False]
+        page.touchscreen.tap(600,200)
+        assert not page.locator('#raceOptions').evaluate('el=>el.open')
+        for side,opposite,steering in [('L','R',{'x':620,'y':195}),('R','L',{'x':220,'y':195})]:
             p1=(1,'brake'+side); p2=(2,steering); p3=(3,'brake'+opposite)
             touch('touchStart',p1);touch('touchStart',p1,p2);page.wait_for_timeout(200)
             assert state()[:4]==[side=='R',side=='L',True,False]
@@ -69,12 +100,35 @@ try:
         for id in ['btnNitroLeft','btnNitro']:
             n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1
             page.wait_for_function('__offroad.G.cars[0].nitroT<=0.12')
+        # Keep a real rival stationary while a steering thumb and an aiming thumb overlap.
+        aim=page.evaluate("""()=>{
+          const {G:g}=__offroad,t=driveTest,me=g.cars[0],rival=g.cars[1],tr=g.track;
+          t.driverVisibility(true);g.cars=[me,rival];me.hit={};me.bag=['flip'];me.useAt=0;t.syncBag();
+          for(let i=0;i<tr.N;i+=8){
+            Object.assign(rival,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,finished:false,retired:false});
+            t.render(performance.now());
+            const [x,y]=t.bakeToView(...t.gearPoint(rival,15));
+            if(x>450&&y>95&&document.elementFromPoint(x,y)?.id==='cv')return {x,y};
+          }
+          throw Error('No visible rival on the right');
+        }""")
+        hold=(1,{'x':240,'y':160})
+        slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
+        touch('touchStart',hold);touch('touchStart',hold,slot);touch('touchEnd',slot)
+        assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
+        for point in [{'x':832,'y':199},aim]:
+            second=(2,point)
+            touch('touchStart',hold,second)
+            assert state()[:2]==[True,False]
+            touch('touchEnd',second)
+        assert page.evaluate('!__offroad.G.cars[0].bag.length')
+        touch('touchEnd');assert state()[:2]==[False,False]
         if preview:
             preview.parent.mkdir(parents=True,exist_ok=True)
             touch('touchStart',(1,'brakeL'));page.wait_for_timeout(480)
             page.screenshot(path=str(preview));touch('touchEnd')
         assert not errors,errors
-        print('Passed legacy preference, 4 languages, acceleration, partial taps, 30/60/120 Hz, stop, restart, mirrored multitouch, keyboard overlap, cancellation and booster charges.')
+        print('Passed four-language entry guide, exact midline in both orientations, multitouch aim and steering, race options, pedals, keyboard and booster charges.')
         ctx.close();b.close()
 finally:
     server.shutdown()

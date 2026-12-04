@@ -48,12 +48,12 @@ def guest_recovery(host, guest):
       c.useAt=now+450;c.guardUntil=now+4800;
       K.commit(g=>{g.gear.rev++;g.gear.cars[1]=[c.bag,c.hit,{},c.guardUntil,c.useAt,0];return g;});
     }""")
-    guest.locator('.item-arc button.aid-ready').click()
+    guest.locator('#itemRack button.aid-ready').click()
     for p in [host,guest]:
         p.wait_for_function("""()=>{const {G,K}=__offroad,c=G.cars[1],n=K.room.clock();
           return c.hit.stun<=n&&c.guardUntil>n&&!c.bag.includes('medkit');}""",timeout=3000)
     guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
-    guest.locator('.item-arc button[title="Rally boost"]').first.click()
+    guest.locator('#itemRack button[title="Rally boost"]').first.click()
     for p in [host,guest]:
         p.wait_for_function('__offroad.G.cars[1].rallyUntil>__offroad.K.room.clock()')
     assert host.evaluate('__offroad.G.cars[1].rallyUntil')==guest.evaluate('__offroad.G.cars[1].rallyUntil')
@@ -67,10 +67,10 @@ def guest_aim_camera(host, guest):
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
       K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
     }""")
-    guest.click('#btnZoom')
+    guest.click('#raceOptions summary');guest.click('#btnZoom')
     guest.wait_for_function('__offroad.CAM.follow')
-    guest.locator('.item-arc button[title="Missile"]').first.click()
-    guest.wait_for_function("!__offroad.CAM.follow && document.querySelector('.item-arc .aim')")
+    guest.locator('#itemRack button[title="Missile"]').first.click()
+    guest.wait_for_function("!__offroad.CAM.follow && document.querySelector('#itemRack .aim')")
     assert not host.evaluate('__offroad.CAM.follow')
     guest.evaluate("""()=>{const {G,CAM,proj}=__offroad,c=G.cars[0],cv=document.getElementById('cv');
       const q=proj(c.x,c.y,G.track.surfaceH(c.x,c.y,c.spIdx)+c.z+15),r=cv.getBoundingClientRect();
@@ -176,6 +176,7 @@ def run(pw, origin, screens, seven=False):
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
         p.wait_for_function('!!window.__offroad')
+        if p.locator('#driveGuide[open]').count(): p.click('#guideDone')
         if origin.startswith('http://127.0.0.1:'):
             # Hidden-room tests only browse an empty directory. The relay shim models broadcasts.
             p.evaluate("""()=>{const sb=getSupabase(),channel=sb.channel.bind(sb);

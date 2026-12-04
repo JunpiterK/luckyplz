@@ -209,6 +209,7 @@ def run(refresh=False, callback=None, src_path=None):
                         body=src.replace(HOOK,TOOLS+HOOK),content_type='text/html; charset=utf-8'))
                     pg.goto(origin+'/games/offroad/',wait_until='domcontentloaded')
                     pg.wait_for_function('!!window.__offroad')
+                    pg.click('#guideDone')
                     if callback:
                         callback(pg)
                     elif refresh:
