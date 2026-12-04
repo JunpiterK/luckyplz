@@ -292,6 +292,58 @@ def garage_selections(page):
         img.src===document.querySelector('#courseGrid [data-course="1"] img').src""")
 
 
+def account_room_nickname(page):
+    page.evaluate("""() => {
+        window.originalRoomAuth = { ensureProfile, getSession };
+        window.roomAccount = 'account-a';
+        window.ensureProfile = () => new Promise(resolve => window.finishRoomProfile = resolve);
+        window.getSession = async () => ({user:{id:window.roomAccount}});
+    }""")
+    def finish(nickname):
+        page.evaluate("""nickname => window.finishRoomProfile({
+            signedIn:true, needsSetup:false, profile:{id:'account-a', nickname}
+        })""",nickname)
+    field=page.locator('.lpr-prof input')
+    try:
+        page.click('#btnMpJoin')
+        finish('계정닉네임')
+        page.wait_for_function("document.querySelector('.lpr-prof input').value==='계정닉네임'")
+        assert not page.evaluate('LpRooms.profile.get().nick')
+        page.click('.lpr-x')
+        page.click('#btnMpJoin')
+        finish('변경한닉네임')
+        page.wait_for_function("document.querySelector('.lpr-prof input').value==='변경한닉네임'")
+        page.click('.lpr-x')
+        page.click('#btnMpJoin')
+        field.fill('직접입력')
+        field.fill('')
+        finish('늦은닉네임')
+        assert field.input_value()==''
+        page.click('.lpr-x')
+        page.click('#btnMpJoin')
+        page.locator('.lpr-prof button').last.click()
+        random_name=field.input_value()
+        finish('늦은닉네임')
+        assert random_name and field.input_value()==random_name
+        page.click('.lpr-x')
+        page.click('#btnMpJoin')
+        page.evaluate("window.roomAccount='account-b'")
+        finish('이전계정')
+        assert field.input_value()==''
+        page.click('.lpr-x')
+        page.evaluate("LpRooms.profile.set({nick:'로컬별명'})")
+        page.click('#btnMpCreate')
+        page.select_option('#roomAccess','hidden')
+        page.click('#roomContinue')
+        assert field.input_value()=='로컬별명'
+        page.click('.lpr-x')
+    finally:
+        page.evaluate("""() => {
+            Object.assign(window,window.originalRoomAuth);
+            localStorage.removeItem('lp_profile');
+        }""")
+
+
 def run(pw, origin, screens, seven=False):
     try:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio', '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
@@ -324,6 +376,8 @@ def run(pw, origin, screens, seven=False):
             screens.mkdir(parents=True,exist_ok=True)
             p.screenshot(path=str(screens/(name+'.png')))
     try:
+        if origin.startswith('http://127.0.0.1:'):
+            account_room_nickname(h)
         garage_selections(g)
         for w,height in sizes:
             resize(h,w,height)

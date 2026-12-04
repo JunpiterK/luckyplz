@@ -315,6 +315,12 @@
 
     /* [+] 2026-12-03 배틀넷 일반화 문구 — 키(언어). ko/en/ja/zh/es/pt, 나머지 언어는 en */
     var I3 = {
+        friends: { ko: '친구 목록', en: 'Friends', ja: 'フレンド一覧', zh: '好友列表', es: 'Amigos', pt: 'Amigos' },
+        addFriend: { ko: '친구 추가', en: 'Add friend', ja: 'フレンド申請', zh: '添加好友', es: 'Añadir amigo', pt: 'Adicionar amigo' },
+        acceptFriend: { ko: '친구 요청 수락', en: 'Accept friend request', ja: 'フレンド申請を承認', zh: '接受好友请求', es: 'Aceptar solicitud', pt: 'Aceitar pedido' },
+        friendAdded: { ko: '친구', en: 'Friends', ja: 'フレンド', zh: '已是好友', es: 'Amigos', pt: 'Amigos' },
+        friendSent: { ko: '친구 요청 보냄', en: 'Request sent', ja: '申請済み', zh: '请求已发送', es: 'Solicitud enviada', pt: 'Pedido enviado' },
+        friendUnavailable: { ko: '이 계정에 친구 요청을 보낼 수 없어요.', en: 'This account cannot receive this request.', ja: 'このアカウントには申請できません。', zh: '无法向该账号发送请求。' },
         waitHostMsg: { ko: '방장 응답 대기 중 · 메신저에서 돌아오면 자동으로 연결합니다.', en: 'Waiting for the host to return from sharing. Reconnecting automatically.',
             ja: '招待中のホストの復帰を待っています。自動で再接続します。', zh: '正在等待房主返回，随后自动连接。',
             es: 'Esperando al anfitrión. Se reconecta solo.', pt: 'Aguardando o anfitrião. Reconecta sozinho.' },
@@ -703,6 +709,18 @@
         var avb = B('', avOf(P.av), null, 'avatar'); avb.style.fontSize = '24px'; avb.style.padding = '0'; avb.style.width = '48px';
         var inp = E('input', 'lpr-in'); inp.type = 'text'; inp.maxLength = 24; inp.value = P.nick || ''; inp.placeholder = t('nick');
         inp.setAttribute('aria-label', t('nick')); inp.autocomplete = 'nickname'; inp.enterKeyHint = 'go';
+        if (!P.nick && typeof G.ensureProfile === 'function' && typeof G.getSession === 'function') {
+            var edited = false;
+            inp.addEventListener('input', function () { edited = true; });
+            (async function () {
+                var state = await G.ensureProfile({ force: true });
+                if (!state.signedIn || state.needsSetup || !state.profile || !state.profile.nickname) return;
+                var session = await G.getSession();
+                if (!session || session.user.id !== state.profile.id || edited || inp.value || !inp.isConnected || G.LpRooms.profile.get().nick) return;
+                inp.value = G.LpRooms.util.cleanNick(state.profile.nickname);
+                inp.dispatchEvent(new Event('input'));
+            })().catch(function () { /* Guest names work while the account service is offline. */ });
+        }
         var dice = B('', '🎲', function () { inp.value = genNick(); inp.dispatchEvent(new Event('input')); }, 'random nickname');
         row.appendChild(avb); row.appendChild(inp); row.appendChild(dice); w.appendChild(row);
         var avs = E('div', 'lpr-avs'); avs.setAttribute('role', 'radiogroup'); avs.setAttribute('aria-label', 'avatar');
@@ -1270,6 +1288,125 @@
         return t('bot');
     }
     function inPlay(room) { var S = room && room.state(); return !!(S && S.phase !== 'lobby' && S.phase !== 'result'); }
+    var roomAccounts = null;
+    var cardFormat = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+    function watchMemberCards(room) {
+        if (!room.fp || typeof G.getSupabase !== 'function') return null;
+        var db = G.getSupabase();
+        if (!db || !db.auth || !db.auth.onAuthStateChange || !db.rpc) return null;
+        var viewer = null, ownCard = '', issuedAt = 0, seen = new Map();
+        var epoch = 0, queryId = 0, lastQuery = '', lastRead = 0, stopped = false;
+        var issueInFlight = null, activeQuery = null;
+
+        function member(m) {
+            var row = seen.get(m.p);
+            return row && row.card_id === m.card ? row : null;
+        }
+        function rosterCards(force) {
+            if (!viewer || stopped) return Promise.resolve();
+            var roster = room.roster().filter(function (m) { return m.r !== 'bot' && cardFormat.test(m.card); });
+            var key = roster.map(function (m) { return m.p + '/' + m.card; }).sort().join(',');
+            if (!force && key === lastQuery && Date.now() - lastRead < 60000) return activeQuery || Promise.resolve();
+            lastRead = Date.now(); lastQuery = key;
+            var id = ++queryId, byPid = new Map(roster.map(function (m) { return [m.p, m.card]; }));
+            var cards = Array.from(new Set(byPid.values()));
+            if (!cards.length) { seen.clear(); return Promise.resolve(); }
+            activeQuery = (async function () {
+                var next = new Map();
+                try {
+                    for (var i = 0; i < cards.length; i += 32) {
+                        var result = await db.rpc('resolve_room_member_cards', { p_room: room.fp, p_cards: cards.slice(i, i + 32) });
+                        if (!result.error) (result.data || []).forEach(function (row) {
+                            if (byPid.get(row.player_id) === row.card_id && row.user_id && G.normalizeBattleTag(row.battle_tag)) next.set(row.player_id, row);
+                        });
+                    }
+                } catch (_) {}
+                if (stopped || id !== queryId) return;
+                seen = next; activeQuery = null; refreshAll();
+            })();
+            return activeQuery;
+        }
+        function publish(card) {
+            if (!stopped) room.intent('memberCard', card).catch(function () {});
+        }
+        async function sessionChanged(session) {
+            if (stopped) return;
+            var uid = session && session.user && session.user.id || '';
+            if (uid !== viewer) {
+                epoch++; queryId++; lastQuery = ''; seen.clear(); activeQuery = null;
+                var previousCard = ownCard;
+                viewer = uid; ownCard = ''; issuedAt = 0; issueInFlight = null;
+                if (previousCard || room.roster().some(function (m) { return m.p === room.me.pid && m.card; })) publish(null);
+                refreshAll();
+            }
+            if (!uid || issueInFlight || (ownCard && Date.now() - issuedAt < 45 * 60000)) return;
+            var generation = epoch;
+            try {
+                issueInFlight = db.rpc('issue_room_member_card', { p_room: room.fp, p_player: room.me.pid })
+                    .setHeader('Authorization', 'Bearer ' + session.access_token);
+                var result = await issueInFlight;
+                if (stopped || generation !== epoch) return;
+                if (!result.error && cardFormat.test(result.data)) {
+                    ownCard = result.data; issuedAt = Date.now(); publish(ownCard);
+                }
+                rosterCards();
+            } catch (_) { /* Social service downtime must not interrupt a room. */ }
+            finally { if (generation === epoch) issueInFlight = null; }
+        }
+        // Supabase auth callbacks run inside its session lock. Queue RPC work after release.
+        var sub = db.auth.onAuthStateChange(function (_, session) {
+            setTimeout(function () { sessionChanged(session); }, 0);
+        });
+        var timer = setInterval(function () {
+            if (D.hidden || stopped) return;
+            db.auth.getSession().then(function (r) { sessionChanged(r.data.session); rosterCards(); }).catch(function () {});
+        }, 60000);
+        return {
+            member: member, refresh: rosterCards, viewer: function () { return viewer; },
+            stop: function () { stopped = true; clearInterval(timer); if (sub && sub.data && sub.data.subscription) sub.data.subscription.unsubscribe(); }
+        };
+    }
+
+    function memberFriendActions(room, m, body) {
+        var cards = roomAccounts, target = cards && cards.member(m), viewer = cards && cards.viewer();
+        if (!target || target.user_id === viewer) return;
+        var tag = E('span', 'lpr-mut', target.battle_tag); tag.dir = 'ltr'; tag.setAttribute('data-room-battle-tag', ''); body.appendChild(tag);
+        var add = B('pri wide', t('addFriend'), async function () {
+            add.disabled = true;
+            await cards.refresh(true);
+            var current = room.roster().find(function (peer) { return peer.p === m.p; });
+            var confirmed = current && cards.member(current);
+            if (cards !== roomAccounts || cards.viewer() !== viewer || !confirmed || confirmed.user_id !== target.user_id || !G.LpSocial) {
+                add.textContent = t('friendUnavailable'); return;
+            }
+            try {
+                var result = await G.LpSocial.sendFriendRequest(confirmed.battle_tag, { expectedUserId: viewer });
+                if (result.ok) add.textContent = t(result.auto_accepted ? 'friendAdded' : 'friendSent');
+                else if (result.error === 'already_friends') add.textContent = t('friendAdded');
+                else if (result.error === 'already_requested') add.textContent = t('friendSent');
+                else { add.disabled = false; toast(t('friendUnavailable')); }
+            } catch (_) { add.disabled = false; toast(t('friendUnavailable')); }
+        });
+        add.setAttribute('data-room-friend-action', '');
+        body.appendChild(add);
+        var socialReady = G.LpSocial || !G.lpGameSocialReady ? Promise.resolve() : G.lpGameSocialReady();
+        add.disabled = true;
+        socialReady.then(function () {
+            if (!G.LpSocial) throw new Error('social unavailable');
+            return G.LpSocial.getFriends();
+        }).then(function (result) {
+            add.disabled = false;
+            if (!add.isConnected || !result.ok) return;
+            var link = result.rows.find(function (f) { return f.friend_id === target.user_id; });
+            if (!link) return;
+            if (link.direction === 'incoming-pending') { add.textContent = t('acceptFriend'); return; }
+            add.disabled = true;
+            if (link.direction === 'accepted') add.textContent = t('friendAdded');
+            else if (link.direction === 'outgoing-pending') add.textContent = t('friendSent');
+            else add.hidden = true;
+        }).catch(function () { add.disabled = false; });
+    }
     function memberRow(room, m, o) {
         o = o || {};
         var me = m.p === room.me.pid, r = E('div', 'lpr-m' + (me ? ' me' : ''));
@@ -1279,9 +1416,12 @@
         else if (m.rd && m.r === 'player') { st.setAttribute('aria-label', t('readyOn')); st.style.color = '#4CD964'; }
         r.appendChild(st);
         r.appendChild(E('span', 'lpr-mav', m.r === 'bot' ? '🤖' : avOf(m.av)));
-        var nm = E('span', 'lpr-mn', m.r === 'bot' ? botLabel(m) : (m.n || '?'));
+        var acct = roomAccounts && roomAccounts.member(m);
+        var alias = m.alias || m.n || '?';
+        var sameName = acct && room.roster().some(function (peer) { return peer.p !== m.p && (peer.alias || peer.n || '').toLowerCase() === alias.toLowerCase(); });
+        var nm = E('span', 'lpr-mn', m.r === 'bot' ? botLabel(m) : (sameName ? alias : m.n || '?'));
+        if (sameName) nm.appendChild(E('small', null, acct.battle_tag.slice(acct.battle_tag.indexOf('#'))));
         if (me) nm.appendChild(E('small', null, '(' + t('me') + ')'));
-        if (m.au) nm.appendChild(E('small', null, '✓'));
         r.appendChild(nm);
         var pk = m.pick || {};
         Object.keys(pk).slice(0, 2).forEach(function (k) { r.appendChild(valFill(E('span', 'lpr-pk'), room, k, pk[k], 'row')); });
@@ -1294,7 +1434,7 @@
             else r.appendChild(E('span', 'lpr-rtag wait', t('readyWait')));
         }
         r.appendChild(connEl(m));
-        if (o.tap && room.isHost && !me) {
+        if (o.tap && !me && (room.isHost || acct)) {
             var mg = E('button', 'lpr-act', '⋯'); mg.type = 'button'; mg.setAttribute('aria-label', t('manage') + ' ' + (m.n || ''));
             mg.addEventListener('click', function (e) { e.stopPropagation(); memberSheet(room, m); });
             r.appendChild(mg);
@@ -1345,9 +1485,23 @@
     function memberSheet(room, m) {
         var body = E('div', 'lpr-col');
         var S = room.state();
+        var accountSlot = E('div', 'lpr-col'), accountKey = '';
+        function refreshAccount() {
+            var current = cur === room && room.roster().find(function (peer) { return peer.p === m.p; });
+            var account = current && roomAccounts && roomAccounts.member(current);
+            var key = account ? roomAccounts.viewer() + '/' + account.user_id + '/' + account.card_id : '';
+            if (key === accountKey) return;
+            accountKey = key;
+            accountSlot.remove();
+            accountSlot.replaceChildren();
+            if (account && account.user_id !== roomAccounts.viewer()) {
+                body.prepend(accountSlot);
+                memberFriendActions(room, current, accountSlot);
+            }
+        }
         if (m.r === 'bot') {
             if (CFG.bots) body.appendChild(B('danger wide', '✕ ' + t('rmBot'), function () { s.close(); try { CFG.bots.remove(room, m.p); } catch (_) {} }));
-        } else {
+        } else if (room.isHost) {
             if ((S.phase === 'lobby' || S.phase === 'result') && m.c !== 'off') body.appendChild(B('wide', '👑 ' + t('makeHost'), function () { s.close(); confirmBox(t('makeHost') + ' · ' + m.n + '?').then(function (ok) { if (ok) room.transferHost(m.p); }); }));
             if (m.r === 'player' && !(CFG.watchInPlay === false && inPlay(room))) body.appendChild(B('wide', '👀 ' + t('toWatch'), function () { s.close(); toWatch(room, [m.p]); }));
             /* [+] CFG.kick(room, pid, {ban}) — 턴제는 판 좌석을 봇으로 돌린 뒤 내보낸다 */
@@ -1356,6 +1510,8 @@
             body.appendChild(B('danger wide', '⛔ ' + t('ban'), function () { s.close(); confirmBox(t('banQ', { n: m.n }), { danger: true, ok: t('ban') }).then(function (ok) { if (ok) kick(true); }); }));
         }
         var s = sheet({ title: (m.r === 'bot' ? '🤖 ' + botLabel(m) : avOf(m.av) + ' ' + m.n), body: body });
+        s.refresh = refreshAccount;
+        refreshAccount();
     }
     function toWatch(room, pids) {
         room.setState(function (S) { S.roster.forEach(function (x) { if (pids.indexOf(x.p) >= 0 && x.r === 'player') { x.r = 'spec'; x.seat = null; x.rd = false; } }); });
@@ -1773,13 +1929,20 @@
             statusTimer = setTimeout(function () { seal.textContent = initialSeal; }, 2000);
         }
         function copied(ok) { if(ok)inviteNotice(t('copied')); else { li.focus();li.select(); } }
-        var share = B('pri wide', '💬 ' + t('inviteMsg'), function () {
+        var share = B('pri', '💬 ' + t('inviteMsg'), function () {
             var txt = t('shareTxt', { g: gname(room.gameId), c: fmtCode(room.code) });
             if (navigator.share) { navigator.share({ title: 'Lucky Please', text: txt, url: url }).catch(function (e) { if (!e || e.name !== 'AbortError') copyText(txt + '\n' + url).then(copied); }); }
             else copyText(txt + '\n' + url).then(copied);
         });
         share.setAttribute('data-focus', '');
-        body.appendChild(share);
+        var shareActions = E('div', 'lpr-row');
+        shareActions.appendChild(B('', t('friends'), function () {
+            if (typeof G.lpOpenFriends === 'function') { s.close(); G.lpOpenFriends(); }
+            else if (G.LpInviteButton && G.LpInviteButton.open) { s.close(); G.LpInviteButton.open(); }
+            else toast(t('retry'));
+        }));
+        shareActions.appendChild(share);
+        body.appendChild(shareActions);
         var lr = E('div', 'lpr-link'), li = E('input', 'lpr-in'); li.readOnly = true; li.value = url; li.setAttribute('aria-label', 'link');
         li.addEventListener('focus', function () { li.select(); });
         lr.appendChild(li); lr.appendChild(B('', t('copy'), function () { copyText(li.value).then(copied); }));
@@ -2160,7 +2323,7 @@
         closeSheets();
         roomBtnState();
     }
-    function unbind() { offs.forEach(function (f) { try { f(); } catch (_) {} }); offs = []; cur = null; dirUnhost(); }
+    function unbind() { if (roomAccounts) roomAccounts.stop(); roomAccounts = null; offs.forEach(function (f) { try { f(); } catch (_) {} }); offs = []; cur = null; dirUnhost(); }
     function leftCard(reason, ban) {
         if(reason==='lobby_idle'){
             var txt=offText('방장 응답이 없어 대기실이 종료됐습니다.','The waiting room closed because the host was inactive.','ホストから応答がないためルームを終了しました。','房主长时间没有响应，房间已关闭。');
@@ -2189,7 +2352,11 @@
     function refreshAll() {
         if (rafQ) return;
         rafQ = 1;
-        var run = function () { if (!rafQ) return; rafQ = 0; ['lobby', 'hud', 'strip'].forEach(function (k) { if (H[k]) try { H[k].refresh(); } catch (e) { if (G.console) console.error(e); } }); };
+        var run = function () {
+            if (!rafQ) return; rafQ = 0;
+            ['lobby', 'hud', 'strip'].forEach(function (k) { if (H[k]) try { H[k].refresh(); } catch (e) { if (G.console) console.error(e); } });
+            sheets.forEach(function (s) { if (s.refresh) s.refresh(); });
+        };
         if (G.requestAnimationFrame) G.requestAnimationFrame(run);
         setTimeout(run, 80);
     }
@@ -2221,8 +2388,13 @@
         hideRecBar();
         cur = room; bindAt = Date.now(); lastNames = {}; lastTurnN = -1; unreadChat = 0; wasNetOff = false;
         injectCss();
+        roomAccounts = watchMemberCards(room);
+        if (!roomAccounts && typeof G.lpGameSocialReady === 'function') G.lpGameSocialReady().then(function () {
+            if (cur === room && !roomAccounts) roomAccounts = watchMemberCards(room);
+        }).catch(function () {});
         room.roster().forEach(function (m) { lastNames[m.p] = m.n; });
         offs.push(room.on('roster', function (ros, d) {
+            if (roomAccounts) roomAccounts.refresh();
             if (d && Date.now() - bindAt > 600) {
                 (d.join || []).forEach(function (p) { var m = ros.filter(function (x) { return x.p === p; })[0]; if (m && p !== room.me.pid) say(t('joinedN', { n: m.n })); });
                 (d.left || []).forEach(function (p) { if (lastNames[p]) say(t('leftN', { n: lastNames[p] })); });

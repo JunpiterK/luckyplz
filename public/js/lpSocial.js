@@ -79,12 +79,12 @@
             });
             let profiles = {};
             if (otherIds.size) {
-                const { data: profs, error: perr } = await sb
-                    .from('profiles')
-                    .select('id, nickname, avatar_url, profile_complete')
-                    .in('id', Array.from(otherIds));
-                if (perr) return { ok: false, error: perr.message };
-                profs.forEach(p => profiles[p.id] = p);
+                const fields = 'id, nickname, avatar_url, profile_complete';
+                const load = columns => sb.from('profiles').select(columns).in('id', Array.from(otherIds));
+                let result = await load(fields + ', battle_tag');
+                if (isMissingProfileColumn(result.error)) result = await load(fields);
+                if (result.error) return { ok: false, error: result.error.message };
+                result.data.forEach(p => profiles[p.id] = p);
             }
 
             const rows = fs.map(r => {
@@ -97,6 +97,7 @@
                 return {
                     friend_id: otherId,
                     nickname: p.nickname || '(deleted)',
+                    battle_tag: p.battle_tag || null,
                     avatar_url: p.avatar_url || null,
                     profile_complete: !!p.profile_complete,
                     status: r.status,
@@ -105,6 +106,7 @@
                     accepted_at: r.accepted_at
                 };
             });
+            if (_cache.uid !== user.id) return { ok: false, error: 'not_authenticated' };
             _cache.friends = { rows, savedAt: Date.now() };
             return { ok: true, rows };
         } catch (e) {
@@ -113,18 +115,20 @@
     }
 
     /**
-     * Send a friend request by target nickname. Goes through the
-     * RPC so client doesn't need to know the target's uuid.
+     * The RPC accepts a BattleTag or an unambiguous nickname and resolves
+     * the recipient in the same transaction as the request.
      * Result.auto_accepted is true when the other side had already
      * requested us — we auto-accept their outgoing request instead
      * of creating a duplicate.
      */
-    async function sendFriendRequest(targetNickname) {
+    async function sendFriendRequest(identifier, { expectedUserId } = {}) {
         const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false, error: 'not_authenticated' };
         try {
-            const { data, error } = await getSupabase()
-                .rpc('send_friend_request', { target_nickname: targetNickname });
+            const session = await getSession();
+            if (!session?.access_token || session.user?.id !== user.id) return { ok: false, error: 'not_authenticated' };
+            const { data, error } = await getSupabase().rpc('send_friend_request', { target_nickname: identifier })
+                .setHeader('Authorization', 'Bearer ' + session.access_token);
             if (error) return { ok: false, error: error.message };
             _cache.friends = null;
             return data || { ok: true };
@@ -754,9 +758,13 @@
 
     async function getGroupMembers(roomId) {
         try {
-            const { data, error } = await getSupabase().rpc('group_chat_members', { p_room: roomId });
+            const sb = getSupabase();
+            const { data: rows, error } = await sb.rpc('group_chat_members', { p_room: roomId });
             if (error) return { ok: false, error: error.message };
-            return { ok: true, rows: data || [] };
+            if (!rows?.length) return { ok: true, rows: [] };
+            const tags = await sb.from('profiles').select('id,battle_tag').in('id', rows.map(m => m.user_id));
+            const byId = new Map((tags.data || []).map(p => [p.id, p.battle_tag]));
+            return { ok: true, rows: rows.map(m => ({ ...m, battle_tag: byId.get(m.user_id) || null })) };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 

@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796371458">
+<meta name="lp-build" content="1796380847">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796371458";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796380847";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Messages · Lucky Please</title>
@@ -172,6 +172,8 @@ body{
 .row-body{flex:1;min-width:0}
 .row-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:2px}
 .row-name{font-weight:700;font-size:.95em;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-tag{display:block;color:var(--muted);font-size:.77em;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#peerTag{font-size:.78em;color:#a7dce3;overflow-wrap:anywhere}
 .row-time{font-size:.68em;color:var(--muted-2);flex-shrink:0;font-variant-numeric:tabular-nums}
 .row-preview{font-size:.82em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
 .row-preview.from-me::before{content:'↪  ';color:var(--muted-2)}
@@ -673,6 +675,7 @@ body{
                     <div class="row-avatar" id="peerAvatar">?</div>
                     <div>
                         <div class="peer-name" id="peerName">—</div>
+                        <a id="peerTag" hidden></a>
                         <div class="peer-sub" id="peerSub">—</div>
                     </div>
                 </div>
@@ -710,9 +713,9 @@ body{
 <div class="modal-backdrop" id="addFriendModal">
     <div class="modal-card">
         <h3>Add a friend</h3>
-        <div class="sub" id="addFriendSub">Enter your friend's Lucky Please nickname to send a request.</div>
-        <label for="addFriendInput">Nickname</label>
-        <input id="addFriendInput" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="e.g. luckyminsu">
+        <div class="sub" id="addFriendSub">Use the BattleTag on your friend's profile to reach the right player.</div>
+        <label for="addFriendInput">BattleTag or nickname</label>
+        <input id="addFriendInput" type="text" maxlength="36" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="NovaFox#100001">
         <div class="msg" id="addFriendMsg" role="status" aria-live="polite"></div>
         <div class="modal-actions">
             <button type="button" class="btn-ghost" id="addFriendCancel">Cancel</button>
@@ -764,14 +767,14 @@ body{
     </div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796371458"></script>
+<script src="/js/supabase-config.js?v=1796380847"></script>
 <!-- Explicit ?v= cache-buster so the bump-cache.sh script updates
      these refs on every commit. Without it, browsers (especially
      mobile Safari / Chrome) cling to old JS across deploys. -->
-<script src="/js/lpSocial.js?v=1796371458"></script>
-<script src="/js/lpPresence.js?v=1796371458"></script>
-<script src="/js/lpInvite.js?v=1796371458"></script>
-<script src="/js/lpNotify.js?v=1796371458"></script>
+<script src="/js/lpSocial.js?v=1796380847"></script>
+<script src="/js/lpPresence.js?v=1796380847"></script>
+<script src="/js/lpInvite.js?v=1796380847"></script>
+<script src="/js/lpNotify.js?v=1796380847"></script>
 <script>
 /* ================================================================
    Messages controller
@@ -781,8 +784,8 @@ body{
 const T = {
     en: {
         msgs:'Messages', chats:'Chats', friends:'Friends', requests:'Requests',
-        addFriend:'Add a friend', addFriendSub:'Enter your friend\'s Lucky Please nickname to send a request.',
-        nick:'Nickname', cancel:'Cancel', send:'Send request', ph:'e.g. luckyminsu',
+        addFriend:'Add a friend', addFriendSub:'Use the BattleTag on your friend\'s profile to reach the right player.',
+        nick:'BattleTag or nickname', cancel:'Cancel', send:'Send request', ph:'NovaFox#100001',
         chatEmpty:'Select a friend on the left to start chatting, or add someone new with the ＋ button.',
         noChats:'No conversations yet. Add a friend to start messaging.',
         noFriends:'Your friends list is empty.',
@@ -791,7 +794,8 @@ const T = {
         composerPh:'Type a message…', peerGuest:'Lucky Please member',
         accept:'Accept', reject:'Reject', unfriend:'Unfriend', block:'Block', chat:'Chat',
         outgoing:'Request sent', verified:'Verified member',
-        err_not_found:'No member with that nickname.',
+        err_not_found:'No player found. Check the BattleTag or nickname.',
+        err_ambiguous:'Several players use this nickname. Enter your friend\'s BattleTag.',
         err_cannot_friend_self:'You can\'t add yourself.',
         err_already_friends:'You\'re already friends.',
         err_already_requested:'Request already sent.',
@@ -827,8 +831,8 @@ const T = {
     },
     ko: {
         msgs:'메시지', chats:'대화', friends:'친구', requests:'요청',
-        addFriend:'친구 추가', addFriendSub:'친구의 Lucky Please 닉네임을 입력해 요청을 보내세요.',
-        nick:'닉네임', cancel:'취소', send:'요청 보내기', ph:'예: 럭키민수',
+        addFriend:'친구 추가', addFriendSub:'친구 프로필의 배틀태그를 입력하면 같은 닉네임을 쓰는 회원도 구분할 수 있어요.',
+        nick:'배틀태그 또는 닉네임', cancel:'취소', send:'요청 보내기', ph:'NovaFox#100001',
         chatEmpty:'왼쪽에서 친구를 선택하거나 ＋ 버튼으로 새 친구를 추가하세요.',
         noChats:'아직 대화가 없어요. 친구를 추가하고 메시지를 시작해보세요.',
         noFriends:'친구 목록이 비어있어요.',
@@ -837,7 +841,8 @@ const T = {
         composerPh:'메시지 입력…', peerGuest:'Lucky Please 회원',
         accept:'수락', reject:'거절', unfriend:'친구 삭제', block:'차단', chat:'대화',
         outgoing:'요청 전송됨', verified:'인증 회원',
-        err_not_found:'해당 닉네임의 회원을 찾을 수 없어요.',
+        err_not_found:'회원을 찾을 수 없어요. 배틀태그나 닉네임을 확인해 주세요.',
+        err_ambiguous:'같은 닉네임을 쓰는 회원이 여러 명이에요. 친구의 배틀태그를 입력해 주세요.',
         err_cannot_friend_self:'본인에게 요청을 보낼 수 없어요.',
         err_already_friends:'이미 친구예요.',
         err_already_requested:'이미 요청을 보냈어요.',
@@ -873,8 +878,8 @@ const T = {
     },
     ja: {
         msgs:'メッセージ', chats:'トーク', friends:'フレンド', requests:'リクエスト',
-        addFriend:'フレンド追加', addFriendSub:'フレンドの Lucky Please ニックネームでリクエストを送信します。',
-        nick:'ニックネーム', cancel:'キャンセル', send:'送信', ph:'例: luckyminsu',
+        addFriend:'フレンド追加', addFriendSub:'フレンドのプロフィールにあるバトルタグで、同じ名前のプレイヤーを区別できます。',
+        nick:'バトルタグまたはニックネーム', cancel:'キャンセル', send:'送信', ph:'NovaFox#100001',
         chatEmpty:'左からフレンドを選ぶか、＋ で新しく追加してください。',
         noChats:'まだ会話がありません。フレンドを追加してメッセージを始めましょう。',
         noFriends:'フレンドリストは空です。',
@@ -883,7 +888,8 @@ const T = {
         composerPh:'メッセージを入力…', peerGuest:'Lucky Please 会員',
         accept:'承認', reject:'拒否', unfriend:'削除', block:'ブロック', chat:'トーク',
         outgoing:'リクエスト送信済', verified:'認証会員',
-        err_not_found:'該当のニックネームの会員が見つかりません。',
+        err_not_found:'プレイヤーが見つかりません。バトルタグかニックネームを確認してください。',
+        err_ambiguous:'同じニックネームのプレイヤーが複数います。フレンドのバトルタグを入力してください。',
         err_cannot_friend_self:'自分には送信できません。',
         err_already_friends:'既にフレンドです。',
         err_already_requested:'既にリクエストを送っています。',
@@ -919,8 +925,8 @@ const T = {
     },
     zh: {
         msgs:'消息', chats:'聊天', friends:'好友', requests:'请求',
-        addFriend:'添加好友', addFriendSub:'输入好友的 Lucky Please 昵称发送请求。',
-        nick:'昵称', cancel:'取消', send:'发送请求', ph:'例: luckyminsu',
+        addFriend:'添加好友', addFriendSub:'使用好友个人资料上的玩家标签，即可区分同名玩家。',
+        nick:'玩家标签或昵称', cancel:'取消', send:'发送请求', ph:'NovaFox#100001',
         chatEmpty:'从左侧选择好友开始聊天，或通过 ＋ 添加新好友。',
         noChats:'还没有对话。添加好友开始聊天吧。',
         noFriends:'好友列表为空。',
@@ -929,7 +935,8 @@ const T = {
         composerPh:'输入消息…', peerGuest:'Lucky Please 会员',
         accept:'接受', reject:'拒绝', unfriend:'删除', block:'屏蔽', chat:'聊天',
         outgoing:'请求已发送', verified:'认证会员',
-        err_not_found:'找不到该昵称的会员。',
+        err_not_found:'未找到该玩家，请检查玩家标签或昵称。',
+        err_ambiguous:'有多位玩家使用这个昵称。请输入好友的玩家标签。',
         err_cannot_friend_self:'不能向自己发送请求。',
         err_already_friends:'已经是好友了。',
         err_already_requested:'请求已发送。',
@@ -999,7 +1006,7 @@ $('addFriendBtn').title=t.addFriend;
 
 /* ---- State --------------------------------------------------- */
 let me=null;
-let currentTab='chats';
+let currentTab=new URLSearchParams(location.search).get('tab')==='friends'?'friends':'chats';
 /* currentThread is a discriminated union:
      {kind:'dm',    friend_id, friend_nickname, friend_avatar, friend_authed}
      {kind:'group', room_id, name, icon_emoji, member_count, my_role} */
@@ -1134,6 +1141,7 @@ function maybeShowNotifyBanner(){
 }
 
 function wireEvents(){
+    updateTabActive();
     document.querySelectorAll('.sidebar-tab').forEach(b=>{
         b.addEventListener('click',()=>{currentTab=b.dataset.tab;updateTabActive();renderSidebar()});
     });
@@ -1340,7 +1348,10 @@ function renderSidebar(){
         const grpItems=latestGroups.map(r=>({kind:'group',ts:new Date(r.last_message_at).getTime(),row:r}));
         const items=dmItems.concat(grpItems).sort((a,b)=>b.ts-a.ts);
         if(!items.length){html=emptyState('💬',t.noChats)}
-        else html=items.map(it=>it.kind==='dm'?inboxRow(it.row):groupRow(it.row)).join('');
+        else {
+            const tags=new Map(latestFriends.map(f=>[f.friend_id,f.battle_tag]));
+            html=items.map(it=>it.kind==='dm'?inboxRow(it.row,tags.get(it.row.friend_id)):groupRow(it.row)).join('');
+        }
     }else if(currentTab==='friends'){
         const list=latestFriends.filter(f=>f.direction==='accepted');
         if(!list.length){html=emptyState('🤝',t.noFriends)}
@@ -1454,7 +1465,8 @@ function _updateStatusButton(status){
         b.classList.toggle('active', b.dataset.status===status);
     });
 }
-function inboxRow(r){
+function tagLine(tag){return tag?'<small class="player-tag">'+escape(tag)+'</small>':''}
+function inboxRow(r,tag){
     const unreadBadge=Number(r.unread_count)>0?'<span class="row-unread">'+r.unread_count+'</span>':'';
     const previewCls=r.last_from_me?'row-preview from-me':'row-preview';
     return '<button class="row-item'+(currentThread&&currentThread.kind==='dm'&&currentThread.friend_id===r.friend_id?' active':'')+'" '
@@ -1463,7 +1475,7 @@ function inboxRow(r){
         +avatarHtml(r.friend_avatar,r.friend_nickname,r.friend_authed,r.friend_id)
         +'<div class="row-body">'
         +'<div class="row-top"><span class="row-name">'+escape(r.friend_nickname)+'</span>'
-        +'<span class="row-time">'+escape(timeAgo(r.last_created_at))+'</span></div>'
+        +'<span class="row-time">'+escape(timeAgo(r.last_created_at))+'</span></div>'+tagLine(tag)
         +'<div class="row-top"><span class="'+previewCls+'">'+escape(r.last_body||'')+'</span>'+unreadBadge+'</div>'
         +'</div></button>';
 }
@@ -1491,7 +1503,7 @@ function friendRow(f){
     return '<button class="row-item" data-friend-id="'+escape(f.friend_id)+'" data-nickname="'+escape(f.nickname)
         +'" data-avatar="'+escape(f.avatar_url||'')+'" data-authed="'+(f.profile_complete?'1':'0')+'">'
         +avatarHtml(f.avatar_url,f.nickname,f.profile_complete,f.friend_id)
-        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div></div>'
+        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'</div>'
         +'</button>';
 }
 function requestRow(f,kind){
@@ -1502,7 +1514,7 @@ function requestRow(f,kind){
           +'<button data-action="reject" data-target-friend="'+escape(f.friend_id)+'">'+escape(t.cancel)+'</button></div>';
     return '<div class="row-item" data-friend-id="'+escape(f.friend_id)+'" data-noopen="1">'
         +avatarHtml(f.avatar_url,f.nickname,f.profile_complete,f.friend_id)
-        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div></div>'
+        +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'</div>'
         +actions+'</div>';
 }
 
@@ -1556,6 +1568,10 @@ async function openThread(meta){
     /* Header: avatar + name + sub-text. Branches on kind so groups
        get their emoji + member-count label, DMs get the 1:1 peer
        status. */
+    const friend=meta.kind==='dm'&&latestFriends.find(f=>f.friend_id===meta.friend_id);
+    const tag=$('peerTag');
+    tag.hidden=!friend?.battle_tag;
+    if(friend?.battle_tag){tag.href=playerProfileUrl(friend);tag.textContent=friend.battle_tag;}
     if(meta.kind==='dm'){
         if(meta.friend_avatar){av.innerHTML='<img src="'+escape(meta.friend_avatar)+'" referrerpolicy="no-referrer" alt="">'}
         else av.textContent=initials(meta.friend_nickname);
@@ -1566,6 +1582,8 @@ async function openThread(meta){
         av.innerHTML+='<span class="status-dot" data-uid="'+escape(meta.friend_id)+'" data-status="offline"></span>';
         av.style.background='';
         av.style.cursor='';av.onclick=null;
+        $('peerName').parentElement.onclick=null;
+        $('peerName').parentElement.style.cursor='';
         $('peerName').textContent=meta.friend_nickname;
         $('peerSub').textContent=meta.friend_authed?t.verified:t.peerGuest;
         refreshStatusDots();
@@ -2614,7 +2632,7 @@ function openNewGroup(){
         return '<div class="pick-row" data-friend-id="'+escape(f.friend_id)+'" '
             +'style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .15s">'
             +av
-            +'<span style="flex:1;font-weight:700;font-size:.9em">'+escape(f.nickname)+'</span>'
+            +'<span style="flex:1;font-weight:700;font-size:.9em">'+escape(f.nickname)+tagLine(f.battle_tag)+'</span>'
             +'<span class="pick-check" style="width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:.8em;color:transparent">✓</span>'
             +'</div>';
     }).join('');
@@ -2672,13 +2690,13 @@ async function openMembersSheet(){
             : '<div class="row-avatar">'+initials(m.nickname)+(m.profile_complete?'<span class="verify-dot">✓</span>':'')+'</div>';
         const canKick = iAmOwner && !isSelf;
         const kickBtn = canKick
-            ? '<button type="button" class="reject-btn" data-kick="'+escape(m.user_id)+'" data-nick="'+escape(m.nickname)+'" style="margin-left:8px">추방</button>'
+            ? '<button type="button" class="reject-btn" data-kick="'+escape(m.user_id)+'" data-nick="'+escape([m.nickname,m.battle_tag].filter(Boolean).join(' · '))+'" style="margin-left:8px">추방</button>'
             : '';
         return '<div class="row-item" style="cursor:default">'
             +av
             +'<div class="row-body"><div class="row-top"><span class="row-name">'+crown+escape(m.nickname)
             +(isSelf?' <span style="opacity:.5;font-size:.75em;font-weight:500;font-style:italic">('+(lang==='ko'?'나':lang==='ja'?'自分':'me')+')</span>':'')
-            +'</span><span style="font-size:.7em;color:rgba(255,255,255,.35);letter-spacing:.02em">'+escape(roleLabel)+'</span></div></div>'
+            +'</span><span style="font-size:.7em;color:rgba(255,255,255,.35);letter-spacing:.02em">'+escape(roleLabel)+'</span></div>'+tagLine(m.battle_tag)+'</div>'
             +kickBtn
             +'</div>';
     }).join('');

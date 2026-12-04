@@ -41,6 +41,8 @@
     let _listeners     = [];
     let _booted        = false;
     let _bootingPromise= null;
+    let _accountId = null;
+    let _generation = 0;
 
     /* ---- Boot ------------------------------------------------- */
     /* Idempotent — can be called multiple times (on auth change or
@@ -49,8 +51,11 @@
         if (_booted) return;
         if (_bootingPromise) return _bootingPromise;
         _bootingPromise = (async () => {
+            const epoch = _generation;
             const user = await getUser();
+            if (_generation !== epoch) return;
             if (!user) { _bootingPromise = null; return; }
+            _accountId = user.id;
             const sb = getSupabase();
 
             /* Read persisted status. If the row doesn't have
@@ -59,10 +64,12 @@
             try {
                 const { data: prof } = await sb.from('profiles')
                     .select('manual_status').eq('id', user.id).maybeSingle();
-                if (prof && prof.manual_status) _myStatus = prof.manual_status;
+                if (_generation === epoch && prof && prof.manual_status) _myStatus = prof.manual_status;
             } catch (_) { /* ignore — keep default 'online' */ }
 
+            if (_generation !== epoch) return;
             await _connect(user.id);
+            if (_generation !== epoch) return;
             _startHeartbeat();
             _booted = true;
         })();
@@ -119,12 +126,11 @@
 
     function _startHeartbeat() {
         if (_hbTimer) clearInterval(_hbTimer);
-        _hbTimer = setInterval(() => {
-            try { getSupabase().rpc('presence_heartbeat'); } catch (_) {}
-        }, HEARTBEAT_MS);
+        function beat() { Promise.resolve(getSupabase().rpc('presence_heartbeat')).catch(() => {}); }
+        _hbTimer = setInterval(beat, HEARTBEAT_MS);
         /* Fire once immediately so last_seen_at reflects this session
            from the start. */
-        try { getSupabase().rpc('presence_heartbeat'); } catch (_) {}
+        beat();
     }
 
     function _notify() {
@@ -177,14 +183,21 @@
        SIGNED_OUT, tear down — next login will reboot fresh. */
     function _wireAuth() {
         try {
-            getSupabase().auth.onAuthStateChange((event) => {
-                if (event === 'SIGNED_IN')        boot();
+            getSupabase().auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN') {
+                    if (_accountId && session?.user?.id !== _accountId) _teardown();
+                    boot();
+                }
                 else if (event === 'SIGNED_OUT')  _teardown();
             });
         } catch (_) { setTimeout(_wireAuth, 200); }
     }
 
     function _teardown() {
+        _generation++;
+        _bootingPromise = null;
+        _accountId = null;
+        _myStatus = 'online';
         if (_hbTimer) { clearInterval(_hbTimer); _hbTimer = null; }
         if (_channel) { try { getSupabase().removeChannel(_channel); } catch (_) {} _channel = null; }
         _statusMap.clear();

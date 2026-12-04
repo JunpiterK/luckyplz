@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796371458">
+<meta name="lp-build" content="1796380847">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796371458";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796380847";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Profile · Lucky Please</title>
@@ -63,6 +63,9 @@ body{
 }
 .hero-info{flex:1;min-width:0}
 .nickname{font-family:'Orbitron','Noto Sans KR',sans-serif;font-weight:900;font-size:1.5em;letter-spacing:-.01em;color:#fff;word-break:break-word}
+.battle-tag{color:#c2dce0;font-size:.88em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:4px 0}
+.battle-tag bdi{user-select:all}.tag-copy{min-height:44px;margin-inline-start:6px;padding:4px 8px;border:1px solid #42565c;border-radius:8px;color:#c2dce0;background:transparent;font:inherit;cursor:pointer}
+.tag-feedback{display:block;font-size:.9em}
 .verified-label{font-size:.72em;color:#00D9FF;letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-top:3px;display:inline-flex;align-items:center;gap:5px}
 .guest-label{font-size:.72em;color:var(--muted-2);letter-spacing:.08em;font-style:italic;margin-top:3px}
 .joined{font-size:.78em;color:var(--muted);margin-top:6px}
@@ -133,7 +136,7 @@ body{
 
 <div id="notFoundRoot" class="state-card" style="display:none">
     <h2 id="nfH2">Profile not found</h2>
-    <p id="nfBody">No member with that nickname. They may have deleted their account.</p>
+    <p id="nfBody">Check the BattleTag or ask the player for their profile link.</p>
     <a class="primary" href="/" id="nfHome">← Back to home</a>
 </div>
 
@@ -142,6 +145,9 @@ body{
         <div class="big-avatar" id="bigAvatar">?</div>
         <div class="hero-info">
             <div class="nickname" id="profileNickname">—</div>
+            <div class="battle-tag" id="profileTagRow" hidden><bdi id="profileBattleTag" dir="ltr"></bdi>
+                <button type="button" class="tag-copy" id="copyTag">Copy tag</button>
+                <span class="tag-feedback" id="copyTagStatus" role="status"></span></div>
             <div id="verifiedLabel" class="verified-label" style="display:none">✓ <span id="verifiedText">Verified member</span></div>
             <div id="guestLabel" class="guest-label" style="display:none"></div>
             <div class="joined" id="joinedLine">—</div>
@@ -152,19 +158,17 @@ body{
     <div class="status-msg" id="statusMsg"></div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796371458"></script>
-<script src="/js/lpSocial.js?v=1796371458"></script>
+<script src="/js/supabase-config.js?v=1796380847"></script>
+<script src="/js/lpSocial.js?v=1796380847"></script>
 <script>
 /* ================================================================
-   /u/<nickname> — public profile viewer.
-   Parse nickname from pathname, fetch profile by lower(nickname)
-   case-insensitively, fetch friendship status (if viewer is signed
-   in), render action buttons based on the (viewer, owner)
-   relationship.
+   Public profiles use the permanent BattleTag. Legacy nickname links
+   resolve only when they identify one player.
    ================================================================ */
 
 const T = {
-    en: {loading:'Loading profile…', nfTitle:'Profile not found', nfBody:'No member with that nickname. They may have deleted their account.',
+    en: {loading:'Loading profile…', nfTitle:'Profile not found', nfBody:'Check the BattleTag or ask the player for their profile link.',
+        ambiguous:'Several players use this nickname. Ask them for their BattleTag or profile link.', loadFailed:'Could not load the profile', retry:'Check your connection and reload this page.',
         nfHome:'← Back to home', verified:'Verified member', guest:'Lucky Please member',
         joinedFmt:'Joined {d}', bioEmpty:'Hasn\'t written a bio yet.',
         actEdit:'EDIT PROFILE', actAddFriend:'＋ ADD FRIEND', actSendMsg:'💬 MESSAGE', actAccept:'✓ ACCEPT',
@@ -176,7 +180,8 @@ const T = {
         err_already_requested:'Request already sent.', err_blocked:'Cannot send — blocked.',
         err_generic:'Something went wrong.', confirmUnfriend:'Remove this friend?',
         confirmBlock:'Block this user? They won\'t be able to message you.'},
-    ko: {loading:'프로필 불러오는 중…', nfTitle:'프로필을 찾을 수 없어요', nfBody:'해당 닉네임의 회원이 없어요. 계정이 삭제되었을 수 있어요.',
+    ko: {loading:'프로필 불러오는 중…', nfTitle:'프로필을 찾을 수 없어요', nfBody:'배틀태그를 확인하거나 상대방에게 프로필 링크를 받아 보세요.',
+        ambiguous:'이 닉네임을 쓰는 회원이 여러 명이에요. 상대방에게 배틀태그나 프로필 링크를 받아 보세요.', loadFailed:'프로필을 불러오지 못했어요', retry:'연결을 확인한 뒤 페이지를 새로고침해 주세요.',
         nfHome:'← 홈으로', verified:'인증 회원', guest:'Lucky Please 회원',
         joinedFmt:'{d} 가입', bioEmpty:'아직 소개글이 없어요.',
         actEdit:'프로필 수정', actAddFriend:'＋ 친구 추가', actSendMsg:'💬 메시지', actAccept:'✓ 수락',
@@ -188,7 +193,8 @@ const T = {
         err_already_requested:'이미 요청을 보냈어요.', err_blocked:'차단되어 요청할 수 없어요.',
         err_generic:'오류가 발생했어요.', confirmUnfriend:'이 친구를 삭제할까요?',
         confirmBlock:'이 유저를 차단할까요? 더 이상 메시지를 보내지 못해요.'},
-    ja: {loading:'プロフィール読み込み中…', nfTitle:'プロフィールが見つかりません', nfBody:'該当ニックネームのメンバーはいません。',
+    ja: {loading:'プロフィール読み込み中…', nfTitle:'プロフィールが見つかりません', nfBody:'バトルタグを確認するか、相手にプロフィールのリンクを聞いてください。',
+        ambiguous:'このニックネームのプレイヤーは複数います。相手にバトルタグかプロフィールのリンクを聞いてください。', loadFailed:'プロフィールを読み込めませんでした', retry:'接続を確認してページを再読み込みしてください。',
         nfHome:'← ホーム', verified:'認証会員', guest:'Lucky Please 会員',
         joinedFmt:'{d} 参加', bioEmpty:'自己紹介はまだありません。',
         actEdit:'プロフィール編集', actAddFriend:'＋ フレンド追加', actSendMsg:'💬 メッセージ', actAccept:'✓ 承認',
@@ -200,7 +206,8 @@ const T = {
         err_already_requested:'既に送信済み。', err_blocked:'ブロック中です。',
         err_generic:'エラーが発生しました。', confirmUnfriend:'このフレンドを削除しますか？',
         confirmBlock:'このユーザーをブロック？'},
-    zh: {loading:'加载个人资料…', nfTitle:'未找到个人资料', nfBody:'找不到该昵称的成员。',
+    zh: {loading:'加载个人资料…', nfTitle:'未找到个人资料', nfBody:'请检查玩家标签，或向对方索取个人资料链接。',
+        ambiguous:'多位玩家使用这个昵称。请向对方索取玩家标签或个人资料链接。', loadFailed:'无法加载个人资料', retry:'请检查网络连接并刷新页面。',
         nfHome:'← 返回首页', verified:'认证会员', guest:'Lucky Please 会员',
         joinedFmt:'加入于 {d}', bioEmpty:'尚未填写简介。',
         actEdit:'编辑资料', actAddFriend:'＋ 添加好友', actSendMsg:'💬 消息', actAccept:'✓ 接受',
@@ -224,15 +231,19 @@ const t=T[lang]||T.en;
 document.getElementById('loadingMsg').textContent=t.loading;
 
 function $(id){return document.getElementById(id)}
+mountPlayerTagCopy($('profileBattleTag'), $('copyTag'), $('copyTagStatus'), lang);
 function escape(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function initials(s){return (s||'?').trim()[0]?.toUpperCase()||'?'}
 
-/* Parse nickname from /u/<nickname> pathname. Supports a trailing
-   slash and URL-encoded characters (한글 nicknames). */
-function getPathNickname(){
+function getPathIdentifier(){
     const m=location.pathname.match(/^\/u\/([^\/?#]+)\/?$/);
     if(!m)return null;
-    try { return decodeURIComponent(m[1]); } catch(_) { return m[1]; }
+    try {
+        const name=decodeURIComponent(m[1]);
+        // A hand-typed tag may put its numeric suffix in the browser fragment.
+        if(!name.includes('#') && /^#[0-9]+$/.test(location.hash))return name+location.hash;
+        return name;
+    } catch(_) { return null; }
 }
 
 function dateStr(iso){
@@ -280,33 +291,30 @@ let currentOwner=null; /* profile row */
 let currentRelation='signed_out';
 
 async function boot(){
-    const nick=getPathNickname();
-    if(!nick){showNotFound();return}
-    /* Case-insensitive lookup via lower(nickname) — matches the
-       UNIQUE index on profiles. RLS is SELECT-public so anonymous
-       viewers can read public profile fields too. */
+    const identifier=getPathIdentifier();
+    if(!identifier){showNotFound();return}
     try {
-        const { data, error } = await getSupabase()
-            .from('profiles')
-            .select('id, nickname, avatar_url, bio, profile_complete, created_at')
-            .ilike('nickname', nick)
-            .maybeSingle();
-        if(error||!data){showNotFound();return}
+        const {profile:data,error}=await fetchPublicPlayer(identifier);
+        if(error||!data){showNotFound(error);return}
+        if(data.battle_tag){
+            const path=playerProfileUrl(data);
+            if(path!==location.pathname)history.replaceState(history.state,'',path+location.search);
+        }
         currentOwner=data;
         const rel=await computeRelation(data.id);
         currentRelation=rel.relation;
         render(data, rel.relation);
-    } catch(_) { showNotFound(); }
+    } catch(_) { showNotFound('network'); }
 }
 
-function showNotFound(){
+function showNotFound(reason){
     $('loadingRoot').style.display='none';
     $('profileRoot').style.display='none';
     $('notFoundRoot').style.display='block';
-    $('nfH2').textContent=t.nfTitle;
-    $('nfBody').textContent=t.nfBody;
+    $('nfH2').textContent=reason==='network'?t.loadFailed:t.nfTitle;
+    $('nfBody').textContent=reason==='network'?t.retry:reason==='ambiguous'?t.ambiguous:t.nfBody;
     $('nfHome').textContent=t.nfHome;
-    document.title=t.nfTitle+' · Lucky Please';
+    document.title=$('nfH2').textContent+' · Lucky Please';
 }
 
 function render(owner, relation){
@@ -324,6 +332,8 @@ function render(owner, relation){
     }
     /* Header text */
     $('profileNickname').textContent=owner.nickname;
+    $('profileBattleTag').textContent=owner.battle_tag||'';
+    $('profileTagRow').hidden=!owner.battle_tag;
     document.title=owner.nickname+' · Lucky Please';
     /* Dynamic OG tags for link previews — only the canonical ones
        the platforms actually read on re-crawl. */
@@ -414,7 +424,7 @@ function renderActions(relation){
     }
     /* 'none' */
     row.appendChild(makeBtn(t.actAddFriend,'primary',async()=>{
-        const r=await LpSocial.sendFriendRequest(currentOwner.nickname);
+        const r=await LpSocial.sendFriendRequest(currentOwner.battle_tag||currentOwner.nickname);
         if(r.ok){
             currentRelation=r.auto_accepted?'accepted':'outgoing-pending';
             renderActions(currentRelation);

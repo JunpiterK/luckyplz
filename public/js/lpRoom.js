@@ -386,7 +386,8 @@
             if (!s || !s.signedIn) return {authed:false};
             return {
                 authed: !s.needsSetup,              /* only complete profiles get ✓ */
-                authedName: s.profile && s.profile.nickname || null,
+                // Legacy packet field used by the friend button; the roster displays nickname.
+                authedName: s.profile && (s.profile.battle_tag || s.profile.nickname) || null,
                 authUid: s.authUser && s.authUser.id || null
             };
         } catch(_) { return {authed:false}; }
@@ -649,6 +650,8 @@
             if(!wasPresent){
                 const rejoin=!!p.rejoin||zombieGone||!!(p.pid&&isKnown);
                 guestJoinCbs.forEach(function(cb){try{cb({id:p.gid,nickname:finalNick,pid:p.pid||'',rejoin:rejoin})}catch(e){}});
+            }else if(prevEntry.authedName!==guests.get(p.gid).authedName){
+                guestPresenceCbs.forEach(function(cb){try{cb({id:p.gid,nickname:finalNick,pid:p.pid||'',vis:guests.get(p.gid).vis})}catch(_){}});
             }
             /* replay last snapshot so the newcomer catches up */
             if(currentSnapshot){
@@ -1942,8 +1945,11 @@
             function _fireJoin(){if(_joinSent)return;_joinSent=true;_sendJoinRequest(false)}
             const _authWait=setTimeout(_fireJoin,1200);
             _lpAuthSignature().then(function(sig){
+                const joinedWithoutContact=_joinSent;
                 _authSig=sig||null;
-                clearTimeout(_authWait);_fireJoin();
+                clearTimeout(_authWait);
+                if(joinedWithoutContact&&_authSig&&_authSig.authed&&!guestClosing&&!_leaving)_sendJoinRequest(true);
+                else _fireJoin();
             }).catch(function(){
                 clearTimeout(_authWait);_fireJoin();
             });
@@ -2185,6 +2191,7 @@
            +'.lp-room-guest-panel .rows{display:flex;flex-direction:column;gap:4px}'
            +'.lp-room-guest-panel .row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.04)}'
            +'.lp-room-guest-panel .row .nick{font-weight:700;display:inline-flex;align-items:center;gap:6px}'
+           +'.lp-room-guest-panel .roster-name{min-width:0;overflow-wrap:anywhere}.lp-room-guest-panel .account-tag{display:block;font-size:.82em;color:#afd5dc}'
            /* Verified-user badge — a subtle cyan dot with a check next
               to the nickname. Distinguishes logged-in registered
               accounts from nickname-only drop-ins. Kept understated
@@ -2412,6 +2419,7 @@
            +'<div class="lp-room-share">'
            +'<button id="lpRoomCopy">📋 '+_t('링크 복사','Copy Link')+'</button>'
            +'<button id="lpRoomKakao">💬 '+_t('카톡/메신저','Kakao/Chat')+'</button>'
+           +(typeof window.lpOpenFriends==='function'?'<button id="lpRoomFriends">'+_t('친구 목록','Friends')+'</button>':'')
            +'</div>'
            +'<div class="lp-room-guest-list" id="lpRoomGuests"><div class="title">'+_t('접속자','Guests')+' <span class="lp-room-guest-count" id="lpRoomGuestCount">0</span></div><div class="empty" id="lpRoomGuestsBody">'+_t('아직 아무도 없음 · 친구 기다리는 중…','No one yet — waiting for friends…')+'</div></div>'
            +pickerHtml
@@ -2420,6 +2428,9 @@
         _renderQr(document.getElementById('lpRoomQr'),url,220);
         const qrBigBtn=document.getElementById('lpRoomQrBig');
         if(qrBigBtn)qrBigBtn.addEventListener('click',function(){showQrFullscreen(room,url,opts)});
+        const friendPicker=document.getElementById('lpRoomFriends');
+        if(friendPicker)friendPicker.addEventListener('click',function(){window.lpOpenFriends()});
+        const lobbyFriends=Object.create(null);
 
         function renderGuests(){
             const body=document.getElementById('lpRoomGuestsBody');
@@ -2432,11 +2443,18 @@
                 body.textContent=_t('아직 아무도 없음 · 친구 기다리는 중…','No one yet — waiting for friends…');
             }else{
                 body.className='';
-                body.innerHTML=gs.map(function(g){return '<span class="pill">'+escapeHtml(g.nickname)+'</span>'}).join('');
+                const lang=_t('ko','en');
+                body.innerHTML=gs.map(function(g){
+                    return '<span class="pill">'+escapeHtml(g.nickname)+' '+_lpAddFriendBtnHtml(g.authed,g.authedName,null,lobbyFriends,lang)+'</span>';
+                }).join('');
+                body.querySelectorAll('.add-fr-btn.active').forEach(function(button){
+                    button.addEventListener('click',function(){_lpHandleAddFriendClick(button,lobbyFriends,renderGuests,lang)});
+                });
             }
         }
         room.onGuestJoin(renderGuests);
         room.onGuestLeave(renderGuests);
+        room.onGuestPresence(renderGuests);
         renderGuests();
 
         const shareText=_t(
@@ -2576,24 +2594,24 @@
         let guestPageIdx=0;
         const GUEST_PAGE_SIZE=20;
         /* Cache of my current friend relationships keyed by the
-           friend's nickname (lowercase). Populated on panel open
+           friend's BattleTag or legacy nickname (lowercase). Populated on panel open
            and after each add-friend click so the ＋ button shows
            the right state for everyone in the room without having
            to look up user_ids. */
-        let friendStateByNick={};
+        let friendStates={};
         let myAuthedName=null;
         async function refreshFriendState(){
             if(typeof window.LpSocial==='undefined')return;
             try{
                 const r=await window.LpSocial.getFriends();
                 if(!r.ok)return;
-                friendStateByNick={};
+                friendStates={};
                 r.rows.forEach(function(f){
-                    friendStateByNick[(f.nickname||'').toLowerCase()]=f.direction;
+                    friendStates[(f.battle_tag||f.nickname||'').toLowerCase()]=f.direction;
                 });
                 if(typeof window.ensureProfile==='function'){
                     const s=await window.ensureProfile();
-                    myAuthedName=(s&&s.profile&&s.profile.nickname)||null;
+                    myAuthedName=(s&&s.profile&&(s.profile.battle_tag||s.profile.nickname))||null;
                 }
             }catch(_){}
         }
@@ -2639,10 +2657,9 @@
                 const when=new Date(g.joinedAt);
                 const hh=String(when.getHours()).padStart(2,'0');
                 const mm=String(when.getMinutes()).padStart(2,'0');
-                const badge=g.authed?'<span class="verified-badge" title="'+(lang==='ko'?'회원':'verified')+'">✓</span>':'';
                 const guestTag=g.authed?'':'<span class="guest-tag">'+(lang==='ko'?'게스트':'guest')+'</span>';
-                const addBtn=_lpAddFriendBtnHtml(g.authed,g.authedName,myAuthedName,friendStateByNick,lang);
-                return '<div class="row" data-authed-name="'+escapeHtml(g.authedName||'')+'"><span class="nick">'+badge+escapeHtml(g.nickname)+guestTag+'</span>'+addBtn+'<span class="t">'+hh+':'+mm+'</span></div>';
+                const addBtn=_lpAddFriendBtnHtml(g.authed,g.authedName,myAuthedName,friendStates,lang);
+                return '<div class="row">'+_lpRosterName(escapeHtml(g.nickname)+guestTag,g.authed&&g.authedName)+addBtn+'<span class="t">'+hh+':'+mm+'</span></div>';
             }).join('');
             /* Pager only renders when there's >1 page. Single-page rooms
                (most typical 2-10 user parties) skip the chrome entirely. */
@@ -2663,7 +2680,7 @@
             panel.querySelectorAll('.add-fr-btn.active').forEach(function(btn){
                 btn.addEventListener('click',function(e){
                     e.stopPropagation();
-                    _lpHandleAddFriendClick(btn,friendStateByNick,renderGuestPanel,lang);
+                    _lpHandleAddFriendClick(btn,friendStates,renderGuestPanel,lang);
                 });
             });
         }
@@ -3049,22 +3066,22 @@
         let roster=[{nickname:g.nickname||(lang==='ko'?'나':'me'),self:true,authed:false,authedName:null}];
         let hostAuthed=false;
         let hostAuthedName=null;
-        /* Friend-state cache + own authed nickname for the + friend
+        /* Friend-state cache + own account identifier for the + friend
            shortcut on each peer row, same model as the host-side
            panel. Populated lazily when the panel opens. */
-        let guestFriendStateByNick={};
+        let guestFriendStates={};
         let guestMyAuthedName=null;
         async function refreshGuestFriendState(){
             if(typeof window.LpSocial==='undefined')return;
             try{
                 const r=await window.LpSocial.getFriends();
                 if(r.ok){
-                    guestFriendStateByNick={};
-                    r.rows.forEach(function(f){guestFriendStateByNick[(f.nickname||'').toLowerCase()]=f.direction});
+                    guestFriendStates={};
+                    r.rows.forEach(function(f){guestFriendStates[(f.battle_tag||f.nickname||'').toLowerCase()]=f.direction});
                 }
                 if(typeof window.ensureProfile==='function'){
                     const s=await window.ensureProfile();
-                    guestMyAuthedName=(s&&s.profile&&s.profile.nickname)||null;
+                    guestMyAuthedName=(s&&s.profile&&(s.profile.battle_tag||s.profile.nickname))||null;
                 }
             }catch(_){}
         }
@@ -3122,18 +3139,16 @@
                 const nb=(b.nickname||'').toLowerCase();
                 return na.localeCompare(nb);
             });
-            const hostBadge=hostAuthed?'<span class="verified-badge" title="'+(lang==='ko'?'회원':'verified')+'">✓</span>':'';
-            const hostAddBtn=_lpAddFriendBtnHtml(hostAuthed,hostAuthedName,guestMyAuthedName,guestFriendStateByNick,lang);
-            const hostRow='<div class="row host"><span class="nick">👑 '+hostBadge+escapeHtml(g.hostName||'Host')+'</span>'+hostAddBtn+'<span class="t">'+(lang==='ko'?'방장':'host')+'</span></div>';
+            const hostAddBtn=_lpAddFriendBtnHtml(hostAuthed,hostAuthedName,guestMyAuthedName,guestFriendStates,lang);
+            const hostRow='<div class="row host">'+_lpRosterName('👑 '+escapeHtml(g.hostName||'Host'),hostAuthed&&hostAuthedName)+hostAddBtn+'<span class="t">'+(lang==='ko'?'방장':'host')+'</span></div>';
             /* Host row counts toward the 12-row cap. */
             const guestsToShow=sortedRoster.slice(0,GUEST_MAX_VISIBLE-1);
             const hidden=sortedRoster.length-guestsToShow.length;
             const guestRows=guestsToShow.map(function(r){
                 const tag=r.self?(lang==='ko'?'나':'me'):'';
-                const badge=r.authed?'<span class="verified-badge" title="'+(lang==='ko'?'회원':'verified')+'">✓</span>':'';
                 const guestTag=r.authed||r.self?'':'<span class="guest-tag">'+(lang==='ko'?'게스트':'guest')+'</span>';
-                const addBtn=r.self?'':_lpAddFriendBtnHtml(r.authed,r.authedName,guestMyAuthedName,guestFriendStateByNick,lang);
-                return '<div class="row'+(r.self?' self':'')+'"><span class="nick">'+badge+escapeHtml(r.nickname)+guestTag+'</span>'+addBtn+'<span class="t">'+tag+'</span></div>';
+                const addBtn=r.self?'':_lpAddFriendBtnHtml(r.authed,r.authedName,guestMyAuthedName,guestFriendStates,lang);
+                return '<div class="row'+(r.self?' self':'')+'">'+_lpRosterName(escapeHtml(r.nickname)+guestTag,r.authed&&r.authedName)+addBtn+'<span class="t">'+tag+'</span></div>';
             }).join('');
             const moreRow=hidden>0
                 ?'<div class="more">'+(lang==='ko'?'외 '+hidden+'명':'and '+hidden+' more')+'</div>'
@@ -3143,7 +3158,7 @@
             panel.querySelectorAll('.add-fr-btn.active').forEach(function(btn){
                 btn.addEventListener('click',function(e){
                     e.stopPropagation();
-                    _lpHandleAddFriendClick(btn,guestFriendStateByNick,renderPanel,lang);
+                    _lpHandleAddFriendClick(btn,guestFriendStates,renderPanel,lang);
                 });
             });
         }
@@ -3233,18 +3248,23 @@
 
     function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
+    function _lpRosterName(nicknameHtml,accountIdentifier){
+        const tag=typeof window.normalizeBattleTag==='function'&&window.normalizeBattleTag(accountIdentifier);
+        return '<span class="roster-name"><span class="nick">'+nicknameHtml+'</span>'
+            +(tag?'<small class="account-tag">'+escapeHtml(tag)+'</small>':'')+'</span>';
+    }
+
     /* Render the ＋ friend button for a single roster row. Returns
        empty string when: target isn't an authed member, we don't
-       know their authed nickname, they're us, or they're already
+       know their account identifier, they're us, or they're already
        a friend/pending. Returns a disabled chip showing the current
        relationship otherwise. */
     function _lpAddFriendBtnHtml(isAuthed,authedName,myAuthedName,stateMap,lang){
-        if(!isAuthed||!authedName)return '';
+        if(!isAuthed||typeof authedName!=='string')return '';
         if(myAuthedName&&authedName.toLowerCase()===myAuthedName.toLowerCase())return '';
         const state=stateMap[authedName.toLowerCase()];
         if(state==='accepted') return '<span class="add-fr-btn friend" title="'+(lang==='ko'?'이미 친구':'already friends')+'">'+(lang==='ko'?'친구':'friend')+'</span>';
         if(state==='outgoing-pending') return '<span class="add-fr-btn pending">'+(lang==='ko'?'요청됨':'pending')+'</span>';
-        if(state==='incoming-pending') return '<span class="add-fr-btn pending">'+(lang==='ko'?'수락?':'accept?')+'</span>';
         if(state==='blocked-by-me'||state==='blocked-by-them') return '';
         /* Active ＋ button — actually clickable. */
         return '<button class="add-fr-btn active" data-authed-name="'+escapeHtml(authedName)+'" title="'+(lang==='ko'?'친구 추가':'add friend')+'">＋ '+(lang==='ko'?'친구':'add')+'</button>';
@@ -3254,13 +3274,34 @@
        updates the button to its new state in place, and patches the
        local stateMap so any re-renders reflect the change. Status
        toast surfaces success/error. */
-    function _lpHandleAddFriendClick(btn,stateMap,rerender,lang){
-        if(!window.LpSocial)return;
-        const target=btn.getAttribute('data-authed-name');
-        if(!target)return;
+    async function _lpHandleAddFriendClick(btn,stateMap,rerender,lang){
+        // Older room packets carry a self-reported contact. Confirm the
+        // account from its public profile before acting on the shared tag.
+        const hint=btn.getAttribute('data-authed-name');
+        const tag=typeof window.normalizeBattleTag==='function'&&window.normalizeBattleTag(hint);
+        if(tag&&!window.LpSocial&&window.lpGameSocialReady){
+            try{await window.lpGameSocialReady()}catch(_){}
+        }
+        if(!tag||!window.LpSocial){
+            if (typeof window.lpOpenFriends==='function') window.lpOpenFriends();
+            return;
+        }
         btn.disabled=true;
+        let profile,viewer;
+        try {
+            viewer=await window.getUser();
+            if(!viewer && typeof window.lpOpenFriends==='function'){btn.disabled=false;window.lpOpenFriends();return}
+            profile=(await window.fetchPublicPlayer(tag)).profile;
+        } catch (_) {}
+        const target=profile&&profile.battle_tag;
+        if(!viewer||!target||target.toLowerCase()!==tag.toLowerCase()){
+            btn.disabled=false;_lpSimpleToast(lang==='ko'?'계정을 확인할 수 없어요':'Account unavailable','err');return;
+        }
+        if(!btn.isConnected||!window.confirm((lang==='ko'?'이 계정에 친구 요청을 보낼까요?':'Send a friend request to this account?')+'\n'+profile.nickname+' · '+target)){
+            btn.disabled=false;return;
+        }
         btn.textContent=lang==='ko'?'전송 중…':'sending…';
-        window.LpSocial.sendFriendRequest(target).then(function(r){
+        window.LpSocial.sendFriendRequest(target,{expectedUserId:viewer.id}).then(function(r){
             if(r.ok){
                 const newState=r.auto_accepted?'accepted':'outgoing-pending';
                 stateMap[target.toLowerCase()]=newState;
@@ -3270,6 +3311,7 @@
             }else{
                 const map={
                     not_found:(lang==='ko'?'대상을 찾을 수 없어요':'User not found'),
+                    ambiguous:(lang==='ko'?'같은 닉네임이 여러 명이에요. 메시지에서 배틀태그로 추가하세요.':'Several players share this nickname. Add your friend by BattleTag in Messages.'),
                     already_friends:(lang==='ko'?'이미 친구예요':'Already friends'),
                     already_requested:(lang==='ko'?'이미 요청됨':'Already requested'),
                     blocked:(lang==='ko'?'차단되어 전송 불가':'Blocked'),

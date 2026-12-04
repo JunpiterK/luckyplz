@@ -43,14 +43,20 @@
     let _toastEl       = null;
     let _toastTimer    = null;
     let _toastCountdown= null;
+    let _recipientId = null;
+    let _latestId = null;
+    let _generation = 0;
 
     /* ---- Boot --------------------------------------------- */
     async function boot() {
         if (_booted) return;
         if (_bootingPromise) return _bootingPromise;
         _bootingPromise = (async () => {
+            const epoch = _generation;
             const user = await getUser();
+            if (epoch !== _generation) return;
             if (!user) { _bootingPromise = null; return; }
+            _recipientId = user.id;
             const sb = getSupabase();
 
             /* Two subscriptions piggybacked on one channel.
@@ -79,14 +85,32 @@
                 }
             });
 
-            await new Promise(r => _channel.subscribe(s => { if (s === 'SUBSCRIBED') r(); }));
+            const channel = _channel;
+            channel.subscribe(status => {
+                if (_channel === channel && status === 'SUBSCRIBED') catchUp();
+            });
             _booted = true;
         })();
         try { await _bootingPromise; } finally { _bootingPromise = null; }
     }
 
+    async function catchUp() {
+        const id = _recipientId;
+        if (!id) return;
+        try {
+            const { data } = await getSupabase().from('game_invites')
+                .select('id,from_id,to_id,game_type,status,created_at')
+                .eq('to_id',id).eq('status','pending')
+                .gte('created_at',new Date(Date.now()-120000).toISOString())
+                .order('created_at',{ascending:false}).limit(1);
+            if (id === _recipientId && data?.length) _handleIncoming(data[0]);
+        } catch (_) {}
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
+
     async function _handleIncoming(row) {
-        if (!row || row.status !== 'pending') return;
+        if (!row || row.status !== 'pending' || row.to_id !== _recipientId || _latestId === row.id) return;
+        _latestId = row.id;
 
         /* Fire onIncoming listeners first — pages can suppress the
            default toast if they want to show their own UI. */
@@ -126,7 +150,7 @@
         @keyframes lpIvSlide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
         .lp-invite-toast .lp-iv-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:.72em;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,217,255,.85);font-weight:800}
         .lp-invite-toast .lp-iv-body{font-size:.96em;line-height:1.45;margin-bottom:4px;font-weight:600}
-        .lp-invite-toast .lp-iv-nick{color:#FFE66D;font-weight:900}
+        .lp-invite-toast .lp-iv-nick{color:#FFE66D;font-weight:900;overflow-wrap:anywhere}
         .lp-invite-toast .lp-iv-game{color:#00D9FF;font-weight:900}
         .lp-invite-toast .lp-iv-timer{font-size:.72em;color:rgba(255,255,255,.35);margin-bottom:10px}
         .lp-invite-toast .lp-iv-actions{display:flex;gap:8px}
@@ -160,15 +184,18 @@
         _ensureToastStyles();
         _dismissToast();
 
-        /* Look up sender nickname + avatar from profiles. If the fetch
-           fails, fall back to a generic label — the toast still works. */
-        let fromNick = IVT().friend, fromAvatar = null;
+        let fromNick = IVT().friend, fromTag = null;
         try {
-            const { data } = await getSupabase().from('profiles')
-                .select('nickname, avatar_url').eq('id', inv.from_id).maybeSingle();
-            if (data) { fromNick = data.nickname || fromNick; fromAvatar = data.avatar_url; }
+            const load = fields => getSupabase().from('profiles').select(fields).eq('id', inv.from_id).maybeSingle();
+            let result = await load('nickname, battle_tag');
+            if (isMissingProfileColumn(result.error)) result = await load('nickname');
+            if (result.data) {
+                fromNick = result.data.nickname || fromNick;
+                fromTag = result.data.battle_tag;
+            }
         } catch (_) {}
 
+        if (inv.id !== _latestId || inv.to_id !== _recipientId) return;
         const game = _humanGame(inv.game_type);
         const el = document.createElement('div');
         el.className = 'lp-invite-toast';
@@ -177,7 +204,7 @@
         el.innerHTML =
             '<div class="lp-iv-head">' + ivt.head + '</div>' +
             '<div class="lp-iv-body">' + ivt.bodyFmt
-                .replace('{nick}', '<span class="lp-iv-nick">' + _esc(fromNick) + '</span>')
+                .replace('{nick}', '<span class="lp-iv-nick">' + _esc(fromNick) + (fromTag ? ' (' + _esc(fromTag) + ')' : '') + '</span>')
                 .replace('{game}', '<span class="lp-iv-game">' + _esc(game) + '</span>') + '</div>' +
             '<div class="lp-iv-timer" data-remaining="60">' + ivt.timerFmt.replace('{s}', 60) + '</div>' +
             '<div class="lp-iv-actions">' +
@@ -188,7 +215,10 @@
         _toastEl = el;
 
         const timerEl = el.querySelector('[data-remaining]');
-        let left = 60;
+        let left = Math.min(120, Math.max(0, Math.ceil((Date.parse(inv.created_at) + 120000 - Date.now()) / 1000)));
+        if (!Number.isFinite(left)) left = 60;
+        if (!left) { _dismissToast(); return; }
+        timerEl.textContent = IVT().timerFmt.replace('{s}', left);
         _toastCountdown = setInterval(() => {
             left -= 1;
             if (left <= 0) { _dismissToast(); return; }
@@ -198,11 +228,12 @@
         el.querySelector('.lp-iv-accept').addEventListener('click', async () => {
             _dismissToast();
             const r = await respond(inv.id, 'accept');
-            if (r.ok && r.game_url) {
-                location.assign(r.game_url);
+            const destination = r.ok && safeInviteUrl(r.game_url, inv.game_type);
+            if (destination) {
+                location.assign(destination);
             } else if (r.error === 'expired') {
                 _flash(IVT().expired);
-            } else if (!r.ok) {
+            } else {
                 _flash(IVT().acceptFail + (r.error || 'unknown'));
             }
         });
@@ -211,13 +242,14 @@
             respond(inv.id, 'decline');
         });
 
-        /* Auto-dismiss at 60s (server TTL is 120s, we show earlier). */
-        _toastTimer = setTimeout(_dismissToast, 60 * 1000);
+        _toastTimer = setTimeout(_dismissToast, left * 1000);
     }
 
     /* ── UI i18n (2026-08-20) — 토스트가 한국어 고정이라 비한국어
        사용자에게 초대 UI 가 한국어로 노출됐다. SEO 5개 언어 + en 폴백. */
     const IV_I18N = {
+        zh:{friend:'好友',head:'🎮 游戏邀请',bodyFmt:'{nick} 邀请你一起玩{game}！',timerFmt:'剩余 {s} 秒',
+            decline:'拒绝',accept:'接受',expired:'邀请已过期。',acceptFail:'无法接受邀请：',game:'游戏',games:{}},
         ko:{friend:'친구',head:'🎮 게임 초대',bodyFmt:'{nick}님이 {game} 에 초대했어요!',
             timerFmt:'{s}초 남음',decline:'거절',accept:'수락',
             expired:'초대가 만료됐어요.',acceptFail:'수락 실패: ',game:'게임',
@@ -240,7 +272,8 @@
             games:{lotto:'Loteria',roulette:'Roleta',ladder:'Escada',dice:'Dados',team:'Times',bingo:'Bingo','car-racing':'Corrida',yut:'Yut Nori',ludo:'Ludo',reversi:'Reversi','prism-hex':'Prism Hex','mahjong-tw':'Mahjong Taiwanês'}}
     };
     function IVT() {
-        let l; try { l = localStorage.getItem('luckyplz_lang') || 'en'; } catch (_) { l = 'en'; }
+        let l; try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('luckyplz_lang') || document.documentElement.lang || 'en'; } catch (_) { l = 'en'; }
+        l = l.toLowerCase().slice(0,2);
         if (l === 'gb') l = 'en';
         return IV_I18N[l] || IV_I18N.en;
     }
@@ -265,7 +298,22 @@
        add an entry here. Fallback is the raw type string. */
     function _humanGame(type) {
         const t = IVT();
-        return t.games[type] || type || t.game;
+        return window.LpGames?.name(type) || t.games[type] || type || t.game;
+    }
+
+    // Hosts can share a signed room link, or a legacy same-game lobby address.
+    function safeInviteUrl(value, gid) {
+        if (typeof value !== 'string' || !/^[a-z0-9-]{1,30}$/.test(gid || '')) return null;
+        try {
+            const u = new URL(value, location.origin);
+            if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+            const official = origin => /^https:\/\/(?:www\.)?luckyplz\.com$/.test(origin);
+            if (u.origin !== location.origin && !(official(u.origin) && official(location.origin))) return null;
+            if (/^\/r\/[2-9A-HJKMNP-TV-Z]{6}\/?$/.test(u.pathname)) {
+                if ((u.searchParams.get('g') || 'lobby') !== gid) return null;
+            } else if (u.pathname !== (gid === 'lobby' ? '/lobby/' : '/games/' + gid + '/')) return null;
+            return u.pathname + u.search + u.hash;
+        } catch (_) { return null; }
     }
 
     /* ---- Public API ----------------------------------------- */
@@ -273,12 +321,15 @@
        expected to filter the target by LpPresence.getStatus before
        calling, but the DB enforces "no invites to offline targets" as
        a safety net. */
-    async function sendInvite(targetId, gameType, gameUrl) {
-        if (!targetId || !gameType || !gameUrl) return { ok:false, error:'missing_params' };
+    async function sendInvite(targetId, gameType, gameUrl, expectedUserId) {
+        const destination = safeInviteUrl(gameUrl, gameType);
+        if (!targetId || !destination) return { ok:false, error:'missing_params' };
         try {
+            const session = await getSession();
+            if (!session?.access_token || (expectedUserId && session.user?.id !== expectedUserId)) return { ok:false, error:'not_authenticated' };
             const { data, error } = await getSupabase().rpc('send_game_invite', {
-                p_to_id: targetId, p_game_type: gameType, p_game_url: gameUrl
-            });
+                p_to_id: targetId, p_game_type: gameType, p_game_url: destination
+            }).setHeader('Authorization', 'Bearer ' + session.access_token);
             if (error) {
                 const m = (error.message || '').toLowerCase();
                 if (m.includes('not_friends'))      return { ok:false, error:'not_friends' };
@@ -331,14 +382,20 @@
     /* ---- Auto-boot ------------------------------------------- */
     function _wireAuth() {
         try {
-            getSupabase().auth.onAuthStateChange((event) => {
-                if (event === 'SIGNED_IN') boot();
+            getSupabase().auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN') {
+                    if (_recipientId && session?.user?.id !== _recipientId) _teardown();
+                    boot();
+                }
                 else if (event === 'SIGNED_OUT') _teardown();
             });
         } catch (_) { setTimeout(_wireAuth, 200); }
     }
 
     function _teardown() {
+        _generation++;
+        _bootingPromise = null;
+        _latestId = _recipientId = null;
         if (_channel) { try { getSupabase().removeChannel(_channel); } catch (_) {} _channel = null; }
         _dismissToast();
         _booted = false;

@@ -28,7 +28,7 @@ function page(path, { shared = storage(), tab = storage(), client = {} } = {}) {
             }
         }
     };
-    const helpers = runInNewContext(source + '\n;({ safeAuthReturn, commitAuthConsent, ensureProfile, signOut })',
+    const helpers = runInNewContext(source + '\n;({ safeAuthReturn, commitAuthConsent, ensureProfile, signOut, normalizeBattleTag, playerProfileUrl, fetchPublicPlayer, getMyBattleTag, suggestBattleTagName, saveProfile })',
         { window, localStorage: shared, sessionStorage: tab, URL, URLSearchParams });
     return { options, tab, ...helpers };
 }
@@ -132,4 +132,146 @@ test('a failed profile lookup stays distinguishable from a new user without a pr
     assert.equal((await ensureProfile({ throwOnError: true })).needsSetup, true);
     result = { data: null, error: new Error('network unavailable') };
     await assert.rejects(ensureProfile({ throwOnError: true }), /network unavailable/);
+});
+
+test('permanent tags work before profile setup and keep the same link after a rename', async () => {
+    let calls = 0;
+    const h = page('/auth/setup/', { client: { rpc: async name => {
+        assert.equal(name, 'get_my_battle_tag');
+        calls++;
+        return { data: 'VelvetComet#1000000' };
+    } } });
+    assert.equal(await h.getMyBattleTag(), 'VelvetComet#1000000');
+    assert.equal(calls, 1);
+    assert.equal(h.normalizeBattleTag(' aBc123#1000000 '), 'aBc123#1000000');
+    assert.equal(h.normalizeBattleTag('A123456789012345#9223372036854775807'), 'A123456789012345#9223372036854775807');
+    for (const value of ['狐Fox#100001', 'A_B#100001', 'AB#100001', '7Fox#100001', 'ABCDEFGHIJKLMNOPQ#100001',
+        'Nova#１２３４５６', 'Nova#123', 'Nova#123456/abc', 'Nova#000001', 'Nova#12345678901234567890']) {
+        assert.equal(h.normalizeBattleTag(value), null);
+    }
+    for (const nickname of ['Min_1', 'Min-2']) {
+        assert.equal(h.playerProfileUrl({ nickname, battle_tag: 'VelvetComet#1000000' }), '/u/VelvetComet%231000000');
+    }
+    assert.equal(h.playerProfileUrl({ nickname: 'Min_1' }), '/u/Min_1');
+    assert.equal(h.playerProfileUrl(null), null);
+});
+
+test('public lookup returns the stored spelling and never chooses between namesakes', async () => {
+    const calls = [];
+    const profile = { id: 'first', nickname: 'One_Two', battle_tag: 'NovaFox#100001' };
+    const client = { rpc: async (name, args) => {
+        assert.equal(name, 'find_public_players');
+        calls.push(args.identifier);
+        return { data: args.identifier.includes('#') ? [profile] : [profile, { id: 'second' }] };
+    } };
+    const { fetchPublicPlayer } = page('/u/', { client });
+    assert.equal((await fetchPublicPlayer('novafOx#100001')).profile.battle_tag, profile.battle_tag);
+    assert.equal((await fetchPublicPlayer('One_Two')).error, 'ambiguous');
+    assert.equal((await fetchPublicPlayer('O%')).error, 'not_found');
+    assert.deepEqual(calls, ['novafOx#100001', 'One_Two']);
+});
+
+test('suggestions contain only an English base and do not issue or save a tag', async () => {
+    let reply = { data: 'AmberFinch' };
+    const { suggestBattleTagName } = page('/auth/setup/', { client: { rpc: async name => {
+        assert.equal(name, 'suggest_battle_tag_name');
+        return reply;
+    } } });
+    assert.equal(await suggestBattleTagName(), 'AmberFinch');
+    reply = { data: 'AmberFinch#100001' };
+    assert.equal(await suggestBattleTagName(), null);
+    reply = { error: { code: 'PGRST202' } };
+    assert.equal(await suggestBattleTagName(), null);
+});
+
+test('first setup can distinguish an older database from an interrupted tag lookup', async () => {
+    let reply = { error: { code: 'PGRST202' } };
+    const { getMyBattleTag } = page('/auth/setup/', { client: { rpc: async () => reply } });
+    assert.equal(await getMyBattleTag({ throwOnError: true }), null);
+    reply = { error: new Error('offline') };
+    await assert.rejects(getMyBattleTag({ throwOnError: true }), /offline/);
+    reply = { data: null };
+    await assert.rejects(getMyBattleTag({ throwOnError: true }), /unavailable/);
+});
+
+test('the legacy lookup selects only public fields and treats underscores literally', async () => {
+    const filters = [];
+    const client = { rpc: async () => ({ error: { code: 'PGRST202' } }), from(table) {
+        assert.equal(table, 'profiles');
+        return {
+            select(fields) { assert.doesNotMatch(fields, /email|role|consent/); return this; },
+            ilike(key, value) { filters.push([key, value]); return this; },
+            limit(n) { assert.equal(n, 2); return { data: [{ id: 'legacy' }] }; }
+        };
+    } };
+    const { fetchPublicPlayer } = page('/u/', { client });
+    assert.equal((await fetchPublicPlayer('NovaFox#100001')).error, 'not_found');
+    assert.equal((await fetchPublicPlayer('One_Two')).profile.id, 'legacy');
+    assert.deepEqual(filters.pop(), ['nickname', 'One\\_Two']);
+    assert.equal((await fetchPublicPlayer('O%')).error, 'not_found');
+    assert.equal(filters.length, 0);
+});
+
+test('a pre-tag cache is refreshed and a pre-tag database still returns existing consent', async () => {
+    const shared = storage();
+    shared.setItem('lp_profile_cache_v1', JSON.stringify({
+        userId: 'member', savedAt: Date.now(), profile: { id: 'member', nickname: 'Old' }
+    }));
+    const fieldsRead = [];
+    const client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
+        from: () => ({
+            select(fields) { fieldsRead.push(fields); return this; }, eq() { return this; },
+            maybeSingle() {
+                return fieldsRead.at(-1).includes('battle_tag')
+                    ? { error: { code: '42703' } }
+                    : { data: { id: 'member', nickname: 'Legacy', profile_complete: true, terms_agreed_at: 'agreed' } };
+            }
+        })
+    };
+    const { ensureProfile } = page('/me/', { client, shared });
+    const state = await ensureProfile({ throwOnError: true });
+    assert.equal(state.profile.nickname, 'Legacy');
+    assert.equal(state.profile.terms_agreed_at, 'agreed');
+    assert.equal(state.profile.battle_tag, null);
+    assert.equal(state.needsSetup, false);
+    await ensureProfile();
+    assert.equal(fieldsRead.length, 2);
+});
+
+test('first setup keeps the issued number and saves the optional name with the authenticated account', async () => {
+    const user = { id: 'member' }, calls = [];
+    let sessionUser = user, response = { data: { ...user, nickname: '달빛', battle_tag: 'NovaFox#100001' } };
+    const client = {
+        auth: {
+            getUser: async () => ({ data: { user } }),
+            getSession: async () => ({ data: { session: { user: sessionUser, access_token: 'fixture' } } })
+        },
+        rpc(name, args) {
+            assert.equal(name, 'finish_player_setup');
+            return { setHeader(header, token) {
+                assert.equal(header, 'Authorization');
+                assert.equal(token, 'Bearer fixture');
+                calls.push(args);
+                return response;
+            } };
+        }
+    };
+    const { saveProfile } = page('/auth/setup/', { client });
+    const form = { nickname: '달빛', expectedUserId: user.id };
+    assert.equal((await saveProfile({ ...form, battleTagBase: '' })).ok, true);
+    assert.equal(calls[0].p_tag_name, null);
+    assert.equal((await saveProfile({ ...form, battleTagBase: 'NovaFox' })).profile.battle_tag, 'NovaFox#100001');
+    assert.equal(calls[1].p_tag_name, 'NovaFox');
+    assert.equal(calls[1].p_nickname, '달빛');
+    assert.equal((await saveProfile({ ...form, battleTagBase: 'Nova#100001' })).error, 'battle_tag_invalid');
+    assert.equal(calls.length, 2);
+    for (const reason of ['battle_tag_invalid', 'battle_tag_reserved', 'battle_tag_locked']) {
+        response = { error: { message: reason, code: 'P0001' } };
+        assert.equal((await saveProfile({ ...form, battleTagBase: 'NovaFox' })).error, reason);
+    }
+    sessionUser = { id: 'another' };
+    assert.equal((await saveProfile({ ...form, battleTagBase: '' })).error, 'not_authenticated');
+    assert.equal((await saveProfile({ ...form, expectedUserId: 'another', battleTagBase: '' })).error, 'not_authenticated');
+    assert.equal(calls.length, 5);
 });

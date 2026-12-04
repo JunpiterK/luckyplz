@@ -133,15 +133,13 @@ end$$;
 -- ============================================================
 -- Why a separate table instead of auth.users.user_metadata?
 --   user_metadata is client-mutable via updateUser() — anyone can
---   call it and set whatever. For an identity anchor like nickname
---   that MUST be globally unique, validated, and visible to other
---   users, we need a proper table with UNIQUE + CHECK + RLS that
---   only the owner can write and that's queryable by everyone.
+--   call it and set whatever. The database assigns a permanent BattleTag;
+--   a player can separately choose the display nickname on their profile.
 --
 -- Key design choices:
 --   • id = auth.uid (1:1 with auth.users)
 --   • nickname: 2-20 chars, whitelist (latin + digits + 한글 + _-),
---     case-insensitively unique, not reserved
+--     shared names allowed, reserved names blocked
 --   • email stored separately from auth.users so users can opt to
 --     expose a different contact address (also lets us add column-
 --     level grants later without touching auth schema)
@@ -167,10 +165,144 @@ create table if not exists public.profiles (
     constraint nickname_chars  check (nickname ~ '^[A-Za-z0-9_\-가-힣]+$')
 );
 
--- Case-insensitive nickname uniqueness. "Alice" and "alice" collide,
--- which matches user intuition ("that name is taken").
-create unique index if not exists profiles_nickname_lower_idx
-    on public.profiles (lower(nickname));
+-- BattleTags are allocated at account creation, including before nickname setup.
+-- A non-cycling bigint sequence is shared by the initial backfill and future signups.
+create sequence if not exists public.player_battle_tag_seq as bigint minvalue 100001 start with 100001 no cycle;
+-- Suggestions are independent of accounts and never advance the number sequence.
+create or replace function public.suggest_battle_tag_name()
+returns text language plpgsql volatile set search_path = '' as $$
+declare
+    first_words constant text[] := array['Amber','Arctic','Ashen','Azure','Blazing','Brave','Bright','Bronze',
+        'Copper','Coral','Cosmic','Crimson','Daring','Dawn','Dusk','Ember','Frost','Golden','Iron','Ivory',
+        'Jade','Lunar','Misty','Neon','Nova','Onyx','Quiet','Rapid','Ruby','Silver','Solar','Storm','Swift','Wild',
+        'Bouncy','Bubble','Cosy','Disco','Dreamy','Funky','Jolly','Mellow','Pixel','Pocket','Retro','Sonic',
+        'Toasty','Velvet','Wavy','Zesty'];
+    last_words constant text[] := array['Badger','Beacon','Comet','Crane','Dancer','Drake','Dragon','Eagle',
+        'Falcon','Finch','Flame','Fox','Gecko','Glider','Hare','Hawk','Heron','Jaguar','Lynx','Mantis','Meteor',
+        'Orca','Otter','Owl','Panda','Phoenix','Piper','Puma','Raven','Rider','Robin','Scout','Shark','Sparrow',
+        'Stag','Tiger','Viper','Wolf','Wren','Banjo','Beat','Biscuit','Bolt','Button','Chord','Cookie','Drum',
+        'Echo','Fiddle','Flipper','Jet','Lantern','Mochi','Pilot','Pinball','Rocket','Skater','Spark','Taco',
+        'Tempo','Toaster','Waffle'];
+begin
+    return first_words[1 + floor(random() * cardinality(first_words))::int]
+        || last_words[1 + floor(random() * cardinality(last_words))::int];
+end;
+$$;
+revoke all on function public.suggest_battle_tag_name() from public, anon, authenticated, service_role;
+grant execute on function public.suggest_battle_tag_name() to authenticated;
+create or replace function public.generate_player_battle_tag()
+returns text language sql volatile set search_path = '' as $$
+    select public.suggest_battle_tag_name() || '#' || nextval('public.player_battle_tag_seq')::text;
+$$;
+revoke all on function public.generate_player_battle_tag() from public, anon, authenticated, service_role;
+
+create table if not exists public.account_battle_tags (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    battle_tag text collate "C" not null,
+    setup_locked boolean not null default false
+);
+-- Preserve tags from an earlier installation when widening the accepted names.
+alter table public.account_battle_tags add column if not exists setup_locked boolean not null default false;
+alter table public.account_battle_tags alter column battle_tag set default public.generate_player_battle_tag();
+alter table public.account_battle_tags drop constraint if exists account_battle_tags_battle_tag_check;
+do $$ begin
+    if not exists (select from pg_constraint where conrelid = 'public.account_battle_tags'::regclass
+                      and conname = 'account_battle_tag_format') then
+        alter table public.account_battle_tags add constraint account_battle_tag_format
+            check (battle_tag ~ '^[A-Za-z][A-Za-z0-9]{2,15}#[1-9][0-9]{5,18}$');
+    end if;
+end $$;
+create unique index if not exists account_battle_tag_number_idx
+    on public.account_battle_tags (split_part(battle_tag, '#', 2));
+alter table public.account_battle_tags enable row level security;
+revoke all on public.account_battle_tags from public, anon, authenticated, service_role;
+revoke all on sequence public.player_battle_tag_seq from public, anon, authenticated, service_role;
+
+create or replace function public.reject_battle_tag_reassignment()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+    if old.setup_locked or not new.setup_locked or old.user_id <> new.user_id
+       or split_part(old.battle_tag,'#',2) <> split_part(new.battle_tag,'#',2) then
+        raise exception using errcode = '23514', message = 'battle_tag_immutable';
+    end if;
+    return new;
+end;
+$$;
+revoke all on function public.reject_battle_tag_reassignment() from public, anon, authenticated, service_role;
+drop trigger if exists protect_battle_tag on public.account_battle_tags;
+create trigger protect_battle_tag before update on public.account_battle_tags
+    for each row when (old.* is distinct from new.*)
+    execute function public.reject_battle_tag_reassignment();
+
+create or replace function public.assign_signup_battle_tag()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+    insert into public.account_battle_tags(user_id) values (new.id) on conflict (user_id) do nothing;
+    return new;
+end;
+$$;
+revoke all on function public.assign_signup_battle_tag() from public, anon, authenticated, service_role;
+drop trigger if exists luckyplz_assign_battle_tag on auth.users;
+create trigger luckyplz_assign_battle_tag after insert on auth.users
+    for each row execute function public.assign_signup_battle_tag();
+
+-- Adding a volatile default assigns each existing profile its own number without
+-- changing updated_at or firing nickname, consent and moderation triggers.
+alter table public.profiles add column if not exists battle_tag text collate "C" not null
+    default public.generate_player_battle_tag();
+alter table public.profiles alter column battle_tag drop default;
+-- A tag attached to any public profile may already have been shared.
+insert into public.account_battle_tags (user_id, battle_tag, setup_locked)
+    select id, battle_tag, true from public.profiles
+    on conflict (user_id) do update set setup_locked = true where not account_battle_tags.setup_locked;
+insert into public.account_battle_tags (user_id)
+    select u.id from auth.users u
+    where not exists (select 1 from public.account_battle_tags t where t.user_id = u.id)
+    on conflict (user_id) do nothing;
+drop index if exists public.profiles_battle_tag_idx;
+create unique index if not exists profiles_battle_tag_lookup_idx on public.profiles (lower(battle_tag));
+
+create or replace function public.bind_profile_battle_tag()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare assigned text;
+begin
+    if tg_op = 'UPDATE' then
+        if new.id is distinct from old.id or new.battle_tag is distinct from old.battle_tag then
+            raise exception using errcode = '23514', message = 'battle_tag_immutable';
+        end if;
+        return new;
+    end if;
+    select t.battle_tag into assigned from public.account_battle_tags t where t.user_id = new.id for update;
+    if not found then
+        -- Another signup hook can insert the profile before the auth trigger runs.
+        insert into public.account_battle_tags(user_id) values (new.id)
+            on conflict (user_id) do nothing;
+        select t.battle_tag into strict assigned from public.account_battle_tags t where t.user_id = new.id;
+    end if;
+    if new.battle_tag is not null and new.battle_tag <> assigned then
+        raise exception using errcode = '23514', message = 'battle_tag_immutable';
+    end if;
+    -- Legacy clients can still create their profile by upsert. Publishing the
+    -- profile finalizes the tag even if that profile row is deleted later.
+    update public.account_battle_tags set setup_locked = true where user_id = new.id and not setup_locked;
+    new.battle_tag := assigned;
+    return new;
+end;
+$$;
+revoke all on function public.bind_profile_battle_tag() from public, anon, authenticated, service_role;
+drop trigger if exists bind_profile_battle_tag on public.profiles;
+create trigger bind_profile_battle_tag before insert or update of id, battle_tag on public.profiles
+    for each row execute function public.bind_profile_battle_tag();
+
+create or replace function public.get_my_battle_tag()
+returns text language sql stable security definer set search_path = '' as $$
+    select t.battle_tag from public.account_battle_tags t where t.user_id = (select auth.uid());
+$$;
+revoke all on function public.get_my_battle_tag() from public, anon, authenticated, service_role;
+grant execute on function public.get_my_battle_tag() to authenticated;
+
+drop index if exists public.profiles_nickname_lower_idx;
+create index if not exists profiles_display_nickname_idx on public.profiles (lower(nickname));
 
 create index if not exists profiles_updated_idx
     on public.profiles (updated_at desc);
@@ -212,6 +344,8 @@ insert into public.reserved_nicknames (nickname_lower) values
     ('guest'),('anonymous'),('anon'),('test'),('staff'),('api'),
     ('관리자'),('운영자'),('고객센터'),('운영팀'),('스태프'),('공지')
 on conflict do nothing;
+-- Only the operator maintains the reserved names used by both validators.
+revoke insert, update, delete, truncate, references, trigger on public.reserved_nicknames from public, anon, authenticated;
 
 -- Guard trigger: enforce reserved-list check and keep updated_at
 -- fresh on every write. Raising a custom exception gives the client
@@ -239,13 +373,12 @@ create trigger profiles_before_write
 -- Availability RPC — client calls this while the user types. Kept as
 -- security definer so the caller doesn't need select-on-reserved
 -- privileges (keeps that table readable only via this RPC's filter).
--- Returns a strict enum-like reason so the UI can localise the
--- message. Own user's existing nickname returns available=true so
--- the edit-profile flow never false-positives on itself.
+-- Returns a strict enum-like reason so the UI can localise the message.
+-- Display names can be shared. The BattleTag identifies the account.
 create or replace function public.check_nickname_available(candidate text)
 returns table(available boolean, reason text)
 language plpgsql security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
     lc text;
@@ -263,18 +396,78 @@ begin
     if exists (select 1 from public.reserved_nicknames where nickname_lower = lc) then
         return query select false, 'reserved'::text; return;
     end if;
-    if exists (
-        select 1 from public.profiles
-        where lower(nickname) = lc
-          and id <> coalesce(auth.uid(), '00000000-0000-0000-0000-000000000000'::uuid)
-    ) then
-        return query select false, 'taken'::text; return;
-    end if;
     return query select true, null::text;
 end;
 $$;
 
 grant execute on function public.check_nickname_available(text) to authenticated, anon;
+
+-- First setup may personalize just the base. Lock the registry before the
+-- profile in every signup path and commit both choices in the same transaction.
+create or replace function public.finish_player_setup(
+    p_nickname text, p_email text, p_avatar_url text, p_bio text, p_tag_name text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    account public.account_battle_tags%rowtype;
+    profile public.profiles%rowtype;
+    base text;
+    reserved_base text;
+begin
+    if me is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+    select * into strict account from public.account_battle_tags where user_id = me for update;
+    select * into profile from public.profiles where id = me for update;
+    base := split_part(account.battle_tag, '#', 1);
+    if p_tag_name is not null and p_tag_name collate "C" <> base collate "C" then
+        if account.setup_locked then raise exception 'battle_tag_locked'; end if;
+        if p_tag_name collate "C" !~ '^[A-Za-z][A-Za-z0-9]{2,15}$' then
+            raise exception 'battle_tag_invalid';
+        end if;
+        reserved_base := regexp_replace(lower(p_tag_name collate "C"), '[0-9]+$', '');
+        if reserved_base in ('gamemaster','sysadmin','superadmin','luckyplzadmin','luckyplzstaff')
+           or exists (select from public.reserved_nicknames
+                      where nickname_lower in (lower(p_tag_name collate "C"), reserved_base)) then
+            raise exception 'battle_tag_reserved';
+        end if;
+        base := p_tag_name;
+    end if;
+    if profile.profile_complete then
+        if (p_nickname, p_email, p_avatar_url, p_bio) is distinct from
+           (profile.nickname, profile.email, profile.avatar_url, profile.bio) then
+            raise exception 'battle_tag_locked';
+        end if;
+    else
+        if not account.setup_locked then
+            update public.account_battle_tags
+               set battle_tag = base || '#' || split_part(account.battle_tag, '#', 2), setup_locked = true
+             where user_id = me;
+        end if;
+        insert into public.profiles(id, nickname, email, avatar_url, bio, profile_complete)
+            values (me, p_nickname, p_email, p_avatar_url, p_bio, true)
+            on conflict (id) do update set nickname = excluded.nickname, email = excluded.email,
+                avatar_url = excluded.avatar_url, bio = excluded.bio, profile_complete = true
+            returning * into profile;
+    end if;
+    return to_jsonb(profile);
+end;
+$$;
+revoke all on function public.finish_player_setup(text,text,text,text,text) from public, anon, authenticated, service_role;
+grant execute on function public.finish_player_setup(text,text,text,text,text) to authenticated;
+
+create or replace function public.find_public_players(identifier text)
+returns table(id uuid, nickname text, battle_tag text, avatar_url text, bio text, profile_complete boolean, created_at timestamptz)
+language sql stable security invoker set search_path = '' as $$
+    select p.id, p.nickname, p.battle_tag, p.avatar_url, p.bio, p.profile_complete, p.created_at
+    from public.profiles p
+    where strpos(identifier, '#') > 0 and lower(p.battle_tag) = lower(btrim(identifier) collate "C")
+    union all
+    select p.id, p.nickname, p.battle_tag, p.avatar_url, p.bio, p.profile_complete, p.created_at
+    from public.profiles p
+    where strpos(identifier, '#') = 0 and lower(p.nickname) = lower(btrim(identifier))
+    limit 2;
+$$;
+revoke all on function public.find_public_players(text) from public, anon, authenticated, service_role;
+grant execute on function public.find_public_players(text) to anon, authenticated;
 
 
 -- ============================================================
@@ -380,25 +573,30 @@ create trigger friendships_rate_limit
     before insert on public.friendships
     for each row execute function public.friendships_rate_limit();
 
--- Convenience RPC: send a friend request by target nickname. Handles
--- ordering + requester lookup server-side so clients don't have to
--- know which nickname maps to which uuid. Returns the resulting
--- row (pending or already-accepted) plus a stable error code.
+-- The argument name is kept for existing clients. A BattleTag identifies one
+-- account. A legacy nickname is accepted only when it matches one profile.
 create or replace function public.send_friend_request(target_nickname text)
 returns jsonb language plpgsql security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
     me uuid := auth.uid();
     target_id uuid;
+    matches uuid[];
     a uuid; b uuid;
     existing record;
 begin
     if me is null then
         return jsonb_build_object('ok', false, 'error', 'not_authenticated');
     end if;
-    select id into target_id from public.profiles
-        where lower(nickname) = lower(target_nickname) limit 1;
+    if not public.is_active() then
+        return jsonb_build_object('ok', false, 'error', 'blocked');
+    end if;
+    matches := array(select p.id from public.find_public_players(target_nickname) p);
+    if cardinality(matches) > 1 then
+        return jsonb_build_object('ok', false, 'error', 'ambiguous');
+    end if;
+    target_id := matches[1];
     if target_id is null then
         return jsonb_build_object('ok', false, 'error', 'not_found');
     end if;
@@ -408,31 +606,28 @@ begin
     if me < target_id then a := me; b := target_id;
     else a := target_id; b := me;
     end if;
-    -- If a row already exists, report its state instead of crashing.
-    select * into existing from public.friendships where user_a = a and user_b = b;
-    if found then
-        if existing.status = 'accepted' then
-            return jsonb_build_object('ok', false, 'error', 'already_friends');
-        elsif existing.status = 'blocked' then
-            return jsonb_build_object('ok', false, 'error', 'blocked');
-        elsif existing.status = 'pending' then
-            if existing.requester_id = me then
-                return jsonb_build_object('ok', false, 'error', 'already_requested');
-            else
-                -- The other side already asked us — auto-accept.
-                update public.friendships
-                    set status = 'accepted', accepted_at = now()
-                    where user_a = a and user_b = b;
-                return jsonb_build_object('ok', true, 'auto_accepted', true);
-            end if;
-        end if;
+    -- Concurrent requests for the same pair share the existing friendship.
+    loop
+        insert into public.friendships (user_a, user_b, requester_id, status)
+            values (a, b, me, 'pending') on conflict (user_a, user_b) do nothing;
+        if found then return jsonb_build_object('ok', true, 'status', 'pending'); end if;
+        select * into existing from public.friendships where user_a = a and user_b = b for update;
+        exit when found;
+    end loop;
+    if existing.status = 'accepted' then
+        return jsonb_build_object('ok', false, 'error', 'already_friends');
+    elsif existing.status = 'blocked' then
+        return jsonb_build_object('ok', false, 'error', 'blocked');
+    elsif existing.requester_id = me then
+        return jsonb_build_object('ok', false, 'error', 'already_requested');
     end if;
-    insert into public.friendships (user_a, user_b, requester_id, status)
-        values (a, b, me, 'pending');
-    return jsonb_build_object('ok', true, 'status', 'pending');
+    update public.friendships set status = 'accepted', accepted_at = now()
+        where user_a = a and user_b = b;
+    return jsonb_build_object('ok', true, 'auto_accepted', true);
 end;
 $$;
 
+revoke all on function public.send_friend_request(text) from public, anon;
 grant execute on function public.send_friend_request(text) to authenticated;
 
 -- Realtime publication for friendships so the UI can react to new
@@ -1482,12 +1677,15 @@ create table if not exists public.game_invites (
     status      text not null default 'pending'
                  check (status in ('pending','accepted','declined','expired','cancelled')),
     created_at  timestamptz not null default now(),
-    responded_at timestamptz,
-    -- A friend shouldn't have more than one PENDING invite from the
-    -- same host at once — re-inviting cancels the old one implicitly.
-    constraint game_invites_no_dup_pending
-        unique (from_id, to_id, status) deferrable initially deferred
+    responded_at timestamptz
 );
+
+-- Only pending invites are exclusive. Earlier installations also restricted
+-- accepted, expired and cancelled history, blocking repeat invitations.
+alter table public.game_invites drop constraint if exists game_invites_no_dup_pending;
+create unique index if not exists game_invites_one_pending on public.game_invites(from_id,to_id) where status = 'pending';
+-- Clients subscribe/read normally. Only the participant-scoped RPCs may write.
+revoke insert, update, delete, truncate, references, trigger on public.game_invites from public, anon, authenticated;
 
 create index if not exists game_invites_to_pending_idx
     on public.game_invites (to_id, created_at desc)
@@ -1533,100 +1731,76 @@ create policy "invites_update_participant"
     using (auth.uid() = from_id or auth.uid() = to_id);
 
 
--- RPC: send a game invite. Auto-cancels any prior pending invite from
--- the same host to the same target so we never accumulate a backlog
--- of stale pending rows. Returns the new invite id on success.
-create or replace function public.send_game_invite(
-    p_to_id   uuid,
-    p_game_type text,
-    p_game_url  text
-) returns uuid
-language plpgsql security definer
-set search_path = public
-as $$
+create or replace function public.send_game_invite(p_to_id uuid, p_game_type text, p_game_url text)
+returns uuid language plpgsql security definer set search_path = '' as $$
 declare
     me uuid := auth.uid();
+    destination text;
+    pathname text;
     new_id uuid;
 begin
     if me is null then raise exception 'not_authenticated'; end if;
     if me = p_to_id then raise exception 'self_invite'; end if;
-
-    -- Target must be a friend.
-    if not exists (
-        select 1 from public.friendships f
-        where ((f.user_a = me and f.user_b = p_to_id)
-            or (f.user_a = p_to_id and f.user_b = me))
-          and f.status = 'accepted'
-    ) then
-        raise exception 'not_friends';
+    if not public.is_active() then raise exception 'blocked'; end if;
+    if p_game_url is null or char_length(p_game_url) not between 1 and 300
+       or p_game_url ~ '[[:space:][:cntrl:]]' or strpos(p_game_url, chr(92)) > 0
+       or p_game_type is null or p_game_type collate "C" !~ '^[a-z0-9][a-z0-9-]{0,29}$' then
+        raise exception 'invalid_game_url';
     end if;
-
-    -- Target must not be in appear-offline mode.
-    if exists (
-        select 1 from public.profiles p
-        where p.id = p_to_id and p.manual_status = 'offline'
-    ) then
+    destination := regexp_replace(p_game_url, '^https://(www[.])?luckyplz[.]com/', '/');
+    pathname := split_part(split_part(destination, '?', 1), '#', 1);
+    if not (pathname collate "C" ~ '^/r/[2-9A-HJKMNP-TV-Z]{6}/?$'
+        or (p_game_type = 'lobby' and pathname = '/lobby/')
+        or pathname = '/games/' || p_game_type || '/') then
+        raise exception 'invalid_game_url';
+    end if;
+    -- The friendship row also serializes concurrent sends from the same pair.
+    perform 1 from public.friendships f where f.user_a = least(me,p_to_id)
+        and f.user_b = greatest(me,p_to_id) and f.status = 'accepted' for update;
+    if not found then raise exception 'not_friends'; end if;
+    if not exists (select from public.profiles p where p.id = p_to_id
+        and p.banned_at is null and coalesce(p.manual_status,'online') <> 'offline') then
         raise exception 'recipient_offline';
     end if;
-
-    -- Cancel any prior pending invite from me → them.
-    update public.game_invites
-       set status = 'cancelled', responded_at = now()
-     where from_id = me and to_id = p_to_id and status = 'pending';
-
-    insert into public.game_invites (from_id, to_id, game_type, game_url)
-        values (me, p_to_id, p_game_type, p_game_url)
-    returning id into new_id;
-
+    update public.game_invites set status='cancelled', responded_at=now()
+        where from_id = me and to_id = p_to_id and status='pending';
+    insert into public.game_invites(from_id,to_id,game_type,game_url)
+        values(me,p_to_id,p_game_type,destination) returning id into new_id;
     return new_id;
 end;
 $$;
-grant execute on function public.send_game_invite(uuid, text, text) to authenticated;
+revoke all on function public.send_game_invite(uuid,text,text) from public, anon, authenticated, service_role;
+grant execute on function public.send_game_invite(uuid,text,text) to authenticated;
 
-
--- RPC: respond to an invite (accept or decline). Client holds the
--- invite id from the realtime payload.
-create or replace function public.respond_game_invite(
-    p_invite_id uuid,
-    p_action    text  -- 'accept' | 'decline'
-) returns jsonb
-language plpgsql security definer
-set search_path = public
-as $$
+create or replace function public.respond_game_invite(p_invite_id uuid, p_action text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
     me uuid := auth.uid();
     inv public.game_invites%rowtype;
 begin
     if me is null then raise exception 'not_authenticated'; end if;
-    if p_action not in ('accept','decline') then raise exception 'bad_action'; end if;
-
-    select * into inv from public.game_invites where id = p_invite_id;
+    if p_action is null or p_action not in ('accept','decline') then raise exception 'bad_action'; end if;
+    select * into inv from public.game_invites where id = p_invite_id and to_id = me for update;
     if not found then raise exception 'not_found'; end if;
-    if inv.to_id <> me then raise exception 'not_your_invite'; end if;
     if inv.status <> 'pending' then raise exception 'already_%', inv.status; end if;
     if inv.created_at < now() - interval '2 minutes' then
-        update public.game_invites
-           set status='expired', responded_at=now()
-         where id = p_invite_id;
-        return jsonb_build_object('ok', false, 'error', 'expired');
+        update public.game_invites set status='expired', responded_at=now() where id = inv.id;
+        return jsonb_build_object('ok',false,'error','expired');
     end if;
-
-    update public.game_invites
-       set status = case when p_action='accept' then 'accepted' else 'declined' end,
-           responded_at = now()
-     where id = p_invite_id;
-
-    return jsonb_build_object(
-        'ok', true,
-        'action', p_action,
-        'game_url', inv.game_url,
-        'from_id', inv.from_id,
-        'game_type', inv.game_type
-    );
+    if p_action = 'accept' then
+        if not public.is_active() or not exists (select from public.profiles p where p.id=inv.from_id and p.banned_at is null) then
+            raise exception 'blocked';
+        end if;
+        if not exists (select from public.friendships f where f.user_a = least(me,inv.from_id)
+            and f.user_b = greatest(me,inv.from_id) and f.status = 'accepted') then raise exception 'not_friends'; end if;
+    end if;
+    update public.game_invites set status = case p_action when 'accept' then 'accepted' else 'declined' end,
+        responded_at = now() where id = inv.id;
+    return jsonb_build_object('ok',true,'action',p_action,'game_url',inv.game_url,'from_id',inv.from_id,'game_type',inv.game_type);
 end;
 $$;
-grant execute on function public.respond_game_invite(uuid, text) to authenticated;
-
+revoke all on function public.respond_game_invite(uuid,text) from public, anon, authenticated, service_role;
+grant execute on function public.respond_game_invite(uuid,text) to authenticated;
 
 -- RPC: host cancels an in-flight invite.
 create or replace function public.cancel_game_invite(p_invite_id uuid)
@@ -1751,6 +1925,74 @@ as $$
     );
 $$;
 grant execute on function public.is_active() to authenticated;
+
+-- A room member shares only the unguessable card ID in a signed Rooms v2
+-- message. Receivers compare player_id with the verified signing device PID.
+create table if not exists public.room_member_cards (
+    card_id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users(id) on delete cascade,
+    room_key text collate "C" not null check (room_key ~ '^[A-Za-z0-9_-]{22}$'),
+    player_id text collate "C" not null check (player_id ~ '^p[a-z2-7]{20}$'),
+    expires_at timestamptz not null,
+    unique (user_id, room_key, player_id)
+);
+create index if not exists room_member_cards_expiry_idx on public.room_member_cards(expires_at);
+alter table public.room_member_cards enable row level security;
+revoke all on public.room_member_cards from public, anon, authenticated, service_role;
+
+create or replace function public.issue_room_member_card(p_room text, p_player text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    card uuid;
+    until_time timestamptz := now() + interval '2 hours';
+begin
+    if me is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+    if p_room is null or p_room collate "C" !~ '^[A-Za-z0-9_-]{22}$'
+       or p_player is null or p_player collate "C" !~ '^p[a-z2-7]{20}$' then
+        raise exception 'invalid_room_identity';
+    end if;
+    -- Serialize issuance and enforce the per-account cap even across devices.
+    perform 1 from public.account_battle_tags where user_id = me for update;
+    if not found or not exists (select from public.profiles p
+        where p.id = me and p.profile_complete and p.banned_at is null) then
+        raise exception 'profile_unavailable';
+    end if;
+    -- Expired cards immediately stop resolving. Subsequent issuance removes
+    -- stale rows in indexed, bounded batches without waiting on other issuers.
+    delete from public.room_member_cards c where c.card_id in (
+        select old.card_id from public.room_member_cards old
+        where old.expires_at <= now() order by old.expires_at limit 128 for update skip locked
+    );
+    update public.room_member_cards set expires_at = until_time
+        where user_id = me and room_key = p_room and player_id = p_player and expires_at > now()
+        returning card_id into card;
+    if found then return card; end if;
+    if (select count(*) from public.room_member_cards where user_id = me and expires_at > now()) >= 64 then
+        raise exception 'room_card_limit';
+    end if;
+    insert into public.room_member_cards as c(user_id, room_key, player_id, expires_at)
+        values (me, p_room, p_player, until_time)
+        on conflict (user_id, room_key, player_id) do update
+            set card_id = excluded.card_id, expires_at = excluded.expires_at
+        returning c.card_id into card;
+    return card;
+end;
+$$;
+revoke all on function public.issue_room_member_card(text,text) from public, anon, authenticated, service_role;
+grant execute on function public.issue_room_member_card(text,text) to authenticated;
+
+create or replace function public.resolve_room_member_cards(p_room text, p_cards uuid[])
+returns table(card_id uuid, player_id text, user_id uuid, nickname text, battle_tag text)
+language sql stable security definer set search_path = '' as $$
+    select c.card_id, c.player_id, p.id, p.nickname, p.battle_tag
+    from public.room_member_cards c join public.profiles p on p.id = c.user_id
+    where auth.uid() is not null and public.is_active() and cardinality(p_cards) between 1 and 32
+      and c.room_key = p_room and c.card_id = any(p_cards) and c.expires_at > now()
+      and p.profile_complete and p.banned_at is null;
+$$;
+revoke all on function public.resolve_room_member_cards(text,uuid[]) from public, anon, authenticated, service_role;
+grant execute on function public.resolve_room_member_cards(text,uuid[]) to authenticated;
 
 
 -- ---------------------------------------------------------------------

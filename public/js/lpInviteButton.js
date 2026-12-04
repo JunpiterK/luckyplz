@@ -1,39 +1,15 @@
-/*
-  Lucky Please — Game-page Invite button
-  =======================================
-  Auto-injected on every /games/* page (from siteFooter.js). Shows a
-  floating "👥 친구 초대" pill + opens a modal listing the user's
-  friends, colour-coded by presence. Clicking a row fires
-  LpInvite.sendInvite with the current page URL as the destination,
-  so the guest lands on exactly the same URL (and any ?room= query
-  threaded through there picks up LpRoom's auto-join logic).
-
-  Visibility rules:
-    • Hidden until auth (getUser resolves + profile_complete)
-    • Hidden when there are no accepted friends yet
-    • Accessible via keyboard (tab-focusable + Enter)
-
-  States for each friend row:
-    online    — "초대" button enabled
-    dnd       — greyed row, tooltip "방해금지 중이에요"
-    offline   — greyed row, tooltip "오프라인이에요"
-
-  Once a row is clicked and the RPC fires, the row switches to
-  "전송됨 • 대기 중" with the timestamp. When LpInvite.onResponse
-  fires for that invite id, the row flips to "수락함" (green) or
-  "거절함" (red) for a few seconds before reverting.
-*/
+/* One friends list on every game. Invitations carry the join link of a live room. */
 (function(){
     if (window.LpInviteButton) return;
-    /* Only inject on /games/* pages — site-wide injection is both
-       unnecessary and visually noisy. */
-    if (!/^\/games\//.test(location.pathname)) return;
-
     let _pillEl = null;
     let _modalEl = null;
     /* ── UI i18n (2026-08-20) — 모달 전체가 한국어 고정이었다.
        SEO 5개 언어 + en 폴백. 게임명은 lpInvite 와 동일 표기. */
     const IB_I18N = {
+        zh:{invite:'邀请好友',loading:'加载中…',noSocial:'暂时无法打开好友列表。',loadFail:'好友列表加载失败。',noFriends:'还没有好友，可在「管理好友」中添加。',
+            secOnline:'在线 · 可邀请',secDnd:'请勿打扰',secOffline:'离线',subDnd:'请勿打扰',subOffline:'离线',
+            act:'邀请',actDisabled:'无法邀请',sending:'发送中…',waiting:'等待回应…',errOffline:'离线',errNotFriends:'对方还不是好友',
+            errSelf:'不能邀请自己',errRetry:'重试',accepted:'已接受 ✓',declined:'已拒绝',expiredLbl:'已过期'},
         ko:{invite:'친구 초대',loading:'불러오는 중…',noSocial:'소셜 모듈을 불러올 수 없어요.',
             loadFail:'친구 목록을 불러오지 못했어요.',
             noFriends:'아직 친구가 없어요.<br><a style="color:#00D9FF" href="/messages/">/messages/</a> 에서 추가해보세요.',
@@ -80,17 +56,32 @@
             accepted:'Aceitou ✓',declined:'Recusou',expiredLbl:'Expirado',game:'Jogo',
             games:{lotto:'Loteria',roulette:'Roleta',ladder:'Escada',dice:'Dados',team:'Times',bingo:'Bingo','car-racing':'Corrida'}}
     };
-    function IBT() {
-        let l; try { l = localStorage.getItem('luckyplz_lang') || 'en'; } catch (_) { l = 'en'; }
-        if (l === 'gb') l = 'en';
-        return IB_I18N[l] || IB_I18N.en;
+    function locale() {
+        const requested = new URLSearchParams(location.search).get('lang');
+        let saved; try { saved = localStorage.getItem('luckyplz_lang'); } catch (_) {}
+        return (requested || saved || document.documentElement.lang || 'en').toLowerCase().slice(0, 2);
     }
+    function IBT() { return IB_I18N[locale()] || IB_I18N.en; }
 
     let _pendingByFriend = new Map();
-    let _dragCleanup = []; /* friendId → invite id for active sends */
+    const intentKey = 'lp_game_friend_invite_v1';
+    let accountId = null;
+    let legacyRoom = null;
+    let listVersion = 0;
+    const activeSends = new Set();
+    const extra = {
+        ko:{friends: '친구', manage: '친구 관리', chooseGame: '초대할 게임', openInvite: '게임방을 열고 초대', newRoomHint: '게임방을 열면 선택한 친구에게 초대가 전송됩니다.', signIn: '로그인하고 친구 목록 열기', leaveRoom: '이 탭에서 현재 방을 떠나 새 게임의 방을 여시겠어요?', sent: '친구에게 초대를 보냈어요.', roomFailed: '방을 만든 뒤 다시 초대해 주세요.'},
+        en:{friends: 'Friends', manage: 'Manage friends', chooseGame: 'Game to invite to', openInvite: 'Open room & invite', newRoomHint: 'Create a game room to send your invitation.', signIn: 'Sign in to see friends', leaveRoom: 'Leave this room in this tab and open a room for the other game?', sent: 'Invitation sent.', roomFailed: 'Open a room and try again.'},
+        ja:{friends: 'フレンド', manage: 'フレンド管理', chooseGame: '招待するゲーム', openInvite: '部屋を開いて招待', newRoomHint: '部屋を作成するとフレンドに招待が届きます。', signIn: 'ログインしてフレンドを表示', leaveRoom: 'このタブで今の部屋を離れ、別のゲームの部屋を開きますか？', sent: '招待を送信しました。', roomFailed: '部屋を開いてもう一度お試しください。'},
+        zh:{friends: '好友', manage: '管理好友', chooseGame: '选择邀请游戏', openInvite: '开房并邀请', newRoomHint: '创建房间后将向好友发送邀请。', signIn: '登录查看好友', leaveRoom: '要在此标签页离开当前房间，打开另一款游戏的房间吗？', sent: '邀请已发送。', roomFailed: '请打开房间后重试。'},
+        es:{friends: 'Amigos', manage: 'Gestionar amigos', chooseGame: 'Juego de la invitación', openInvite: 'Abrir sala e invitar', newRoomHint: 'Crea una sala para enviar la invitación.', signIn: 'Inicia sesión para ver tus amigos', leaveRoom: '¿Salir de esta sala en esta pestaña y abrir una para el otro juego?', sent: 'Invitación enviada.', roomFailed: 'Abre una sala e inténtalo de nuevo.'},
+        pt:{friends: 'Amigos', manage: 'Gerenciar amigos', chooseGame: 'Jogo para convidar', openInvite: 'Abrir sala e convidar', newRoomHint: 'Crie uma sala para enviar o convite.', signIn: 'Entre para ver seus amigos', leaveRoom: 'Sair desta sala nesta aba e abrir uma para o outro jogo?', sent: 'Convite enviado.', roomFailed: 'Abra uma sala e tente de novo.'}
+    };
+    function words() { return extra[locale()] || extra.en; }
     let _responseUnsub = null;
     let _presenceUnsub = null;
-    let _booted = false;
+    let watchingAccount = false;
+
 
     function _gameTypeFromPath() {
         const m = location.pathname.match(/^\/games\/([^\/]+)/);
@@ -100,37 +91,20 @@
     function _ensureStyles() {
         if (document.getElementById('lp-invite-button-css')) return;
         const css = `
-        .lp-ib-pill{
-            position:fixed;right:14px;bottom:14px;z-index:100;
-            display:inline-flex;align-items:center;gap:8px;
-            padding:11px 16px;border-radius:999px;border:0;cursor:grab;
-            background:linear-gradient(135deg,#00D9FF 0%,#0099CC 100%);
-            color:#001220;font-family:'Noto Sans KR',sans-serif;
-            font-size:.88em;font-weight:800;letter-spacing:.02em;
-            box-shadow:0 10px 28px -8px rgba(0,217,255,.55),inset 0 1px 0 rgba(255,255,255,.28);
-            transition:transform .18s,filter .18s,box-shadow .22s;
-            /* touch-action:none disables the browser's default touch
-               gestures (panning/zooming) on the pill so a drag isn't
-               hijacked by the page scroller. */
-            touch-action:none;
-            user-select:none;-webkit-user-select:none;
-        }
-        .lp-ib-pill:active{cursor:grabbing}
-        .lp-ib-pill:hover{transform:translateY(-2px);filter:brightness(1.08)}
-        .lp-ib-pill:active{transform:translateY(1px);transition-duration:.08s}
-        .lp-ib-pill .ico{font-size:1.06em}
-        @media (max-width:560px){
-            .lp-ib-pill{right:10px;bottom:10px;padding:10px 14px;font-size:.82em}
-        }
+        .lp-game-friends{position:fixed;left:10px;top:245px;width:38px;height:38px;padding:0;display:grid;place-items:center;
+            border-radius:50%;border:1px solid rgba(255,255,255,.4);background:#15242d;color:white;font-size:18px;z-index:9040;cursor:pointer}
+        .lp-ib-game{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 14px;color:#eee;font-size:.85rem}
+        .lp-ib-game[hidden]{display:none}.lp-ib-game select{min-width:0;max-width:66%;border-radius:8px;padding:6px;color:white;background:#182231}
+        .lp-ib-card a{color:#69e3fa;text-decoration:underline}.lp-ib-card [role=status]:not(:empty){padding:8px 16px;color:#ccdce4;font-size:.8rem}
         .lp-ib-modal{
             position:fixed;inset:0;background:rgba(5,5,15,.72);
             display:none;align-items:center;justify-content:center;
-            z-index:2000;padding:16px;backdrop-filter:blur(4px);
+            z-index:9996;padding:16px;backdrop-filter:blur(4px);
             animation:lpibFade .18s ease-out;
         }
         .lp-ib-modal.on{display:flex}
         @keyframes lpibFade{from{opacity:0}to{opacity:1}}
-        .lp-ib-card{
+        .lp-ib-card{font-family:system-ui,sans-serif;
             width:100%;max-width:420px;max-height:80vh;overflow:hidden;
             background:linear-gradient(160deg,rgba(22,22,42,.98),rgba(12,12,28,1));
             border:1px solid rgba(255,255,255,.1);border-radius:18px;
@@ -164,7 +138,7 @@
         .lp-ib-av .sd.offline{background:transparent;border-color:rgba(255,255,255,.25)}
         .lp-ib-meta{flex:1;min-width:0}
         .lp-ib-nick{font-weight:700;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .lp-ib-sub{font-size:.72em;color:rgba(255,255,255,.42);margin-top:2px}
+        .lp-ib-sub{font-size:.72em;color:rgba(255,255,255,.42);margin-top:2px;overflow-wrap:anywhere}
         .lp-ib-act{
             padding:7px 14px;border-radius:999px;border:0;cursor:pointer;
             background:linear-gradient(135deg,#00D9FF,#0099CC);color:#001220;
@@ -183,221 +157,100 @@
         document.head.appendChild(style);
     }
 
-    /* ---- Drag-to-relocate -----------------------------------------
-       The pill anchors bottom-right by default but in some games (e.g.
-       Space-Z on phone) it covers the right thumb-zone of the live
-       game canvas. Letting the user drag it anywhere on screen
-       (with the saved position persisted across sessions) is more
-       flexible than hard-coding a per-game offset.
-
-       Behaviour:
-         • Press + drag past 5 px → enter drag mode, follow finger/mouse.
-         • Stay below threshold + release → treated as a click (open
-           modal). Click is suppressed if the gesture qualified as a drag.
-         • On release, position is clamped within the viewport with a
-           4 px gutter and saved to localStorage.
-         • On mount (and on viewport resize), saved position is restored
-           and re-clamped so a portrait→landscape rotation on phones
-           doesn't strand the pill off-screen.
-    */
-    const DRAG_POS_KEY = 'lp_ib_pos_v1';
-    const DRAG_THRESHOLD = 5;
-    function _clampPos(pos, btn){
-        const w = btn.offsetWidth  || 120;
-        const h = btn.offsetHeight || 44;
-        return {
-            left: Math.max(4, Math.min(window.innerWidth  - w - 4, pos.left)),
-            top:  Math.max(4, Math.min(window.innerHeight - h - 4, pos.top))
-        };
-    }
-    function _applyPos(btn, pos){
-        const c = _clampPos(pos, btn);
-        btn.style.left   = c.left + 'px';
-        btn.style.top    = c.top  + 'px';
-        btn.style.right  = 'auto';
-        btn.style.bottom = 'auto';
-    }
-    function _savePos(btn){
-        try{
-            const r = btn.getBoundingClientRect();
-            localStorage.setItem(DRAG_POS_KEY, JSON.stringify({left:r.left, top:r.top}));
-        }catch(_){}
-    }
-    function _restorePos(btn){
-        try{
-            const saved = JSON.parse(localStorage.getItem(DRAG_POS_KEY) || 'null');
-            if (saved && typeof saved.left === 'number' && typeof saved.top === 'number'){
-                _applyPos(btn, saved);
-            }
-        }catch(_){}
-    }
-    function _enableDrag(btn){
-        let dragging = false;
-        let movedFar  = false;
-        let startX = 0, startY = 0;
-        let originX = 0, originY = 0;
-
-        function _begin(clientX, clientY){
-            const r = btn.getBoundingClientRect();
-            originX = r.left; originY = r.top;
-            startX  = clientX; startY = clientY;
-            movedFar = false;
-            dragging = true;
-            /* Promote the pill to z-top while dragging so it visually
-               sits over any HUD element it crosses. */
-            btn.style.zIndex = 9999;
-            /* Switch positioning model from right/bottom (CSS default)
-               to left/top so the drag math is straightforward. */
-            btn.style.left   = originX + 'px';
-            btn.style.top    = originY + 'px';
-            btn.style.right  = 'auto';
-            btn.style.bottom = 'auto';
-        }
-        function _move(clientX, clientY){
-            if (!dragging) return false;
-            const dx = clientX - startX;
-            const dy = clientY - startY;
-            if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) movedFar = true;
-            if (movedFar){
-                _applyPos(btn, {left: originX + dx, top: originY + dy});
-                return true;
-            }
-            return false;
-        }
-        function _end(){
-            if (!dragging) return;
-            dragging = false;
-            btn.style.zIndex = '';
-            if (movedFar){
-                _savePos(btn);
-                /* Keep movedFar true through the upcoming click event so
-                   the click-suppress capture handler sees it, then clear
-                   it on the next tick. */
-                setTimeout(()=>{ movedFar = false; }, 60);
-            }
-        }
-
-        /* Mouse */
-        btn.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
-            e.preventDefault();
-            _begin(e.clientX, e.clientY);
-        });
-        const _onMouseMove = (e) => {
-            if (_move(e.clientX, e.clientY)) e.preventDefault();
-        };
-        document.addEventListener('mousemove', _onMouseMove);
-        document.addEventListener('mouseup', _end);
-
-        /* Touch */
-        btn.addEventListener('touchstart', (e) => {
-            const t = e.touches && e.touches[0];
-            if (!t) return;
-            _begin(t.clientX, t.clientY);
-        }, {passive:true});
-        const _onTouchMove = (e) => {
-            const t = e.touches && e.touches[0];
-            if (!t) return;
-            if (_move(t.clientX, t.clientY)){
-                /* Prevent page scroll only AFTER we've confirmed it's a
-                   drag, so an accidental tap-near-edge doesn't lock the
-                   page. */
-                if (e.cancelable) e.preventDefault();
-            }
-        };
-        document.addEventListener('touchmove', _onTouchMove, {passive:false});
-        document.addEventListener('touchend', _end);
-        document.addEventListener('touchcancel', _end);
-
-        /* Capture-phase click suppressor — if the pointer moved past
-           DRAG_THRESHOLD between down and up, the browser still fires
-           a click. We swallow it so the modal doesn't open right after
-           the user finished repositioning the pill. */
-        btn.addEventListener('click', (e) => {
-            if (movedFar){
-                e.stopPropagation();
-                e.preventDefault();
-            }
-        }, true);
-
-        /* Re-clamp on viewport resize / orientation change so a saved
-           position from landscape doesn't strand the pill off-screen
-           after a rotation to portrait. */
-        const _onResize = () => {
-            const r = btn.getBoundingClientRect();
-            _applyPos(btn, {left:r.left, top:r.top});
-        };
-        window.addEventListener('resize', _onResize);
-
-        /* 로그아웃(_teardown) 후에도 document/window 리스너가 잔류하던
-           누수 — 해제 함수를 모아 두고 teardown 에서 실행한다. */
-        _dragCleanup.push(() => {
-            document.removeEventListener('mousemove', _onMouseMove);
-            document.removeEventListener('mouseup', _end);
-            document.removeEventListener('touchmove', _onTouchMove);
-            document.removeEventListener('touchend', _end);
-            document.removeEventListener('touchcancel', _end);
-            window.removeEventListener('resize', _onResize);
-        });
-    }
-
     function _mountPill() {
-        _ensureStyles();
         if (_pillEl) return;
+        _ensureStyles();
         const btn = document.createElement('button');
+        btn.id = 'lpGameFriends';
         btn.type = 'button';
-        btn.className = 'lp-ib-pill';
-        btn.innerHTML = '<span class="ico">👥</span><span>' + IBT().invite + '</span>';
+        btn.className = 'lp-game-friends';
+        btn.textContent = '🤝';
+        btn.title = words().friends;
+        btn.setAttribute('aria-label', words().friends);
         btn.addEventListener('click', _openModal);
         document.body.appendChild(btn);
         _pillEl = btn;
-        /* Restore + drag wire-up runs after appending so offsetWidth/
-           offsetHeight are real numbers (otherwise clamp uses fallbacks). */
-        _restorePos(btn);
-        _enableDrag(btn);
-    }
-
-    function _unmountPill() {
-        if (_pillEl) { _pillEl.remove(); _pillEl = null; }
     }
 
     async function _openModal() {
         _ensureStyles();
         _buildModalShell();
-        await _renderFriendsList();
         _modalEl.classList.add('on');
+        _modalEl.querySelector('.close').focus();
+        const body = _modalEl.querySelector('#lpIbBody');
+        body.textContent = IBT().loading;
+        try {
+            await window.lpGameSocialReady();
+            _watchAccount();
+            const user = await getUser();
+            if (!user) {
+                const link = document.createElement('a');
+                link.href = '/auth/?return=' + encodeURIComponent(location.pathname + location.search + location.hash);
+                link.textContent = words().signIn;
+                body.replaceChildren(link);
+                return;
+            }
+            accountId = user.id;
+            _subscribe();
+            _fillGames();
+            await _renderFriendsList();
+        } catch (_) { body.textContent = IBT().loadFail; }
     }
 
     function _closeModal() {
         if (_modalEl) _modalEl.classList.remove('on');
+        _pillEl?.focus();
     }
 
     function _buildModalShell() {
         if (_modalEl) return;
         const wrap = document.createElement('div');
         wrap.className = 'lp-ib-modal';
-        wrap.innerHTML =
-            '<div class="lp-ib-card">'
-            + '<div class="lp-ib-head">'
-                + '<h3>' + IBT().invite + ' · ' + _esc(_humanGame(_gameTypeFromPath())) + '</h3>'
-                + '<button class="close" type="button" aria-label="Close">✕</button>'
-            + '</div>'
-            + '<div class="lp-ib-body" id="lpIbBody"></div>'
-            + '</div>';
+        wrap.setAttribute('role','dialog');
+        wrap.setAttribute('aria-modal','true');
+        wrap.setAttribute('aria-labelledby','lpIbTitle');
+        wrap.innerHTML = '<div class="lp-ib-card"><div class="lp-ib-head"><h3 id="lpIbTitle">' + words().friends + '</h3>'
+            + '<a href="/messages/?tab=friends">' + words().manage + '</a><button class="close" type="button" aria-label="Close">✕</button></div>'
+            + '<label class="lp-ib-game" hidden>' + words().chooseGame + '<select id="lpIbGame"></select></label>'
+            + '<div class="lp-ib-body" id="lpIbBody"></div><div id="lpIbNote" role="status"></div></div>';
+        wrap.addEventListener('keydown', e => { if (e.key === 'Escape') _closeModal(); });
+        wrap.querySelector('select').addEventListener('change', () => { _renderFriendsList(); });
         wrap.addEventListener('click', (e) => { if (e.target === wrap) _closeModal(); });
         wrap.querySelector('.close').addEventListener('click', _closeModal);
         document.body.appendChild(wrap);
         _modalEl = wrap;
     }
 
+    function currentRoom() {
+        return window.LpRooms?.current?.() || null;
+    }
+    function roomAddress(gid) {
+        const r = currentRoom();
+        if (r && r.gameId === gid && typeof r.inviteUrl === 'function') return r.inviteUrl();
+        if (legacyRoom && gid === _gameTypeFromPath() && typeof legacyRoom.shareUrl === 'function') return legacyRoom.shareUrl();
+        return null;
+    }
+    function _fillGames() {
+        const select = _modalEl.querySelector('#lpIbGame'), prev = select.value;
+        const here = currentRoom()?.gameId || _gameTypeFromPath();
+        select.replaceChildren();
+        const games = LpGames.all().filter(g => g.mp && !g.mp.later && g.mp.v !== 'off' && (g.id !== 'lobby' || here === 'lobby'));
+        for (const g of games) select.add(new Option(LpGames.name(g.id), g.id));
+        if (games.some(g => g.id === (prev || here))) select.value = prev || here;
+        select.closest('label').hidden = false;
+    }
+
     async function _renderFriendsList() {
+        const version = ++listVersion;
         const body = _modalEl.querySelector('#lpIbBody');
         body.innerHTML = '<div class="lp-ib-empty">' + IBT().loading + '</div>';
         if (!window.LpSocial) { body.innerHTML = '<div class="lp-ib-empty">' + IBT().noSocial + '</div>'; return; }
         const r = await LpSocial.getFriends();
+        if (version !== listVersion || !_modalEl) return;
         if (!r.ok) { body.innerHTML = '<div class="lp-ib-empty">' + IBT().loadFail + '</div>'; return; }
         const accepted = (r.rows || []).filter(f => f.direction === 'accepted');
         if (!accepted.length) {
+            _modalEl.querySelector('#lpIbNote').textContent = '';
             body.innerHTML = '<div class="lp-ib-empty">' + IBT().noFriends + '</div>';
             return;
         }
@@ -410,6 +263,8 @@
             buckets[s].push(f);
         }
 
+        const sameRoom = !!roomAddress(_modalEl.querySelector('select').value);
+        _modalEl.querySelector('#lpIbNote').textContent = sameRoom ? '' : words().newRoomHint;
         let html = '';
         if (buckets.online.length) {
             html += '<div class="lp-ib-section-label">' + IBT().secOnline + '</div>';
@@ -434,37 +289,88 @@
             ? '<div class="lp-ib-av"><img src="' + _esc(f.avatar_url) + '" referrerpolicy="no-referrer" alt=""><span class="sd ' + status + '"></span></div>'
             : '<div class="lp-ib-av">' + _esc((f.nickname || '?').trim()[0] || '?').toUpperCase() + '<span class="sd ' + status + '"></span></div>';
         const sub = status === 'dnd' ? IBT().subDnd : status === 'offline' ? IBT().subOffline : '';
+        const detail = [f.battle_tag, sub].filter(Boolean).join(' · ');
+        const pending = _pendingByFriend.has(f.friend_id) || activeSends.has(f.friend_id);
+        const action = pending ? IBT().waiting : roomAddress(_modalEl.querySelector('select').value) ? IBT().act : words().openInvite;
         const btn = disabled
             ? '<button class="lp-ib-act" disabled>' + IBT().actDisabled + '</button>'
-            : '<button class="lp-ib-act" type="button" data-invite-to="' + _esc(f.friend_id) + '">' + IBT().act + '</button>';
+            : '<button class="lp-ib-act" type="button" data-invite-to="' + _esc(f.friend_id) + '"' + (pending ? ' disabled' : '') + '>' + action + '</button>';
         return '<div class="lp-ib-row' + (disabled ? ' disabled' : '') + '">'
             + av
             + '<div class="lp-ib-meta">'
                 + '<div class="lp-ib-nick">' + _esc(f.nickname || '(deleted)') + '</div>'
-                + (sub ? '<div class="lp-ib-sub">' + _esc(sub) + '</div>' : '')
+                + (detail ? '<div class="lp-ib-sub">' + _esc(detail) + '</div>' : '')
             + '</div>'
             + btn
             + '</div>';
     }
 
+    async function sendToRoom(friendId, gid, roomUrl, expectedUser) {
+        if (!roomUrl || activeSends.has(friendId)) return;
+        activeSends.add(friendId);
+        try {
+            const r = await LpInvite.sendInvite(friendId, gid, roomUrl, expectedUser);
+            if (r.ok) {
+                _pendingByFriend.set(friendId, r.id);
+                setTimeout(() => {
+                    if (_pendingByFriend.get(friendId) !== r.id) return;
+                    _pendingByFriend.delete(friendId);
+                    if (_modalEl?.classList.contains('on')) _renderFriendsList();
+                }, 120000);
+            }
+            return r;
+        } finally { activeSends.delete(friendId); }
+    }
+
     async function _sendOne(friendId, btn) {
-        if (!window.LpInvite) return;
+        if (btn.disabled) return;
+        const gid = _modalEl.querySelector('select').value;
+        const url = roomAddress(gid);
         btn.disabled = true;
-        btn.textContent = IBT().sending;
-        btn.classList.add('sent');
-        const gameType = _gameTypeFromPath();
-        const gameUrl  = location.href;
-        const r = await LpInvite.sendInvite(friendId, gameType, gameUrl);
-        if (!r.ok) {
-            btn.classList.remove('sent');
-            btn.classList.add('declined');
-            btn.textContent = _errToLabel(r.error);
-            /* Revert after 2.5 s so the user can retry */
-            setTimeout(() => { btn.classList.remove('declined'); btn.textContent = IBT().act; btn.disabled = false; }, 2500);
-            return;
-        }
-        _pendingByFriend.set(friendId, r.id);
-        btn.textContent = IBT().waiting;
+        try {
+            if (!url) {
+                if (!LpGames.get(gid)?.mp || LpGames.get(gid).mp.later) throw new Error();
+                if ((currentRoom() || legacyRoom) && !window.confirm(words().leaveRoom)) { btn.disabled = false; return; }
+                const nonce = crypto.randomUUID();
+                sessionStorage.setItem(intentKey, JSON.stringify({ nonce, gid, friendId, uid: accountId, at: Date.now() }));
+                const target = new URL(LpGames.path(gid), location.origin);
+                target.searchParams.set('rooms', 'v2');
+                target.searchParams.set('friendRoom', nonce);
+                location.assign(target.href);
+                return;
+            }
+            btn.textContent = IBT().sending;
+            const r = await sendToRoom(friendId, gid, url, accountId);
+            btn.textContent = r?.ok ? IBT().waiting : _errToLabel(r?.error);
+            btn.disabled = !!r?.ok;
+        } catch (_) { btn.textContent = IBT().errRetry; btn.disabled = false; }
+    }
+
+    // A URL alone cannot send an invitation. The originating button creates a
+    // single-use, tab-local intent tied to both the signed-in account and game.
+    async function resumeInvite() {
+        const path = new URL(location.href), nonce = path.searchParams.get('friendRoom');
+        if (!nonce) return;
+        const raw = sessionStorage.getItem(intentKey);
+        let pending;
+        try { pending = JSON.parse(raw); } catch (_) {}
+        if (pending && pending.nonce === nonce) sessionStorage.removeItem(intentKey);
+        path.searchParams.delete('friendRoom');
+        history.replaceState(history.state, '', path.pathname + path.search + path.hash);
+        if (!pending || pending.nonce !== nonce || pending.gid !== _gameTypeFromPath()
+            || !pending.friendId || !Number.isFinite(pending.at) || Math.abs(Date.now() - pending.at) > 300000) return;
+        const ui = await window.lpRoomsLoad();
+        await Promise.all([ui.ready(), window.lpGameSocialReady()]);
+        const user = await getUser();
+        if (!user || user.id !== pending.uid) return;
+        let room = currentRoom();
+        if (!room) room = await ui.openCreate({gameId: pending.gid, roomSetup: {access: 'hidden'}});
+        if (!room || room.gameId !== pending.gid || currentRoom() !== room) return;
+        accountId = user.id;
+        _subscribe();
+        _watchAccount();
+        const r = await sendToRoom(pending.friendId, room.gameId, room.inviteUrl(), user.id);
+        ui.toast(r?.ok ? words().sent : _errToLabel(r?.error));
     }
 
     function _errToLabel(err) {
@@ -480,7 +386,7 @@
     /* Incoming response for one of MY invites — update the row's button
        to accepted / declined / expired / cancelled. */
     function _handleResponse(row) {
-        if (!row) return;
+        if (!row || _pendingByFriend.get(row.to_id) !== row.id) return;
         const btn = _modalEl && _modalEl.querySelector('[data-invite-to="' + row.to_id + '"]');
         if (!btn) { _pendingByFriend.delete(row.to_id); return; }
         btn.classList.remove('sent','accepted','declined');
@@ -501,50 +407,31 @@
     }
 
     function _esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-    function _humanGame(type){
-        const t = IBT();
-        return t.games[type]||t.game;
+    function _subscribe() {
+        if (!_responseUnsub && window.LpInvite) _responseUnsub = LpInvite.onResponse(_handleResponse);
+        if (!_presenceUnsub && window.LpPresence) _presenceUnsub = LpPresence.onChange(() => {
+            if (_modalEl?.classList.contains('on') && accountId) _renderFriendsList();
+        });
     }
-
-    /* ---- Boot --------------------------------------------- */
-    async function boot() {
-        if (_booted) return;
-        const user = await getUser();
-        if (!user) return;
-        _mountPill();
-        if (window.LpInvite) {
-            _responseUnsub = LpInvite.onResponse(_handleResponse);
-        }
-        if (window.LpPresence) {
-            _presenceUnsub = LpPresence.onChange(() => {
-                /* If the modal is open, re-render so new statuses are reflected. */
-                if (_modalEl && _modalEl.classList.contains('on')) _renderFriendsList();
-            });
-        }
-        _booted = true;
+    function _resetAccount() {
+        accountId = null;
+        _pendingByFriend.clear();
+        listVersion++;
+        if (_responseUnsub) _responseUnsub();
+        if (_presenceUnsub) _presenceUnsub();
+        _responseUnsub = _presenceUnsub = null;
+        if (_modalEl) { _modalEl.remove(); _modalEl = null; }
     }
-
-    function _teardown() {
-        _unmountPill();
-        _dragCleanup.forEach((fn) => { try { fn(); } catch (_) {} });
-        _dragCleanup = [];
-        if (_responseUnsub)  { _responseUnsub(); _responseUnsub = null; }
-        if (_presenceUnsub)  { _presenceUnsub(); _presenceUnsub = null; }
-        if (_modalEl)        { _modalEl.remove(); _modalEl = null; }
-        _booted = false;
+    window.addEventListener('lp-room-host-ready', e => { legacyRoom = e.detail?.room || null; });
+    window.addEventListener('lp-room-closed', () => { legacyRoom = null; });
+    window.LpInviteButton = { open: _openModal, _open: _openModal, boot: _mountPill };
+    _mountPill();
+    function _watchAccount() {
+        if (watchingAccount) return;
+        watchingAccount = true;
+        getSupabase().auth.onAuthStateChange((ev, session) => {
+            if (ev === 'SIGNED_OUT' || (accountId && session?.user?.id !== accountId)) _resetAccount();
+        });
     }
-
-    function _wireAuth() {
-        try {
-            getSupabase().auth.onAuthStateChange((event) => {
-                if (event === 'SIGNED_IN')  boot();
-                else if (event === 'SIGNED_OUT') _teardown();
-            });
-        } catch (_) { setTimeout(_wireAuth, 200); }
-    }
-
-    _wireAuth();
-    (async () => { try { await boot(); } catch (_) {} })();
-
-    window.LpInviteButton = { boot, _open: _openModal };
+    resumeInvite().catch(() => window.LpRoomsUI?.toast(words().roomFailed));
 })();

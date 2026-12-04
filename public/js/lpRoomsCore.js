@@ -25,7 +25,9 @@
      rd: boolean;          // 준비
      c: Conn;              // 연결(방장이 판정: §6.0.4)
      j: number;            // 합류 시각(방장 시계 ms) — succ 순서 기준
-     au?: {uid:string, name:string} | null;   // 로그인 사용자 표시(✓) — Phase A 에선 자기 신고
+     au?: {uid:string, name:string} | null;   // legacy field, ignored for account identity
+     alias?: string;       // requested room name if n was disambiguated for gameplay
+     card?: string;        // opaque, room- and pid-bound account card verified by recipients
      afk?: boolean;
      k?: {sig:string, dh:string};    // [+] 기기 공개키(raw b64url) — 승계 시 새 방장이 서명 검증에 사용
    }
@@ -1436,10 +1438,11 @@
         var H = this._H, S = this._S, t = now(), rx = env ? rxOf(env) : t;
         delete H.pending[p];
         var m = this._member(p), back = !!m, wasOff = m && m.c === 'off';
-        var nick = this._uniqNick(cleanNick(x.nick) || (m && m.n) || 'Guest', p);
+        var requestedNick = cleanNick(x.nick) || (m && (m.alias || m.n)) || 'Guest';
+        var nick = this._uniqNick(requestedNick, p);
         if (!m) {
             var mem = (S.mem && S.mem[S.gameId] && S.mem[S.gameId][p]) || {};
-            m = { p: p, n: nick, av: Math.max(0, Math.min(15, (x.av | 0))), r: 'player', seat: null, pick: mem.pick || {}, rd: false, c: 'on', j: t, au: x.au && typeof x.au === 'object' ? { uid: String(x.au.uid || '').slice(0, 64), name: cleanNick(x.au.name) } : null, k: { sig: d.dpk.sig, dh: d.dpk.dh } };
+            m = { p: p, n: nick, av: Math.max(0, Math.min(15, (x.av | 0))), r: 'player', seat: null, pick: mem.pick || {}, rd: false, c: 'on', j: t, au: null, k: { sig: d.dpk.sig, dh: d.dpk.dh } };
             var watch = d.want === 'watch', late = lateFor(S.gameId), inPlay = S.phase !== 'lobby' && S.phase !== 'result';
             if (watch || (inPlay && late !== 'anytime')) { m.r = 'spec'; if (!watch) m.wq = true; }
             else {
@@ -1452,6 +1455,7 @@
             if (x.nick) m.n = nick;
             if (x.av !== undefined) m.av = Math.max(0, Math.min(15, x.av | 0));
         }
+        if (nick !== requestedNick) m.alias = requestedNick; else delete m.alias;
         var mb = H.members[p] || (H.members[p] = memRec(m.k, 0));
         mb.lobbyAct=t; mb.k = m.k; mb.lastC = Math.max(mb.lastC, env.c); mb.seen = t; mb.bye = false; mb.vis = 'visible'; mb.hidAt = 0; mb.awayOff = 0;
         mb.fastUntil = t + 15000;
@@ -1639,6 +1643,13 @@
     Room.prototype._kernelIntent = function (m, a, x) {
         var S = this._S, self = this;
         function done() { self._rosterDirty(); return { ok: true, seq: S.seq, viaFlush: true }; }
+        // Signed intents can only update the sender's own slot. Peers look up
+        // the opaque card with the room fingerprint and compare its bound PID.
+        if (a === 'memberCard') {
+            if (x !== null && !(typeof x === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x))) return { ok: false, reason: 'bad' };
+            if (!x) delete m.card; else m.card = x;
+            return done();
+        }
         if (a === 'ready') {
             if (S.phase !== 'lobby' && S.phase !== 'result') return { ok: false, reason: 'phase' };
             m = this._member(m.p); m.rd = !!x; return done();
@@ -2933,6 +2944,7 @@
     };
 })(typeof window !== 'undefined' ? window : globalThis);
 /* CHANGE LOG
+   2026-12-04  memberCard intent and optional roster card/alias. Older peers may omit these fields.
    2026-09-30  API freeze (stub).
    2026-09-30  구현 1차 — 신원(IDB 비추출 키·pid·tid·Web Lock 좌석), 코드 파생·충돌 검사, 서명 봉투·봉인·ECIES,
                핸드셰이크·레이트리밋·승인·PIN, 명단·연결 판정, hb 1종·시계·편승, gap/snap 뭉침, setState/delta/priv,

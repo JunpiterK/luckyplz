@@ -1,0 +1,82 @@
+"""Open every playable game as a guest and exercise its shared friends entry in mobile Chrome."""
+
+import argparse
+import asyncio
+import mimetypes
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from playwright.async_api import Error, async_playwright
+
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+
+
+async def check(browser, origin, path, semaphore):
+    async with semaphore:
+        context = await browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                                            has_touch=True, locale="ko-KR", service_workers="block")
+        try:
+            # Guest coverage is independent of the production auth service.
+            async def site_only(route):
+                url = urlsplit(route.request.url)
+                if url.netloc != urlsplit(origin).netloc:
+                    await route.abort()
+                elif url.hostname == "luckyplz.test":
+                    file = (PUBLIC / unquote(url.path).lstrip("/")).resolve()
+                    if file.is_dir():
+                        file = file / "index.html"
+                    if PUBLIC in file.parents and file.is_file():
+                        await route.fulfill(path=file, content_type=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+                    else:
+                        await route.fulfill(status=404, body="")
+                else:
+                    await route.continue_()
+            await context.route("**/*", site_only)
+            page = await context.new_page()
+            page.set_default_timeout(15000)
+            await page.goto(origin + path, wait_until="domcontentloaded")
+            entry = page.locator("#lpGameFriends")
+            await entry.wait_for(state="attached")
+            try:
+                await entry.click(timeout=1800)
+            except Error:
+                await page.locator(".lp-dock.is-compact .lp-dock-handle").click()
+                await entry.click()
+            modal = page.locator(".lp-ib-modal.on")
+            await modal.wait_for()
+            login = modal.locator('#lpIbBody a[href*="/auth/"]')
+            await login.wait_for()
+            assert urlsplit(page.url).path == path, f"guest redirected from {path}"
+            assert await entry.count() == 1, f"duplicate entry at {path}"
+            print(f"OK {path}", flush=True)
+        except Exception as error:
+            print(f"FAIL {path} {str(error).splitlines()[0]}", flush=True)
+            raise
+        finally:
+            await context.close()
+
+
+async def run(origin):
+    paths = [f"/games/{file.parent.name}/" for file in sorted((PUBLIC / "games").glob("*/index.html"))]
+    async with async_playwright() as pw:
+        try:
+            browser = await pw.chromium.launch(channel="chrome", args=["--mute-audio"])
+        except Error:
+            browser = await pw.chromium.launch(args=["--mute-audio"])
+        try:
+            limit = asyncio.Semaphore(3)
+            results = await asyncio.gather(*(check(browser, origin, path, limit) for path in paths),
+                                           return_exceptions=True)
+            failures = [f"{path} {result}" for path, result in zip(paths, results) if isinstance(result, BaseException)]
+            if failures:
+                raise AssertionError("\n".join(failures))
+            print(f"Shared guest friends entry and sign-in action passed on all {len(paths)} games.")
+        finally:
+            await browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="Check the deployed HTML and JavaScript.")
+    asyncio.run(run("https://luckyplz.com" if parser.parse_args().live else "https://luckyplz.test"))

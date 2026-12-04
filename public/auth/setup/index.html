@@ -5,9 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796371458">
+<meta name="lp-build" content="1796380847">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796371458";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796380847";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Complete your profile · Lucky Please</title>
@@ -22,6 +22,11 @@
     <style>
 *{margin:0;padding:0;box-sizing:border-box}
 [hidden]{display:none!important}
+.identity-tag{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 18px;font-size:.85em}
+.identity-tag dt{color:var(--muted)}
+.identity-tag dd{color:var(--accent);font-family:ui-monospace,monospace;font-weight:700;user-select:all}
+.suggest-name{padding:5px 8px;border:1px solid rgba(255,230,109,.35);border-radius:6px;background:transparent;color:var(--accent);font:inherit;font-size:.75em;cursor:pointer}
+.suggest-name:disabled{opacity:.6}
 :root{
     --primary:#FF6B35;--secondary:#00D9FF;--accent:#FFE66D;--accent-warm:#FF9A3C;
     --danger:#FF3366;--success:#00D98A;--dark:#0A0A1A;
@@ -165,7 +170,7 @@ h1.headline{
         </div>
         <h1 class="headline" id="headline">Pick a nickname</h1>
         <p class="sub-headline" id="subHeadline">
-            Your friends will see this in rooms and chats. You can change it later from your profile.
+            Pick the name your friends will see in games and chats. Players can share a nickname. Your BattleTag identifies your account.
         </p>
 
         <div class="avatar-row" id="avatarRow">
@@ -177,7 +182,24 @@ h1.headline{
             </div>
         </div>
 
+        <dl class="identity-tag" id="battleTagRow" hidden>
+            <dt id="battleTagLabel">BattleTag</dt><dd id="battleTag" dir="ltr"></dd>
+        </dl>
         <form id="setupForm" novalidate>
+            <div class="form-group" id="battleTagChoice" hidden>
+                <div class="label-row">
+                    <label for="battleTagBase" id="battleTagBaseLabel">BattleTag name (optional)</label>
+                    <button type="button" class="suggest-name" id="suggestTag">Suggest a name</button>
+                </div>
+                <div class="field">
+                    <input id="battleTagBase" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"
+                        minlength="3" maxlength="16" pattern="[A-Za-z][A-Za-z0-9]{2,15}" placeholder="NovaFox"
+                        aria-describedby="battleTagHint battleTagError">
+                </div>
+                <p class="field-msg" id="battleTagHint"></p>
+                <p class="field-msg" id="tagSuggestionStatus" role="status" hidden></p>
+                <p class="field-msg err" id="battleTagError" aria-live="polite" hidden></p>
+            </div>
             <div class="form-group">
                 <div class="label-row">
                     <label for="nicknameInput" id="nicknameLabel">Nickname</label>
@@ -221,7 +243,7 @@ h1.headline{
 
     <div class="overlay" id="loadingOverlay"><div class="big-spinner"></div></div>
 
-    <script src="/js/supabase-config.js?v=1796371458"></script>
+    <script src="/js/supabase-config.js?v=1796380847"></script>
     <script>
 /* ================================================================
    Setup page controller
@@ -239,7 +261,13 @@ h1.headline{
 const T = {
     en: {
         progress:'PROFILE · STEP 1 OF 1', headline:'Pick a nickname',
-        sub:'Your friends will see this in rooms and chats. You can change it later from your profile.',
+        sub:'Pick the name your friends will see in games and chats. Players can share a nickname. Your BattleTag identifies your account.',
+        battleTag:'BattleTag',
+        tagBase:'BattleTag name (optional)', tagPreview:'BattleTag preview',
+        tagHint:'Leave blank to keep your random name, or choose one like NovaFox. Your number stays the same. Your BattleTag is permanent once setup is complete.',
+        tagInvalid:'Start with an English letter and use 3–16 letters (A–Z, a–z) or digits.',
+        tagReserved:'This BattleTag name is reserved. Choose another or leave it blank.',
+        suggest:'Suggest a name', suggesting:'Finding a name…', suggested:'Your suggested name is {name}.', suggestFailed:'Could not get another name. Try again.',
         signedInWith:'Signed in with', nicknameLabel:'Nickname',
         nicknameHint:'2–20 chars · letters · digits · 한글 · _ -',
         emailLabel:'Email', emailHint:'Optional · for important updates only',
@@ -247,7 +275,7 @@ const T = {
         legal:'By continuing you agree to our <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.',
         signOut:'Sign out', home:'← Back to home',
         ph:'e.g. luckyminsu',
-        msg_checking:'Checking availability…', msg_available:'✓ Available',
+        msg_checking:'Checking nickname…', msg_available:'✓ You can use this nickname.',
         msg_invalid:'Invalid — use 2–20 letters, digits, 한글, underscore or hyphen.',
         msg_taken:'Already taken — try another.',
         msg_reserved:'This name is reserved.',
@@ -256,7 +284,13 @@ const T = {
     },
     ko: {
         progress:'프로필 · 1 / 1 단계', headline:'닉네임을 정해주세요',
-        sub:'방과 채팅에서 친구들이 보게 될 이름이에요. 언제든 프로필에서 바꿀 수 있어요.',
+        sub:'게임과 채팅에 표시할 닉네임을 정하세요. 같은 닉네임을 써도 가입할 때 받은 배틀태그로 서로 구별할 수 있어요.',
+        battleTag:'배틀태그',
+        tagBase:'배틀태그 영문 이름 (선택)', tagPreview:'배틀태그 미리보기',
+        tagHint:'비워 두면 무작위로 받은 이름을 사용해요. NovaFox처럼 원하는 이름을 입력해도 뒤의 숫자는 그대로예요. 가입을 마치면 배틀태그가 확정돼요.',
+        tagInvalid:'영문자로 시작하는 영문·숫자 3~16자를 입력해 주세요.',
+        tagReserved:'예약된 배틀태그 이름이에요. 다른 이름을 입력하거나 비워 두세요.',
+        suggest:'다른 이름 추천', suggesting:'추천 중…', suggested:'추천한 이름은 {name}입니다.', suggestFailed:'추천 이름을 불러오지 못했어요. 다시 눌러 주세요.',
         signedInWith:'로그인 계정', nicknameLabel:'닉네임',
         nicknameHint:'2–20자 · 영문 · 숫자 · 한글 · _ -',
         emailLabel:'이메일', emailHint:'선택 · 중요한 알림에만 사용해요',
@@ -264,7 +298,7 @@ const T = {
         legal:'계속하면 <a href="/privacy/" target="_blank" rel="noopener">개인정보 처리방침</a>에 동의하는 것으로 간주돼요.',
         signOut:'로그아웃', home:'← 홈으로',
         ph:'예: 럭키민수',
-        msg_checking:'중복 확인 중…', msg_available:'✓ 사용 가능해요',
+        msg_checking:'닉네임 확인 중…', msg_available:'✓ 사용할 수 있는 닉네임이에요.',
         msg_invalid:'영문·숫자·한글·_·- 만 가능해요 (2–20자)',
         msg_taken:'이미 사용 중인 이름이에요.',
         msg_reserved:'사용할 수 없는 이름이에요.',
@@ -273,7 +307,13 @@ const T = {
     },
     ja: {
         progress:'プロフィール · 1 / 1', headline:'ニックネームを決めよう',
-        sub:'ルームやチャットで友達に表示される名前です。後でプロフィールから変更できます。',
+        sub:'ゲームやチャットで表示するニックネームを選びましょう。同じニックネームのプレイヤーは、登録時に発行されるバトルタグで見分けられます。',
+        battleTag:'バトルタグ',
+        tagBase:'バトルタグの英字名（任意）', tagPreview:'バトルタグのプレビュー',
+        tagHint:'空欄にするとランダムに発行された名前を使います。NovaFox のように好きな名前を入力しても番号は変わりません。登録を終えるとタグが確定します。',
+        tagInvalid:'半角英字で始まる3〜16文字の半角英数字を入力してください。',
+        tagReserved:'このバトルタグ名は予約済みです。別の名前を選ぶか、空欄にしてください。',
+        suggest:'別の名前を提案', suggesting:'候補を取得中…', suggested:'候補は {name} です。', suggestFailed:'候補を取得できませんでした。もう一度お試しください。',
         signedInWith:'ログイン', nicknameLabel:'ニックネーム',
         nicknameHint:'2〜20文字 · 英数字 · 한글 · _ -',
         emailLabel:'メール', emailHint:'任意 · 重要な通知のみ',
@@ -290,7 +330,13 @@ const T = {
     },
     zh: {
         progress:'档案 · 1 / 1', headline:'设置你的昵称',
-        sub:'你的朋友将在房间和聊天中看到这个昵称。之后可以在个人资料中修改。',
+        sub:'选择在游戏和聊天中显示的昵称。玩家可以使用相同的昵称，注册时分配的玩家标签可区分不同账号。',
+        battleTag:'玩家标签',
+        tagBase:'玩家标签英文名（选填）', tagPreview:'玩家标签预览',
+        tagHint:'留空即可使用随机分配的名字，也可以输入 NovaFox 这样的名字。标签编号保持不变，完成注册后标签即固定。',
+        tagInvalid:'请输入 3 至 16 个半角英文字母或数字，首位须为英文字母。',
+        tagReserved:'此玩家标签名已被保留。请选择其他名字或留空。',
+        suggest:'推荐其他名字', suggesting:'正在推荐…', suggested:'推荐的名字是 {name}。', suggestFailed:'暂时无法获取推荐名字，请重试。',
         signedInWith:'登录方式', nicknameLabel:'昵称',
         nicknameHint:'2–20 字符 · 字母 · 数字 · 한글 · _ -',
         emailLabel:'邮箱', emailHint:'可选 · 仅用于重要通知',
@@ -320,6 +366,10 @@ document.documentElement.lang=lang;
 document.getElementById('progressLabel').textContent=t.progress;
 document.getElementById('headline').textContent=t.headline;
 document.getElementById('subHeadline').textContent=t.sub;
+document.getElementById('battleTagLabel').textContent=t.battleTag;
+document.getElementById('battleTagBaseLabel').textContent=t.tagBase;
+document.getElementById('battleTagHint').textContent=t.tagHint;
+document.getElementById('suggestTag').textContent=t.suggest;
 document.getElementById('providerLabel').textContent=t.signedInWith;
 document.getElementById('nicknameLabel').textContent=t.nicknameLabel;
 document.getElementById('nicknameHint').textContent=t.nicknameHint;
@@ -351,6 +401,11 @@ document.title=t.headline+' · Lucky Please';
 const nick=document.getElementById('nicknameInput');
 const nickStatus=document.getElementById('nicknameStatus');
 const nickMsg=document.getElementById('nicknameMsg');
+const tagChoice=document.getElementById('battleTagChoice');
+const tagBase=document.getElementById('battleTagBase');
+const tagError=document.getElementById('battleTagError');
+const suggestBtn=document.getElementById('suggestTag');
+const suggestionStatus=document.getElementById('tagSuggestionStatus');
 const emailI=document.getElementById('emailInput');
 const submitBtn=document.getElementById('submitBtn');
 const submitLabel=document.getElementById('submitLabel');
@@ -376,8 +431,20 @@ function setMsg(text,cls){
 setOverlay(true);
 let currentUser=null;
 let currentProfile=null;
+let tagLookupComplete=false;
+let issuedTag='';
 const nextPath=typeof safeAuthReturn==='function'?safeAuthReturn(new URLSearchParams(location.search).get('next')):null;
 const destination=nextPath&&!/^\/auth\/setup(?:\/|[?#]|$)/.test(nextPath)?nextPath:'/';
+async function showBattleTag(profile){
+    const tag=profile?.battle_tag || await getMyBattleTag({throwOnError:true});
+    if(tag){
+        issuedTag=tag;
+        document.getElementById('battleTag').textContent=tag;
+        document.getElementById('battleTagRow').hidden=false;
+        tagChoice.hidden=!!profile;
+    }
+}
+
 async function finishSetup(profile){
     await commitAuthConsent(currentUser.id,profile);
     location.replace(destination);
@@ -392,6 +459,9 @@ async function finishSetup(profile){
         currentUser=state.authUser;
         currentProfile=state.profile;
         if(!state.needsSetup){await finishSetup(currentProfile);return}
+        await showBattleTag(currentProfile);
+        tagLookupComplete=true;
+        refreshSubmit();
         /* OAuth metadata: Google returns full_name, picture, email.
            Kakao returns nickname, profile_image. Prefer explicit
            provider fields then generic metadata. */
@@ -446,6 +516,41 @@ async function finishSetup(profile){
 let checkTimer=null;
 let checkSeq=0;
 let lastValidatedValue=null;
+let tagRevision=0;
+function refreshSubmit(){
+    submitBtn.disabled=!tagLookupComplete||!tagBase.validity.valid||lastValidatedValue!==nick.value.trim();
+}
+function showTagError(message){
+    tagBase.setAttribute('aria-invalid',String(!!message));
+    tagError.textContent=message;
+    tagError.hidden=!message;
+}
+tagBase.addEventListener('input',function(){
+    tagRevision++;
+    suggestionStatus.hidden=true;
+    const preview=tagBase.value&&tagBase.validity.valid;
+    document.getElementById('battleTagLabel').textContent=preview?t.tagPreview:t.battleTag;
+    document.getElementById('battleTag').textContent=preview?tagBase.value+issuedTag.slice(issuedTag.indexOf('#')):issuedTag;
+    showTagError(tagBase.validity.valid?'':t.tagInvalid);
+    refreshSubmit();
+});
+suggestBtn.addEventListener('click',async function(){
+    const revision=tagRevision;
+    suggestBtn.disabled=true;
+    suggestBtn.textContent=t.suggesting;
+    suggestionStatus.hidden=true;
+    let name=null;
+    try{name=await suggestBattleTagName()}catch(_){}
+    suggestBtn.disabled=false;
+    suggestBtn.textContent=t.suggest;
+    if(revision!==tagRevision)return;
+    if(name){
+        tagBase.value=name;
+        tagBase.dispatchEvent(new Event('input'));
+    }
+    suggestionStatus.textContent=name?t.suggested.replace('{name}',name):t.suggestFailed;
+    suggestionStatus.hidden=false;
+});
 function scheduleCheck(){
     clearTimeout(checkTimer);
     const val=nick.value.trim();
@@ -459,8 +564,8 @@ function scheduleCheck(){
         if(mySeq!==checkSeq||nick.value.trim()!==val)return;
         if(res.available){
             setStatus('ok');setMsg(t.msg_available,'ok');
-            submitBtn.disabled=false;
             lastValidatedValue=val;
+            refreshSubmit();
         }else{
             setStatus('err');
             const key='msg_'+(res.reason||'invalid');
@@ -476,17 +581,27 @@ nick.addEventListener('input',scheduleCheck);
 document.getElementById('setupForm').addEventListener('submit',async function(e){
     e.preventDefault();
     if(submitBtn.disabled)return;
+    tagRevision++;
     submitBtn.disabled=true;
     submitLabel.textContent=t.submitSaving;
     setOverlay(true);
     try {
         const res=await saveProfile({
             nickname:nick.value.trim(),
+            expectedUserId:currentUser.id,
+            ...(tagChoice.hidden?{}:{battleTagBase:tagBase.value.trim()}),
             email:emailI.value.trim(),
             avatar_url:currentUser.user_metadata?.picture||currentUser.user_metadata?.avatar_url||currentUser.user_metadata?.profile_image||null
         });
         if(!res.ok){
             setOverlay(false);submitBtn.disabled=false;submitLabel.textContent=t.submit;
+            if(res.error==='battle_tag_locked'){
+                location.reload();return;
+            }
+            if(res.error==='battle_tag_invalid'||res.error==='battle_tag_reserved'){
+                showTagError(res.error==='battle_tag_invalid'?t.tagInvalid:t.tagReserved);
+                tagBase.focus();return;
+            }
             const key='msg_'+(res.error||'invalid');
             setMsg(t[key]||t.msg_error,'err');setStatus('err');
             return;

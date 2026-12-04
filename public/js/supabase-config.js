@@ -172,6 +172,111 @@ const PROFILE_CACHE_KEY = 'lp_profile_cache_v1';
 const PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;   /* 5 min hard TTL */
 const PROFILE_CACHE_FRESH_MS = 30 * 1000;     /* <30s → no refresh */
 
+function isBattleTagName(value) {
+    return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9]{2,15}$/.test(value);
+}
+
+function normalizeBattleTag(value) {
+    if (typeof value !== 'string') return null;
+    const tag = value.trim();
+    const separator = tag.indexOf('#');
+    if (separator < 0 || !isBattleTagName(tag.slice(0, separator))) return null;
+    return /^[1-9][0-9]{5,18}$/.test(tag.slice(separator + 1)) ? tag : null;
+}
+
+function playerProfileUrl(profile) {
+    const identifier = normalizeBattleTag(profile?.battle_tag) || profile?.nickname;
+    return identifier ? '/u/' + encodeURIComponent(identifier) : null;
+}
+
+// Both profile pages copy the displayed canonical tag, including its # and number.
+function mountPlayerTagCopy(tag, button, status, lang) {
+    const labels = {
+        en: ['Copy tag', 'Tag copied.', 'Select and copy the tag above.'],
+        ko: ['태그 복사', '태그를 복사했어요.', '위의 태그를 선택해 복사해 주세요.'],
+        ja: ['タグをコピー', 'コピーしました。', '上のタグを選択してコピーしてください。'],
+        zh: ['复制标签', '标签已复制。', '请选择并复制上面的标签。']
+    }[lang] || ['Copy tag', 'Tag copied.', 'Select and copy the tag above.'];
+    button.textContent = labels[0];
+    button.addEventListener('click', async () => {
+        const value = normalizeBattleTag(tag.textContent);
+        if (!value) return;
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(value);
+            copied = true;
+        } catch (_) {
+            const selection = window.getSelection();
+            if (selection) {
+                const range = document.createRange();
+                range.selectNodeContents(tag);
+                selection.removeAllRanges();
+                selection.addRange(range);
+                try { copied = document.execCommand('copy'); } catch (_) {}
+                if (copied) selection.removeAllRanges();
+            }
+        }
+        status.textContent = labels[copied ? 1 : 2];
+    });
+}
+
+function isMissingProfileColumn(error) {
+    return error?.code === '42703' || error?.code === 'PGRST204';
+}
+
+function isMissingProfileRpc(error) {
+    return error?.code === 'PGRST202' || error?.code === '42883';
+}
+
+// The account already has its tag before its owner picks a nickname.
+async function getMyBattleTag({ throwOnError = false } = {}) {
+    try {
+        const { data, error } = await getSupabase().rpc('get_my_battle_tag');
+        if (isMissingProfileRpc(error)) return null;
+        if (error) throw error;
+        const tag = normalizeBattleTag(data);
+        if (!tag) throw new Error('Account tag is unavailable.');
+        return tag;
+    } catch (error) {
+        if (throwOnError) throw error;
+        return null;
+    }
+}
+
+// A suggestion is only a preview. The assigned number stays with the account.
+async function suggestBattleTagName() {
+    try {
+        const { data, error } = await getSupabase().rpc('suggest_battle_tag_name');
+        return !error && isBattleTagName(data) ? data : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function fetchPublicPlayer(identifier) {
+    const name = typeof identifier === 'string' ? identifier.trim() : '';
+    const tag = normalizeBattleTag(name);
+    if (!tag && _validateNicknameLocal(name)) return { profile: null, error: 'not_found' };
+
+    try {
+        const client = getSupabase();
+        let result = await client.rpc('find_public_players', { identifier: name });
+        if (isMissingProfileRpc(result.error)) {
+            // Pre-tag deployments only have nickname routes. Escape the literal
+            // underscore so an old shared URL cannot match another player.
+            if (tag) return { profile: null, error: 'not_found' };
+            result = await client.from('profiles').select('id, nickname, avatar_url, bio, profile_complete, created_at')
+                .ilike('nickname', name.replace(/_/g, '\\_')).limit(2);
+        }
+        if (result.error) return { profile: null, error: 'network' };
+        const rows = result.data || [];
+        if (rows.length !== 1) return { profile: null, error: rows.length ? 'ambiguous' : 'not_found' };
+        return { profile: rows[0], error: null };
+    } catch (_) {
+        return { profile: null, error: 'network' };
+    }
+}
+
 function _readProfileCache(userId) {
     try {
         const raw = localStorage.getItem(PROFILE_CACHE_KEY);
@@ -199,24 +304,15 @@ function clearProfileCache() {
    explicitly so a network failure cannot send members through setup. */
 async function _fetchProfile(userId, throwOnError) {
     try {
-        const { data, error } = await getSupabase()
-            .from('profiles')
-            /* Older schemas lack the three consent timestamps. Only a
-               missing-column response should retry the legacy projection. */
-            .select('id, nickname, email, avatar_url, bio, role, profile_complete, created_at, updated_at, terms_agreed_at, privacy_agreed_at, marketing_agreed_at')
-            .eq('id', userId)
-            .maybeSingle();
-        if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-            const { data: fallback, error: fbErr } = await getSupabase()
-                .from('profiles')
-                .select('id, nickname, email, avatar_url, bio, role, profile_complete, created_at, updated_at')
-                .eq('id', userId)
-                .maybeSingle();
-            if (fbErr) throw fbErr;
-            return fallback || null;
+        const base = 'id, nickname, email, avatar_url, bio, role, profile_complete, created_at, updated_at';
+        const consent = ', terms_agreed_at, privacy_agreed_at, marketing_agreed_at';
+        // Each database migration may land independently of the static client.
+        for (const extra of [', battle_tag' + consent, consent, ', battle_tag', '']) {
+            const { data, error } = await getSupabase().from('profiles')
+                .select(base + extra).eq('id', userId).maybeSingle();
+            if (!error) return data ? { battle_tag: null, ...data } : null;
+            if (!extra || !isMissingProfileColumn(error)) throw error;
         }
-        if (error) throw error;
-        return data || null;
     } catch (e) {
         if (throwOnError) throw e;
         console.warn('[profile] fetch failed:', e?.message || 'network error');
@@ -237,7 +333,7 @@ async function ensureProfile({ force = false, throwOnError = false } = {}) {
 
     if (!force) {
         const cached = _readProfileCache(user.id);
-        if (cached && cached.age < PROFILE_CACHE_FRESH_MS) {
+        if (cached?.profile && Object.prototype.hasOwnProperty.call(cached.profile, 'battle_tag') && cached.age < PROFILE_CACHE_FRESH_MS) {
             return {
                 signedIn: true,
                 needsSetup: !cached.profile || !cached.profile.profile_complete,
@@ -331,12 +427,16 @@ function _validateNicknameLocal(nickname) {
     return null;
 }
 
-async function saveProfile({ nickname, email, avatar_url, bio }) {
+async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, expectedUserId }) {
     const user = await getUser();
-    if (!user) return { ok: false, error: 'not_authenticated' };
+    if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false, error: 'not_authenticated' };
 
     const localErr = _validateNicknameLocal(nickname);
     if (localErr) return { ok: false, error: localErr };
+    const firstSetup = battleTagBase !== undefined;
+    if (firstSetup && battleTagBase !== '' && !isBattleTagName(battleTagBase)) {
+        return { ok: false, error: 'battle_tag_invalid' };
+    }
 
     const payload = {
         id: user.id,
@@ -347,14 +447,25 @@ async function saveProfile({ nickname, email, avatar_url, bio }) {
         profile_complete: true
     };
     try {
-        const { data, error } = await getSupabase()
-            .from('profiles')
-            .upsert(payload, { onConflict: 'id' })
-            .select()
-            .single();
+        const client = getSupabase();
+        let result;
+        if (firstSetup) {
+            const session = await getSession();
+            if (!session?.access_token || session.user?.id !== user.id) return { ok: false, error: 'not_authenticated' };
+            result = await client.rpc('finish_player_setup', {
+                p_nickname: payload.nickname, p_email: payload.email, p_avatar_url: payload.avatar_url,
+                p_bio: payload.bio, p_tag_name: battleTagBase || null
+            }).setHeader('Authorization', 'Bearer ' + session.access_token);
+        } else {
+            result = await client.from('profiles').upsert(payload, { onConflict: 'id' }).select().single();
+        }
+        const { data, error } = result;
         if (error) {
             /* Map DB errors to stable codes the UI can branch on. */
             const msg = String(error.message || '').toLowerCase();
+            for (const reason of ['battle_tag_invalid', 'battle_tag_reserved', 'battle_tag_locked']) {
+                if (msg.includes(reason)) return { ok: false, error: reason };
+            }
             if (msg.includes('duplicate key') || error.code === '23505') {
                 return { ok: false, error: 'taken' };
             }

@@ -48,8 +48,8 @@
     if (window.LpChrome) return;
 
     var isGamePage = /^\/games\//.test(location.pathname) || /^\/lobby\/?/.test(location.pathname) || /^\/r\//.test(location.pathname);
-    var MEMBER_SEL = '.lp-fs-btn,.lp-bgm-btn,.lp-help-fab,.lp-rooms-btn';   /* 👥 = Rooms v2 방 버튼(lpRoomsUI, v2 페이지만) */
-    var KIDS_SEL = ':scope>.lp-fs-btn,:scope>.lp-bgm-btn,:scope>.lp-help-fab,:scope>.lp-rooms-btn';
+    var MEMBER_SEL = '.lp-fs-btn,.lp-bgm-btn,.lp-help-fab,.lp-rooms-btn,.lp-game-friends';   /* 👥 = Rooms v2 방 버튼(lpRoomsUI, v2 페이지만) */
+    var KIDS_SEL = ':scope>.lp-fs-btn,:scope>.lp-bgm-btn,:scope>.lp-help-fab,:scope>.lp-rooms-btn,:scope>.lp-game-friends';
     var HOME_SEL = '#homeBtn,#homeLink,.floating-home,a.home';
     var PLAY_CLASSES = ['lp-chrome-play', 'lp-playing', 'cr-ingame', 'race-active'];
     var EXPAND_MS = 2500;      /* 펼친 독이 다시 접히기까지 */
@@ -95,13 +95,13 @@
         'transition:opacity .16s ease}' +
         '.lp-dock>*{pointer-events:auto}' +
         /* 게임 CSS 의 고정 좌표(top:56/102px, 인라인 top)를 독 안에서는 무효로 — 흐름이 자리를 정한다 */
-        '.lp-dock>.lp-fs-btn,.lp-dock>.lp-bgm-btn,.lp-dock>.lp-help-fab,.lp-dock>.lp-rooms-btn{position:relative!important;top:auto!important;' +
+        '.lp-dock>.lp-fs-btn,.lp-dock>.lp-bgm-btn,.lp-dock>.lp-help-fab,.lp-dock>.lp-rooms-btn,.lp-dock>.lp-game-friends{position:relative!important;top:auto!important;' +
         'left:auto!important;right:auto!important;bottom:auto!important;margin:0!important;z-index:auto!important;' +
         'width:38px;height:38px;flex:0 0 auto;box-sizing:border-box;' +
         'transition:opacity .16s ease,transform .16s ease,visibility 0s linear 0s,background .15s,border-color .15s}' +
-        '.lp-dock>.lp-fs-btn{order:1}.lp-dock>.lp-bgm-btn{order:2}.lp-dock>.lp-help-fab{order:3}.lp-dock>.lp-rooms-btn{order:4}' +
+        '.lp-dock>.lp-fs-btn{order:1}.lp-dock>.lp-bgm-btn{order:2}.lp-dock>.lp-help-fab{order:3}.lp-dock>.lp-rooms-btn{order:4}.lp-dock>.lp-game-friends{order:5}' +
         /* 접힘 — 자리(레이아웃)는 남기고 안 보이게. visibility:hidden 이라 포커스·탭도 안 된다 */
-        '.lp-dock.is-compact>.lp-fs-btn,.lp-dock.is-compact>.lp-bgm-btn,.lp-dock.is-compact>.lp-help-fab,.lp-dock.is-compact>.lp-rooms-btn{' +
+        '.lp-dock.is-compact>.lp-fs-btn,.lp-dock.is-compact>.lp-bgm-btn,.lp-dock.is-compact>.lp-help-fab,.lp-dock.is-compact>.lp-rooms-btn,.lp-dock.is-compact>.lp-game-friends{' +
         'visibility:hidden;opacity:0;transform:scale(.6);pointer-events:none;' +
         'transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s}' +
         '.lp-dock-handle{display:none;position:absolute;left:6px;top:5px;z-index:1;width:28px;height:28px;padding:0;margin:0;' +
