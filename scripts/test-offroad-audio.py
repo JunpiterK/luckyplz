@@ -24,6 +24,8 @@ synth = html[html.index('let engineMix='):html.index('/* ═══════�
 demo = html[html.index('const ENGINE_DEMO_SECONDS='):html.index('function triggerShowroomNitro()')]
 parser=argparse.ArgumentParser()
 parser.add_argument('--samples',type=Path)
+parser.add_argument('--air-hover-preview',type=Path,metavar='FILE.wav',
+                    help='Write the three-second jet discharge from the game audio graph')
 parser.add_argument('--course-preview',type=Path)
 args=parser.parse_args()
 server = ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base['LocalFiles'],directory=str(base['PUBLIC'])))
@@ -54,7 +56,17 @@ async function renderCue(kind){
  else if(kind==='launch')SND.missileLaunch(1);
  else if(kind==='boost')SND.nitro(.68);
  else if(kind==='draft')SND.slipstream();
+ else if(kind==='crate'||kind==='magnetic'||kind==='farCrate')SND.cratePickup(kind==='farCrate'?.2:1,0,kind==='magnetic');
  else SND.itemHit(kind);
+ return renderSamples();
+}
+async function renderHover(mode){
+ SND.unlock();SND.stopEngine();clock=.12;
+ SND.airJet(0,9000,mode==='late'?1:0,.86,0);
+ if(mode==='repeat')for(let i=1;i<170;i++){
+   clock=.12+i/60;SND.airJet(0,9000,i/60,.86,0);
+ }
+ if(mode==='cut'){clock=1.12;SND.airJet(0,null);}
  return renderSamples();
 }
 async function renderSamples(){
@@ -97,7 +109,7 @@ try:
   print('Equal-RPM band differences (dB):',phone_distance)
   assert min(phone_distance)>1.4
   cues={}
-  for name in ['launch','blast','boost','draft','block','medkit','rally','oil','spike','stun','spin']:
+  for name in ['launch','blast','boost','draft','block','medkit','rally','oil','spike','stun','spin','crate','magnetic','farCrate']:
    g.goto(origin+'/engine-lab')
    signal=np.frombuffer(base64.b64decode(g.evaluate('name=>renderCue(name)',name)),dtype='<f4')
    assert np.isfinite(signal).all() and .001<rms(signal[:RATE]) and np.max(np.abs(signal))<.98,name
@@ -108,7 +120,32 @@ try:
   launch=cues['launch'][int(.14*RATE):int(.36*RATE)]
   assert band_power(impact)[0]-band_power(launch)[0]>5
   assert rms(cues['boost'][int(.56*RATE):int(.76*RATE)])>.003
-  print('Eleven action cues rendered, including the missile launch, blast tail and sustained N2O.',flush=True)
+  def segment(sound,start,end):return sound[round((.12+start)*RATE):round((.12+end)*RATE)]
+  crate=cues['crate']
+  assert min(rms(segment(crate,lo,hi)) for lo,hi in [(0,.04),(.04,.075),(.092,.115),(.15,.20)])>.003
+  assert rms(segment(cues['farCrate'],0,.20))<rms(segment(crate,0,.20))*.45
+  assert rms(segment(cues['magnetic'],.27,.32))>rms(segment(crate,.27,.32))*2
+  assert np.max(np.abs(segment(cues['magnetic'],.50,.90)))<.0001
+  print('Action cues rendered, including the supply case latch, body, lid and magnetic catch.',flush=True)
+  def hover(mode):
+   g.goto(origin+'/engine-lab')
+   return np.frombuffer(base64.b64decode(g.evaluate('mode=>renderHover(mode)',mode)),dtype='<f4')
+  full=hover('full')
+  assert np.isfinite(full).all() and np.max(np.abs(full))<.99
+  first,second,steady,vent=[rms(segment(full,start,end)) for start,end in
+                           [(.015,.060),(.162,.207),(1.35,1.45),(2.81,2.85)]]
+  assert min(first,second)>steady*1.35 and steady>.018 and vent>rms(segment(full,2.76,2.78))*1.3
+  assert np.max(np.abs(segment(full,3.05,3.65)))<.0001
+  assert np.array_equal(full,hover('repeat')),'Repeated snapshots restarted the air discharge'
+  late=hover('late')
+  assert np.corrcoef(segment(full,1.3,1.8),segment(late,.3,.8))[0,1]>.99,'Mid-hover resume repeated the opening puff'
+  assert np.max(np.abs(segment(hover('cut'),1.12,2.9)))<.0001,'Interrupted jet kept playing'
+  if args.air_hover_preview:
+   args.air_hover_preview.parent.mkdir(parents=True,exist_ok=True)
+   with wave.open(str(args.air_hover_preview),'wb') as w:
+    w.setparams((1,2,RATE,0,'NONE','not compressed'))
+    w.writeframes((full[:int(3.30*RATE)]*32767).astype('<i2').tobytes())
+  print('Three-second pneumatic jet, opening puffs, sustained airflow, final vent, interruption and late resume passed.',flush=True)
   # Compare each soundtrack at its race entry plus six seconds, at the production race gain.
   gain=float(re.search(r'const VOL = \{ race:([\d.]+)',html)[1])
   songs=[(int(n),float(at)) for n,at in re.findall(r'\{ n:(\d+),\s*at:(\d+)',html.split('const SONGS = {')[1].split('};',1)[0]) if n not in ['5','10']]

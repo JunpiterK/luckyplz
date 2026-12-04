@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,makeCar,driverVisibility,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,driverVisibility,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -35,6 +35,19 @@ try:
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
         page.click('#guideDone')
+        page.click('#openItemGuide')
+        guide=page.locator('#itemGuide:modal')
+        items=set()
+        for group in ('support','attack','defense'):
+            guide.locator(f'[data-guide-group="{group}"]').click()
+            cards=guide.locator('[data-guide-item]:visible').evaluate_all("""cards=>cards.map(c=>[
+              c.dataset.guideItem,c.querySelector('h3').textContent,c.querySelector('p').textContent,!!c.querySelector('svg,img')
+            ])""")
+            assert cards and all(name and 'undefined' not in description and description and artwork for _,name,description,artwork in cards)
+            items.update(k for k,_,_,_ in cards)
+        assert len(items)==15 and {'airlift','magnet','jumpjack','medkit'}<=items,items
+        page.keyboard.press('Escape')
+        assert not guide.count() and page.locator('#openItemGuide').evaluate('e=>e===document.activeElement')
         page.reload(wait_until='domcontentloaded');page.click('#chooseSolo')
         assert not page.locator('#driveGuide').is_visible()
         page.select_option('#soloRule','items')
@@ -56,6 +69,19 @@ try:
           return speeds;
         }"""))
         state=lambda:page.evaluate("()=>{const c=__offroad.G.cars[0];return [c.inL,c.inR,c.inBrk,c.inGas,c.nitro]}")
+        page.evaluate("""()=>{
+          const {makeCar,stepCarPhysics,containTruck}=driveTest;
+          const road=__offroad.buildCourse(0),point=road.sp[9];
+          // From a standstill against either Sidewinder rail, the driver can turn across it.
+          for(const side of [-1,1]){
+            const c=makeCar(0,{isMe:true}),heading=point.ang+side*1.1;
+            Object.assign(c,{x:point.x+point.nx*side*road.hw,y:point.y+point.ny*side*road.hw,spIdx:9,ang:heading,
+              inGas:true,inR:side>0,inL:side<0,steerHold:0,lastSteer:0});
+            c.spIdx=containTruck(c,road);
+            for(let j=0;j<18;j++)stepCarPhysics(c,road,1/60,performance.now());
+            if((c.ang-heading)*side<.3)throw Error('rail overrode steering input on side '+side);
+          }
+        }""")
         center=lambda id:page.locator('#'+id).evaluate("el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}")
         cdp=ctx.new_cdp_session(page)
         def touch(kind,*contacts):
@@ -102,6 +128,13 @@ try:
         assert state()[2:4]==[True,False]
         n=state()[-1];page.keyboard.press('Shift');assert state()[-1]==n
         page.keyboard.up('s');assert state()[2:4]==[False,True]
+        page.keyboard.down('ArrowLeft');page.keyboard.down('a');page.keyboard.up('ArrowLeft')
+        assert state()[:2]==[True,False]
+        page.keyboard.down('ArrowRight');assert state()[:2]==[False,True]
+        page.keyboard.up('ArrowRight');assert state()[:2]==[True,False]
+        touch('touchStart',(1,{'x':620,'y':195}));assert state()[:2]==[False,True]
+        touch('touchEnd');assert state()[:2]==[True,False]
+        page.keyboard.up('a');assert state()[:2]==[False,False]
         touch('touchStart',(1,'brakeR'));touch('touchCancel');assert state()[2:4]==[False,True]
         page.keyboard.down('s');page.evaluate("window.dispatchEvent(new Event('blur'))");assert state()[2:4]==[False,True];page.keyboard.up('s')
         page.evaluate("window.dispatchEvent(new Event('focus'))")
@@ -124,6 +157,12 @@ try:
         slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
         touch('touchStart',hold);touch('touchStart',hold,slot);touch('touchEnd',slot)
         assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
+        touch('touchEnd')
+        miss=(1,{'x':832,'y':199})
+        touch('touchStart',miss);assert state()[:2]==[False,True]
+        touch('touchEnd');assert state()[:2]==[False,False]
+        assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
+        touch('touchStart',hold);assert state()[:2]==[True,False]
         for point in [{'x':832,'y':199},aim]:
             second=(2,point)
             touch('touchStart',hold,second)

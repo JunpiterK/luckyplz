@@ -17,7 +17,7 @@ PREVIOUS=[4974,4295,3970,4684,4239,3922,4686,4910,4423,3967,4634,4490,3786,4456]
 HOOK = 'window.__offroad = {'
 INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
              'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
-             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,')
+             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,')
 
 class Preview(SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
@@ -64,12 +64,27 @@ def exercise(refresh=False):
                 return
             assert pg.evaluate("""async()=>{const pics=[...document.querySelectorAll('#courseGrid .course-photo')];
                 await Promise.all(pics.map(p=>p.decode()));return pics.length===14&&pics.every(p=>p.naturalWidth===240&&p.naturalHeight===128);}""")
+            def check_supplies(i):
+                row=pg.evaluate(SUPPLIES,i)
+                positions=row.pop('positions')
+                print('Supplies',row,flush=True)
+                return positions
+            if '--pickups' in sys.argv:
+                positions=[check_supplies(i) for i in range(14)]
+                pg.set_viewport_size({'width':844,'height':390})
+                pg.wait_for_function('__offroad.CAM.w===844')
+                for i in range(14):
+                    assert positions[i]==check_supplies(i)
+                browser.close()
+                return
             speed=pg.evaluate(STRAIGHT)
             assert all(abs(v-.88)<.001 for v in speed), speed
             print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
             print('Slipstream',pg.evaluate(DRAFT),flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
+            positions=[]
             for i in range(14):
+                positions.append(check_supplies(i))
                 guard=pg.evaluate(GUARDRAILS,i)
                 print('Guardrails',i,guard,flush=True)
                 row=pg.evaluate(LAP,i)
@@ -92,6 +107,7 @@ def exercise(refresh=False):
             pg.wait_for_function('__offroad.CAM.w===844 && __offroad.G.track.off.width>__offroad.G.track.off.height')
             assert before==pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             for i in range(14):
+                assert positions[i]==check_supplies(i)
                 pg.evaluate(FRAME,i)
             pg.evaluate(MARKER)
             pg.evaluate(RAVINE_VIEW)
@@ -100,6 +116,71 @@ def exercise(refresh=False):
             browser.close()
     finally:
         server.shutdown();server.server_close();thread.join()
+
+SUPPLIES = """i=>{
+ const t=__offroad,g=t.G,tr=t.buildCourse(i),def=t.COURSES[i],step=tr.totalLen/tr.N;
+ const saved={track:g.track,cars:g.cars,grid:g.grid,pickups:g.pickups,nextPickupId:g.nextPickupId,online:g.online,rule:g.rule};
+ const require=(v,s)=>{if(!v)throw Error(tr.id+' '+s);};
+ const centers=[],splits=[],fordLeads=[],screenSplits=[];
+ try{
+   Object.assign(g,{track:tr,online:false,rule:'items',pickups:[],nextPickupId:1});
+   for(const count of [1,8,12]){
+     g.cars=Array.from({length:count},(_,j)=>t.makeCar(j,{isBot:true}));
+     t.placeGrid(tr,g.cars);g.pickups=[];t.spawnPickup(true);
+     require(g.pickups.length===16,'missing box on '+count+'-car grid');
+     require(g.pickups.every(p=>g.cars.every(c=>Math.hypot(p.x-c.x,p.y-c.y)>=115)),'box under grid');
+   }
+   const supplies=g.pickups.slice().sort((a,b)=>a.gate-b.gate);
+   require(supplies.every((p,j)=>p.gate===j),'duplicate station slot');
+   for(const [j,kind] of [[1,'medkit'],[2,'airlift'],[5,'magnet'],[9,'medkit'],[13,'jumpjack']])
+     require(supplies[j].kind===kind,'guaranteed '+kind);
+   const car=g.cars[0];g.cars=[car];
+   for(let j=0;j<16;j+=2){
+     const a=supplies[j],b=supplies[j+1],s=tr.sp[a.k],v=tr.sp[b.k];
+     const d=Math.hypot(a.x-b.x,a.y-b.y);splits.push(Math.round(d));
+     require(d>=65&&d<180&&Math.abs(a.k-b.k)*step>=45,'lane split '+j);
+     const sideA=(a.x-s.x)*s.nx+(a.y-s.y)*s.ny,sideB=(b.x-v.x)*v.nx+(b.y-v.y)*v.ny;
+     require(sideA*sideB<0,'both on same side');
+     for(const p of [a,b]){
+       const lane=tr.sp[p.k];
+       require(Math.hypot(p.x-lane.x,p.y-lane.y)<=tr.hw-26,'rail clearance');
+       require(t.sampleWaterDepth(tr.waterPools,p.x,p.y)<=.015,'submerged supply');
+       require(!tr.junction||Math.hypot(p.x-tr.junction[0],p.y-tr.junction[1])>=tr.hw*2.5,'crossing');
+       Object.assign(car,{x:p.x,y:p.y,z:0,spIdx:p.k});require(t.canReachPickup(car,p,car,1),'ordinary pickup');
+     }
+     const projected=[a,b].map(p=>t.proj(p.x,p.y,tr.surfaceH(p.x,p.y,p.k)));
+     screenSplits.push(Math.round(Math.hypot(projected[0][0]-projected[1][0],projected[0][1]-projected[1][1])));
+     const middle={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:0,spIdx:Math.round((a.k+b.k)/2)};
+     car.hit.magnetAt=1;
+     require(t.canReachPickup(car,a,middle,2)&&t.canReachPickup(car,b,middle,2),'magnet middle line');
+     delete car.hit.magnetAt;
+     require(!t.canReachPickup(car,a,middle,2)&&!t.canReachPickup(car,b,middle,2),'ordinary pickup overlap');
+     centers.push((a.k+b.k)/2);
+   }
+   require(centers.every((c,j)=>!j||(c-centers[j-1])*step>195),'stations too close');
+   for(const [percent] of def.fords){
+     let k=Math.round(tr.N*percent/100)%tr.N;
+     while(t.sampleWaterDepth(tr.waterPools,tr.sp[k].x,tr.sp[k].y)>.18)k=(k-1+tr.N)%tr.N;
+     const lead=(k-Math.max(...centers.filter(c=>c<k)))*step;
+     require(lead>=75&&lead<=240,'missing ford approach '+lead);fordLeads.push(Math.round(lead));
+   }
+   // Drive over both repair slots, then wait at the first while the fifth refills.
+   const repair=supplies[1],other=supplies[9];repair.alive=other.alive=false;
+   Object.assign(car,{x:repair.x,y:repair.y,z:0,spIdx:repair.k});
+   t.spawnPickup(false);
+   require(!g.pickups.some(p=>p.gate===1)&&g.pickups.find(p=>p.gate===9)?.kind==='medkit','occupied refill');
+   g.cars=[];t.spawnPickup(false);
+   const fresh=g.pickups.find(p=>p.gate===1);
+   require(fresh?.id>repair.id&&fresh.x===repair.x&&fresh.y===repair.y&&fresh.kind==='medkit','stable refill');
+   require(g.pickups.length===16&&new Set(g.pickups.map(p=>p.id)).size===16,'duplicate pickup');
+   fresh.alive=false;g.cars=[car];
+   Object.assign(car,{x:other.x,y:other.y,isRemote:true,netBuf:[{x:fresh.x,y:fresh.y,t:performance.now()}]});
+   t.spawnPickup(false);
+   require(!g.pickups.some(p=>p.gate===1),'refill under a guest whose pose is still interpolating');
+   require(Math.min(...screenSplits)>=43,'projected crates overlap '+Math.min(...screenSplits));
+   return {id:tr.id,fordLeads,pair:[Math.min(...splits),Math.max(...splits)],minScreen:Math.min(...screenSplits),positions:supplies.map(p=>[p.k,p.x,p.y])};
+ }finally{Object.assign(g,saved);}
+}"""
 
 DRAFT = """()=>{
  const t=__offroad,g=t.G,oldTrack=g.track,oldCars=g.cars,oldParts=g.parts;
@@ -307,6 +388,10 @@ LAP = """i=>{
      require(height<1 && Math.hypot(A.x-x,A.y-y)>.1,'missing at-grade collision');
      Object.assign(A,{x,y,spIdx:j});g.cars=[A];g.pickups=[{id:1,alive:true,kind:'nitro',val:1,x,y,k}];
      t.checkPickups();require(!g.pickups[0].alive,'pickup missing at grade crossing');
+     const other=sp[(k+Math.round(70*N/tr.totalLen))%N];
+     const opposite={x:other.x,y:other.y,k:(k+Math.round(70*N/tr.totalLen))%N};
+     A.hit.magnetAt=1;
+     require(!t.canReachPickup(A,opposite,A,2),'magnet reached across a separate route');
      A.spIdx=k;
      B.slot=0;B.isRemote=true;B.netBuf=[];g.cars=[B];const packet=t.packCar(A);
      B.spIdx=j;t.applyNetPacket(packet,500);t.stepRemoteInterp(B,tr,1/60,582);

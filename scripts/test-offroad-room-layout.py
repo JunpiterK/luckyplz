@@ -50,17 +50,67 @@ def guest_recovery(host, guest):
     }""")
     guest.locator('#itemRack button.aid-ready').click()
     for p in [host,guest]:
-        p.wait_for_function("""()=>{const {G,K}=__offroad,c=G.cars[1],n=K.room.clock();
-          return c.hit.stun<=n&&c.guardUntil>n&&!c.bag.includes('medkit');}""",timeout=3000)
+        p.wait_for_function("""()=>{const c=__offroad.G.cars[1],at=c.hit.medkitAt;
+          return c.hit.stun===at && at<c.hit.stunAt+3000 && c.guardUntil===at+1800 && !c.bag.includes('medkit');
+        }""")
     guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
     guest.locator('#itemRack button[title="Rally boost"]').first.click()
     for p in [host,guest]:
-        p.wait_for_function('__offroad.G.cars[1].rallyUntil>__offroad.K.room.clock()')
+        p.wait_for_function('()=>{const c=__offroad.G.cars[1];return c.rallyUntil===c.hit.rallyAt+2500}')
     assert host.evaluate('__offroad.G.cars[1].rallyUntil')==guest.evaluate('__offroad.G.cars[1].rallyUntil')
     guest.evaluate('__offroad.G.cars[1].repair=1.5')
     host.wait_for_function('__offroad.G.cars[1].repair>0')
     host.wait_for_function('__offroad.G.cars[1].repair===0')
     print('Guest recovery, protection, rally boost and flood repair synchronized.',flush=True)
+
+
+def guest_kit_pickup(host, guest):
+    guest.keyboard.down('ArrowDown')
+    try:
+        position=guest.evaluate("""()=>{const {G}=__offroad,c=G.cars[G.mySlot],tr=G.track;
+          const i=tr.sp.findIndex((s,i)=>i%12===0&&
+            G.cars.every(v=>v===c||Math.hypot(s.x-v.x,s.y-v.y)>350)&&
+            G.pickups.every(p=>Math.hypot(s.x-p.x,s.y-p.y)>90)&&Math.abs(tr.surfaceH(s.x,s.y,i))<10);
+          if(i<0)throw Error('No empty stretch of track');
+          const s=tr.sp[i];Object.assign(c,{x:s.x,y:s.y,spIdx:i,vx:0,vy:0,vz:0,z:0,ang:s.ang});
+          return [s.x,s.y];
+        }""")
+        host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<8}',arg=position)
+        setup=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
+          Object.assign(c,{bag:['medkit','medkit','oil','seal'],hit:{},guardUntil:0,useAt:0});
+          const drop=G.pickups.find(p=>p.alive);Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'spike'});
+          K.commit(g=>{g.gear.rev++;g.gear.cars[1]=[c.bag,{}, {},0,0,0];
+            g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
+          return {id:drop.id,rev:K.S().game.gear.rev};
+        }""")
+        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='medkit,medkit,oil,seal'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
+        guest.evaluate("""()=>{const snd=__offroad.SND,play=snd.cratePickup;
+          window.crateSounds=[];
+          snd.cratePickup=(...args)=>{window.crateSounds.push(args);play.apply(snd,args);};
+          window.restoreCrateSound=()=>{snd.cratePickup=play;};
+        }""")
+        guest.locator('#itemRack [data-slot="0"]').click()
+        for page in (host,guest):
+            page.wait_for_function("""id=>{const {G,K}=__offroad,c=G.cars[1],receipts=K.S().game.gear.receipts||[];
+              return c.bag.join()==='medkit,oil,seal,spike'&&!c.guardUntil&&!G.pickups.some(p=>p.alive&&p.id===id)&&
+                receipts.filter(e=>e.slot===1&&e.kind==='spike'&&e.id===id).length===1;
+            }""",arg=setup['id'])
+        # The guest's copy carries the accepted inventory version for a future host takeover.
+        assert host.evaluate('__offroad.G.cars[1].bagUseRev')==guest.evaluate('__offroad.G.cars[1].bagUseRev')>setup['rev']
+        guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
+        # Deliver an old use request after the replacement kit has moved into the same slot.
+        host.evaluate("""rev=>{const {K,G}=__offroad,c=G.cars[1];
+          K.spec.client.x('gearUse',{r:K.S().game.r,rev,i:0,k:'medkit',dst:-1},c.id);
+          if(c.bag.join()!=='medkit,oil,seal,spike')throw Error('Old request consumed the replacement kit');
+        }""",setup['rev'])
+        guest.keyboard.press('Digit1')
+        for page in (host,guest):
+            page.wait_for_function("__offroad.G.cars[1].bag.join()==='oil,seal,spike'")
+        assert guest.evaluate('window.crateSounds.filter(([level])=>level===1).length')==1,'Guest should hear its crate exactly once across gear updates'
+        print('Guest freed a full slot, opened the waiting crate once and used the next kit after a stale request.',flush=True)
+    finally:
+        guest.evaluate('window.restoreCrateSound?.()')
+        guest.keyboard.up('ArrowDown')
 
 
 def guest_aim_camera(host, guest):
@@ -83,6 +133,53 @@ def guest_aim_camera(host, guest):
     guest.wait_for_function('__offroad.CAM.follow')
     assert not host.evaluate('__offroad.CAM.follow')
     print('Guest aimed across the course, fired and returned to follow without changing the host camera.',flush=True)
+
+
+def guest_support_items(host, guest):
+    guest.keyboard.down('ArrowDown')
+    try:
+        drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],s=G.track.sp[c.spIdx];
+          Object.assign(c,{bag:['magnet','jumpjack','airlift'],hit:{},useAt:0});
+          const p=G.pickups.find(p=>p.alive);
+          Object.assign(p,{kind:'seal',k:c.spIdx,x:c.x+s.tx*67,y:c.y+s.ty*67});
+          K.commit(g=>{g.gear.rev++;g.gear.cars[1]=[c.bag,c.hit,{},0,0,0];
+            g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g;});
+          return p.id;
+        }""")
+        guest.locator('#itemRack [data-item="magnet"]').click()
+        for page in (host,guest):
+            page.wait_for_function("""id=>{const {G}=__offroad;
+              return G.cars[1].bag.join()==='jumpjack,airlift,seal'&&!G.pickups.some(p=>p.alive&&p.id===id);
+            }""",arg=drop_id)
+            page.evaluate("""()=>{window.testJump={peak:0,landed:false};
+              const start=performance.now();function sample(){
+                const z=__offroad.G.cars[1].z;testJump.peak=Math.max(testJump.peak,z);
+                if(testJump.peak>16&&z<.1)testJump.landed=true;
+                else if(performance.now()-start<6000)requestAnimationFrame(sample);
+              }sample();
+            }""")
+        guest.locator('#itemRack [data-item="jumpjack"]').click()
+        for page in (host,guest):
+            page.wait_for_function("testJump.landed&&__offroad.G.cars[1].bag.join()==='airlift,seal'",timeout=6500)
+            page.evaluate("""()=>{const {SND,G}=__offroad,original=SND.airJet;
+              const trace=window.hoverTrace={at:null,peak:0,ended:false};
+              SND.airJet=(slot,at,age,level,pan)=>{
+                original(slot,at,age,level,pan);
+                if(slot!==1)return;
+                if(at!=null){
+                  if(trace.at!=null&&at!==trace.at)throw Error('Duplicate hover activation');
+                  trace.at=at;trace.peak=Math.max(trace.peak,G.cars[1].z);
+                }else if(trace.at!=null){trace.ended=true;SND.airJet=original;}
+              };
+            }""")
+        guest.locator('#itemRack [data-item="airlift"]').click()
+        for page in (host,guest):
+            page.wait_for_function("""()=>hoverTrace.ended&&hoverTrace.peak>16&&__offroad.G.cars[1].z<1&&
+              !__offroad.G.cars[1].bag.includes('airlift')""",timeout=8500)
+        assert host.evaluate('hoverTrace.at')==guest.evaluate('hoverTrace.at')
+        print('Magnet pickup, spring jack and three-second air hover synchronized on both drivers, including jet audio and landing.',flush=True)
+    finally:
+        guest.keyboard.up('ArrowDown')
 
 
 def emp_round(pages):
@@ -384,6 +481,8 @@ def run(pw, origin, screens, seven=False):
         assert h.locator('#btnZoom').inner_text()=='+'
         if origin.startswith('http://127.0.0.1:'):
             guest_recovery(h,g)
+            guest_kit_pickup(h,g)
+            guest_support_items(h,g)
             if not seven:
                 guest_aim_camera(h,g)
         if seven:
