@@ -1422,6 +1422,7 @@
     Room.prototype._freeSeat = function (gid) {
         var sp = seatsFor(gid); if (!sp) return null;
         var used = {}; this._S.roster.forEach(function (m) { if (m.seat != null) used[m.seat] = 1; });
+        if (_adapter && _adapter.gameId === gid && _adapter.seatLimit && Object.keys(used).length >= _adapter.seatLimit(this._S)) return -1;
         for (var i = 0; i < sp[1]; i++) if (!used[i]) return i;
         return -1;
     };
@@ -1560,6 +1561,7 @@
             delete st._a; H.nB = 0;
         }
         H.lastB = st;
+        var pendingRoster = !!H.rosterT;
         clearTimeout(H.rosterT); H.rosterT = 0;
         /* 숨은 정보: 좌석별 priv (§6.0.1) */
         var self = this;
@@ -1574,6 +1576,10 @@
         }
         this._syncMe();   /* 방장이 자기 좌석·역할을 바꾼 setState(턴 커널 시작·자리 넘기기) 도 me 에 바로 반영 */
         this._lastLocal = clone(this._S);
+        // A state flush also publishes the roster, including ready flags reset on a rematch.
+        var previousRoster = this._lastRoster || [];
+        this._lastRoster = this._lastLocal.roster;
+        if (pendingRoster) this._rosterDelta(previousRoster, this._lastRoster);
         this.emit('state', this._S, prevLocal);
         if (!prevLocal || prevLocal.phase !== this._S.phase) this.emit('phase', this._S.phase, this._S);
         this._dirty();

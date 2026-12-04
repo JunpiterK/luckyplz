@@ -254,6 +254,7 @@
     /* ── 수신 ────────────────────────────────────────────────────── */
     P._onState = function (S, prev) {
         if (S && S.tk && S.tk.fe) this._verifyFe(S);
+        if (this.isHost && prev && this.spec.seatLimit && this.spec.seatLimit(S) > this.spec.seatLimit(prev)) this._norm();
         if (this.isHost) { this._trackOff(S.roster); this._sched(); }
         this._render('state', prev);
     };
@@ -297,7 +298,7 @@
         if (!r || !r.isHost || !S || !(S.phase === 'lobby' || S.phase === 'result')) return;
         var max = spec.seats[1], need = false;
         function used() { var u = {}; S.roster.forEach(function (m) { if (m.seat != null) u[m.seat] = m; }); return u; }
-        function freeSeat() { var u = used(); for (var i = 0; i < max; i++) if (!u[i]) return i; return -1; }
+        function freeSeat() { var u = used(); if (spec.seatLimit && Object.keys(u).length >= spec.seatLimit(S)) return -1; for (var i = 0; i < max; i++) if (!u[i]) return i; return -1; }
         /* 1. 대기 관전자(자리 없어 관전된 사람) → 빈자리 또는 봇 자리 */
         S.roster.forEach(function (m) {
             if (m.r !== 'spec' || !m.wq || m.c === 'off') return;
@@ -488,6 +489,7 @@
             if (seat < 0 || seat >= spec.seats[1]) return { reject: 'seat' };
             var occ = null; S.roster.forEach(function (m) { if (m.seat === seat) occ = m; });
             if (occ && occ.r !== 'bot') return { reject: 'taken' };
+            if (!occ && from.seat == null && spec.seatLimit && this.seatList().length >= spec.seatLimit(S)) return { reject: 'seat' };
             r.setState(function (S) {
                 var me = member(S, from.p); if (!me) return;
                 var old = me.seat;
@@ -1118,7 +1120,7 @@
         if (LR) {
             var reg = {
                 gameId: spec.gameId, kind: spec.kind || 'turn', seats: spec.seats, max: Math.min(12, spec.max || 12), lateJoin: spec.lateJoin || 'takeBot',
-                picks: spec.picks, options: spec.options, bots: spec.bots !== false, hiddenInfo: !!spec.hiddenInfo,
+                picks: spec.picks, options: spec.options, bots: spec.bots !== false, hiddenInfo: !!spec.hiddenInfo, seatLimit: spec.seatLimit,
                 migratable: spec.migratable === undefined ? !spec.hiddenInfo : spec.migratable, delta: false,
                 canStart: function (roster, S) {
                     if (spec.canStart) return spec.canStart(roster, S);

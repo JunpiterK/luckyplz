@@ -120,7 +120,7 @@ def emp_round(pages):
 
 
 @contextmanager
-def local_relay():
+def local_relay(game_file=None):
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
         port = s.getsockname()[1]
@@ -128,10 +128,10 @@ def local_relay():
         import {startRelay, ROOT} from './scripts/mp/relay.mjs';
         import path from 'node:path';
         const relay=await startRelay({port:Number(process.argv[1])});
-        relay.pageFor=p=>p==='/games/offroad/'?path.join(ROOT,'public/games/offroad/index.html'):null;
+        relay.pageFor=p=>p==='/games/offroad/'?(process.argv[2]||path.join(ROOT,'public/games/offroad/index.html')):null;
         console.log(relay.base);
     """
-    proc = subprocess.Popen(['node','--input-type=module','-e',program,str(port)],
+    proc = subprocess.Popen(['node','--input-type=module','-e',program,str(port),str(game_file or '')],
                             cwd=lib['PUBLIC'].parent,stdout=subprocess.PIPE,text=True)
     try:
         origin=proc.stdout.readline().strip()
@@ -242,7 +242,7 @@ def run(pw, origin, screens, seven=False):
             h.click('#mainPaint .paint-apply')
             h.click('#btnMpCreate')
             h.select_option('#roomAccess','named')
-            visible(h,['#roomAccess','#roomRule','#roomTitle','#roomPin','#roomContinue','.room-close'])
+            visible(h,['#roomAccess','#roomRule','#roomTeamSize','#roomTitle','#roomPin','#roomContinue','.room-close'])
             a=h.locator('#roomAccess').bounding_box(); r=h.locator('#roomRule').bounding_box()
             assert (abs(a['y']-r['y']) if w>height else abs(a['x']-r['x']))<2
             if w==844: shot(h,'room-create')
@@ -319,7 +319,7 @@ def run(pw, origin, screens, seven=False):
         h.wait_for_function("document.querySelectorAll('.lpr-body .lpr-m').length===2")
         h.select_option('#lobbyView','whole')
         g.select_option('#lobbyView','follow')
-        assert g.locator('.lpr-settings select:disabled').count()==6
+        assert g.locator('.lpr-settings select:disabled').count()==7
         assert g.locator('.lpr-field select[data-key="course"]').input_value()=='2'
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
         h.select_option('.lpr-field select[data-key="rule"]',index=1)

@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796353263">
+<meta name="lp-build" content="1796355095">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796353263";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796355095";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -805,6 +805,27 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
 .guide-rack{gap:4px;padding:4px}.guide-rack i{display:grid;place-items:center;width:min(20%,42px);aspect-ratio:1;border:1px solid #c4cdb7;border-radius:6px;background:#344e40;font:700 18px system-ui}
 .guide-rack svg{width:85%;height:85%}
 #driveGuide .guide-keys{display:none;color:#385d4b;margin-top:7px;font:650 12px system-ui}
+.team-board,#sbGrid.team-board,#resList.team-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start}
+#sbBox:not(.expanded) #sbGrid.team-board{display:none}
+.team-column{min-width:0;overflow:hidden;border-radius:6px;border:1px solid var(--team);background:#172b33;text-align:left;color:#fff}
+.team-column.blue{--team:#155fb8}.team-column.red{--team:#b82f38}
+.team-column h4{background:var(--team);color:white;font:800 13px/1.3 system-ui;margin:0;padding:4px 7px}
+.team-column p,.team-column>small{display:block;margin:0;padding:4px 6px;font:650 11px system-ui}
+.team-board .team-standing{display:flex;align-items:center;gap:3px;padding:2px 4px;font:650 10px system-ui}
+.team-standing span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sbGrid.team-board{width:min(60dvmax,440px)}
+#resOv:has(.team-board)>.card{width:min(94dvmax,900px);max-width:none}
+.team-column .res-row{padding:4px;gap:4px}.team-column .res-sw{display:none}
+.team-board .team-help{grid-column:1/-1;font:550 12px/1.35 system-ui;color:#c5d9cc}
+.lpr-lb .team-column .lpr-m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 4px;padding:3px 6px;min-height:44px}
+.team-column .lpr-m :is(.lpr-st,.lpr-mav,.lpr-act){display:none}
+.team-column .lpr-mn{grid-area:1/1;font-size:13px}.team-column .lpr-rtag{grid-area:1/2}
+.team-column .lpr-pk.h{grid-area:2/1;max-width:100%;text-align:left}
+.team-column .lpr-dot{grid-area:2/2;justify-self:end;width:8px;height:8px}
+.lpr-settings>.lpr-ch:has([data-key="teamSize"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#raceRooms .room-fields{grid-template-columns:repeat(6,minmax(0,1fr))}
+#raceRooms .room-fields>label{grid-column:span 2}
+#raceRooms .room-fields :is(#titleRow,#pinRow){grid-column:span 3}
 @media(pointer:fine){#driveGuide .guide-keys{display:block}}
 </style>
 </head>
@@ -854,6 +875,7 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
 
 <dialog id="raceRooms" aria-labelledby="roomsHeading"><header class="room-head"><div><small>OFFROAD / MULTIPLAYER</small><h2 id="roomsHeading"></h2></div><form method="dialog"><button class="room-close" aria-label="Close">×</button></form></header>
   <section id="roomCreatePanel"><div class="room-fields"><label><span data-rtext="access"></span><select id="roomAccess"></select></label><label><span data-rtext="rules"></span><select id="roomRule"></select></label>
+  <label><span data-rtext="teamFormat"></span><select id="roomTeamSize"></select></label>
   <label id="titleRow"><span data-rtext="title"></span><input id="roomTitle" maxlength="32"></label>
   <label id="pinRow"><span data-rtext="pin"></span><input id="roomPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div><footer class="room-next"><p id="accessHint"></p><button type="button" id="roomContinue" data-rtext="continue"></button></footer></section>
   <section id="roomSearchPanel"><div class="room-filters"><label><span data-rtext="filter"></span><select id="roomFilter"></select></label><label for="searchTitle" data-rtext="title"></label><div class="room-search"><input id="searchTitle" maxlength="32"><button type="button" id="findPrivate" data-rtext="find"></button></div><button id="publicTab" data-rtext="public"></button></div><div class="room-results"><h3 data-rtext="available"></h3><div id="roomRows"></div><p id="directoryStatus" role="status"></p></div></section>
@@ -3063,7 +3085,7 @@ function makeCar(slot, opts){
   const veh = VEHICLES[vIdx];
   return {
     slot, id: opts.id || ('car_'+slot), name: opts.name || ('P'+(slot+1)),
-    isMe: !!opts.isMe, isBot: !!opts.isBot, isRemote: !!opts.isRemote,
+    isMe: !!opts.isMe, isBot: !!opts.isBot, isRemote: !!opts.isRemote, team:opts.team || null,
     col, vIdx, veh, bag:[], hit:{}, shield:{}, rallyUntil:0, flood:0, repair:0, fordSafe:false, retired:false, aiTime:0,
     x: 0, y: 0, vx: 0, vy: 0, ang: 0, z: 0, vz: 0, pitch: 0,
     nitro: (opts.nitro != null ? opts.nitro : 10) + (opts.applyVehBonus ? (veh.bonusNitro || 0) : 0),
@@ -3079,7 +3101,7 @@ function makeCar(slot, opts){
   };
 }
 
-function placeGrid(tr, cars){
+function placeGrid(tr, cars, order){
   const N = tr.N, sp = tr.sp;
   const cols = cars.length > 8 && tr.hw >= 50 ? 3 : 2;
   const lane = Math.min(tr.hw-18, cols===3 ? 34 : 23);
@@ -3113,11 +3135,12 @@ function placeGrid(tr, cars){
     k=(k-spacing+N)%N;
   }
   G.grid=grid;
-  cars.forEach((c,i)=>{
-    const {x,y,ang,k}=grid[i],row=Math.floor(i/cols);
+  grid.forEach((pos,i)=>{
+    const c=cars[order ? order[i] : i];
+    const {x,y,ang,k}=pos,row=Math.floor(i/cols);
     c.x=x;c.y=y;c.ang=ang;
     c.vx = 0; c.vy = 0; c.z = 0; c.vz = 0; c.pitch = 0;
-    c.steerHold = 0; c.lastSteer = 0; c.lap = 1; c.cp = 0; c.spIdx = k; c.progress = -row * 0.02;
+    c.steerHold = 0; c.lastSteer = 0; c.lap = 1; c.cp = 0; c.spIdx = k; c.progress = -row * 0.02 - (i%cols)*0.001; c.rank=i+1;
     c.finished = false; c.finishMs = 0; c.nitroT = 0; c.mudT = 0; c.wrongT = 0;
     c.netBuf = [];
   });
@@ -4967,12 +4990,18 @@ function render(nowMs){
       const q=gearPoint(c,15),[x,y]=bakeToView(q[0],q[1]);
       ctx.strokeStyle='#ffd65b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.stroke();
     }
+    if(c.team){
+      const style=TEAM_STYLE[c.team],tx=Math.round(sx),ty=Math.round(sy);
+      ctx.fillStyle=style.badge;ctx.strokeStyle='white';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.roundRect(tx-7,ty-6,14,12,c.team==='blue'?2:6);ctx.fill();ctx.stroke();
+      ctx.fillStyle='white';ctx.font='bold 10px system-ui';ctx.fillText(style.mark,tx,ty);
+    }
     if(!c.isMe && c.isBot && (isPortrait || G.cars.length>6 || G.screen==='count'))continue;
     const label = (c.isMe ? '▾ ' : '') + c.name.slice(0, c.isMe ? 8 : 6);
     ctx.font = (c.isMe ? '800 10.5px' : '700 9px') + ' "Noto Sans KR",sans-serif';
     const tw = ctx.measureText(label).width + 8;
     // A pack of seven human nameplates can cover an entire truck in full-course view.
-    let labelY=Math.min(sy,(bodies.get(c)?.top??Infinity)-7);
+    let labelY=Math.min(sy-(c.team?14:0),(bodies.get(c)?.top??Infinity)-7);
     const left=sx-tw/2,right=sx+tw/2;
     for(const boxes of [bodyBoxes,placedLabels]){
       for(const box of boxes)if(left<box.right && right>box.left && labelY+7>box.top && labelY-7<box.bottom)
@@ -5188,15 +5217,20 @@ const groundWords={
  zh:['硬土','砾石','沙地','泥泞','积水','积雪','冰面','空转','侧滑','陡坡']
 };
 const groundKeys=Object.keys(SOILS);
+function byRacePosition(a,b){
+  return Number(a.retired)-Number(b.retired)||Number(!!b.finishMs)-Number(!!a.finishMs)||
+    a.finishMs-b.finishMs||b.progress-a.progress;
+}
 function updateHud(nowMs){
   if(nowMs - lastHudTick < 110) return;
   lastHudTick = nowMs;
-  const sorted = G.cars.slice().sort((a,b)=>Number(a.retired)-Number(b.retired)||b.progress-a.progress);
+  const sorted = G.cars.slice().sort(byRacePosition);
   sorted.forEach((c, i) => { c.rank = i + 1; });
   const me = G.cars[G.mySlot];
   if(me){
     const ord = me.rank === 1 ? '1st' : me.rank === 2 ? '2nd' : me.rank === 3 ? '3rd' : (me.rank + 'th');
-    $('hudPos').textContent = (LANG === 'ko' ? (me.rank + '위') : ord) + ' / ' + G.cars.length;
+    $('hudPos').textContent = (me.team?L(me.team)+' · ':'')+(LANG === 'ko' ? (me.rank + '위') : ord) + ' / ' + G.cars.length;
+    $('hudPos').style.backgroundColor=me.team?TEAM_STYLE[me.team].badge:'';
     $('sbBrief').textContent='L '+Math.min(G.lapsTotal,me.lap)+'/'+G.lapsTotal+'  ·  N₂O '+me.nitro;
     const label=$('hudSurface'),words=groundWords[LANG]||groundWords.en,soil=me.soil||'dirt';
     const cue=me.wheelspin>.22?7:me.slide>.19?8:Math.abs(me.pitch)>.29?9:0;
@@ -5211,6 +5245,16 @@ function updateHud(nowMs){
     if(me.wrongT > 0.75) showCallout('⚠', T('wrongWay'), 700);
   }
   $('sbTime').textContent = Math.max(0, G.raceElapsed).toFixed(1);
+  const g=$('sbGrid');
+  if(G.cars[0]?.team){
+    g.className='sb-grid team-board';g.style.gridTemplateColumns='';
+    if($('sbBox').classList.contains('expanded')){
+      g.innerHTML=TEAM_KEYS.map(team=>'<section class="team-column '+team+'"><h4>'+L(team)+'</h4>'+
+        sorted.filter(c=>c.team===team).map(c=>'<div class="team-standing"><b>'+c.rank+'</b><span>'+esc(c.name)+'</span><small>'+
+          (c.retired?'RET':'L'+Math.min(c.lap,G.lapsTotal)+' · N₂O '+c.nitro)+'</small></div>').join('')+'</section>').join('');
+    }
+    return;
+  }
   /* Classic Super Off Road color-coded LAP / NITRO arcade grid (responsive up to 12P!) */
   let shown = G.cars;
   if(G.cars.length > 6 && CAM.w < 640){
@@ -5220,7 +5264,7 @@ function updateHud(nowMs){
     else if(sorted[5]) top.push(sorted[5]);
     shown = top;
   }
-  const n = shown.length, g = $('sbGrid');
+  const n = shown.length;
   g.className = 'sb-grid' + (n > 8 ? ' g12' : n > 4 ? ' g8' : '');
   g.style.gridTemplateColumns = (n > 8 ? '32px ' : n > 4 ? '36px ' : '40px ') + 'repeat(' + n + ',1fr)';
   let html = '<div class="sb-lbl">LAP</div>';
@@ -5270,10 +5314,12 @@ function renderResultRows(){
   const rows = isOv ? G.lastOverallRows : G.lastRaceRows;
   $('tabResRace').classList.toggle('on', !isOv);
   $('tabResOverall').classList.toggle('on', isOv);
-  $('resList').innerHTML = rows.map(r => {
+  const list=$('resList'),teamRace=!!rows[0]?.team;
+  list.classList.toggle('team-board',teamRace);
+  function rowHtml(r){
     const paint=PALETTE[(r.colorIdx ?? r.slot) % PALETTE.length] || PALETTE[0];
     const col=paint.body, model=VEHICLES[r.vIdx] || VEHICLES[0];
-    const vIcon='<canvas class="res-truck" width="80" height="80" role="img" aria-label="'+esc(vehName(model))+'"></canvas>';
+    const vIcon='<canvas class="res-truck" data-slot="'+r.slot+'" width="80" height="80" role="img" aria-label="'+esc(vehName(model))+'"></canvas>';
     const medal = r.retired?'–':r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : String(r.rank);
     const rCls = 'res-row' + (r.rank === 1 ? ' p1' : '') + (r.isMe ? ' me' : '');
     if(isOv){
@@ -5292,11 +5338,28 @@ function renderResultRows(){
       + '<span class="res-nm">' + esc(r.name) + '</span>'
       + (G.gpTotal > 1 && r.gainPts ? '<span class="res-pts">+' + r.gainPts + 'p</span>' : (pr ? '<span class="res-pr">' + pr + '</span>' : ''))
       + '<span class="res-tm">' + tm + '</span></div>';
-  }).join('');
-  $('resList').querySelectorAll('.res-truck').forEach((photo,i)=>{
-    const row=rows[i],paint=(row.colorIdx ?? row.slot) % PALETTE.length;
+  }
+  if(teamRace){
+    const totals=isOv?K.S().game.teamTotals:null;
+    const teams=teamStandings(rows,totals);
+    const winner=teams[0];
+    $('resTitle').textContent=L(winner.team)+' '+L(isOv&&!G.lastGpFinal?'teamLead':'teamWin');
+    list.innerHTML=TEAM_KEYS.map(team=>{
+      const side=teams.find(s=>s.team===team);
+      return '<section class="team-column '+team+'"><h4>'+L(team)+'</h4><p>'+L('rankSum')+' '+side.sum+' · '+L('bestRank')+' #'+side.best+'</p>'+
+        side.members.map(rowHtml).join('')+'</section>';
+    }).join('');
+  }else list.innerHTML=rows.map(rowHtml).join('');
+  list.querySelectorAll('.res-truck').forEach(photo=>{
+    const row=rows.find(r=>r.slot===Number(photo.dataset.slot)),paint=(row.colorIdx ?? row.slot) % PALETTE.length;
     drawPickupPhoto(photo,VEHICLES[row.vIdx]?row.vIdx:0,PALETTE[paint]?paint:0);
   });
+}
+function teamStandings(rows,totals){
+  return TEAM_KEYS.map(team=>{
+    const members=rows.filter(r=>r.team===team);
+    return {team,members,sum:totals?.[team]??members.reduce((sum,r)=>sum+r.rank,0),best:Math.min(...members.map(r=>r.rank))};
+  }).sort((a,b)=>a.sum-b.sum||a.best-b.best);
 }
 
 $('resTabs').addEventListener('click', e => {
@@ -5689,14 +5752,73 @@ function mpBroadcastTour(){
   try{ K.room.x('pl', { list: tour }); }catch(_){}
   syncMpDock();
 }
+const TEAM_SIZES=[0,2,3,4,5,6], TEAM_KEYS=['blue','red'];
+const TEAM_STYLE={
+  blue:{mark:'B',paint:2,badge:'#155fb8'},
+  red:{mark:'R',paint:0,badge:'#b82f38'}
+};
+function teamSizeOf(opts){
+  const n=Number(opts?.teamSize);
+  return TEAM_SIZES.includes(n)?n:0;
+}
+function roomGridLimit(state){return teamSizeOf(state.opts)*2||12;}
+function teamFormat(n){
+  return n ? n+(LANG==='ko'?'대':LANG==='ja'?'対':'v')+n : L('individual');
+}
+function startingOrder(count){
+  const order=Array.from({length:count},(_,i)=>i);
+  for(let i=count-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  return order;
+}
+// Random room identities keep the lobby preview independent of join order.
+// Returning drivers keep their team for the tour. AI fills the remaining places.
+function raceTeams(racers,size,previous=[]){
+  const prior=new Map(previous.map(r=>[r.pid,r.team])),teams=new Map(),counts={blue:0,red:0};
+  for(const bot of [false,true]){
+    const group=racers.filter(r=>!!r.bot===bot).sort((a,b)=>a.pid<b.pid?-1:1);
+    for(const r of group){
+      const team=prior.get(r.pid);
+      if(TEAM_KEYS.includes(team)&&counts[team]<size){teams.set(r.pid,team);counts[team]++;}
+    }
+    for(const r of group){
+      if(teams.has(r.pid))continue;
+      const team=counts.blue<=counts.red?'blue':'red';
+      teams.set(r.pid,team);counts[team]++;
+    }
+  }
+  return teams;
+}
+function lobbyTeamRoster(room,members,row){
+  const size=teamSizeOf(room.state().opts);
+  if(!size)return null;
+  const active=members.filter(m=>m.seat!=null&&m.c!=='off');
+  if(active.length>2*size)return null;
+  const teams=raceTeams(active.map(m=>({pid:m.p})),size);
+  const board=document.createElement('div');board.className='team-board';
+  for(const team of TEAM_KEYS){
+    const col=document.createElement('section');col.className='team-column '+team;
+    const group=active.filter(m=>teams.get(m.p)===team);
+    const header=document.createElement('h4');header.textContent=L(team);col.append(header,...group.map(row));
+    if(group.length<size){const ai=document.createElement('small');ai.textContent='AI × '+(size-group.length);col.append(ai);}
+    board.append(col);
+  }
+  for(const m of members)if(!teams.has(m.p))board.append(row(m));
+  const note=document.createElement('p');note.className='team-help';note.textContent=L('teamRules');board.append(note);
+  return board;
+}
 function offroadSpec(){
   return {
     gameId: GAME_ID, kind: 'realtime', name: () => T('title'), hudInto:()=>$('roomHudSlot'),
     seats: [2, 12], max: 12, lateJoin: 'nextRound', needGuest: true, migratable: true, bots: false, drive: 'game',
+    seatLimit:roomGridLimit,
     picks:[{key:'garage',customPicker:true,options:VEHICLES.flatMap((_,v)=>PALETTE.map((_,c)=>v+','+c)),
       label:val=>esc(vehName(VEHICLES[Number(val.split(',')[0])]||VEHICLES[0]))}],
     options: [
       {key:'rule',values:['clean','items'],def:'clean',title:()=>L('rules'),label:v=>L(v)},
+      {key:'teamSize',values:TEAM_SIZES,def:0,title:()=>L('teamFormat'),label:teamFormat},
       { key:'course', values:COURSES.map((_,i)=>i), def:0, title:()=>L('firstTrack'), label:i => COURSES[+i] ? (String(+i+1).padStart(2,'0')+' '+COURSES[+i].name) : '01 SIDEWINDER' },
       { key:'mode', values:['single','gp3','gp5'], def:'single', title:()=>L('raceMode'), label:v => T(v) },
       { key:'laps', values:[3,5], def:3, title:()=>L('lapCount'), label:n => n+'L' },
@@ -5724,22 +5846,32 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796353263';
+      script.src = '/js/lpRoomsTurn.js?v=1796355095';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
   }
   K = LpRoomsTurn.mount(offroadSpec());
   LpRoomsUI.config({confirmJoinCode:true, lang:() => LANG, lobbyBoard:{
-    reactions:()=>L('reactionPanel'),roster:()=>L('drivers'),settings:()=>L('hostSettings'),accessory:()=>$('mpDock'),
+    reactions:()=>L('reactionPanel'),roster:()=>L('drivers'),settings:()=>L('hostSettings'),accessory:()=>$('mpDock'),groupRoster:lobbyTeamRoster,seatLimit:roomGridLimit,
     chatLabel:open=>L(open?'chatClose':'chatOpen'),
     arrangeOptions:(fields,open)=>{
       const more=document.createElement('details'),summary=document.createElement('summary'),grid=document.createElement('div');
       more.className='room-advanced';more.open=open;summary.textContent=L('advanced');grid.className='lpr-ch';
-      grid.append(...Array.from(fields.children).filter(f=>!['rule','course'].includes(f.querySelector('select')?.dataset.key)));
+      const size=teamSizeOf(K.opts());
+      for(const field of Array.from(fields.children)){
+        const key=field.querySelector('select')?.dataset.key;
+        if(key==='bots'&&size){field.hidden=true;}
+        if(!['rule','course','teamSize'].includes(key))grid.append(field);
+      }
       more.append(summary,grid,mpTourButton);fields.append(more);
     }
   },setOpt:(room,key,val)=>{
+    if(key==='teamSize'&&val&&room.roster().filter(m=>m.seat!=null&&m.r!=='spec').length>2*val){
+      const select=document.querySelector('.lpr-settings [data-key="teamSize"]');
+      if(select)select.selectedIndex=TEAM_SIZES.indexOf(teamSizeOf(K.opts()));
+      toast(L('teamFull'),2400);return;
+    }
     if(key==='course' && isMpHost()){delete $('mpPresets').dataset.randomList;mpTourList=[val,...mpTourList.slice(1).filter(i=>i!==val)];mpBroadcastTour();}else K.setOpt(key,val);
   }});
   const ds = document.documentElement.style;
@@ -5775,7 +5907,9 @@ async function mpHostStartRound(freshMatch){
     const trIdx = pl[(gpRound - 1) % pl.length] % COURSES.length;
     const connected=new Set(S.roster.filter(m=>m.c!=='off'&&m.r!=='spec').map(m=>m.p));
     const humans=K.seatList().filter(m=>connected.has(m.p)).slice(0,12);if(humans.length<2){toast(L('needTwo'),2400);return;}
-    const fillTo = Math.min(12, Math.max(humans.length, +o.bots || 0));
+    const teamSize=teamSizeOf(freshMatch?o:S.game);
+    if(teamSize&&humans.length>2*teamSize){toast(L('teamFull'),2400);return;}
+    const fillTo = teamSize*2 || Math.min(12, Math.max(humans.length, +o.bots || 0));
     const useShop = mode !== 'single' && gpTotal > 1;
     const racers = [];
     humans.forEach((m, i) => {
@@ -5801,6 +5935,11 @@ async function mpHostStartRound(freshMatch){
         upg:{eng:botLv,spd:botLv,tir:botLv,spr:botLv}, nitro: 8 + Math.min(4, gpRound), cash: 0
       });
     }
+    if(teamSize){
+      const teams=raceTeams(racers,teamSize,freshMatch?[]:S.game.racers);
+      for(const r of racers){r.team=teams.get(r.pid);r.colorIdx=TEAM_STYLE[r.team].paint;}
+    }
+    const gridOrder=startingOrder(racers.length);
     const round = Math.max(mpRound,S.game?.r||0) + 1;
     const seed = (Math.random() * 4294967296) >>> 0;
     const startAt = K.room.clock() + 3000;
@@ -5808,6 +5947,7 @@ async function mpHostStartRound(freshMatch){
     const gpTimes = freshMatch ? {} : Object.assign({}, (S.game && S.game.gpTimes) || {});
     if(freshMatch){ for(const k in mpPeerUpg) delete mpPeerUpg[k]; }
     const game = { rule:o.rule==='items'?'items':'clean',botLevel:Math.max(1,Math.min(10,+o.botLevel||5)), retired:{}, r: round, st: 'race', mode, useShop, pl, gpR: gpRound, gpT: gpTotal, gpPts, gpTimes, tr: trIdx, laps, seed, startAt, racers, fin: {}, res: null, ov: null, shopDl: 0 };
+    Object.assign(game,{teamSize,gridOrder,teamTotals:freshMatch?{}:(S.game?.teamTotals||{})});
     if(lobby) await K.startGame(game); else K.commit(() => game);
   } finally { mpStarting = false; }
 }
@@ -5821,9 +5961,8 @@ function mpHostRecordFinish(pid, ms){
 function mpCheckAllFinished(){
   if(!isMpHost()) return;
   const S = K.S(); if(!S || !S.game || S.game.st !== 'race' || S.game.res) return;
-  const g = S.game, humans = g.racers.filter(r => !r.bot);
-  const finCount = humans.filter(h=>g.fin?.[h.pid]||g.retired?.[h.pid]).length;
-  if(finCount >= humans.length) mpHostFinalizeRace();
+  const g=S.game;
+  if(g.racers.every(r=>(!g.teamSize&&r.bot)||g.fin?.[r.pid]||g.retired?.[r.pid]))mpHostFinalizeRace();
 
 }
 function mpHostFinalizeRace(){
@@ -5833,8 +5972,9 @@ function mpHostFinalizeRace(){
   const list = g.racers.map(r => {
     const car = G.cars[r.slot];
     const retired=!!g.retired?.[r.pid];const fms = retired?0:(g.fin && g.fin[r.pid]) || (car && car.finished ? car.finishMs : 0);
-    return { retired,slot:r.slot, pid:r.pid, name:r.name, colorIdx:r.colorIdx, vIdx:r.vIdx||0, finishMs:fms, prog: retired?-1e8:fms ? (1e6 - fms) : (car ? car.progress : 0) };
-  }).sort((a, b) => b.prog - a.prog);
+    return { retired,slot:r.slot, pid:r.pid, team:r.team, name:r.name, colorIdx:r.colorIdx, vIdx:r.vIdx||0, finishMs:fms, progress:car?.progress||0 };
+  }).sort((a,b)=>byRacePosition(a,b)||
+    (g.gridOrder?g.gridOrder.indexOf(a.slot)-g.gridOrder.indexOf(b.slot):a.slot-b.slot));
   const gpPts = Object.assign({}, g.gpPts || {});
   const gpTimes = Object.assign({}, g.gpTimes || {});
   const res = list.map((r, i) => {
@@ -5842,11 +5982,13 @@ function mpHostFinalizeRace(){
     const useMs = r.finishMs || Math.round(G.raceElapsed * 1000 + i * 650);
     gpPts[r.pid] = (gpPts[r.pid] || 0) + gainPts;
     gpTimes[r.pid] = (gpTimes[r.pid] || 0) + useMs;
-    return { retired:r.retired,slot:r.slot, pid:r.pid, name:r.name, colorIdx:r.colorIdx, vIdx:r.vIdx, rank:i+1, finishMs:r.finishMs, prize, gainPts, pts:gpPts[r.pid], totalMs:gpTimes[r.pid] };
+    return { retired:r.retired,slot:r.slot, pid:r.pid, team:r.team||null, name:r.name, colorIdx:r.colorIdx, vIdx:r.vIdx, rank:i+1, finishMs:r.finishMs, prize, gainPts, pts:gpPts[r.pid], totalMs:gpTimes[r.pid] };
   });
   const ov = res.slice().sort((a, b) => (b.pts - a.pts) || (a.totalMs - b.totalMs))
     .map((r, i) => Object.assign({}, r, { rank: i + 1 }));
-  K.commit(x => { x.res = res; x.ov = ov; x.gpPts = gpPts; x.gpTimes = gpTimes; x.st = 'result'; return x; });
+  const teamTotals={...g.teamTotals};
+  if(g.teamSize)for(const r of res)teamTotals[r.team]=(teamTotals[r.team]||0)+r.rank;
+  K.commit(x => { x.res = res; x.ov = ov; x.gpPts = gpPts; x.gpTimes = gpTimes; x.teamTotals=teamTotals; x.st = 'result'; return x; });
 }
 function mpHostOpenShop(){ if(!isMpHost()) return; G.shopReady = {}; const dl = K.room.clock() + 18000; K.commit(x => { x.st = 'shop'; x.shopDl = dl; return x; }); }
 function mpCheckShopDone(){ if(!isMpHost()) return; const S = K.S(); if(!S || !S.game || S.game.st !== 'shop') return; if(S.game.racers.filter(r=>!r.bot&&!K.S().game.retired?.[r.pid]).every(h=>G.shopReady[h.pid])) mpHostStartRound(false); }
@@ -5887,9 +6029,9 @@ function mpRender(Sk){
       const upg = isMe && g.gpR > 1 ? Object.assign({}, G.myUpg) : Object.assign({}, r.upg);
       const nit = isMe && g.gpR > 1 ? G.myNitroStock : r.nitro;
       const cash = isMe && g.gpR > 1 ? G.myCash : r.cash;
-      return makeCar(r.slot, { id:r.pid, name:r.name, isMe, isBot, isRemote, colorIdx:r.colorIdx, vIdx:r.vIdx||0, applyVehBonus:g.gpR<=1, upg, nitro:nit, cash });
+      return makeCar(r.slot, { id:r.pid, name:r.name, team:r.team, isMe, isBot, isRemote, colorIdx:r.colorIdx, vIdx:r.vIdx||0, applyVehBonus:g.gpR<=1, upg, nitro:nit, cash });
     });
-    G.mySlot = mySlot; resetRoundRules();G._restoreGear=!!g.gear;placeGrid(G.track, G.cars); CAM.ready=false;
+    G.mySlot = mySlot; resetRoundRules();G._restoreGear=!!g.gear;placeGrid(G.track,G.cars,g.gridOrder); CAM.ready=false;
     if(mySlot>=0)G.myUpg={...G.cars[mySlot].upg};
     G.raceStartAt = g.startAt; G.raceElapsed = 0; G.countVal = 4;
 
@@ -5991,7 +6133,7 @@ function loop(ts){
       else {
         if(c.isBot) stepAI(c, tr, dt);
         stepCarPhysics(c, tr, dt, clkNow, ts);
-        if(G.online && c.isBot && c.finished && isMpHost() && !(K.S().game.fin && K.S().game.fin[c.id])) K.S().game.fin[c.id] = c.finishMs;
+        if(G.online&&c.isBot&&c.finished&&isMpHost()&&!K.S().game.fin?.[c.id])mpHostRecordFinish(c.id,c.finishMs);
       }
     }
     resolveCollisions(); checkPickups();
@@ -6588,6 +6730,12 @@ document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e
 
 // Offroad race rules. Absolute effect deadlines use the room clock on every peer.
 const words={
+ teamFormat:['대결 방식','Race format','対戦形式','对战模式'],individual:['개인전','Individual','個人戦','个人赛'],
+ blue:['블루팀','Blue team','ブルーチーム','蓝队'],red:['레드팀','Red team','レッドチーム','红队'],
+ teamLead:['선두','leads','リード','领先'],
+ teamWin:['우승','wins','優勝','获胜'],rankSum:['순위 합','Rank sum','順位合計','名次和'],bestRank:['최고 순위','Best rank','最高順位','最高名次'],
+ teamFull:['현재 참가 인원에 맞는 더 큰 팀을 선택하세요.','Choose a larger team size for these drivers.','参加人数に合うチーム人数を選んでください。','请选择能容纳当前车手的队伍规模。'],
+ teamRules:['빈자리는 AI가 채웁니다. 순위 합이 낮은 팀이 이기며, 동점이면 최고 순위로 결정합니다.','AI fills empty places. The lower rank sum wins. The best individual rank breaks a tie.','空き枠はAIが走ります。順位合計が小さいチームが勝ち、同点なら最高順位で決まります。','空位由 AI 补齐。名次总和较小的队获胜，打平时比较队内最高名次。'],
  driveGuideTitle:['레이스 조작법','Race controls','レースの操作','比赛操作'],
  guideDone:['확인','Got it','確認','知道了'],
  steerHeading:['조향','Steering','ハンドル操作','转向'],
@@ -6613,7 +6761,7 @@ const words={
  waterAim:['물대포 · 가까운 상대를 누르세요','Water cannon · tap a nearby rival','放水砲 · 近くの相手をタップ','水炮 · 点击附近的对手'],
  medkitGuide:['EMP·전복으로 멈췄을 때 눌러 즉시 복귀하세요. 복귀 후 1.8초간 공격을 막습니다.','Tap while stunned or flipped to recover immediately, with 1.8 s of protection.','EMP・転倒で停止したらタップして即復帰。復帰後1.8秒は攻撃を防ぎます。','被 EMP 击晕或翻车时点击即可恢复，并获得 1.8 秒保护。'],
  rallyGuide:['2.5초간 가속·접지력과 최고속도가 오릅니다. 니트로와 함께 쓰면 더 큰 속도 효과만 적용됩니다.','Gain acceleration, grip and top speed for 2.5 s. With nitro, only the stronger speed boost applies.','2.5秒間、加速・グリップ・最高速が上昇。ニトロ併用時は強い方の速度効果を適用。','提升加速、抓地力和极速 2.5 秒。与氮气同时使用时，速度加成取较高值。'],
- aimGuide:['EMP와 전복탄은 표시된 지점에 떨어집니다. EMP는 범위 안의 발사 차량도 멈춥니다.','EMP and flip missiles land at the marked spot. An EMP can also stun its shooter inside the blast.','EMPと転倒弾は予告地点に着弾します。EMPの範囲内では発射車両も停止します。','EMP 和翻车弹在标记处落地。范围内的发射车辆也会被 EMP 击晕。'],
+ aimGuide:['EMP와 전복탄은 표시된 지점에 떨어집니다. EMP는 범위 안의 상대와 아군, 발사한 차량까지 멈춥니다.','EMP and flip missiles land at the marked spot. An EMP can stun opponents, teammates and the shooter inside the blast.','EMPと転倒弾は予告地点に着弾します。EMPは範囲内の敵車、味方、発射した車も停止させます。','EMP 和翻车弹在标记处落地。爆炸范围内的对手、队友和发射车辆都可能被 EMP 击晕。'],
 garageTitle:['차고 · 코스 설정','Garage and course setup','ガレージ・コース設定','车库与赛道设置'],myTruck:['내 트럭과 색상','My truck and paint','自分のトラックとカラー','我的赛车与涂装'],tourTitle:['코스 순서 · 방장 선택','Tour order · host selection','コース順・ホスト選択','赛道顺序 · 房主选择'],closeMenu:['닫기','Close','閉じる','关闭'],
 reactionPanel:['응원','React','リアクション','互动'],available:['참가 가능한 방','Available rooms','参加できる部屋','可加入的房间'],drivers:['참가자','Drivers','参加者','参赛车手'],settings:['경기 설정','Race setup','レース設定','比赛设置'],
 raceMode:['진행 방식','Format','形式','赛制'],firstTrack:['첫 코스','First course','最初のコース','首条赛道'],lapCount:['랩 수','Laps','周回数','圈数'],botFill:['AI 포함 차량 수','Grid with AI','AI込みの台数','含 AI 的车数'],
@@ -6813,6 +6961,7 @@ const viewSelectors=['startView','lobbyView','menuView','garageView'].map($);
 function setupRules(){
  document.querySelectorAll('[data-rtext]').forEach(e=>e.textContent=L(e.dataset.rtext));
  for(const id of ['soloRule','nextRule','roomRule'])options(id,['clean','items']);
+ $('roomTeamSize').replaceChildren(...TEAM_SIZES.map(n=>new Option(teamFormat(n),n)));
  options('roomAccess',['public','named','hidden']);options('roomFilter',['any','items','clean']);
  $('botLevel').replaceChildren(...Array.from({length:10},(_,i)=>new Option('Lv. '+(i+1),i+1)));
  $('searchTitle').placeholder=L('title');
@@ -6970,7 +7119,7 @@ function detonate(m,now){
   bursts.push({k:m.k,x,y,sp,src:m.src,dst:v.slot,r,at:now,struck});
 }
 function canTarget(c,k,v){
- return !!c&&!!v&&v!==c&&!v.retired&&!v.finished&&(k!=='spin'||Math.hypot(c.x-v.x,c.y-v.y)<=320);
+ return !!c&&!!v&&v!==c&&!(c.team&&c.team===v.team)&&!v.retired&&!v.finished&&(k!=='spin'||Math.hypot(c.x-v.x,c.y-v.y)<=320);
 }
 function waterNeedsOverview(me,cx,cy,scale){
  const bounds=cv.getBoundingClientRect(),rotated=portraitViewport.matches;
@@ -7005,7 +7154,7 @@ function useGear(c,i,k,dst){
     }
     missiles.push(shot);
   }
- else if(it[2]==='trap'){traps=traps.filter(t=>t.end>now).slice(-23);traps.push({id:++trapSeq,k,owner:c.id,x:c.x-Math.cos(c.ang)*19,y:c.y-Math.sin(c.ang)*19,sp:c.spIdx,ang:c.ang,victims:[],arm:now+450,end:now+26000});}
+ else if(it[2]==='trap'){traps=traps.filter(t=>t.end>now).slice(-23);traps.push({id:++trapSeq,k,owner:c.id,team:c.team,x:c.x-Math.cos(c.ang)*19,y:c.y-Math.sin(c.ang)*19,sp:c.spIdx,ang:c.ang,victims:[],arm:now+450,end:now+26000});}
  else {
    // One charge either clears a soft effect or intercepts the next matching hit.
    const active=ITEM_KEYS.find(h=>ITEMS[h][2]!=='shield'&&ITEMS[h][3]===it[3]&&c.hit[h]>now);
@@ -7367,7 +7516,7 @@ function checkLeases(now){
  }
  if(!G.online||!isMpHost()||document.hidden)return;
  const maxMs=Math.max(300000,(G.track?.totalLen||8000)*(G.lapsTotal||3)*24);
- if(now-G.raceStartAt>maxMs&&K.S()?.game?.st==='race'){for(const v of G.cars)if(!v.isBot&&!v.finished&&!v.retired)retire(v,'timeout');return;}
+ if(now-G.raceStartAt>maxMs&&K.S()?.game?.st==='race'){for(const v of G.cars)if(!v.isBot&&!v.finished&&!v.retired)retire(v,'timeout');if(K.S()?.game?.teamSize)mpHostFinalizeRace();return;}
  for(const v of G.cars){if(v.isMe||v.isBot||v.retired||v.finished)continue;
   const p=leases.get(v.id);if(!p)continue;p.act=creditStop(v,now,p.act,p.idleCheck??p.act);p.idleCheck=now;
   if((p.away&&now-p.away>=10000)||now-p.seen>=10000)retire(v,'away');else if(!p.away&&now-p.act>=20000)retire(v,'idle');}
@@ -7413,7 +7562,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
  for(const t of traps){
    if(t.end<=now||t.arm>now)continue;
    for(const c of G.cars){
-     if(c.id===t.owner||c.retired||c.finished||c.guardUntil>now||c.z>=16||(t.victims||[]).includes(c.id))continue;
+     if(c.id===t.owner||(t.team&&c.team===t.team)||c.retired||c.finished||c.guardUntil>now||c.z>=16||(t.victims||[]).includes(c.id))continue;
      const dx=c.x-t.x,dy=c.y-t.y,cs=Math.cos(t.ang||0),sn=Math.sin(t.ang||0);
      if(((dx*cs+dy*sn)/(t.k==='oil'?43:24))**2+((dy*cs-dx*sn)/(t.k==='oil'?23:31))**2>1)continue;
      (t.victims??=[]).push(c.id);impact(c,t.k,now);changed=true;
@@ -7427,7 +7576,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
      if(!c.isBot||!c.bag.length||rng()>=.09+(G.botLevel||5)*.035)continue;
      const i=lockedUntil(c)>now?c.bag.indexOf('medkit'):c.bag.findIndex(k=>k!=='medkit');
      if(i<0)continue;
-     const rivals=G.cars.filter(v=>v!==c&&!v.finished&&!v.retired).sort((a,b)=>Math.hypot(c.x-a.x,c.y-a.y)-Math.hypot(c.x-b.x,c.y-b.y));
+     const rivals=G.cars.filter(v=>canTarget(c,c.bag[i],v)).sort((a,b)=>Math.hypot(c.x-a.x,c.y-a.y)-Math.hypot(c.x-b.x,c.y-b.y));
      useGear(c,i,c.bag[i],rivals[0]?.slot);
    }
  }
@@ -7478,7 +7627,8 @@ async function directoryUpdate(){
  if(adRoom!==r||adTopic!==topic){directoryUnhost();epoch=adEpoch;adBusy=true;adRoom=r;adTopic=topic;const ch=window.getSupabase().channel(topic,{config:{presence:{key:r.code}}});adChan=ch;
  ch.subscribe(st=>{if(ch!==adChan)return;adReady=st==='SUBSCRIBED';if(adReady){adKey='';setTimeout(directoryUpdate,0);}});return;}
  if(!adReady)return;
- const card={topic,code:r.code,title:tidyTitle(o.title)||'Offroad',rule:o.rule==='items'?'items':'clean',seats:S.roster.filter(m=>!m.bot&&m.r!=='spec').length,max:12};
+ const teamSize=teamSizeOf(o);
+ const card={topic,code:r.code,title:tidyTitle(o.title)||'Offroad',rule:o.rule==='items'?'items':'clean',seats:S.roster.filter(m=>!m.bot&&m.r!=='spec').length,max:2*teamSize||12,teamSize};
  const key=JSON.stringify(card);if(key===adKey&&Date.now()-adAt<24000)return;
  card.at=Date.now();const packet=await r.offroadListing(card);if(!packet||epoch!==adEpoch)return;
  if(await adChan.track(packet)==='ok'){adKey=key;adAt=Date.now();}
@@ -7496,8 +7646,8 @@ async function browse(topic,attempt=0){
  for(const e of entries){const a=e.card,u=window.LpRooms?.util;
  if(!u||!a||a.topic!==topic||typeof a.title!=='string'||a.title.length>32||!['clean','items'].includes(a.rule)||typeof a.code!=='string'||a.code.length!==6||!Number.isFinite(a.at)||Math.abs(a.at-Date.now())>65000||seen.has(a.code)||!Number.isInteger(a.seats)||a.seats>=12||a.seats<1||typeof e.pk?.sig!=='string'||e.pk.sig.length>95||typeof e.pk?.dh!=='string'||e.pk.dh.length>95)continue;
  try{const f=await u.roomF(e.pk);if(!Array.isArray(e.chain)||e.chain.length>8||JSON.stringify(e.chain).length>16000||u.codeOfF(f)!==a.code)continue;const key=await u.listingKey(a.code,e.pk,e.chain);if(!key||!(await u.verify(key,'offroad/list/1/'+u.canon(a),e.sig,true)))continue;}catch(_){continue;}
- if($('roomFilter').value!=='any'&&a.rule!==$('roomFilter').value)continue;seen.add(a.code);list.push({...a,fp:u.fpOfF(await u.roomF(e.pk))});}
- if(epoch!==browseEpoch)return;$('roomRows').replaceChildren(...list.sort((a,b)=>b.seats-a.seats||a.title.localeCompare(b.title)).map(a=>{const b=document.createElement('button');b.type='button';const name=document.createElement('strong'),meta=document.createElement('small');name.textContent=a.title;meta.textContent=L(a.rule)+' · '+a.seats+'/12';b.append(name,meta);b.onclick=()=>{$('raceRooms').close();LpRoomsUI.openJoin({gameId:GAME_ID,code:a.code,sheet:true,inv:{fp:a.fp}});};return b;}));
+ if(a.seats>=(teamSizeOf(a)*2||12)||($('roomFilter').value!=='any'&&a.rule!==$('roomFilter').value))continue;seen.add(a.code);list.push({...a,fp:u.fpOfF(await u.roomF(e.pk))});}
+ if(epoch!==browseEpoch)return;$('roomRows').replaceChildren(...list.sort((a,b)=>b.seats-a.seats||a.title.localeCompare(b.title)).map(a=>{const b=document.createElement('button');b.type='button';const name=document.createElement('strong'),meta=document.createElement('small'),size=teamSizeOf(a);name.textContent=a.title;meta.textContent=[L(a.rule),teamFormat(size),a.seats+'/'+(2*size||12)].join(' · ');b.append(name,meta);b.onclick=()=>{$('raceRooms').close();LpRoomsUI.openJoin({gameId:GAME_ID,code:a.code,sheet:true,inv:{fp:a.fp}});};return b;}));
  $('directoryStatus').textContent=list.length?'':L('empty');};
  ch.on('presence',{event:'sync'},draw).subscribe(st=>{if(epoch!==browseEpoch)return;browseReady=st==='SUBSCRIBED';if(browseReady){clearTimeout(retryTimer);retryTimer=0;draw();}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(st)){$('roomRows').replaceChildren();$('directoryStatus').textContent=L('network');retry();}});
  browseTimer=setInterval(draw,5500);
@@ -7505,14 +7655,21 @@ async function browse(topic,attempt=0){
 function openRoomMenu(create){
  const dialog=$('raceRooms');$('roomCreatePanel').hidden=!create;$('roomSearchPanel').hidden=create;$('roomMsg').textContent='';
  $('roomsHeading').textContent=create?T('mpCreate'):L('browse');if(!dialog.open)dialog.showModal();
- if(create){$('roomRule').value=$('soloRule').value;$('roomAccess').onchange=()=>{$('pinRow').hidden=$('roomAccess').value!=='named';$('titleRow').hidden=$('roomAccess').value==='hidden';$('accessHint').textContent=L(({public:'helpPublic',named:'helpNamed',hidden:'helpHidden'})[$('roomAccess').value]);$('roomMsg').textContent='';};$('roomAccess').onchange();}
+ if(create){
+   $('roomRule').value=$('soloRule').value;
+   const update=()=>{const access=$('roomAccess').value;
+     $('pinRow').hidden=access!=='named';$('titleRow').hidden=access==='hidden';
+     $('accessHint').textContent=L(({public:'helpPublic',named:'helpNamed',hidden:'helpHidden'})[access])+(+$('roomTeamSize').value?' '+L('teamRules'):'');
+     $('roomMsg').textContent='';};
+   $('roomAccess').onchange=$('roomTeamSize').onchange=update;update();
+ }
  else browse(dirPublic);}
 function setupDirectory(){
  $('raceRooms').addEventListener('close',stopBrowse);
  $('roomContinue').onclick=async()=>{const access=$('roomAccess').value,title=tidyTitle($('roomTitle').value),pin=$('roomPin').value;
  if(access==='named'&&(!title||!/^\d{4}$/.test(pin))){$('roomMsg').textContent=L('need');return;}
  $('raceRooms').close();$('roomPin').value='';mpTourList=G.playlist.slice();
- await LpRoomsUI.openCreate({gameId:GAME_ID,roomSetup:{access,title:access==='hidden'?'':title||'Offroad',course:mpTourList[0]||0,tour:mpTourList.slice(),randomTour:soloSetup.random,rule:$('roomRule').value,botLevel:+$('botLevel').value},pin:access==='named'?pin:undefined});
+ await LpRoomsUI.openCreate({gameId:GAME_ID,roomSetup:{access,title:access==='hidden'?'':title||'Offroad',course:mpTourList[0]||0,tour:mpTourList.slice(),randomTour:soloSetup.random,rule:$('roomRule').value,teamSize:+$('roomTeamSize').value,botLevel:+$('botLevel').value},pin:access==='named'?pin:undefined});
  };
  $('publicTab').onclick=()=>browse(dirPublic);$('findPrivate').onclick=async()=>{const title=tidyTitle($('searchTitle').value);if(!title)return;const topic=await privateTopic(title);if($('raceRooms').open)browse(topic);};
  $('searchTitle').onkeydown=e=>{if(e.key==='Enter')$('findPrivate').click();};
@@ -7575,9 +7732,9 @@ showEntryGuide().then(function bootV2(){
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796353263"></script>
+<script src="/js/supabase-config.js?v=1796355095"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796353263" defer></script>
+<script src="/js/siteFooter.js?v=1796355095" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

@@ -1322,7 +1322,10 @@
         var w = E('div', 'lpr-list');
         w.appendChild(pendingRows(room));
         var ps = players(room).sort(function (a, b) { return (a.r === 'host' ? -1 : 0) - (b.r === 'host' ? -1 : 0) || ((a.seat == null ? 99 : a.seat) - (b.seat == null ? 99 : b.seat)) || a.j - b.j; });
-        ps.forEach(function (m) { w.appendChild(memberRow(room, m, { tap: true })); });
+        function playerRow(m) { return memberRow(room, m, { tap: true }); }
+        var grouped = o.groupRoster && o.groupRoster(room, ps, playerRow);
+        if (grouped) w.appendChild(grouped);
+        else ps.forEach(function (m) { w.appendChild(playerRow(m)); });
         if (CFG.bots && room.isHost && room.state().phase === 'lobby' && !(typeof CFG.bots.can === 'function' && !CFG.bots.can(room))) {   /* [+] bots.can(room) — 자리 남았나 */
             var ab = B('', '＋ 🤖 ' + t('addBot'), function () { try { CFG.bots.add(room); } catch (_) {} });
             ab.style.alignSelf = 'flex-start'; w.appendChild(ab);
@@ -1587,8 +1590,8 @@
             topSlot.appendChild(tools);
             if (notice && room.isHost) topSlot.appendChild(notice);
             /* 몸통: 명단 + 선택 칸 */
-            if (board) bodySlot.appendChild(E('h3', 'lpr-panel-title', board.roster() + '  ' + players(room).length + ' / ' + (S.max || 12)));
-            bodySlot.appendChild(rosterEl(room, { specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
+            if (board) bodySlot.appendChild(E('h3', 'lpr-panel-title', board.roster() + '  ' + players(room).length + ' / ' + (board.seatLimit ? board.seatLimit(S) : S.max || 12)));
+            bodySlot.appendChild(rosterEl(room, { groupRoster: board && board.groupRoster, specOpen: specOpen, onSpec: function (v) { specOpen = v; } }));
             if (keep) bodySlot.scrollTop = keep;
             // Presence updates should leave an open native selector alone.
             var signature = board && JSON.stringify([S.gameId, room.isHost, S.opts, room.roster().map(function (m) { return [m.p, m.r, m.pick || null]; })]);
