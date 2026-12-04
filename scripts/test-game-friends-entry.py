@@ -56,13 +56,17 @@ async def check(browser, origin, path, semaphore):
                 await entry.click()
                 await modal.locator('a[href*="/auth/"]').wait_for()
                 await page.set_viewport_size({"width":844,"height":390})
+                await page.wait_for_function("""() => {
+                    const r=document.getElementById('lpMessengerSheet').getBoundingClientRect();
+                    return r.height<=392 && r.width<=r.height;
+                }""")
                 bounds = await modal.bounding_box()
-                assert bounds and bounds["width"] >= 840 and bounds["height"] <= 392
+                assert bounds and 0 < bounds["width"] <= bounds["height"] <= 392, (path,bounds)
                 await modal.locator(".lp-m-tool").last.click()
                 assert await page.locator("#itemGuide:modal").count() == 1
             print(f"OK {path}", flush=True)
         except Exception as error:
-            print(f"FAIL {path} {str(error).splitlines()[0]}", flush=True)
+            print(f"FAIL {path} {str(error).splitlines()[:1] or [type(error).__name__]}", flush=True)
             raise
         finally:
             await context.close()

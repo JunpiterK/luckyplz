@@ -32,6 +32,16 @@
         pt:['BattleTag','Enviar pedido','Pedido enviado.','Confira a BattleTag completa e tente novamente.']
     };
     const t = i => words[locale()][i];
+    const libraryCopy = {
+        en: ['All','Direct','Groups','Friends','Search chats or friends','New group','Group name','Choose friends','Create group','Cancel','No matches','No group chats yet.','Choose a conversation','Members','Maximize','Restore','Conversations','Open full messenger','Chat with a friend','You','Up to 50 friends','Select a friend before creating a group.'],
+        ko: ['전체','개인','단체','친구','대화방 또는 친구 검색','단체방 만들기','단체방 이름','함께할 친구','만들기','취소','검색 결과가 없어요.','아직 참여한 단체방이 없어요.','목록에서 대화를 선택하세요','참여 인원','최대화','이전 크기로','대화 목록','전체 메신저 열기','친구와 대화하기','나','친구 최대 50명','친구를 선택한 뒤 단체방을 만들어 주세요.'],
+        ja: ['すべて','個人','グループ','フレンド','チャット・フレンドを検索','グループ作成','グループ名','フレンドを選択','作成','キャンセル','見つかりませんでした。','参加中のグループはありません。','会話を選んでください','参加人数','最大化','元のサイズ','チャット一覧','メッセンジャーを開く','フレンドとチャット','自分','最大50人','フレンドを選択してください。'],
+        zh: ['全部','私聊','群聊','好友','搜索聊天或好友','新建群聊','群名','选择好友','创建','取消','没有搜索结果','暂时没有群聊','选择一个会话','成员','最大化','还原','会话列表','打开完整聊天页面','与好友聊天','我','最多50位好友','请先选择好友。'],
+        es: ['Todo','Directos','Grupos','Amigos','Buscar chats o amigos','Nuevo grupo','Nombre del grupo','Elegir amigos','Crear','Cancelar','Sin resultados','Aún no tienes grupos.','Elige una conversación','Miembros','Maximizar','Restaurar','Conversaciones','Abrir mensajería','Chatear con un amigo','Tú','Hasta 50 amigos','Elige un amigo para crear el grupo.'],
+        pt: ['Tudo','Diretas','Grupos','Amigos','Buscar conversas ou amigos','Novo grupo','Nome do grupo','Escolher amigos','Criar','Cancelar','Nenhum resultado','Você ainda não participa de grupos.','Escolha uma conversa','Participantes','Maximizar','Restaurar','Conversas','Abrir mensagens','Conversar com um amigo','Você','Até 50 amigos','Escolha um amigo para criar o grupo.']
+    };
+    const libraryKeys = ['all','dm','group','friends','search','newGroup','groupName','chooseFriends','create','cancel','noMatch','noGroups','chooseChat','members','maximize','restore','conversations','fullMessenger','startChat','you','memberLimit','chooseFirst'];
+    const libraryLabel = key => libraryCopy[locale()][libraryKeys.indexOf(key)];
     function el(tag, cls, text) {
         const node = document.createElement(tag);
         if (cls) node.className = cls;
@@ -82,7 +92,8 @@
         try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch (_) { return false; }
     }
 
-    const launcher = btn('', () => expanded ? collapse() : open(), 'lp-m-launcher');
+    const launcher = el('button','lp-m-launcher');
+    launcher.type = 'button';
     launcher.id = 'lpMessengerLauncher';
     launcher.setAttribute('aria-controls','lpMessengerSheet');
     launcher.setAttribute('aria-haspopup','dialog');
@@ -97,11 +108,50 @@
     sheet.setAttribute('aria-labelledby','lpMessengerTitle');
     const header = el('header','lp-m-head'), title = el('h2'), caption = el('small');
     title.id = 'lpMessengerTitle';
-    const back = btn('‹', () => { select(null); back.hidden = true; close.focus(); }, 'lp-m-tool');
+    const back = btn('‹', () => { openRevision++; selectedIntent = null; select(null); filterButtons.get(tab)?.focus({preventScroll:true}); }, 'lp-m-tool');
     const close = btn('−',collapse,'lp-m-tool');
+    const maximize = btn('', () => {
+        sheet.dataset.maximized = String(sheet.dataset.maximized !== 'true');
+        try { sessionStorage.setItem('lp_messenger_maximized',sheet.dataset.maximized); } catch (_) {}
+        paint(); updateViewport();
+    }, 'lp-m-tool lp-m-size');
+    maximize.id = 'lpMessengerMaximize';
+    try { sheet.dataset.maximized = String(sessionStorage.getItem('lp_messenger_maximized') === 'true'); } catch (_) {}
+    const brand = el('span','lp-m-brand');
+    const brandIcon = el('span','lp-m-brand-icon');
+    brandIcon.setAttribute('aria-hidden','true');
+    brand.append(brandIcon);
     const heading = el('div','lp-m-title');
-    heading.append(title,caption); header.append(back,heading,close);
+    heading.append(title,caption); header.append(back,brand,heading,maximize,close);
+    const workspace = el('div','lp-m-workspace');
+    const library = el('aside','lp-m-library');
+    const searchBox = el('label','lp-m-search'), search = el('input');
+    search.type = 'search'; search.autocomplete = 'off'; search.maxLength = 100;
+    searchBox.append(search);
+    const filters = el('nav','lp-m-filters');
+    const filterButtons = new Map();
+    for (const type of ['all','dm','group','friends']) {
+        const button = btn('', () => switchTab(type), 'lp-m-filter');
+        button.dataset.lpTab = type;
+        filters.append(button); filterButtons.set(type,button);
+    }
     const list = el('section','lp-m-list');
+    const libraryFoot = el('div','lp-m-library-foot');
+    const newGroup = btn('', () => showGroupForm(), 'lp-m-new-group');
+    newGroup.dataset.lpAction = 'create-group';
+    const fullMessenger = link('', '/messages/');
+    libraryFoot.append(newGroup,fullMessenger);
+    const groupForm = el('form','lp-m-group-form');
+    const groupTitle = el('h3'), roomLabel = el('label'), roomName = el('input');
+    roomName.name = 'roomName'; roomName.maxLength = 60; roomName.required = true; roomName.autocomplete = 'off';
+    const nameLabel = el('span'); roomLabel.append(nameLabel,roomName);
+    const memberField = el('fieldset'), legend = el('legend'), memberPicker = el('div','lp-m-picker');
+    memberField.append(legend,memberPicker);
+    const createActions = el('div','lp-m-form-actions');
+    const createRoom = el('button','lp-m-send'), cancelRoom = btn('',()=>{ endGroupForm(); paint(true); newGroup.focus(); });
+    createRoom.type = 'submit'; createActions.append(cancelRoom,createRoom);
+    groupForm.append(groupTitle,roomLabel,memberField,createActions); groupForm.hidden = true;
+    library.append(searchBox,filters,list,groupForm,libraryFoot);
     const thread = el('section','lp-m-thread');
     const log = el('div','lp-m-history');
     log.tabIndex = 0;
@@ -111,12 +161,16 @@
     composer.append(input,send); thread.append(log,composer);
     const status = el('div','lp-m-status');
     status.setAttribute('role','status');
-    sheet.append(header,list,thread,status);
+    workspace.append(library,thread);
+    sheet.append(header,workspace,status);
     document.documentElement.append(sheet);
     let owner = null, friends = [], counts = {unread:0,requests:0}, inbox = new Map();
+    let groups = new Map(), groupsReady = false, groupsVersion = 0, tab = 'all';
+    let friendsFailed = false, groupsFailed = false;
+    let creatingGroup = false, createBusy = false, pickerKey = '', openRevision = 0;
     let expanded = false, selected = null, rosterReady = false, selectedIntent = null;
     let rowsVersion = 0, gen = 0, stopActivity = null, stopThread = null, poll = null;
-    let loading = null, again = false, sending = false, lastRead = '', busyJoin = false;
+    let loading = null, again = false, lastRead = '', busyJoin = false;
     let composing = false, compositionEnd = -Infinity, previousFocus = null, rosterKey = '', homeKey = '';
     const drafts = new Map();
     let messages = new Map(), pendingRead = false, followTail = true, sendAfterComposition = false;
@@ -141,23 +195,272 @@
     });
     const home = document.getElementById('lpHomeFriends');
 
-    function moveLauncher() {
-        if (expanded) return;
-        const dialogs = Array.from(document.querySelectorAll('dialog[open]')).filter(d => d !== sheet && d.matches(':modal'));
-        const container = dialogs.at(-1) || document.fullscreenElement || document.webkitFullscreenElement || document.documentElement;
-        if (launcher.parentElement !== container) container.append(launcher);
-        if (launcher.showPopover) {
-            launcher.setAttribute('popover','manual');
-            try { if (!launcher.matches(':popover-open')) launcher.showPopover(); } catch (_) {}
+    // The popover sits outside the game's transformed coordinate system. Track
+    // the rendered quarter-turn, including games which simulate landscape.
+    const launcherHints = {
+        en:'Hold and drag to move. Use arrow keys when focused.',
+        ko:'길게 눌러 원하는 위치로 옮기세요. 키보드에서는 방향키로 옮길 수 있어요.',
+        ja:'長押ししてドラッグ、またはフォーカス時に矢印キーで移動できます。',
+        zh:'长按拖动或聚焦后按方向键移动。',
+        es:'Mantén pulsado y arrastra, o usa las flechas al enfocar.',
+        pt:'Pressione e arraste, ou use as setas com o botão em foco.'
+    };
+    const positionKey = 'lp_messenger_position_v1_';
+    const savedPositions = {};
+    let modalStack = [];
+    let gesture = null, skipPointerClick = false, geometryFrame = 0;
+    let syncQueued = false, promotePending = false;
+    const attachmentObserver = new MutationObserver(() => {
+        if (!launcher.isConnected || !launcher.parentElement?.matches('dialog:modal,:fullscreen')) queueLayer();
+    });
+    function rotationOf(surface) {
+        const transform = getComputedStyle(surface).transform;
+        if (!transform || transform === 'none') return 0;
+        const matrix = new DOMMatrixReadOnly(transform);
+        const turn = Math.round(Math.atan2(matrix.b,matrix.a) / (Math.PI/2));
+        return turn === -2 ? 2 : turn;
+    }
+    function readPosition(mode) {
+        if (!(mode in savedPositions)) {
+            let point;
+            try { point = JSON.parse(localStorage.getItem(positionKey+mode)); } catch (_) {}
+            savedPositions[mode] = Array.isArray(point) && point.length===2 &&
+                point.every(v => Number.isFinite(v) && v>=0 && v<=1) ? point : null;
+        }
+        return savedPositions[mode];
+    }
+    function bounds() {
+        const viewport = window.visualViewport;
+        const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight;
+        const surface = launcher.parentElement?.matches('dialog:modal') ? launcher.parentElement : document.body;
+        const turn = rotationOf(surface);
+        const mode = (Math.abs(turn) === 1 ? height > width : width > height) ? 'landscape' : 'portrait';
+        const css = getComputedStyle(launcher);
+        const safe = side => Math.max(8,parseFloat(css.getPropertyValue('--lp-m-safe-'+side)) || 0);
+        const left = safe('left'), top = safe('top');
+        return { x:(viewport?.offsetLeft || 0)+left, y:(viewport?.offsetTop || 0)+top,
+            dx:Math.max(0,width-left-safe('right')-launcher.offsetWidth),
+            dy:Math.max(0,height-top-safe('bottom')-launcher.offsetHeight), turn, mode };
+    }
+    // Convert fractions between game coordinates and physical viewport coordinates.
+    function rotatePoint(point, turn) {
+        const [x,y] = point;
+        if (turn === 1) return [1-y,x];
+        if (turn === -1) return [y,1-x];
+        if (Math.abs(turn) === 2) return [1-x,1-y];
+        return point;
+    }
+    function place(point, box) {
+        const [x,y] = rotatePoint(point,box.turn);
+        launcher.style.inset = (box.y+y*box.dy)+'px auto auto '+(box.x+x*box.dx)+'px';
+    }
+    function placeAt(x,y,box) {
+        const fraction = (value,start,range) => range ? Math.max(0,Math.min(1,(value-start)/range)) : 0;
+        const point = rotatePoint([fraction(x,box.x,box.dx),fraction(y,box.y,box.dy)],-box.turn);
+        place(point,box);
+        return point;
+    }
+    function layoutLauncher() {
+        if (expanded || !launcher.isConnected || gesture?.dragging) return;
+        const box = bounds();
+        launcher.style.setProperty('--lp-m-turn',(90*box.turn)+'deg');
+        const point = readPosition(box.mode);
+        if (point) {
+            place(point,box);
+        } else {
+            launcher.style.removeProperty('inset');
+            const v = window.visualViewport;
+            // Preserve game-specific CSS anchors; clamp only when the on-screen
+            // keyboard or zoom actually moves them outside the visible viewport.
+            if (v) {
+                const r = launcher.getBoundingClientRect();
+                if (r.x < v.offsetLeft || r.y < v.offsetTop ||
+                    r.right > v.offsetLeft+v.width || r.bottom > v.offsetTop+v.height) {
+                    placeAt(r.left,r.top,box);
+                }
+            }
         }
     }
+    function queueLayout() {
+        if (!geometryFrame) geometryFrame = requestAnimationFrame(()=>{
+            geometryFrame = 0;
+            layoutLauncher();
+        });
+    }
+    function savePosition(box, point) {
+        savedPositions[box.mode] = point;
+        try { localStorage.setItem(positionKey+box.mode,JSON.stringify(point)); } catch (_) {}
+    }
+    function updateModalOrder(dialog) {
+        const prior = modalStack.indexOf(dialog);
+        if (prior !== -1) modalStack.splice(prior,1);
+        if (dialog !== sheet && dialog.matches(':modal')) modalStack.push(dialog);
+    }
+    function moveLauncher(promote = false) {
+        if (expanded) return;
+        const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+        const liveModals = Array.from(document.querySelectorAll('dialog:modal')).filter(d=>d!==sheet);
+        modalStack = modalStack.filter(d=>liveModals.includes(d));
+        const top = modalStack.at(-1) ||
+            (liveModals.length && (document.elementFromPoint(1,1)?.closest('dialog:modal') || liveModals.at(-1)));
+        const container = top || fullscreen || document.documentElement;
+        if (launcher.parentElement !== container) {
+            cancelGesture();
+            attachmentObserver.disconnect();
+            container.append(launcher);
+            // Native dialogs can be removed without firing close. Only watch
+            // their ancestors instead of observing every mutation in a game.
+            if (top || fullscreen) for (let n=container.parentElement;n;n=n.parentElement) {
+                attachmentObserver.observe(n,{childList:true});
+            }
+        }
+        if (launcher.showPopover) {
+            launcher.setAttribute('popover','manual');
+            try {
+                if (promote && launcher.matches(':popover-open')) launcher.hidePopover();
+                if (!launcher.matches(':popover-open')) launcher.showPopover();
+            } catch (_) {}
+        }
+        layoutLauncher();
+    }
+    function queueLayer(promote = false) {
+        promotePending ||= promote;
+        if (syncQueued) return;
+        syncQueued = true;
+        queueMicrotask(() => {
+            syncQueued = false;
+            const lift = promotePending; promotePending = false;
+            moveLauncher(lift);
+        });
+    }
+    function cancelGesture() {
+        if (!gesture) return;
+        const g = gesture;
+        gesture = null;
+        clearTimeout(g.timer);
+        delete launcher.dataset.dragging;
+        try { if (launcher.hasPointerCapture(g.id)) launcher.releasePointerCapture(g.id); } catch (_) {}
+        queueLayout();
+    }
+    const ownsEvent = event => event.target?.nodeType && launcher.contains(event.target);
+    function onLauncherPointer(event) {
+        const down = event.type === 'pointerdown';
+        const g = gesture;
+        if (!ownsEvent(event) && (!g || event.pointerId !== g.id)) return;
+        event.stopImmediatePropagation();
+        if (down) {
+            if (!event.isPrimary || event.button !== 0 || g || expanded) return;
+            skipPointerClick = false;
+            const rect = launcher.getBoundingClientRect();
+            const next = gesture = {id:event.pointerId, startX:event.clientX,startY:event.clientY,
+                offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top,dragging:false};
+            try { launcher.setPointerCapture(next.id); } catch (_) {}
+            next.timer = setTimeout(()=>{
+                if (gesture !== next || expanded) return;
+                next.dragging = true;
+                skipPointerClick = true;
+                launcher.dataset.dragging = 'true';
+            },420);
+            return;
+        }
+        if (!g || event.pointerId !== g.id) return;
+        if (event.type === 'pointermove') {
+            if (g.dragging) {
+                placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,bounds());
+            } else if (Math.hypot(event.clientX-g.startX,event.clientY-g.startY)>10) {
+                clearTimeout(g.timer);
+                skipPointerClick = true;
+            }
+        } else {
+            if (g.dragging && event.type === 'pointerup') {
+                const box = bounds();
+                savePosition(box,placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,box));
+            }
+            if (event.type !== 'pointerup') skipPointerClick = true;
+            cancelGesture();
+        }
+    }
+    for (const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']) {
+        window.addEventListener(type,onLauncherPointer,true);
+    }
+    // Keep emulated mouse and native multitouch events out of the underlying
+    // game's document listeners as well. Leave default tap-to-click intact.
+    for (const type of ['mousedown','mouseup','touchstart','touchmove','touchend','touchcancel','contextmenu','dragstart']) {
+        window.addEventListener(type,event=>{
+            if (!ownsEvent(event)) return;
+            event.stopImmediatePropagation();
+            if (type==='contextmenu' || type==='dragstart') event.preventDefault();
+        },{capture:true,passive:false});
+    }
+    window.addEventListener('click',event=>{
+        if (!ownsEvent(event)) return;
+        event.stopImmediatePropagation();
+        if (!(skipPointerClick && event.detail !== 0)) open();
+        skipPointerClick = false;
+    },true);
+    for (const type of ['keydown','keyup']) window.addEventListener(type,event=>{
+        if (!ownsEvent(event)) return;
+        event.stopImmediatePropagation();
+        const moves = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+        const move = moves[event.key];
+        if (!move) return; // Enter and Space retain native button activation.
+        event.preventDefault();
+        if (event.type === 'keydown') {
+            const box = bounds(), rect = launcher.getBoundingClientRect();
+            savePosition(box,placeAt(rect.left+16*move[0],rect.top+16*move[1],box));
+        }
+    },true);
+    function onTopLayerChange(event) {
+        const target = event.target;
+        if (target === launcher || target === sheet || !target.matches?.('dialog,[popover]')) return;
+        queueLayer(event.newState === 'open');
+    }
+    document.addEventListener('beforetoggle',onTopLayerChange,true);
+    document.addEventListener('toggle',onTopLayerChange,true);
+    document.addEventListener('fullscreenchange',()=>queueLayer(true));
+    document.addEventListener('webkitfullscreenchange',()=>queueLayer(true));
+    document.addEventListener('close',()=>queueLayer(),true);
+    new MutationObserver(changes=>{
+        for (const {target} of changes) if (target !== sheet && target.tagName === 'DIALOG') {
+            updateModalOrder(target); queueLayer(target.open);
+        }
+    }).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
+    const orientationObserver = new MutationObserver(queueLayout);
+    for (const node of [document.documentElement,document.body]) orientationObserver.observe(node,
+        {attributes:true,attributeFilter:['class','style']});
+    if (window.ResizeObserver) new ResizeObserver(queueLayout).observe(launcher);
+    window.addEventListener('resize',()=>{ cancelGesture(); queueLayout(); });
+    window.visualViewport?.addEventListener('resize',queueLayout);
+    window.visualViewport?.addEventListener('scroll',queueLayout);
+    window.addEventListener('lp:messenger-visibility',event=>{ if (event.detail.open) cancelGesture(); });
+    window.addEventListener('blur',cancelGesture);
+    window.addEventListener('pagehide',cancelGesture);
+    window.addEventListener('storage',event=>{
+        if (event.key?.startsWith(positionKey)) {
+            delete savedPositions[event.key.slice(positionKey.length)];
+            queueLayout();
+        }
+    });
     function updateViewport() {
         const v = window.visualViewport;
-        if (!expanded || !v) return;
-        sheet.style.setProperty('--lp-m-height', v.height + 'px');
-        sheet.style.setProperty('--lp-m-top', v.offsetTop + 'px');
-        sheet.style.setProperty('--lp-m-left', v.offsetLeft + 'px');
-        sheet.style.setProperty('--lp-m-width', v.width + 'px');
+        if (!expanded) return;
+        const width = v?.width || window.innerWidth, height = v?.height || window.innerHeight;
+        const touch = matchMedia('(pointer:coarse)').matches;
+        const full = touch || sheet.dataset.maximized === 'true';
+        const panelHeight = full ? height : Math.min(Math.max(1,height-24),650);
+        // Keep a single portrait column. Where a mobile keyboard covers the
+        // layout viewport, shorten only the visible part of the conversation.
+        const editing = sheet.contains(document.activeElement) && document.activeElement.matches('input,textarea');
+        const outerHeight = Math.max(height, window.innerHeight);
+        const basis = editing && height < outerHeight * .83 ? outerHeight : panelHeight;
+        const portraitWidth = touch && width <= outerHeight ? width : Math.min(width,Math.floor(basis * .84));
+        const panelWidth = Math.min(portraitWidth, touch ? width : full ? 680 : 412);
+        const right = full ? (width-panelWidth)/2 : Math.max(0,Math.min(14,width-panelWidth));
+        const bottom = full ? 0 : Math.max(0,Math.min(14,height-panelHeight));
+        sheet.style.width = panelWidth + 'px';
+        sheet.style.height = panelHeight + 'px';
+        sheet.style.left = (v?.offsetLeft || 0) + width-panelWidth-right + 'px';
+        sheet.style.top = (v?.offsetTop || 0) + height-panelHeight-bottom + 'px';
         if (selected && followTail) log.scrollTop = log.scrollHeight;
     }
     function savedSelection() {
@@ -170,9 +473,46 @@
             else sessionStorage.removeItem('lp_chat_peer_' + owner);
         } catch (_) {}
     }
+    let orientationOwner = null;
+    function releasePortrait(owner) {
+        if (owner.lockRequested) { try { screen.orientation.unlock(); } catch (_) {} }
+        if (owner.enteredFullscreen && document.fullscreenElement === document.documentElement) {
+            document.exitFullscreen()?.catch(()=>{});
+        }
+    }
+    async function holdPortrait(owner) {
+        try {
+            owner.lockRequested = true;
+            await screen.orientation.lock('portrait');
+        } catch (error) {
+            if (orientationOwner !== owner) return;
+            owner.lockRequested = false;
+            // Some mobile browsers grant an orientation lock only in fullscreen.
+            // Request it from the opening tap, and release only our own fullscreen.
+            if (!['SecurityError','NotAllowedError'].includes(error?.name) || document.fullscreenElement ||
+                !document.fullscreenEnabled || !navigator.userActivation?.isActive) return;
+            try {
+                await document.documentElement.requestFullscreen();
+                owner.enteredFullscreen = true;
+                if (orientationOwner !== owner) { releasePortrait(owner); return; }
+                owner.lockRequested = true;
+                await screen.orientation.lock('portrait');
+            } catch (_) {
+                if (orientationOwner === owner) {
+                    releasePortrait(owner); owner.enteredFullscreen = false; owner.lockRequested = false;
+                }
+            }
+            if (orientationOwner === owner) updateViewport();
+        }
+    }
     function topLayer(opened) {
-        document.documentElement.toggleAttribute('data-lp-chat-open', opened);
+        if (!opened && orientationOwner) { releasePortrait(orientationOwner); orientationOwner = null; }
+        document.documentElement.toggleAttribute('data-lp-chat-open',opened);
         window.dispatchEvent(new CustomEvent('lp:messenger-visibility',{detail:{open:opened}}));
+        if (opened && matchMedia('(pointer:coarse)').matches && screen.orientation?.lock) {
+            orientationOwner = {lockRequested:false,enteredFullscreen:false};
+            holdPortrait(orientationOwner);
+        }
     }
     async function open(id) {
         selectedIntent = typeof id === 'string' ? id : selected || savedSelection();
@@ -189,14 +529,15 @@
             close.focus({preventScroll:true});
         }
         launcher.setAttribute('aria-expanded','true');
+        const revision = ++openRevision;
         paint(true);
         try {
             if (hasSession() || owner || window.LpNotify) await ready();
-            if (!expanded) return;
+            if (!expanded || revision !== openRevision) return;
             if (owner) {
-                if (!rosterReady) await refreshFriends();
-                if (!expanded) return;
-                if (selectedIntent && accepted(selectedIntent)) select(selectedIntent);
+                await Promise.all([!rosterReady && refreshFriends(), !groupsReady && refreshGroups()]);
+                if (!expanded || revision !== openRevision) return;
+                if (selectedIntent && conversationAvailable(selectedIntent)) select(selectedIntent);
                 else if (selected) startThread();
                 selectedIntent = null;
             }
@@ -206,6 +547,7 @@
         if (!expanded) return;
         if (selected) drafts.set(selected,input.value);
         expanded = false;
+        openRevision++;
         stopConversation();
         selectedIntent = null;
         if (sheet.open) sheet.close();
@@ -248,15 +590,40 @@
         } catch (_) { if (owner === user) feedback.textContent = t(9); }
         finally { if (owner === user) { busyJoin = false; button.disabled = false; } }
     }
+    function conversationAvailable(key) {
+        if (!key) return false;
+        return key.startsWith('group:') ? groups.has(key.slice(6)) : !!accepted(key);
+    }
+    function avatar(label, kind, picture, presence) {
+        const shell = el('span','lp-m-avatar');
+        shell.dataset.kind = kind; shell.setAttribute('aria-hidden','true');
+        shell.textContent = kind === 'group' ? label : Array.from(label || '•').slice(0,2).join('').toLocaleUpperCase();
+        if (picture) {
+            try {
+                const url = new URL(picture,location.origin);
+                if (url.protocol === 'https:' || url.origin === location.origin) {
+                    const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+                    img.addEventListener('error',()=>img.remove(),{once:true});
+                    img.src = url.href; shell.append(img);
+                }
+            } catch (_) {}
+        }
+        if (presence) {
+            const dot = el('i','lp-m-dot'); dot.dataset.status = presence; shell.append(dot);
+        }
+        return shell;
+    }
+    function countBadge(number) { return el('b','lp-m-counter',number > 99 ? '99+' : String(number)); }
     function friendRow(f, feedback) {
         const row = el('div','lp-m-row');
         const chat = btn('', () => open(f.friend_id), 'lp-m-person');
-        const dot = el('span','lp-m-dot'); dot.dataset.status = activity(f)?.status || 'offline';
+        chat.dataset.threadKey = f.friend_id;
         const text = el('span','lp-m-persontext');
         text.append(el('strong','',f.nickname),el('small','',detail(f)));
-        chat.append(dot,text); chat.title = [f.battle_tag,t(2)].filter(Boolean).join(' · ');
-        const unread = inbox.get(f.friend_id);
-        if (unread) chat.append(el('b','lp-m-counter',String(Math.min(99,unread))));
+        chat.append(avatar(f.nickname,'dm',f.avatar_url,activity(f)?.status || 'offline'),text);
+        chat.title = [f.battle_tag,t(2)].filter(Boolean).join(' · ');
+        const unread = Number(inbox.get(f.friend_id)?.unread_count);
+        if (unread) chat.append(countBadge(unread));
         row.append(chat);
         if (activity(f)?.can_join) {
             const b = btn(t(3),() => join(f,b,feedback),'lp-m-join');
@@ -264,70 +631,230 @@
         }
         return row;
     }
+    function groupCaption(g) { return libraryLabel('group')+' · '+libraryLabel('members')+' '+g.member_count; }
+    function entries() {
+        const rows = [];
+        if (tab !== 'group') {
+            for (const f of friends) {
+                if (f.direction !== 'accepted') continue;
+                const dm = inbox.get(f.friend_id);
+                rows.push({key:f.friend_id,kind:'dm',name:f.nickname,extra:f.battle_tag,friend:f,
+                    preview:dm?.last_body ? (dm.last_from_me ? libraryLabel('you')+' · ' : '') +dm.last_body : detail(f),
+                    date:dm?.last_created_at,unread:Number(dm?.unread_count)||0});
+            }
+        }
+        if (tab !== 'dm') {
+            for (const g of groups.values()) rows.push({key:'group:'+g.room_id,kind:'group',name:g.name,group:g,
+                preview:g.last_body ? [g.last_from_id === owner ? libraryLabel('you') : g.last_from_nick,g.last_body].filter(Boolean).join(' · ') : groupCaption(g),
+                date:g.last_message_at,unread:Number(g.unread_count)||0});
+        }
+        return rows.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0) || a.name.localeCompare(b.name,locale()) || a.key.localeCompare(b.key));
+    }
+    function timeLabel(value) {
+        const date = new Date(value);
+        if (!Number.isFinite(+date)) return '';
+        const today = new Date().toDateString() === date.toDateString();
+        return today ? date.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})
+                     : date.toLocaleDateString(locale(),{month:'short',day:'numeric'});
+    }
+    function conversationRow(item) {
+        const row = el('div','lp-m-row');
+        const b = btn('',()=>open(item.key),'lp-m-person');
+        b.dataset.threadKey = item.key; b.dataset.kind = item.kind;
+        const text = el('span','lp-m-persontext'), line = el('span','lp-m-rowtitle');
+        line.append(el('strong','',item.name));
+        if (item.kind === 'group') {
+            const members = el('small','lp-m-members',String(item.group.member_count));
+            members.title = groupCaption(item.group); line.append(members);
+        }
+        text.append(line,el('small','lp-m-preview',item.preview));
+        const face = item.kind === 'group' ? avatar(item.group.icon_emoji || '♧','group') :
+            avatar(item.name,'dm',item.friend.avatar_url,activity(item.friend)?.status || 'offline');
+        b.append(face,text);
+        const meta = el('span','lp-m-rowmeta');
+        if (item.date) {
+            const stamp = el('time','',timeLabel(item.date)); stamp.dateTime = item.date;
+            meta.append(stamp);
+        }
+        if (item.unread) meta.append(countBadge(item.unread));
+        b.append(meta);
+        b.title = [libraryLabel(item.kind),item.name,item.preview].filter(Boolean).join(' · ');
+        if (item.unread) b.dataset.unread = 'true';
+        row.append(b);
+        if (item.friend && activity(item.friend)?.can_join) {
+            const joinBtn = btn(t(3),()=>join(item.friend,joinBtn,status),'lp-m-join');
+            row.append(joinBtn);
+        }
+        return row;
+    }
+    function matchesSearch(name,tag) {
+        const q = search.value.trim().normalize('NFKC').toLocaleLowerCase(locale());
+        return !q || [name,tag].some(value => value && value.normalize('NFKC').toLocaleLowerCase(locale()).includes(q));
+    }
+    function switchTab(next) {
+        openRevision++; selectedIntent = null; tab = next; endGroupForm(); list.scrollTop = 0; select(null); paint(true);
+    }
+    function endGroupForm() {
+        creatingGroup = false; pickerKey = ''; roomName.value = ''; memberPicker.replaceChildren();
+    }
+    function showGroupForm() {
+        if (!owner) return;
+        select(null); creatingGroup = true; pickerKey = ''; report(''); paint(true);
+        roomName.focus();
+    }
+    function renderGroupForm(contacts) {
+        groupTitle.textContent = libraryLabel('newGroup'); nameLabel.textContent = libraryLabel('groupName');
+        legend.textContent = libraryLabel('chooseFriends');
+        const signature = JSON.stringify([locale(),contacts.map(f=>[f.friend_id,f.nickname,f.battle_tag])]);
+        if (signature !== pickerKey) {
+            pickerKey = signature;
+            const checked = new Set(Array.from(memberPicker.querySelectorAll(':checked'),b=>b.value));
+            memberPicker.replaceChildren();
+            for (const f of contacts) {
+                const label = el('label'), box = el('input');
+                box.type = 'checkbox'; box.value = f.friend_id; box.checked = checked.has(f.friend_id);
+                label.append(box,el('span','',f.nickname));
+                if (f.battle_tag) label.append(el('small','',f.battle_tag));
+                memberPicker.append(label);
+            }
+            if (!contacts.length) memberPicker.append(el('p','lp-m-empty',t(15)));
+        }
+        cancelRoom.textContent = libraryLabel('cancel'); createRoom.textContent = libraryLabel('create');
+        createRoom.disabled = createBusy || !roomName.value.trim() || !memberPicker.querySelector(':checked');
+        cancelRoom.disabled = createBusy;
+    }
+    roomName.addEventListener('input',()=>renderGroupForm(sorted()));
+    memberPicker.addEventListener('change',e=>{
+        if (e.target.checked && memberPicker.querySelectorAll(':checked').length > 50) {
+            e.target.checked = false; report(libraryLabel('memberLimit'));
+        }
+        renderGroupForm(sorted());
+    });
+    groupForm.addEventListener('submit',async e=>{
+        e.preventDefault();
+        const user = owner, name = roomName.value.trim();
+        const members = Array.from(memberPicker.querySelectorAll(':checked'),b=>b.value);
+        if (!user || !name || createBusy || !members.length || members.some(id=>!accepted(id))) return;
+        createBusy = true; report(''); renderGroupForm(sorted());
+        try {
+            const result = await LpSocial.createGroupChat(name,members,'💬',{expectedUserId:user});
+            if (owner !== user) return;
+            if (!result.ok) { report(result.error === 'too_many_members' ? libraryLabel('memberLimit') : t(9)); return; }
+            await refreshGroups(true);
+            if (owner !== user || !creatingGroup) return;
+            endGroupForm(); tab = 'group'; search.value = '';
+            if (result.room_id && expanded) {
+                const key = 'group:'+result.room_id;
+                if (conversationAvailable(key)) select(key);
+                else { selectedIntent = key; report(t(9)); }
+            }
+        } catch (_) { if (owner === user) report(t(9)); }
+        finally { if (owner === user) { createBusy = false; paint(true); } }
+    });
+    search.addEventListener('input',()=>{ list.scrollTop = 0; drawFriends(); });
+    function requestRow(f) {
+        const row = el('div','lp-m-row'), user = owner;
+        const accept = btn(t(23),async () => {
+            if (owner !== user || accept.disabled) return;
+            accept.disabled = true;
+            try {
+                const r = await LpSocial.acceptFriendRequest(f.friend_id,{expectedUserId:user});
+                if (owner === user && !r.ok) report(t(9));
+                if (owner === user) await refreshFriends();
+            } catch (_) { if (owner === user) report(t(9)); }
+            finally { accept.disabled = false; }
+        });
+        row.append(el('span','lp-m-persontext',f.nickname+' · '+t(7)),accept); return row;
+    }
     function drawFriends() {
-        const sortedFriends = sorted(), requests = friends.filter(f => f.direction === 'incoming-pending');
-        const signature = JSON.stringify([owner,locale(),rosterReady, sortedFriends.map(f =>
-            [f.friend_id,f.nickname,f.battle_tag,detail(f),activity(f)?.can_join,activity(f)?.activity_id,inbox.get(f.friend_id)]),
-            requests.map(f=>[f.friend_id,f.nickname])]);
-        if (home && signature !== homeKey) {
-            homeKey = signature;
-            home.hidden = !owner || (!sortedFriends.length && !requests.length);
+        if (!expanded && !home) return;
+        const contacts = sorted(), requests = friends.filter(f=>f.direction === 'incoming-pending');
+        const homeSignature = JSON.stringify([owner,locale(),requests.length,contacts.slice(0,3).map(f=>
+            [f.friend_id,f.nickname,f.battle_tag,detail(f),activity(f)?.can_join,inbox.get(f.friend_id)?.unread_count])]);
+        if (home && homeSignature !== homeKey) {
+            homeKey = homeSignature; home.hidden = !owner || (!contacts.length && !requests.length);
             home.replaceChildren();
             if (!home.hidden) {
                 const h = el('div','lp-mf-heading');
-                h.append(el('h2','',t(1)),btn(t(0),() => { select(null); open(); }));
+                h.append(el('h2','',t(1)),btn(t(0),()=>{ switchTab('friends'); open(); }));
                 const feedback = el('div','lp-m-status'); feedback.setAttribute('role','status');
-                home.append(h,...sortedFriends.slice(0,3).map(f=>friendRow(f,feedback)),feedback);
+                home.append(h,...contacts.slice(0,3).map(f=>friendRow(f,feedback)),feedback);
                 if (requests.length) home.append(link(t(7)+' ('+requests.length+')','/messages/?tab=requests'));
             }
         }
-        if (!expanded || selected || rosterKey === signature) return;
-        const editingTag = document.activeElement === tagField;
-        rosterKey = signature; list.replaceChildren();
+        if (!expanded || selected) return;
+        const browse = !!owner && !creatingGroup;
+        searchBox.hidden = !browse; filters.hidden = !browse; libraryFoot.hidden = !browse;
+        groupForm.hidden = !creatingGroup; list.hidden = creatingGroup;
+        if (creatingGroup) { renderGroupForm(contacts); return; }
+        const relevant = tab === 'friends' ? [] : entries().filter(r=>matchesSearch(r.name,r.extra));
+        const signature = JSON.stringify([owner,locale(),tab,search.value,rosterReady,groupsReady,friendsFailed,groupsFailed,requests,
+            tab === 'friends' ? contacts.map(f=>[f.friend_id,f.nickname,f.battle_tag,detail(f),activity(f)?.can_join,inbox.get(f.friend_id)?.unread_count])
+                : relevant.map(r=>[r.key,r.name,r.preview,r.date,r.unread,r.group?.member_count,r.friend && detail(r.friend),r.friend && activity(r.friend)?.can_join])]);
+        if (rosterKey === signature) return;
+        rosterKey = signature;
+        const oldScroll = list.scrollTop;
+        const focusKey = list.contains(document.activeElement) && document.activeElement.dataset.threadKey;
+        const previousInput = document.activeElement === tagField;
+        list.replaceChildren();
         if (!owner) {
             const path = location.pathname+location.search+location.hash;
-            list.append(link(t(17),'/auth/?return='+encodeURIComponent(path)));
-            return;
+            list.append(link(t(17),'/auth/?return='+encodeURIComponent(path))); return;
         }
-        if (!rosterReady) { list.append(btn(t(24),refreshFriends)); return; }
-        for (const f of requests) {
-            const row = el('div','lp-m-row'), user = owner;
-            const accept = btn(t(23),async () => {
-                if (owner !== user || accept.disabled) return;
-                accept.disabled = true;
-                try {
-                    const r = await LpSocial.acceptFriendRequest(f.friend_id,{expectedUserId:user});
-                    if (owner === user && !r.ok) report(t(9));
-                    if (owner === user) await refreshFriends();
-                } finally { accept.disabled = false; }
-            });
-            row.append(el('span','lp-m-persontext',f.nickname + ' · ' + t(7)),accept); list.append(row);
+        const unavailable = (tab === 'friends' || tab === 'dm') ? !rosterReady : tab === 'group' ? !groupsReady : !rosterReady || !groupsReady;
+        if (unavailable) {
+            const failed = (tab !== 'group' && friendsFailed) || ((tab === 'group' || tab === 'all') && groupsFailed);
+            list.append(failed ? btn(t(24),()=>Promise.all([refreshFriends(),refreshGroups(true)])) : el('p','lp-m-empty',t(18)));
         }
-        if (!sortedFriends.length && !requests.length) list.append(el('p','lp-m-empty',t(15)));
-        for (const f of sortedFriends) list.append(friendRow(f,status));
-        tagField.setAttribute('aria-label',addCopy[locale()][0]);
-        requestButton.textContent = addCopy[locale()][1];
-        list.append(addForm,link(t(22),'/messages/'));
-        if (editingTag) tagField.focus({preventScroll:true});
+        if (tab === 'friends') {
+            for (const f of requests.filter(f=>matchesSearch(f.nickname,f.battle_tag))) list.append(requestRow(f));
+            for (const f of contacts.filter(f=>matchesSearch(f.nickname,f.battle_tag))) list.append(friendRow(f,status));
+            if (!list.childElementCount) list.append(el('p','lp-m-empty',search.value ? libraryLabel('noMatch') : t(15)));
+            tagField.setAttribute('aria-label',addCopy[locale()][0]); requestButton.textContent = addCopy[locale()][1];
+            list.append(addForm);
+        } else {
+            for (const item of relevant) list.append(conversationRow(item));
+            if (!list.childElementCount) list.append(el('p','lp-m-empty',search.value ? libraryLabel('noMatch') :
+                tab === 'group' ? libraryLabel('noGroups') : t(15)));
+        }
+        list.scrollTop = oldScroll;
+        if (previousInput && tagField.isConnected) tagField.focus({preventScroll:true});
+        else if (focusKey) Array.from(list.querySelectorAll('[data-thread-key]')).find(b=>b.dataset.threadKey === focusKey)?.focus({preventScroll:true});
     }
     function paint(force) {
         if (force) rosterKey = '';
-        const total = (counts.unread || 0) + (counts.requests || 0);
-        launcher.title = t(0);
+        const total = (counts.unread||0) + (counts.requests||0);
+        const moveHint = launcherHints[locale()];
+        launcher.title = t(0)+' · '+moveHint;
+        launcher.setAttribute('aria-description',moveHint);
         launcher.setAttribute('aria-label',t(0)+(total ? ' ('+total+')' : ''));
-        badge.textContent = total > 99 ? '99+' : total ? String(total) : '';
-        badge.hidden = !total;
+        badge.textContent = total > 99 ? '99+' : total ? String(total) : ''; badge.hidden = !total;
         const homeBtn = document.getElementById('lpHomeMsgsBtn'), homeBadge = document.getElementById('lpHomeMsgsBadge');
         if (homeBtn) homeBtn.style.display = owner ? 'inline-flex' : 'none';
         if (homeBadge) { homeBadge.textContent = badge.textContent; homeBadge.style.display = total ? 'inline-flex' : 'none'; }
-        const f = selected && accepted(selected);
-        back.hidden = !f;
-        const otherUnread = Math.max(0,total-(inbox.get(selected)||0));
-        back.textContent = otherUnread ? '‹ •' : '‹';
-        back.title = otherUnread ? t(26)+' ('+otherUnread+')' : t(11);
-        back.setAttribute('aria-label',t(11)); close.setAttribute('aria-label',t(10));
-        title.textContent = f ? f.nickname : t(0);
-        caption.textContent = f ? detail(f) : t(1); list.hidden = !!f; thread.hidden = !f;
+        const f = selected && accepted(selected), g = selected?.startsWith('group:') && groups.get(selected.slice(6));
+        const active = !!(f || g);
+        back.hidden = !active; brand.hidden = active;
+        back.title = back.ariaLabel = libraryLabel('conversations');
+        close.title = close.ariaLabel = t(10);
+        const full = sheet.dataset.maximized === 'true';
+        maximize.title = maximize.ariaLabel = libraryLabel(full ? 'restore' : 'maximize');
+        maximize.setAttribute('aria-pressed',String(full));
+        title.textContent = f ? f.nickname : g ? g.name : t(0);
+        caption.textContent = f ? detail(f) : g ? groupCaption(g) : libraryLabel('conversations');
+        library.hidden = active; thread.hidden = !active; inviteAction.hidden = !f;
+        library.setAttribute('aria-label',libraryLabel('conversations'));
+        filters.setAttribute('aria-label',libraryLabel('conversations')); search.placeholder = libraryLabel('search');
+        search.setAttribute('aria-label',search.placeholder); newGroup.textContent = libraryLabel('newGroup');
+        fullMessenger.textContent = libraryLabel('fullMessenger');
+        const dmUnread = [...inbox.values()].reduce((n,r)=>n+Number(r.unread_count||0),0);
+        const groupUnread = [...groups.values()].reduce((n,r)=>n+Number(r.unread_count||0),0);
+        const unreadByTab = {all:dmUnread+groupUnread,dm:dmUnread,group:groupUnread,friends:counts.requests||0};
+        for (const [type,b] of filterButtons) {
+            b.setAttribute('aria-pressed',String(tab===type));
+            const label = libraryLabel(type)+(unreadByTab[type] ? ' · '+(unreadByTab[type]>99?'99+':unreadByTab[type]) : '');
+            if (b.textContent !== label) b.textContent = label;
+        }
         input.placeholder = t(13); input.setAttribute('aria-label',t(13)); send.textContent = t(12);
         drawFriends();
     }
@@ -337,111 +864,192 @@
         const result = await LpSocial.getFriends({force:true});
         if (owner !== uid || rev !== rowsVersion) return;
         if (result.ok) applyFriends(result.rows);
-        else if (expanded) report(t(9));
+        else { friendsFailed = true; if (expanded) { report(t(9)); paint(); } }
     }
-    function applyFriends(rows) {
-        rowsVersion++; friends = rows; rosterReady = true;
-        if (selected && !accepted(selected)) { drafts.delete(selected); select(null); }
-        if (expanded && selectedIntent && accepted(selectedIntent)) {
+    async function refreshGroups(force=false) {
+        if (!owner) return;
+        const uid = owner, rev = groupsVersion;
+        const result = await LpSocial.getGroupChats({force});
+        if (owner !== uid || rev !== groupsVersion) return;
+        if (result.ok) applyGroups(result.rows);
+        else { groupsFailed = true; if (expanded) { report(t(9)); paint(); } }
+    }
+    function reconcileSelection() {
+        if (selected && !conversationAvailable(selected)) {
+            drafts.delete(selected); select(null);
+        }
+        if (expanded && selectedIntent && conversationAvailable(selectedIntent)) {
             const id = selectedIntent; selectedIntent = null; select(id);
         }
         paint();
+    }
+    function applyFriends(rows) { rowsVersion++; friends = rows; rosterReady = true; friendsFailed = false; reconcileSelection(); }
+    function applyGroups(rows) {
+        groupsVersion++; groups = new Map(rows.map(g=>[g.room_id,g])); groupsReady = true; groupsFailed = false; reconcileSelection();
     }
     function updateCounts(next) {
         if (!next) return;
         counts = next;
         if (owner !== next.userId) {
-            stopActivity?.();
-            stopConversation();
+            stopActivity?.(); stopConversation();
             if (owner) { select(null); selectedIntent = null; }
             drafts.clear(); messages.clear(); input.value = ''; tagField.value = ''; requestButton.disabled = false; log.replaceChildren(); report('');
             owner = next.userId; selected = null; friends = []; inbox.clear(); rosterReady = false; rowsVersion++;
+            groupsVersion++; groups.clear(); groupsReady = false; groupsFailed = friendsFailed = false; createBusy = false; endGroupForm(); search.value = ''; tab = 'all';
             if (owner && expanded && !selectedIntent) selectedIntent = savedSelection();
             stopActivity = owner ? window.LpPresence?.watchFriendActivities?.(() => paint()) : null;
-            if (owner && (expanded || home)) refreshFriends().catch(() => {});
+            if (owner && (expanded || home)) refreshFriends().catch(()=>{});
+            if (owner && expanded) refreshGroups().catch(()=>{});
         }
         paint();
     }
     function select(id) {
-        if (id && !accepted(id)) return;
+        if (id && !conversationAvailable(id)) return;
         if (selected !== id) {
-            if (selected && accepted(selected)) drafts.set(selected,input.value);
+            if (selected && conversationAvailable(selected)) drafts.set(selected,input.value);
             stopConversation(); selected = id; remember(); messages = new Map(); log.replaceChildren();
             input.value = id ? drafts.get(id) || '' : '';
+            if (id) endGroupForm();
             report(''); rosterKey = '';
         }
         buttonState(); paint(); if (id && expanded) startThread();
     }
+    let members = new Map(), moreHistory = false, loadingOlder = false, firstPageLoaded = false;
+    function groupRoom() { return selected?.startsWith('group:') ? selected.slice(6) : null; }
     function stopConversation() {
         gen++; stopThread?.(); stopThread = null; clearInterval(poll); poll = null;
         window._lpPanelThread = null;
-        loading = null; again = false; sending = false; lastRead = ''; pendingRead = false; composing = false; sendAfterComposition = false; followTail = true;
+        members.clear(); moreHistory = false; firstPageLoaded = false;
+        loading = null; again = false; loadingOlder = false; lastRead = ''; pendingRead = false; composing = false; sendAfterComposition = false; followTail = true;
     }
     function startThread() {
         if (stopThread || !expanded || !owner || !selected) return;
-        const epoch = gen;
-        window._lpPanelThread = 'dm:'+selected;
-        stopThread = LpSocial.subscribeToThread(selected,event => {
-            if (epoch !== gen) return;
-            if (event.row) merge([event.row]);
-            else history();
-        });
+        const epoch = gen, room = groupRoom();
+        window._lpPanelThread = room ? selected : 'dm:'+selected;
+        const receive = row => { if (epoch === gen) merge([row]); };
+        const ready = () => { if (epoch === gen) history(); };
+        stopThread = room ? LpSocial.subscribeToGroupRoom(room,receive,{onUpdate:receive,onReady:ready}) :
+            LpSocial.subscribeToThread(selected,event => { if (event.row) receive(event.row); else ready(); });
         history();
         poll = setInterval(() => { if (!document.hidden) history(); },15000);
     }
-    function merge(rows) {
-        let dirty = !log.childElementCount;
-        for (const r of rows) {
-            if (!r?.id || !((r.from_id === selected && r.to_id === owner) || (r.from_id === owner && r.to_id === selected))) continue;
-            const previous = messages.get(r.id);
-            // A read receipt or deletion may arrive while an older history snapshot is in flight.
-            const merged = {...previous,...r,read_at:r.read_at || previous?.read_at,deleted_at:r.deleted_at || previous?.deleted_at};
-            if (!previous || previous.body !== merged.body || previous.deleted_at !== merged.deleted_at || previous.read_at !== merged.read_at) dirty = true;
-            messages.set(r.id,merged);
-        }
-        if (dirty) {
-            const atEnd = !log.childElementCount || log.scrollHeight-log.scrollTop-log.clientHeight < 55;
-            const oldTop = log.scrollTop;
-            log.replaceChildren();
-            const ordered = [...messages.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)||String(a.id).localeCompare(String(b.id)));
-            if (!ordered.length) log.append(el('p','lp-m-empty',t(19)));
-            if (ordered.length >= 50) log.append(link(t(25),'/messages/?friend='+encodeURIComponent(selected)));
-            for (const row of ordered) {
-                const msg = el('p','lp-m-bubble',row.deleted_at ? t(20) : row.body || t(21));
-                msg.dataset.mine = String(owner === row.from_id);
-                log.append(msg);
+    function orderedMessages() {
+        return [...messages.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at) ||
+            String(a.id).localeCompare(String(b.id),'en',{numeric:true}));
+    }
+    function renderMessages(keepAnchor = false) {
+        const oldHeight = log.scrollHeight, oldTop = log.scrollTop;
+        const atEnd = !log.childElementCount || oldHeight-oldTop-log.clientHeight < 55;
+        const ordered = orderedMessages(), room = groupRoom();
+        const nodes = [];
+        if (!ordered.length) nodes.push(el('p','lp-m-empty',t(19)));
+        if (moreHistory) nodes.push(btn(t(25),olderMessages,'lp-m-older'));
+        for (const row of ordered) {
+            const mine = owner === row.from_id;
+            const msg = el('p','lp-m-bubble');
+            msg.dataset.mine = String(mine);
+            msg.title = new Date(row.created_at).toLocaleString(locale());
+            if (room && !mine) {
+                const fallback = {ko:'참여자',en:'Member',ja:'メンバー',zh:'成员',es:'Miembro',pt:'Membro'};
+                const name = members.get(row.from_id) || friends.find(f=>f.friend_id===row.from_id)?.nickname;
+                msg.append(el('small','lp-m-sender',name || (fallback[locale()]+' · '+String(row.from_id).slice(0,4))));
             }
-            log.scrollTop = atEnd ? log.scrollHeight : oldTop;
+            nodes.push(msg);
+            msg.append(el('span','lp-m-body',row.deleted_at ? t(20) : row.body || row.attachment_name || t(21)));
         }
+        log.replaceChildren(...nodes);
+        log.scrollTop = keepAnchor ? oldTop+log.scrollHeight-oldHeight : atEnd ? log.scrollHeight : oldTop;
+    }
+    function merge(rows, {redraw = false, keepAnchor = false} = {}) {
+        const room = groupRoom();
+        let dirty = redraw || !log.childElementCount;
+        for (const r of rows) {
+            if (!r?.id) continue;
+            if (room ? r.room_id !== room :
+                !((r.from_id === selected && r.to_id === owner) || (r.from_id === owner && r.to_id === selected))) continue;
+            const key = String(r.id), previous = messages.get(key);
+            const staleEdit = previous?.edited_at && (!r.edited_at || r.edited_at < previous.edited_at);
+            // A read receipt, edit or deletion may beat a previous history request.
+            const merged = {...previous,...r,read_at:r.read_at || previous?.read_at,deleted_at:r.deleted_at || previous?.deleted_at};
+            if (staleEdit) { merged.body = previous.body; merged.edited_at = previous.edited_at; }
+            if (!previous || previous.body !== merged.body || previous.deleted_at !== merged.deleted_at || previous.read_at !== merged.read_at) dirty = true;
+            messages.set(key,merged);
+        }
+        if (dirty) renderMessages(keepAnchor);
         readVisible();
     }
     async function readVisible() {
         if (!expanded || document.hidden || !document.hasFocus() || !selected || !sheet.open || pendingRead || log.scrollHeight-log.scrollTop-log.clientHeight > 60) return;
-        const latest = [...messages.values()].filter(r=>r.from_id === selected && !r.read_at).map(r=>r.created_at).sort().at(-1);
+        const room = groupRoom();
+        const latest = [...messages.values()].filter(r=>room ? r.from_id !== owner && !r.deleted_at : r.from_id === selected && !r.read_at)
+            .map(r=>r.created_at).sort().at(-1);
         if (!latest || latest <= lastRead) return;
         const epoch = gen;
         pendingRead = true;
         try {
-            const r = await LpSocial.markThreadRead(selected,{through:latest,expectedUserId:owner});
-            if (epoch === gen && r.ok) lastRead = latest;
+            const opts = {through:latest,expectedUserId:owner};
+            const r = room ? await LpSocial.markGroupRead(room,opts) : await LpSocial.markThreadRead(selected,opts);
+            if (epoch === gen && r.ok) { lastRead = latest; queueMicrotask(readVisible); }
         } finally { if (epoch === gen) pendingRead = false; }
+    }
+    function fetchMessages(before) {
+        const opts = {limit:50,before};
+        const room = groupRoom();
+        return room ? LpSocial.getGroupMessages(room,opts) : LpSocial.getThreadMessages(selected,opts);
+    }
+    async function olderMessages(event) {
+        if (loadingOlder || !expanded || !selected) return;
+        const first = orderedMessages()[0];
+        if (!first) return;
+        loadingOlder = true;
+        const button = event.currentTarget, epoch = gen;
+        button.disabled = true;
+        try {
+            const result = await fetchMessages(first.created_at);
+            if (epoch !== gen) return;
+            if (!result.ok) { report(t(9)); return; }
+            moreHistory = result.rows.length === 50;
+            merge(result.rows,{redraw:true,keepAnchor:true});
+        } catch (_) { if (epoch === gen) report(t(9)); }
+        finally { if (epoch === gen) { loadingOlder = false; button.disabled = false; } }
     }
     async function history() {
         if (!expanded || !selected || !owner) return;
         if (loading) { again = true; return loading; }
-        const epoch = gen;
+        const epoch = gen, room = groupRoom();
         loading = (async () => {
             do {
                 again = false;
-                const result = await LpSocial.getThreadMessages(selected,{limit:50});
+                const [result,roster] = await Promise.all([fetchMessages(null),
+                    room ? LpSocial.getGroupMembers(room,{includeTags:false}) : null]);
                 if (epoch !== gen) return;
-                if (result.ok) { merge(result.rows); }
-                else report(t(9));
+                let redraw = false;
+                if (roster?.ok) {
+                    if (!roster.rows.some(m=>m.user_id===owner)) {
+                        // The server's membership query also works when Realtime
+                        // cannot deliver a DELETE to an already removed member.
+                        const key = selected;
+                        select(null); drafts.delete(key);
+                        window.dispatchEvent(new CustomEvent('lp:groups-invalidated',{detail:{userId:owner}}));
+                        return;
+                    }
+                    const names = new Map(roster.rows.map(m=>[m.user_id,m.nickname]));
+                    redraw = names.size !== members.size || [...names].some(([id,nick])=>members.get(id)!==nick);
+                    members = names;
+                }
+                if (result.ok) {
+                    if (!firstPageLoaded) {
+                        firstPageLoaded = true; moreHistory = result.rows.length === 50; redraw = true;
+                    }
+                    merge(result.rows,{redraw});
+                } else report(t(9));
             } while (again);
         })().catch(()=>{ if (epoch === gen) report(t(9)); }).finally(()=>{ if (epoch === gen) loading = null; });
         return loading;
     }
-    function buttonState() { send.disabled = sending || !input.value.trim(); }
+    // Keep a send in flight when the panel is minimized or another thread opens.
+    const pendingSends = new Set();
+    function buttonState() { send.disabled = pendingSends.has(owner+'|'+selected) || !input.value.trim(); }
     input.addEventListener('input',buttonState);
     input.addEventListener('compositionstart',()=>{ composing = true; buttonState(); });
     input.addEventListener('compositionend',()=>{
@@ -463,21 +1071,25 @@
     });
     composer.addEventListener('submit',async e => {
         e.preventDefault();
-        const body = input.value.trim(), epoch = gen, user = owner, peer = selected, original = input.value;
-        if (!body || !accepted(peer) || composing || sending || !expanded) return;
-        sending = true; buttonState(); report('');
+        const body = input.value.trim(), user = owner, peer = selected, original = input.value;
+        const key = user+'|'+peer;
+        if (!body || !conversationAvailable(peer) || composing || pendingSends.has(key) || !expanded) return;
+        pendingSends.add(key); buttonState(); report('');
         try {
-            const r = await LpSocial.sendMessage(peer,body,null,{expectedUserId:user});
+            const room = groupRoom();
+            const r = room ? await LpSocial.sendGroupMessage(room,body,null,{expectedUserId:user}) :
+                await LpSocial.sendMessage(peer,body,null,{expectedUserId:user});
             if (owner !== user) return;
             if (r.ok && drafts.get(peer) === original) drafts.delete(peer);
-            if (epoch !== gen) return;
-            if (!r.ok) { report(t(9)); return; }
+            if (selected !== peer) return;
+            if (!r.ok) { if (expanded) report(t(9)); return; }
             if (input.value === original) input.value = '';
+            if (!expanded) return;
             if (r.message && typeof r.message === 'object') merge([r.message]);
             log.scrollTop = log.scrollHeight;
             await history();
-        } catch (_) { if (epoch === gen) report(t(9)); }
-        finally { if (epoch === gen) { sending = false; buttonState(); } }
+        } catch (_) { if (owner === user && selected === peer && expanded) report(t(9)); }
+        finally { pendingSends.delete(key); buttonState(); }
     });
     const inviteAction = btn('',()=>{ const f = accepted(selected); if (f) invite(f); }, 'lp-m-invite');
     thread.prepend(inviteAction);
@@ -493,21 +1105,19 @@
     document.addEventListener('visibilitychange',()=>{ if (!document.hidden && expanded && selected) history(); });
     window.addEventListener('lp:messenger-update',e=>updateCounts(e.detail));
     window.addEventListener('lp:friendships-changed',e=>{ if (owner && e.detail.userId === owner) applyFriends(e.detail.rows); });
+    window.addEventListener('lp:messenger-groups',e=>{ if (owner && e.detail.userId === owner) applyGroups(e.detail.rows); });
     window.addEventListener('lp:messenger-inbox',e=>{
         if (!owner || e.detail.userId !== owner) return;
-        inbox = new Map(e.detail.rows.map(r=>[r.friend_id,Number(r.unread_count)||0]));
+        inbox = new Map(e.detail.rows.map(r=>[r.friend_id,r]));
         paint();
     });
     window.addEventListener('storage',e=>{ if (e.newValue && /^sb-.+-auth-token$/.test(e.key || '')) ready().catch(()=>{}); });
     document.addEventListener('lp:langchanged',updateLanguage);
-    document.addEventListener('fullscreenchange',moveLauncher);
-    document.addEventListener('webkitfullscreenchange',moveLauncher);
-    document.addEventListener('close',moveLauncher,true);
-    new MutationObserver(moveLauncher).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
+    window.addEventListener('resize',updateViewport);
     window.visualViewport?.addEventListener('resize', updateViewport);
     window.visualViewport?.addEventListener('scroll', updateViewport);
     document.getElementById('lpHomeMsgsBtn')?.addEventListener('click',e=>{ e.preventDefault(); open(); });
-    window.LpMessengerPanel = {open,openChat:open,collapse};
+    window.LpMessengerPanel = {open,openChat:open,openGroup:id=>open('group:'+id),collapse};
     window.LpMessengerBar = true;
     document.documentElement.classList.add('lp-has-messenger');
     updateLanguage(); buttonState(); moveLauncher();

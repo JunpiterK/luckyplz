@@ -187,10 +187,11 @@
             try { localStorage.setItem(key,JSON.stringify(recent)); } catch (_) {}
             show({...options,onClick:() => {
                 if (scope !== s || !allowed()) return;
-                const friend = new URL(path,location.origin).searchParams.get('friend');
-                if (friend && !location.pathname.startsWith('/messages/') && window.LpMessengerPanel?.openChat) {
-                    window.LpMessengerPanel.openChat(friend);
-                } else location.href = path;
+                const params = new URL(path,location.origin).searchParams;
+                const panel = !location.pathname.startsWith('/messages/') && window.LpMessengerPanel;
+                if (params.has('friend') && panel?.openChat) panel.openChat(params.get('friend'));
+                else if (params.has('room') && panel?.openGroup) panel.openGroup(params.get('room'));
+                else location.href = path;
             }});
         };
         const once = () => {
@@ -220,28 +221,45 @@
                 () => s.friends.get(f.friend_id)?.direction === f.direction);
         }
     }
-    function sync(s, refreshFriends = true){
+    function applyGroups(s, rows, recent) {
+        s.groups = new Map(rows.map(row=>[row.room_id,row]));
+        window.dispatchEvent(new CustomEvent('lp:messenger-groups',{detail:{userId:s.uid,rows}}));
+        for (const msg of recent.values()) {
+            s.groupMessages.delete(msg.id);
+            const group = s.groups.get(msg.room_id);
+            if (!group || msg.from_id === s.uid || msg.deleted_at) continue;
+            const allowed = () => s.groups.has(msg.room_id) && !LpSocial.isMuted('group',msg.room_id);
+            s.mutesReady.then(()=>announce(s,'group:'+msg.room_id+':'+msg.id,{title:group.name,body:msg.body || labels().photo,
+                privateBody:labels().message,threadKey:'group:'+msg.room_id},'/messages/?room='+encodeURIComponent(msg.room_id),allowed));
+        }
+    }
+    function sync(s, refreshFriends = true, refreshGroups = false){
         if (scope !== s) return Promise.resolve();
         s.needFriends ||= refreshFriends || !s.friends;
+        s.needGroups ||= refreshGroups || !s.groups;
         if (s.fetching) { s.again = true; return s.fetching; }
         s.fetching = (async () => {
             do {
                 s.again = false;
                 const friends = s.needFriends ? LpSocial.getFriends({force:true}) : null;
-                s.needFriends = false;
-                const [fri, inbox] = await Promise.all([friends,LpSocial.getInbox({force:true})]);
+                const recent = new Map(s.groupMessages);
+                const groups = s.needGroups && LpSocial.getGroupChats ? LpSocial.getGroupChats({force:true}) : null;
+                s.needFriends = s.needGroups = false;
+                const [fri, inbox, groupList] = await Promise.all([friends,LpSocial.getInbox({force:true}),groups]);
                 if (scope !== s) return;
                 if (fri?.ok) applyFriends(s,fri.rows);
+                if (groupList?.ok) applyGroups(s,groupList.rows,recent);
                 if (inbox.ok) {
                     s.inbox = inbox.rows;
                     window.dispatchEvent(new CustomEvent('lp:messenger-inbox',{detail:{userId:s.uid,rows:inbox.rows}}));
                 }
                 if (s.friends && s.inbox) {
-                    const unread = s.inbox.reduce((n,r)=>n+Number(r.unread_count||0),0);
+                    const threads = [...s.inbox,...(s.groups?.values() || [])];
+                    const unread = threads.reduce((n,r)=>n+Number(r.unread_count||0),0);
                     const pending = [...s.friends.values()].filter(f=>f.direction==='incoming-pending');
                     publishCounts(s.uid,unread,pending.length);
                     if (!s.ready && (unread || pending.length) && !location.pathname.startsWith('/messages/')){
-                        const last = s.inbox.filter(r=>Number(r.unread_count)>0).map(r=>r.last_created_at).sort().pop()||'';
+                        const last = threads.filter(r=>Number(r.unread_count)>0).map(r=>r.last_created_at || r.last_message_at).sort().pop()||'';
                         const req = pending.map(r=>r.created_at).sort().pop()||'';
                         announce(s,'summary:'+last+':'+req, {title:labels().inbox,body:labels().summary(unread,pending.length)},
                             pending.length && !unread ? '/messages/?tab=requests' : '/messages/');
@@ -252,9 +270,10 @@
         })().catch(()=>{}).finally(()=>{ s.fetching=null; });
         return s.fetching;
     }
-    function queueSync(s, refreshFriends = true){
+    function queueSync(s, refreshFriends = true, refreshGroups = true){
         if (scope !== s) return;
         s.needFriends ||= refreshFriends;
+        s.needGroups ||= refreshGroups;
         if (!s.timer) s.timer = setTimeout(()=>{s.timer=null; sync(s,false);},120);
     }
     function activitiesChanged(s){
@@ -286,11 +305,11 @@
         activeNative.clear();
         publishCounts(uid,0,0);
         if (!uid) return;
-        const s = scope = {uid,seen:[],friends:null,inbox:null,epochs:new Map()};
+        const s = scope = {uid,seen:[],friends:null,inbox:null,groups:null,groupMessages:new Map(),epochs:new Map()};
         // Never call a Supabase API from its synchronous auth callback.
         setTimeout(async () => {
             if (scope !== s) return;
-            const mutedReady = LpSocial.getMutes();
+            const mutedReady = s.mutesReady = LpSocial.getMutes();
             s.stopIncoming = LpSocial.subscribeToIncoming(async msg => {
                 if (scope !== s || msg.to_id !== uid || !msg.id || !msg.from_id) return;
                 await Promise.all([sync(s,!s.friends?.has(msg.from_id)),mutedReady]);
@@ -313,10 +332,17 @@
         wired = true;
         getSupabase().auth.onAuthStateChange((_event,session)=>setUser(session?.user?.id || null));
         const invalidated = e => {
-            if (scope && e.detail?.userId === scope.uid) queueSync(scope,e.type === 'lp:friendships-invalidated');
+            if (!scope || e.detail?.userId !== scope.uid) return;
+            const msg = e.detail.message;
+            if (msg?.id && msg.room_id && msg.from_id !== scope.uid) {
+                scope.groupMessages.set(msg.id,msg);
+                if (scope.groupMessages.size > 32) scope.groupMessages.delete(scope.groupMessages.keys().next().value);
+            }
+            queueSync(scope,e.type === 'lp:friendships-invalidated',e.type === 'lp:groups-invalidated');
         };
         window.addEventListener('lp:friendships-invalidated',invalidated);
         window.addEventListener('lp:inbox-invalidated',invalidated);
+        window.addEventListener('lp:groups-invalidated',invalidated);
         window.addEventListener('focus',()=>{ if(scope) queueSync(scope); });
         document.addEventListener('visibilitychange',()=>{ if(scope && !document.hidden) queueSync(scope); });
     }

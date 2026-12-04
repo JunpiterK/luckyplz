@@ -1096,9 +1096,9 @@ begin
 
     -- Invitee rows (dedupe against self via DISTINCT + filter)
     insert into public.chat_members (room_id, user_id, role)
-        select new_room_id, uid, 'member'
-        from unnest(p_member_ids) as uid
-        where uid <> me
+        select new_room_id, invitee.user_id, 'member'
+        from unnest(p_member_ids) as invitee(user_id)
+        where invitee.user_id <> me
         on conflict do nothing;
 
     return jsonb_build_object('ok', true, 'room_id', new_room_id);

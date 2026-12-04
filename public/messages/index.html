@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796382399">
+<meta name="lp-build" content="1796405499">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796382399";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796405499";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Messages · Lucky Please</title>
@@ -776,15 +776,15 @@ body{
     </div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796382399"></script>
+<script src="/js/supabase-config.js?v=1796405499"></script>
 <!-- Explicit ?v= cache-buster so the bump-cache.sh script updates
      these refs on every commit. Without it, browsers (especially
      mobile Safari / Chrome) cling to old JS across deploys. -->
-<script src="/js/lpSocial.js?v=1796382399"></script>
-<script src="/js/lpGames.js?v=1796382399"></script>
-<script src="/js/lpPresence.js?v=1796382399"></script>
-<script src="/js/lpInvite.js?v=1796382399"></script>
-<script src="/js/lpNotify.js?v=1796382399"></script>
+<script src="/js/lpSocial.js?v=1796405499"></script>
+<script src="/js/lpGames.js?v=1796405499"></script>
+<script src="/js/lpPresence.js?v=1796405499"></script>
+<script src="/js/lpInvite.js?v=1796405499"></script>
+<script src="/js/lpNotify.js?v=1796405499"></script>
 <script>
 /* ================================================================
    Messages controller
@@ -1089,6 +1089,19 @@ async function boot(){
         latestFriends=e.detail.rows;
         updateRequestBadge(); renderSidebar();
     });
+    window.addEventListener('lp:messenger-groups',e=>{
+        if(me?.authUser.id!==e.detail.userId)return;
+        latestGroups=e.detail.rows;
+        const thread=currentThread;
+        if(thread?.kind==='group'){
+            const room=latestGroups.find(r=>r.room_id===thread.room_id);
+            if(!room)closeThread();
+            else if(thread.loaded && room.last_message_at!==thread.lastInbox){
+                thread.lastInbox=room.last_message_at; reconcileThread(thread);
+            }
+        }
+        renderSidebar();
+    });
     window.addEventListener('lp:messenger-inbox',e=>{
         if(me?.authUser.id!==e.detail.userId)return;
         latestInbox=e.detail.rows;
@@ -1098,7 +1111,7 @@ async function boot(){
             const summary=latestInbox.find(r=>r.friend_id===thread.friend_id);
             if(Number(summary?.unread_count)>0 && summary.last_created_at!==thread.lastInbox){
                 thread.lastInbox=summary.last_created_at;
-                reconcileDm(thread);
+                reconcileThread(thread);
             }
         }
     });
@@ -1106,13 +1119,13 @@ async function boot(){
         const thread=currentThread;
         if(!me || thread?.kind!=='dm' || msg.from_id!==thread.friend_id || msg.to_id!==me.authUser.id) return;
         if(!thread.loaded){thread.buffer.set(msg.id,msg);return}
-        appendIncomingDm(msg);
+        appendIncomingMessage(msg);
     });
-    const onReturn=()=>{ if(!document.hidden && currentThread?.kind==='dm' && currentThread.loaded) reconcileDm(currentThread); };
+    const onReturn=()=>{ if(!document.hidden && currentThread?.loaded) reconcileThread(currentThread); };
     window.addEventListener('focus',onReturn);
     window.addEventListener('lp:messenger-visibility',e=>{ if(!e.detail.open)onReturn(); });
     document.addEventListener('visibilitychange',onReturn);
-    $('chatMessages').addEventListener('scroll',readVisibleDm,{passive:true});
+    $('chatMessages').addEventListener('scroll',readVisibleMessages,{passive:true});
     if(window.LpPresence){
         LpPresence.boot().catch(()=>{});
         const paintActivity=()=>{
@@ -1732,30 +1745,18 @@ async function openThread(meta){
     meta.loaded=true;
     if(!res.ok)for(const msg of meta.buffer.values())appendMessage(msg);
     meta.buffer.clear();
-    /* Mark unread as read + refresh sidebar in the background. Neither
-       blocks the user from typing, scrolling, or reacting — and the
-       thread subscription below is what actually keeps the bubbles
-       live. Awaiting these here was ~600 ms of dead time per open.
-       We also zero the unread count locally so the sidebar badge
-       updates on the same frame rather than after the server echo. */
-    if(meta.kind==='dm'){
-        readVisibleDm();
-    }else{
-        const row=latestGroups.find(r=>r.room_id===meta.room_id);
-        if(row&&row.unread_count){row.unread_count=0;renderSidebar()}
-        LpSocial.markGroupRead(meta.room_id);
-    }
+    readVisibleMessages();
     /* Live updates for this thread / room */
     if(meta.kind==='dm'){
         threadUnsub=LpSocial.subscribeToThread(meta.friend_id,(ev)=>{
             if(!me || currentThread!==meta)return;
-            if(ev.kind==='ready'){reconcileDm(meta);return}
+            if(ev.kind==='ready'){reconcileThread(meta);return}
             if(ev.kind==='insert'){
                 /* Skip self-echoes: our own sends are already rendered
                    optimistically and promoted on the RPC response — the
                    Realtime echo is just a duplicate in that case. */
                 if(ev.row.from_id===me.authUser.id)return;
-                appendIncomingDm(ev.row);
+                appendIncomingMessage(ev.row);
             }else if(ev.kind==='update'){
                 /* Peer marked one of my messages read → flip my ✓ to ✓✓
                    live. Find the bubble by id and mutate the tick
@@ -1773,12 +1774,8 @@ async function openThread(meta){
             /* Skip self-echoes — RPC-response path already rendered
                the bubble optimistically (submitMessage → _sendNow). */
             if(m.from_id===me.authUser.id)return;
-            appendMessage(m);scrollToBottom();
-            const row=latestGroups.find(r=>r.room_id===meta.room_id);
-            if(row){row.unread_count=0}
-            /* Skip self-echo mark (already our own message). */
-            if(m.from_id!==me.authUser.id)LpSocial.markGroupRead(meta.room_id);
-        });
+            appendIncomingMessage(m);
+        },{onReady:()=>{ if(me && currentThread===meta)reconcileThread(meta); }});
     }
     /* Reactions + typing share the same thread_key partition (DM
        thread_id or group room_id) so realtime channels line up. */
@@ -1869,18 +1866,19 @@ function paintPeerActivity(meta){
     if(el.classList.contains('typing'))el.dataset.origText=label;
     else el.textContent=label;
 }
-async function reconcileDm(meta){
+async function reconcileThread(meta){
     if(meta.reconciling) { meta.recheck=true; return; }
     meta.reconciling=true;
     try{
         do{
             meta.recheck=false;
-            const res=await LpSocial.getThreadMessages(meta.friend_id);
+            const res=meta.kind==='group' ? await LpSocial.getGroupMessages(meta.room_id) :
+                await LpSocial.getThreadMessages(meta.friend_id);
             if(!me || currentThread!==meta || !res.ok)return;
-            const follow=nearLatestDm();
+            const follow=nearLatestMessage();
             const rendered=new Map(Array.from($('chatMessages').querySelectorAll('.bubble-row'),el=>[el.dataset.mid,el]));
             for(const msg of res.rows){
-                const el=rendered.get(msg.id);
+                const el=rendered.get(String(msg.id));
                 if(!el){
                     // Self-sends have a temporary id until the insert returns.
                     if(msg.from_id===me.authUser.id && $('chatMessages').querySelector('.pending'))continue;
@@ -1890,30 +1888,32 @@ async function reconcileDm(meta){
                 }
             }
             if(follow)scrollToBottom();
-            readVisibleDm();
+            readVisibleMessages();
         }while(meta.recheck && currentThread===meta);
     }finally{ meta.reconciling=false; }
 }
-function nearLatestDm(){
+function nearLatestMessage(){
     const list=$('chatMessages');
     return list.scrollHeight-list.clientHeight-list.scrollTop<60;
 }
-function appendIncomingDm(msg){
-    const follow=nearLatestDm();
+function appendIncomingMessage(msg){
+    const follow=nearLatestMessage();
     appendMessage(msg);
     if(follow)scrollToBottom();
-    readVisibleDm();
+    readVisibleMessages();
 }
-function readVisibleDm(){
+function readVisibleMessages(){
     const meta=currentThread;
     if(document.documentElement.hasAttribute('data-lp-chat-open'))return;
-    if(!me || meta?.kind!=='dm' || !meta.loaded || document.hidden || !document.hasFocus() || !nearLatestDm())return;
+    if(!me || !meta?.loaded || document.hidden || !document.hasFocus() || !nearLatestMessage())return;
     const received=$('chatMessages').querySelectorAll('.bubble-row.them');
     const last=received[received.length-1];
     if(!last || last.dataset.readAt || meta.readThrough===last.dataset.createdAt)return;
     const through=last.dataset.createdAt;
     meta.readThrough=through;
-    LpSocial.markThreadRead(meta.friend_id,{through,expectedUserId:me.authUser.id}).then(r=>{
+    const opts={through,expectedUserId:me.authUser.id};
+    const marked=meta.kind==='group' ? LpSocial.markGroupRead(meta.room_id,opts) : LpSocial.markThreadRead(meta.friend_id,opts);
+    marked.then(r=>{
         if(!r.ok && meta.readThrough===through)meta.readThrough=null;
     });
 }
@@ -2944,6 +2944,6 @@ window.addEventListener('beforeunload',()=>{
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script defer src="/js/lpMessengerBar.js?v=1796382399"></script>
+<script defer src="/js/lpMessengerBar.js?v=1796405499"></script>
 </body>
 </html>

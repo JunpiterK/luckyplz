@@ -34,6 +34,7 @@
         _cache.friends = null;
         _cache.inbox = null;
         _cache.uid = null;
+        _grpCache.list = null; _grpCache.uid = null;
         /* Tear down the shared incoming-message channel so the next
            login re-creates it for the new user id. */
         if (_incomingChannel) {
@@ -317,6 +318,7 @@
                 return { ok: false, error: error.message };
             }
             _cache.inbox = null;
+            window.dispatchEvent(new CustomEvent('lp:inbox-invalidated',{detail:{userId:user.id}}));
             return { ok: true, message: data };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -401,6 +403,17 @@
             window.dispatchEvent(new CustomEvent('lp:inbox-invalidated', {detail:{userId}}));
         };
         chan.on('postgres_changes', {event:'UPDATE',schema:'public',table:'direct_messages',filter:'to_id=eq.'+userId}, inboxChanged);
+        chan.on('postgres_changes', {event:'INSERT',schema:'public',table:'direct_messages',filter:'from_id=eq.'+userId}, inboxChanged);
+        const groupChanged = payload => {
+            if (_incomingChannel !== chan) return;
+            // RLS only delivers group messages to current members. The list RPC
+            // confirms membership again before notifications display a preview.
+            invalidateGroups(userId, payload?.eventType === 'INSERT' ? payload.new : null);
+        };
+        chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},groupChanged)
+            .on('postgres_changes',{event:'UPDATE',schema:'public',table:'chat_messages'},groupChanged)
+            .on('postgres_changes',{event:'*',schema:'public',table:'chat_members',filter:'user_id=eq.'+userId},
+                () => { if (_incomingChannel === chan) invalidateGroups(userId); });
         for (const column of ['user_a','user_b']) {
             chan.on('postgres_changes', {event:'*',schema:'public',table:'friendships',filter:column+'=eq.'+userId},
                 () => { if (_incomingChannel === chan) invalidateFriends(userId); });
@@ -410,6 +423,7 @@
             if (status === 'SUBSCRIBED' && _incomingChannel === chan) {
                 invalidateFriends(userId);
                 inboxChanged();
+                invalidateGroups(userId);
             }
         });
     }
@@ -734,7 +748,13 @@
     const _grpCache = { list: null, uid: null };
     function _grpSetUid(uid){ if(_grpCache.uid!==uid){ _grpCache.list=null; _grpCache.uid=uid; } }
 
+    function invalidateGroups(userId, message = null) {
+        _grpCache.list = null;
+        if (userId) window.dispatchEvent(new CustomEvent('lp:groups-invalidated',{detail:{userId,message}}));
+    }
+
     async function getGroupChats({ force = false } = {}) {
+        const generation = _accountGeneration;
         const user = await getUser();
         if (!user) return { ok: false, error: 'not_authenticated' };
         _grpSetUid(user.id);
@@ -742,27 +762,32 @@
             return { ok: true, rows: _grpCache.list.rows };
         }
         try {
-            const { data, error } = await getSupabase().rpc('group_chat_list');
+            const session = await getSession();
+            if (session?.user?.id !== user.id || !session.access_token) return {ok:false,error:'not_authenticated'};
+            const { data, error } = await getSupabase().rpc('group_chat_list').setHeader('Authorization','Bearer '+session.access_token);
+            if (generation !== _accountGeneration || _grpCache.uid !== user.id) return {ok:false,error:'not_authenticated'};
             if (error) return { ok: false, error: error.message };
             _grpCache.list = { rows: data || [], savedAt: Date.now() };
             return { ok: true, rows: data || [] };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    async function createGroupChat(name, memberIds, iconEmoji) {
+    async function createGroupChat(name, memberIds, iconEmoji, {expectedUserId} = {}) {
         const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false, error: 'not_authenticated' };
         const trimmed = String(name || '').trim();
         if (!trimmed) return { ok: false, error: 'invalid_name' };
         if (trimmed.length > 60) return { ok: false, error: 'invalid_name' };
         try {
+            const session = await getSession();
+            if (session?.user?.id !== user.id || !session.access_token) return {ok:false,error:'not_authenticated'};
             const { data, error } = await getSupabase().rpc('create_group_chat', {
                 p_name: trimmed,
                 p_member_ids: memberIds || [],
                 p_icon_emoji: iconEmoji || '💬'
-            });
+            }).setHeader('Authorization','Bearer '+session.access_token);
             if (error) return { ok: false, error: error.message };
-            _grpCache.list = null;
+            invalidateGroups(user.id);
             return data || { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -787,12 +812,12 @@
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    async function getGroupMembers(roomId) {
+    async function getGroupMembers(roomId, {includeTags = true} = {}) {
         try {
             const sb = getSupabase();
             const { data: rows, error } = await sb.rpc('group_chat_members', { p_room: roomId });
             if (error) return { ok: false, error: error.message };
-            if (!rows?.length) return { ok: true, rows: [] };
+            if (!rows?.length || !includeTags) return { ok: true, rows: rows || [] };
             const tags = await sb.from('profiles').select('id,battle_tag').in('id', rows.map(m => m.user_id));
             const byId = new Map((tags.data || []).map(p => [p.id, p.battle_tag]));
             return { ok: true, rows: rows.map(m => ({ ...m, battle_tag: byId.get(m.user_id) || null })) };
@@ -833,7 +858,7 @@
 
     async function sendGroupMessage(roomId, body, attachment, opts) {
         const user = await getUser();
-        if (!user) return { ok: false, error: 'not_authenticated' };
+        if (!user || (opts?.expectedUserId && user.id !== opts.expectedUserId)) return { ok: false, error: 'not_authenticated' };
         const trimmed = String(body || '').trim();
         if (!trimmed && !attachment) return { ok: false, error: 'empty' };
         if (trimmed && trimmed.length > 2000) return { ok: false, error: 'too_long' };
@@ -847,11 +872,13 @@
                 row.attachment_name = attachment.name;
             }
             if (opts && opts.replyToId) row.reply_to_id = opts.replyToId;
+            const session = await getSession();
+            if (session?.user?.id !== user.id || !session.access_token) return {ok:false,error:'not_authenticated'};
             const { data, error } = await getSupabase()
                 .from('chat_messages')
-                .insert(row).select(GROUP_COLUMNS).single();
+                .insert(row).select(GROUP_COLUMNS).single().setHeader('Authorization','Bearer '+session.access_token);
             if (error) return { ok: false, error: error.message };
-            _grpCache.list = null;
+            invalidateGroups(user.id);
             return { ok: true, message: data };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
@@ -912,32 +939,34 @@
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    async function markGroupRead(roomId) {
+    async function markGroupRead(roomId, {through,expectedUserId} = {}) {
         try {
-            const { error } = await getSupabase().rpc('mark_group_chat_read', { p_room: roomId });
-            if (error) return { ok: false, error: error.message };
-            _grpCache.list = null;
-            return { ok: true };
-        } catch (e) { return { ok: false, error: String(e) }; }
+            const session = await getSession(), uid = session?.user?.id;
+            if (!uid || !session.access_token || (expectedUserId && uid !== expectedUserId)) return {ok:false,error:'not_authenticated'};
+            // A message arriving between paint and this write remains unread.
+            // Each tab may only advance the shared read position.
+            const sb = getSupabase();
+            const query = through
+                ? sb.from('chat_members').update({last_read_at:through}).eq('room_id',roomId).eq('user_id',uid).lt('last_read_at',through)
+                : sb.rpc('mark_group_chat_read',{p_room:roomId});
+            const {error} = await query.setHeader('Authorization','Bearer '+session.access_token);
+            if (error) return {ok:false,error:error.message};
+            invalidateGroups(uid);
+            return {ok:true};
+        } catch (e) { return {ok:false,error:String(e)}; }
     }
 
-    /** Subscribe to a single room's INSERTs. Same lifecycle contract
-        as subscribeToThread: returns an unsubscribe() fn. */
-    function subscribeToGroupRoom(roomId, onMessage) {
+    /** Existing pages receive INSERT rows. The inline thread also listens for
+        edits, deletions and reconnects to reconcile its visible history. */
+    function subscribeToGroupRoom(roomId, onMessage, {onUpdate,onReady} = {}) {
         const sb = getSupabase();
-        let chan = null; let cleaned = false;
-        (async () => {
-            if (cleaned) return;
-            chan = sb.channel('lp_groupchat_' + roomId.slice(0, 8))
-                .on('postgres_changes',
-                    { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: 'room_id=eq.' + roomId },
-                    (payload) => { if (onMessage) try { onMessage(payload.new); } catch (_) {} })
-                .subscribe();
-        })();
-        return function unsubscribe() {
-            cleaned = true;
-            if (chan) { try { sb.removeChannel(chan); } catch (_) {} chan = null; }
-        };
+        const filter = {schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId};
+        const chan = sb.channel('lp_groupchat_'+roomId+'_'+(++threadSubscription));
+        let active = true;
+        chan.on('postgres_changes',{...filter,event:'INSERT'},ev=>{ if (active) onMessage?.(ev.new); });
+        if (onUpdate) chan.on('postgres_changes',{...filter,event:'UPDATE'},ev=>{ if (active) onUpdate(ev.new); });
+        chan.subscribe(status=>{ if (active && status === 'SUBSCRIBED') onReady?.(); });
+        return () => { active=false; sb.removeChannel(chan); };
     }
 
     /** Subscribe to room-membership changes (someone invited / left)
@@ -947,7 +976,7 @@
         let chan = null; let cleaned = false;
         (async () => {
             if (cleaned) return;
-            chan = sb.channel('lp_groupmem_' + roomId.slice(0, 8))
+            chan = sb.channel('lp_groupmem_' + roomId + '_' + (++threadSubscription))
                 .on('postgres_changes',
                     { event: '*', schema: 'public', table: 'chat_members', filter: 'room_id=eq.' + roomId },
                     (payload) => { if (onChange) try { onChange(payload); } catch (_) {} })

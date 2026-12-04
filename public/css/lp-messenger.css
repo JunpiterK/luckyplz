@@ -1,6 +1,7 @@
 #lpMessengerLauncher,#lpMessengerSheet,#lpHomeFriends{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-align:start;text-transform:none;box-sizing:border-box}
 #lpMessengerLauncher[hidden],#lpMessengerSheet [hidden],#lpHomeFriends[hidden],#lpMessengerLauncher [hidden],.lp-has-messenger #lpGameFriends{display:none!important}
-#lpMessengerLauncher{position:fixed;inset:46% max(6px,env(safe-area-inset-right)) auto auto;margin:0;z-index:2147483644;width:46px;height:46px;min-width:0;min-height:0;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;color:#7be4ff;background:linear-gradient(145deg,#122e55,#081326 78%);border:1px solid #48baff;border-radius:14px;box-shadow:0 0 0 2px #051222c0,0 0 12px #177deaa6,inset 0 0 10px #2689ff54;transform:none;overflow:visible}
+#lpMessengerLauncher{position:fixed;inset:46% max(6px,env(safe-area-inset-right)) auto auto;margin:0;z-index:2147483647;width:46px;height:46px;min-width:0;min-height:0;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--lp-m-safe-top:env(safe-area-inset-top,0px);--lp-m-safe-right:env(safe-area-inset-right,0px);--lp-m-safe-bottom:env(safe-area-inset-bottom,0px);--lp-m-safe-left:env(safe-area-inset-left,0px);color:#7be4ff;background:linear-gradient(145deg,#122e55,#081326 78%);border:1px solid #48baff;border-radius:14px;box-shadow:0 0 0 2px #051222c0,0 0 12px #177deaa6,inset 0 0 10px #2689ff54;transform:rotate(var(--lp-m-turn,0deg));transform-origin:50% 50%;animation:none;transition:none;overflow:visible}
+#lpMessengerLauncher[data-dragging]{cursor:grabbing;outline:2px solid #bbf5ff;outline-offset:2px;box-shadow:0 0 16px #3ab9ff,inset 0 0 10px #2689ff54}
 #lpMessengerLauncher .lp-m-icon{position:relative;width:27px;height:21px;display:block;box-sizing:border-box;border:1.8px solid #87e7ff;border-radius:4px;box-shadow:0 0 4px #36aeff,inset 0 0 4px #36aeff68}
 .lp-m-icon i{position:absolute;left:0;right:0;top:5px;border-top:1px solid #5ec8ff}
 .lp-m-icon b{position:absolute;top:2px;left:3px;width:2px;height:2px;border-radius:50%;background:#b0edff;box-shadow:4px 0 #68c7ff,8px 0 #419bdb}
@@ -46,16 +47,80 @@
 #lpHomeFriends{width:min(100%,820px);margin:0 auto 12px;padding:8px 14px;border:1px solid #2b4b61;border-radius:12px;background:#122235;color:#ebf7ff}
 #lpHomeFriends .lp-mf-heading{justify-content:space-between}
 #lpHomeFriends .lp-mf-heading button{min-height:36px}
-@media(max-width:600px),(pointer:coarse) and (max-height:560px){
- #lpMessengerSheet{inset:var(--lp-m-top,0px) auto auto var(--lp-m-left,0px);width:var(--lp-m-width,100vw);height:var(--lp-m-height,100dvh);max-width:none;max-height:none;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
- #lpMessengerSheet .lp-m-list :is(button,a),#lpMessengerSheet .lp-m-invite{min-height:44px}
-}
-@media(max-height:400px){
- #lpMessengerSheet .lp-m-head{padding:2px 8px}
- #lpMessengerSheet .lp-m-thread{position:relative}
- #lpMessengerSheet .lp-m-invite{position:absolute;right:60px;top:-44px;margin:0}
- #lpMessengerSheet .lp-m-head .lp-m-title{padding-right:85px}
- #lpMessengerSheet .lp-m-compose{padding:3px 8px}
-}
 #lpMessengerSheet .lp-m-add{display:flex;align-items:center;gap:6px;margin:12px 0 6px}
 #lpMessengerSheet .lp-m-add input{min-width:0;flex:1;height:44px;padding:8px 10px;border-radius:8px;border:1px solid #426178;background:#0c1b2b;color:#fff;font:16px/1.3 system-ui;user-select:text}
+
+/* The open window is a portrait stack even on a landscape game canvas.
+   JavaScript fits its frame to the visual viewport as the keyboard moves. */
+#lpMessengerSheet{
+    --lp-edge:#29455d;--lp-muted:#a2b7c9;--lp-accent:#90ddff;
+    inset:auto;margin:0;max-width:none;max-height:none;background:#101c2b;
+    border:1px solid #365874;border-radius:20px;isolation:isolate
+}
+#lpMessengerSheet[open]{display:flex;flex-direction:column}
+#lpMessengerSheet::backdrop{background:#030b19b0}
+#lpMessengerSheet .lp-m-head{min-height:62px;padding:9px 14px;gap:10px;align-items:center;background:#15283c;border-bottom:1px solid var(--lp-edge)}
+#lpMessengerSheet .lp-m-title h2{font-size:18px;font-weight:700;line-height:1.3}
+#lpMessengerSheet .lp-m-title small{margin-top:2px;color:#b0c7d8}
+#lpMessengerSheet .lp-m-brand{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#173752;color:#9be0ff;flex:none}
+.lp-m-brand-icon{display:block;width:20px;height:16px;border:1.6px solid currentColor;border-radius:4px;position:relative}
+.lp-m-brand-icon::before{content:"";position:absolute;left:1px;right:1px;top:4px;border-top:1px solid currentColor}
+#lpMessengerSheet .lp-m-tool{display:grid;place-items:center;height:44px;width:44px;min-width:44px;border:0;background:transparent;color:#c9e1f2;border-radius:9px;line-height:1}
+#lpMessengerSheet .lp-m-tool:hover,#lpMessengerSheet .lp-m-person:hover{background:#1a334a}
+#lpMessengerSheet .lp-m-size::before{content:"";width:15px;height:13px;border:1.5px solid currentColor;border-top-width:3px;border-radius:2px}
+#lpMessengerSheet[data-maximized=true] .lp-m-size::before{box-shadow:3px -3px 0 -1px #15283c,4px -4px 0 0 currentColor}
+#lpMessengerSheet .lp-m-workspace,#lpMessengerSheet .lp-m-library{display:flex;flex-direction:column;align-items:stretch;flex:1;position:static;min-height:0;min-width:0;width:100%;max-width:none;padding:0;margin:0;border:0;overflow:hidden;background:transparent}
+#lpMessengerSheet .lp-m-search{display:block;position:relative;flex:none;margin:12px 14px 5px;padding:0}
+#lpMessengerSheet .lp-m-search::before{content:"";position:absolute;left:14px;top:12px;width:11px;height:11px;border:1.6px solid #92b1c7;border-radius:50%;pointer-events:none}
+#lpMessengerSheet .lp-m-search::after{content:"";position:absolute;left:25px;top:24px;width:6px;height:1.5px;background:#92b1c7;transform:rotate(45deg);pointer-events:none}
+#lpMessengerSheet .lp-m-search input,#lpMessengerSheet .lp-m-group-form input[name=roomName]{display:block;background:#0c1826;color:#eef8ff;border:1px solid #345067;border-radius:10px;min-width:0;width:100%;height:42px;font:16px/1.3 system-ui;margin:0;padding:8px 12px;box-sizing:border-box}
+#lpMessengerSheet .lp-m-search input{padding-left:38px}
+#lpMessengerSheet input::placeholder,#lpMessengerSheet textarea::placeholder{color:var(--lp-muted);opacity:1}
+#lpMessengerSheet .lp-m-filters{display:flex;position:static;justify-content:stretch;gap:3px;padding:0 12px;margin:0;flex:none;border:0;border-bottom:1px solid var(--lp-edge);width:auto;height:auto;background:transparent;border-radius:0}
+#lpMessengerSheet .lp-m-filter{flex:1;min-width:0;position:relative;min-height:43px;padding:6px 2px;border:0;border-radius:0;background:none;color:var(--lp-muted);font-size:13px;font-weight:600;white-space:nowrap;text-align:center}
+#lpMessengerSheet .lp-m-filter[aria-pressed=true]{color:var(--lp-accent)}
+#lpMessengerSheet .lp-m-filter[aria-pressed=true]::after{content:"";position:absolute;inset:auto 9px -1px;height:3px;border-radius:3px 3px 0 0;background:#72cfff}
+#lpMessengerSheet .lp-m-list{padding:3px 10px 7px}
+#lpMessengerSheet .lp-m-row{min-width:0;padding:0 3px;border-bottom:1px solid #203549}
+#lpMessengerSheet .lp-m-row:last-child{border-bottom:0}
+#lpMessengerSheet .lp-m-person{min-height:64px;padding:8px 5px;gap:10px;border-radius:8px}
+#lpMessengerSheet .lp-m-avatar,#lpHomeFriends .lp-m-avatar{display:grid;place-items:center;position:relative;color:#bbe5ff;border:1px solid #3c6985;background:#213e55;border-radius:50%;width:36px;height:36px;flex:none;font:700 13px/1 system-ui}
+#lpMessengerSheet .lp-m-avatar[data-kind=group]{border-radius:12px;color:#d6e1ff;background:#2a3853;border-color:#485a78;font-size:18px}
+.lp-m-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.lp-m-avatar .lp-m-dot{position:absolute;right:-2px;bottom:-1px;border:2px solid #101c2b;width:11px;height:11px}
+#lpMessengerSheet .lp-m-persontext{min-width:0}
+#lpMessengerSheet .lp-m-persontext strong,#lpMessengerSheet .lp-m-persontext small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#lpMessengerSheet .lp-m-rowtitle{display:flex;align-items:baseline;gap:5px}
+#lpMessengerSheet .lp-m-rowtitle strong{font-size:15px;color:#e8f4fd}
+#lpMessengerSheet .lp-m-members{font-size:11px;color:#abc0d1;flex:none}
+#lpMessengerSheet .lp-m-preview{font-size:13px;margin-top:4px;line-height:1.4;color:var(--lp-muted)}
+#lpMessengerSheet .lp-m-person[data-unread] .lp-m-preview{color:#deebf5}
+#lpMessengerSheet .lp-m-rowmeta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0;flex:none}
+#lpMessengerSheet .lp-m-rowmeta time{font-size:11px;color:var(--lp-muted)}
+#lpMessengerSheet .lp-m-library-foot{display:flex;position:static;align-items:center;justify-content:space-between;gap:6px;flex:none;padding:8px 14px;border-top:1px solid var(--lp-edge);background:#132437}
+#lpMessengerSheet .lp-m-new-group{font-weight:650;font-size:14px;border-color:#426e89;background:#1c3a50;min-height:42px}
+#lpMessengerSheet .lp-m-new-group::before{content:"+";margin-inline-end:6px;color:var(--lp-accent)}
+#lpMessengerSheet .lp-m-library-foot a{margin:0;background:transparent;border:0;padding:7px 4px;color:#aacbdf;font-size:12px}
+#lpMessengerSheet .lp-m-group-form{display:flex;position:static;flex-direction:column;gap:14px;flex:1;min-height:0;overflow:auto;padding:16px;margin:0;background:none}
+#lpMessengerSheet .lp-m-group-form h3,#lpMessengerSheet .lp-m-group-form label,#lpMessengerSheet .lp-m-group-form legend{margin:0;text-align:start;color:#deebf8}
+#lpMessengerSheet .lp-m-group-form h3{font:700 18px/1.4 system-ui}
+#lpMessengerSheet .lp-m-group-form label>span,#lpMessengerSheet .lp-m-group-form legend{display:block;font-size:14px;padding:0 0 5px}
+#lpMessengerSheet .lp-m-group-form fieldset{border:0;padding:0;margin:0;min-width:0}
+#lpMessengerSheet .lp-m-picker label{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--lp-edge);min-height:44px}
+#lpMessengerSheet .lp-m-picker input{appearance:auto;width:17px;height:17px;flex:none;accent-color:var(--lp-accent);margin:0}
+#lpMessengerSheet .lp-m-picker small{min-width:0;color:var(--lp-muted);font-size:12px;overflow-wrap:anywhere}
+#lpMessengerSheet .lp-m-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:auto}
+#lpMessengerSheet .lp-m-history{padding:12px 14px;gap:8px}
+#lpMessengerSheet .lp-m-sender{display:block;color:#add9f3;font:650 12px/1.45 system-ui;margin-bottom:2px}
+#lpMessengerSheet .lp-m-older{align-self:center;min-height:36px;font-size:13px}
+#lpMessengerSheet .lp-m-status{max-height:22%;overflow:auto}
+@media(pointer:coarse){
+ #lpMessengerSheet{border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ #lpMessengerSheet #lpMessengerMaximize{display:none}
+}
+@media(max-height:425px){
+ #lpMessengerSheet .lp-m-head{min-height:44px;padding:1px 8px}
+ #lpMessengerSheet .lp-m-invite{margin:2px 10px 0;min-height:32px}
+ #lpMessengerSheet .lp-m-search{margin-top:5px}
+ #lpMessengerSheet .lp-m-library-foot,#lpMessengerSheet .lp-m-compose{padding-block:4px}
+}
