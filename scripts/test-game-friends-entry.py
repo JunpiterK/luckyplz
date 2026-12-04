@@ -37,11 +37,14 @@ async def check(browser, origin, path, semaphore):
             page.set_default_timeout(15000)
             await page.goto(origin + path, wait_until="domcontentloaded")
             entry = page.locator("#lpMessengerLauncher")
-            await entry.click()
+            # Exercise the painted browser icon. Its initially empty span has no
+            # hitbox until the production stylesheet has arrived on a cold load.
+            await entry.locator(".lp-m-icon").click()
             modal = page.locator("#lpMessengerSheet:modal")
             await modal.locator('a[href*="/auth/"]').wait_for()
             assert await entry.count() == 1, f"duplicate launcher at {path}"
-            assert urlsplit(page.url).path == path, f"guest redirected from {path}"
+            canonical_path = "/404" if origin != "https://luckyplz.test" and path == "/404.html" else path
+            assert urlsplit(page.url).path == canonical_path, f"guest redirected from {path}"
             bounds = await modal.bounding_box()
             assert bounds and abs(bounds["width"] - 390) <= 2 and bounds["height"] > 800, (path, bounds)
             await modal.locator(".lp-m-tool").last.click()

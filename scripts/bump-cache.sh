@@ -102,6 +102,9 @@ if grep -qE "$JS_RE" public/js/siteFooter.js 2>/dev/null; then
     count=$((count+1))
 fi
 
+# Keep the HTML response's early stylesheet hint on the same URL as the script.
+sed -i -E "s|${CSS_RE}|\\1?v=${NEW_VERSION}|g" public/_headers
+
 echo "✓ Cache version bumped to ${NEW_VERSION} across ${count} file(s)."
 
 # ---- LAYERS 2 & 3: build.json + inline build-check ---------------------
