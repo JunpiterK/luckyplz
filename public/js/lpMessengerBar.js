@@ -816,7 +816,7 @@
         launcher.setAttribute('aria-label',t(0)+(total ? ' ('+total+')' : ''));
         badge.textContent = total > 99 ? '99+' : total ? String(total) : ''; badge.hidden = !total;
         const homeBtn = document.getElementById('lpHomeMsgsBtn'), homeBadge = document.getElementById('lpHomeMsgsBadge');
-        if (homeBtn) homeBtn.style.display = owner ? 'inline-flex' : 'none';
+        if (homeBtn) homeBtn.style.display = 'inline-flex';
         if (homeBadge) { homeBadge.textContent = badge.textContent; homeBadge.style.display = total ? 'inline-flex' : 'none'; }
         const f = selected && accepted(selected), g = selected?.startsWith('group:') && groups.get(selected.slice(6));
         const active = !!(f || g);
@@ -1102,7 +1102,12 @@
     window.addEventListener('resize',updateViewport);
     window.visualViewport?.addEventListener('resize', updateViewport);
     window.visualViewport?.addEventListener('scroll', updateViewport);
-    document.getElementById('lpHomeMsgsBtn')?.addEventListener('click',e=>{ e.preventDefault(); open(); });
+    // Guests go straight to the sign-in page and come back here afterwards.
+    homeEntry?.addEventListener('click',e=>{
+        e.preventDefault();
+        if (owner || hasSession()) open();
+        else location.href = '/auth/?return='+encodeURIComponent(location.pathname+location.search+location.hash);
+    });
     window.LpMessengerPanel = {open,openChat:open,openGroup:id=>open('group:'+id),collapse};
     window.LpMessengerBar = true;
     document.documentElement.classList.add('lp-has-messenger');
