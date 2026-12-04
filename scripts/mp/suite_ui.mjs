@@ -188,6 +188,7 @@ async function uiRun(ctx) {
         }
         try {
             await Promise.all([H, G].map(p => p.nav('/games/offroad/')));
+            await Promise.all([H, G].map(p => p.click('#chooseMulti')));
             await Promise.all([H, G].map(p => p.click('#guideDone')));
             await H.click('#btnMpCreate');
             await H.wait("document.querySelector('#raceRooms').open");

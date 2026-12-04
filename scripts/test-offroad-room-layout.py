@@ -163,12 +163,12 @@ def resize(p, w, h):
 def garage_layout(page):
     visible(page,['#vehGrid button:first-child','#vehGrid button:last-child',
                   '#vehMeta .veh-stat:first-child','#vehMeta .veh-stat:last-child','#courseMini img'])
-    actions=page.locator('.launch-actions button').evaluate_all("""buttons=>buttons.map(b=>({
+    actions=page.locator('.launch-actions button:visible').evaluate_all("""buttons=>buttons.map(b=>({
         left:b.offsetLeft,top:b.offsetTop,width:b.offsetWidth,height:b.offsetHeight
     }))""")
     first,last=actions[0],actions[-1]
     toolbar=page.locator('.launch-actions').evaluate("e=>e.clientWidth")
-    assert len(actions)==4 and first['width']>=44 and first['height']>=44,actions
+    assert len(actions)==(1 if page.locator('#btnSoloStart').is_visible() else 3) and first['width']>=44 and first['height']>=44,actions
     for i,button in enumerate(actions):
         assert button['top']==first['top'] and button['height']==first['height'],actions
         assert abs(button['width']-first['width'])<=1,actions
@@ -212,7 +212,9 @@ def run(pw, origin, screens, seven=False):
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
         p.wait_for_function('!!window.__offroad')
-        if p.locator('#driveGuide[open]').count(): p.click('#guideDone')
+        assert p.locator('#chooseSolo').is_visible() and p.locator('#chooseMulti').is_visible()
+        assert not p.locator('#driveGuide').is_visible()
+        p.click('#chooseMulti');p.click('#guideDone')
         if origin.startswith('http://127.0.0.1:'):
             # Hidden-room tests only browse an empty directory. The relay shim models broadcasts.
             p.evaluate("""()=>{const sb=getSupabase(),channel=sb.channel.bind(sb);
@@ -228,7 +230,12 @@ def run(pw, origin, screens, seven=False):
         garage_selections(g)
         for w,height in sizes:
             resize(h,w,height)
-            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#btnSoloStart','#openSettings','#btnHomeLink','#startView','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
+            h.click('#chooseMode')
+            visible(h,['#chooseSolo','#chooseMulti'])
+            if w==844: shot(h,'mode-selection')
+            h.click('#chooseSolo')
+            assert not h.locator('#btnMpCreate').is_visible()
+            visible(h,['#btnSoloStart','#openSettings','#btnHomeLink','#startView','#soloCount','#btnCourseToggle','.sr-paint .paint-toggle'])
             garage_layout(h)
             h.click('#openSettings')
             visible(h,['#botLevel','#engineSlider','#menuView','.settings-done'])
@@ -240,6 +247,14 @@ def run(pw, origin, screens, seven=False):
             h.locator('#colorRow button').last.click()
             if w==844: shot(h,'room-paint')
             h.click('#mainPaint .paint-apply')
+            h.click('#chooseMode');h.click('#chooseMulti')
+            visible(h,['#btnMpCreate','#btnMpJoin','#browseRooms','#startView'])
+            assert not h.locator('#soloCount').is_visible() and not h.locator('#btnSoloStart').is_visible()
+            garage_layout(h)
+            h.click('#openSettings')
+            visible(h,['#engineSlider','#menuView'])
+            assert not h.locator('#botLevel').is_visible() and not h.locator('#modeChips').is_visible()
+            h.click('.settings-done')
             h.click('#btnMpCreate')
             h.select_option('#roomAccess','named')
             visible(h,['#roomAccess','#roomRule','#roomTeamSize','#roomTitle','#roomPin','#roomContinue','.room-close'])
@@ -279,7 +294,7 @@ def run(pw, origin, screens, seven=False):
                 '.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh','#lobbyView']+
                 [f'.lpr-settings select[data-key="{k}"]' for k in ['rule','course']])
             h.click('.room-advanced summary')
-            for key in ['mode','laps','bots','botLevel']:
+            for key in ['mode','laps']:
                 field=h.locator(f'.lpr-settings select[data-key="{key}"]')
                 field.scroll_into_view_if_needed()
                 visible(h,[f'.lpr-settings select[data-key="{key}"]'])
@@ -319,7 +334,7 @@ def run(pw, origin, screens, seven=False):
         h.wait_for_function("document.querySelectorAll('.lpr-body .lpr-m').length===2")
         h.select_option('#lobbyView','whole')
         g.select_option('#lobbyView','follow')
-        assert g.locator('.lpr-settings select:disabled').count()==7
+        assert g.locator('.lpr-settings select:disabled').count()==5
         assert g.locator('.lpr-field select[data-key="course"]').input_value()=='2'
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
         h.select_option('.lpr-field select[data-key="rule"]',index=1)
@@ -356,8 +371,11 @@ def run(pw, origin, screens, seven=False):
             p.evaluate("""()=>setInterval(()=>{
               if(__offroad.G.screen==='race')window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',code:'ArrowLeft'}));
             },500)""")
+        # Older rooms can retain the previous fill preference in their saved options.
+        if origin.startswith('http://127.0.0.1:'): h.evaluate("__offroad.K.setOpt('bots',12)")
         h.click('.lpr-ft>.go')
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
+        for p in pages: assert p.evaluate('__offroad.G.cars.every(c=>!c.isBot) && __offroad.G.cars.length')==len(pages)
         h.wait_for_function("!__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='+'")
         g.wait_for_function("__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='−'")
         visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary','#btnZoom'])

@@ -130,7 +130,7 @@ try:
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded')
   page.wait_for_function('!!window.__offroad')
-  page.click('#guideDone')
+  page.click('#chooseSolo');page.click('#guideDone')
   for i,name in enumerate(voices):
    page.locator('#vehGrid [data-veh]').nth(i).click();page.click('#openSettings');page.click('#btnEngineListen')
    page.wait_for_function('id=>__offroad.SND.active && __offroad.SND.testVoice===id',arg=name)

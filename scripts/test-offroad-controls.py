@@ -27,12 +27,15 @@ try:
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
+            assert page.locator('#chooseSolo').is_visible() and page.locator('#chooseMulti').is_visible()
+            assert not page.locator('#driveGuide').is_visible()
+            page.click('#chooseSolo')
             assert page.locator('#driveGuide:modal h2').inner_text()==heading
             assert page.locator('#driveGuide .guide-columns p:visible').count()==2
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
         page.click('#guideDone')
-        page.reload(wait_until='domcontentloaded')
+        page.reload(wait_until='domcontentloaded');page.click('#chooseSolo')
         assert not page.locator('#driveGuide').is_visible()
         page.select_option('#soloRule','items')
         page.locator('#btnSoloStart').click()

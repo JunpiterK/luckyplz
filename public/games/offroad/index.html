@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796355095">
+<meta name="lp-build" content="1796356017">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796355095";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796356017";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -827,6 +827,20 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
 #raceRooms .room-fields>label{grid-column:span 2}
 #raceRooms .room-fields :is(#titleRow,#pinRow){grid-column:span 3}
 @media(pointer:fine){#driveGuide .guide-keys{display:block}}
+#menuOv .entry-modes{display:none}
+#menuOv[data-entry="choose"] .studio{width:min(100%,760px);max-width:760px}
+#menuOv[data-entry="choose"] .entry-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
+#menuOv .entry-modes button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+  min-width:0;min-height:clamp(108px,43dvmin,230px);gap:3px;padding:clamp(12px,2.6dvmin,22px);
+  border:1px solid #526059;border-radius:9px;text-align:left;color:#fff;cursor:pointer;
+  background:linear-gradient(0deg,#0b231ff5,transparent 76%),var(--postcard) center/cover}
+.entry-modes strong{font:850 clamp(18px,5dvmin,29px)/1.15 system-ui}
+.entry-modes span{font:650 clamp(11px,2.8dvmin,15px)/1.35 system-ui;color:#f1f5e9}
+#menuOv[data-entry="choose"] :is(.launch-actions,.studio-scroll,.view-picker,#openSettings,#chooseMode),
+#menuOv[data-entry="solo"] :is(#browseRooms,#btnMpJoin,#btnMpCreate),
+#menuOv[data-entry="multi"] :is(#btnSoloStart,.studio-pane>.race-config),
+#menuOv[data-entry="multi"] ~ #gameSettings .solo-setting{display:none}
+body:has(#menuOv:not([data-entry="multi"])) .lp-rooms-btn{display:none}
 </style>
 </head>
 <body>
@@ -923,19 +937,24 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
 </div>
 
 <!-- AAA Motorsport Garage & Race Control Studio Overlay -->
-<div class="ov show" id="menuOv">
+<div class="ov show" id="menuOv" data-entry="choose">
   <div class="card studio">
     <div class="studio-head">
       <div class="studio-head-l">
         <div class="title" id="mTitle">방구차 레이스</div>
       </div>
       <div class="studio-head-r">
+        <button type="button" class="studio-home" id="chooseMode" data-rtext="chooseMode"></button>
         <label class="view-picker"><span data-rtext="myView"></span><select id="startView"></select></label>
         <button type="button" class="studio-home" id="openSettings" aria-haspopup="dialog" data-rtext="preferences"></button>
         <a href="/" class="studio-home" id="btnHomeLink">← 홈</a>
       </div>
     </div>
 
+    <div class="entry-modes" role="group" aria-labelledby="mTitle">
+      <button type="button" id="chooseSolo" data-biome="dirt"><strong data-rtext="soloPlay"></strong><span data-rtext="soloPlayers"></span></button>
+      <button type="button" id="chooseMulti" data-biome="snow"><strong data-rtext="multiPlay"></strong><span data-rtext="multiPlayers"></span></button>
+    </div>
     <div class="launch-actions">
       <button type="button" class="btn ghost" id="browseRooms" data-rtext="browse"></button><button type="button" class="btn ghost" id="btnMpJoin">코드로 참가</button>
       <button type="button" class="btn mp" id="btnMpCreate">멀티 방 만들기</button>
@@ -963,7 +982,7 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
       <div class="studio-pane">
         <div class="race-config">
           <label><span data-rtext="rules"></span><select id="soloRule"></select></label>
-          <div class="count-field"><label for="soloCount" id="lblRacers"></label><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" id="soloCount" inputmode="numeric" min="1" max="12" value="4"><button type="button" data-step="1">+</button></div></div>
+          <div class="count-field"><label for="soloCount" id="lblRacers"></label><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" id="soloCount" inputmode="numeric" min="1" max="11" value="3"><button type="button" data-step="1">+</button></div></div>
         </div>
 
         <div class="sec-lbl"><span id="lblCourse">코스 선택 (14종 · 다중선택 가능)</span><span id="lblCourseCnt" style="color:var(--cyan);font-size:10px">1코스</span></div>
@@ -992,13 +1011,13 @@ body .lpr-lobby .lpr-lb{grid-template-rows:auto auto minmax(70px,1fr) auto;
 <dialog id="gameSettings" aria-labelledby="settingsTitle">
   <form method="dialog" class="settings-head"><h2 id="settingsTitle" data-rtext="preferences"></h2><button class="settings-done" data-rtext="done"></button></form>
   <div class="settings-fields">
-    <label><span data-rtext="ai"></span><select id="botLevel"></select></label>
+    <label class="solo-setting"><span data-rtext="ai"></span><select id="botLevel"></select></label>
     <label><span data-rtext="engine"></span><input id="engineSlider" type="range" min="0" max="200" step="5"></label>
     <label><span data-rtext="camera"></span><select id="menuView"></select></label>
-    <div class="settings-laps"><span id="lblLaps"></span><div class="chips"><button type="button" class="chip on" data-laps="3">3</button><button type="button" class="chip" data-laps="5">5</button></div></div>
+    <div class="settings-laps solo-setting"><span id="lblLaps"></span><div class="chips"><button type="button" class="chip on" data-laps="3">3</button><button type="button" class="chip" data-laps="5">5</button></div></div>
   </div>
-        <div class="sec-lbl"><span id="lblMode">모드 선택</span></div>
-        <div class="chips" id="modeChips">
+        <div class="sec-lbl solo-setting"><span id="lblMode">모드 선택</span></div>
+        <div class="chips solo-setting" id="modeChips">
           <button type="button" class="chip on" data-mode="single">선택코스 레이스</button>
           <button type="button" class="chip" data-mode="gp3">투어 + 상점</button>
           <button type="button" class="chip" data-mode="gp5">풀투어 5R+</button>
@@ -5774,27 +5793,25 @@ function startingOrder(count){
   return order;
 }
 // Random room identities keep the lobby preview independent of join order.
-// Returning drivers keep their team for the tour. AI fills the remaining places.
+// Returning drivers keep their team for the tour.
 function raceTeams(racers,size,previous=[]){
   const prior=new Map(previous.map(r=>[r.pid,r.team])),teams=new Map(),counts={blue:0,red:0};
-  for(const bot of [false,true]){
-    const group=racers.filter(r=>!!r.bot===bot).sort((a,b)=>a.pid<b.pid?-1:1);
-    for(const r of group){
-      const team=prior.get(r.pid);
-      if(TEAM_KEYS.includes(team)&&counts[team]<size){teams.set(r.pid,team);counts[team]++;}
-    }
-    for(const r of group){
-      if(teams.has(r.pid))continue;
-      const team=counts.blue<=counts.red?'blue':'red';
-      teams.set(r.pid,team);counts[team]++;
-    }
+  const drivers=racers.slice().sort((a,b)=>a.pid<b.pid?-1:1);
+  for(const r of drivers){
+    const team=prior.get(r.pid);
+    if(TEAM_KEYS.includes(team)&&counts[team]<size){teams.set(r.pid,team);counts[team]++;}
+  }
+  for(const r of drivers){
+    if(teams.has(r.pid))continue;
+    const team=counts.blue<=counts.red?'blue':'red';
+    teams.set(r.pid,team);counts[team]++;
   }
   return teams;
 }
 function lobbyTeamRoster(room,members,row){
   const size=teamSizeOf(room.state().opts);
   if(!size)return null;
-  const active=members.filter(m=>m.seat!=null&&m.c!=='off');
+  const active=members.filter(m=>isHumanDriver(m)&&m.c!=='off');
   if(active.length>2*size)return null;
   const teams=raceTeams(active.map(m=>({pid:m.p})),size);
   const board=document.createElement('div');board.className='team-board';
@@ -5802,18 +5819,24 @@ function lobbyTeamRoster(room,members,row){
     const col=document.createElement('section');col.className='team-column '+team;
     const group=active.filter(m=>teams.get(m.p)===team);
     const header=document.createElement('h4');header.textContent=L(team);col.append(header,...group.map(row));
-    if(group.length<size){const ai=document.createElement('small');ai.textContent='AI × '+(size-group.length);col.append(ai);}
+    if(group.length<size){const seats=document.createElement('small');seats.textContent=L('openSeats')+' '+(size-group.length);col.append(seats);}
     board.append(col);
   }
   for(const m of members)if(!teams.has(m.p))board.append(row(m));
   const note=document.createElement('p');note.className='team-help';note.textContent=L('teamRules');board.append(note);
   return board;
 }
+function isHumanDriver(m){return m.seat!=null&&(m.r==='player'||m.r==='host');}
+function enoughDrivers(count,size){return size?count===size*2:count>=2;}
 function offroadSpec(){
   return {
     gameId: GAME_ID, kind: 'realtime', name: () => T('title'), hudInto:()=>$('roomHudSlot'),
     seats: [2, 12], max: 12, lateJoin: 'nextRound', needGuest: true, migratable: true, bots: false, drive: 'game',
     seatLimit:roomGridLimit,
+    canStart:(roster,S)=>{
+      const drivers=roster.filter(isHumanDriver);
+      return enoughDrivers(drivers.length,teamSizeOf(S.opts))&&drivers.every(m=>m.c==='on'&&(m.r==='host'||m.rd));
+    },
     picks:[{key:'garage',customPicker:true,options:VEHICLES.flatMap((_,v)=>PALETTE.map((_,c)=>v+','+c)),
       label:val=>esc(vehName(VEHICLES[Number(val.split(',')[0])]||VEHICLES[0]))}],
     options: [
@@ -5821,9 +5844,7 @@ function offroadSpec(){
       {key:'teamSize',values:TEAM_SIZES,def:0,title:()=>L('teamFormat'),label:teamFormat},
       { key:'course', values:COURSES.map((_,i)=>i), def:0, title:()=>L('firstTrack'), label:i => COURSES[+i] ? (String(+i+1).padStart(2,'0')+' '+COURSES[+i].name) : '01 SIDEWINDER' },
       { key:'mode', values:['single','gp3','gp5'], def:'single', title:()=>L('raceMode'), label:v => T(v) },
-      { key:'laps', values:[3,5], def:3, title:()=>L('lapCount'), label:n => n+'L' },
-      { key:'bots', values:[0,4,8,12], def:4, title:()=>L('botFill'), label:n => n===0?'0':('→'+n) },
-      {key:'botLevel',values:Array.from({length:10},(_,i)=>i+1),def:soloSetup.level,title:()=>L('ai'),label:v=>'Lv.'+v}
+      { key:'laps', values:[3,5], def:3, title:()=>L('lapCount'), label:n => n+'L' }
     ],
     onStart: () => mpHostStartRound(true),
     host: {},
@@ -5846,7 +5867,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796355095';
+      script.src = '/js/lpRoomsTurn.js?v=1796356017';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -5858,16 +5879,14 @@ async function loadMultiplayer(){
     arrangeOptions:(fields,open)=>{
       const more=document.createElement('details'),summary=document.createElement('summary'),grid=document.createElement('div');
       more.className='room-advanced';more.open=open;summary.textContent=L('advanced');grid.className='lpr-ch';
-      const size=teamSizeOf(K.opts());
       for(const field of Array.from(fields.children)){
         const key=field.querySelector('select')?.dataset.key;
-        if(key==='bots'&&size){field.hidden=true;}
         if(!['rule','course','teamSize'].includes(key))grid.append(field);
       }
       more.append(summary,grid,mpTourButton);fields.append(more);
     }
   },setOpt:(room,key,val)=>{
-    if(key==='teamSize'&&val&&room.roster().filter(m=>m.seat!=null&&m.r!=='spec').length>2*val){
+    if(key==='teamSize'&&val&&room.roster().filter(isHumanDriver).length>2*val){
       const select=document.querySelector('.lpr-settings [data-key="teamSize"]');
       if(select)select.selectedIndex=TEAM_SIZES.indexOf(teamSizeOf(K.opts()));
       toast(L('teamFull'),2400);return;
@@ -5905,11 +5924,13 @@ async function mpHostStartRound(freshMatch){
     const gpRound = freshMatch ? 1 : Math.min(gpTotal, ((S.game && S.game.gpR) || 1) + 1);
     const laps = +o.laps === 5 ? 5 : 3;
     const trIdx = pl[(gpRound - 1) % pl.length] % COURSES.length;
-    const connected=new Set(S.roster.filter(m=>m.c!=='off'&&m.r!=='spec').map(m=>m.p));
-    const humans=K.seatList().filter(m=>connected.has(m.p)).slice(0,12);if(humans.length<2){toast(L('needTwo'),2400);return;}
+    const connected=new Set(S.roster.filter(m=>isHumanDriver(m)&&m.c!=='off').map(m=>m.p));
+    const humans=K.seatList().filter(m=>connected.has(m.p));
     const teamSize=teamSizeOf(freshMatch?o:S.game);
-    if(teamSize&&humans.length>2*teamSize){toast(L('teamFull'),2400);return;}
-    const fillTo = teamSize*2 || Math.min(12, Math.max(humans.length, +o.bots || 0));
+    if(!enoughDrivers(humans.length,teamSize)){
+      if(!lobby)K.room.toLobby();
+      toast(L(teamSize?'teamWait':'needTwo'),2400);return;
+    }
     const useShop = mode !== 'single' && gpTotal > 1;
     const racers = [];
     humans.forEach((m, i) => {
@@ -5925,16 +5946,6 @@ async function mpHostStartRound(freshMatch){
         nitro: pu ? pu.nitro : 10, cash: pu ? pu.cash : (useShop ? 15000 : 0)
       });
     });
-    const botNames = T('botNames');
-    for(let i = humans.length; i < fillTo; i++){
-      const botLv = useShop ? Math.min(4, Math.floor((gpRound - 1) * 0.6 + 1)) : 2;
-      racers.push({
-        slot: i, pid: 'bot_'+i, name: botNames[(i - humans.length) % botNames.length], bot: true,
-        colorIdx: i === fillTo - 1 ? 3 : (i % PALETTE.length),
-        vIdx: (i + gpRound) % VEHICLES.length,
-        upg:{eng:botLv,spd:botLv,tir:botLv,spr:botLv}, nitro: 8 + Math.min(4, gpRound), cash: 0
-      });
-    }
     if(teamSize){
       const teams=raceTeams(racers,teamSize,freshMatch?[]:S.game.racers);
       for(const r of racers){r.team=teams.get(r.pid);r.colorIdx=TEAM_STYLE[r.team].paint;}
@@ -5946,7 +5957,7 @@ async function mpHostStartRound(freshMatch){
     const gpPts = freshMatch ? {} : Object.assign({}, (S.game && S.game.gpPts) || {});
     const gpTimes = freshMatch ? {} : Object.assign({}, (S.game && S.game.gpTimes) || {});
     if(freshMatch){ for(const k in mpPeerUpg) delete mpPeerUpg[k]; }
-    const game = { rule:o.rule==='items'?'items':'clean',botLevel:Math.max(1,Math.min(10,+o.botLevel||5)), retired:{}, r: round, st: 'race', mode, useShop, pl, gpR: gpRound, gpT: gpTotal, gpPts, gpTimes, tr: trIdx, laps, seed, startAt, racers, fin: {}, res: null, ov: null, shopDl: 0 };
+    const game = { rule:o.rule==='items'?'items':'clean', retired:{}, r: round, st: 'race', mode, useShop, pl, gpR: gpRound, gpT: gpTotal, gpPts, gpTimes, tr: trIdx, laps, seed, startAt, racers, fin: {}, res: null, ov: null, shopDl: 0 };
     Object.assign(game,{teamSize,gridOrder,teamTotals:freshMatch?{}:(S.game?.teamTotals||{})});
     if(lobby) await K.startGame(game); else K.commit(() => game);
   } finally { mpStarting = false; }
@@ -5994,6 +6005,7 @@ function mpHostOpenShop(){ if(!isMpHost()) return; G.shopReady = {}; const dl = 
 function mpCheckShopDone(){ if(!isMpHost()) return; const S = K.S(); if(!S || !S.game || S.game.st !== 'shop') return; if(S.game.racers.filter(r=>!r.bot&&!K.S().game.retired?.[r.pid]).every(h=>G.shopReady[h.pid])) mpHostStartRound(false); }
 
 function mpRender(Sk){
+  if($('menuOv').dataset.entry!=='multi')setMenuMode('multi');
   G.online = true;directoryUpdate();
   const lobby = Sk.phase === 'lobby' || !Sk.game;
   if(lobby){if(RTC.pingT||Object.keys(RTC.peers).length)rtcReset();}else rtcEnsureMesh();
@@ -6165,7 +6177,9 @@ function loop(ts){
   } else {
     SND.stopEngine();
   }
-  if($('menuOv').classList.contains('show')) renderShowroom(ts * .001,dt);
+  if($('menuOv').classList.contains('show')){
+    if($('menuOv').dataset.entry!=='choose')renderShowroom(ts*.001,dt);
+  }
   else render(ts);
 }
 
@@ -6176,13 +6190,12 @@ function applyLang(){
 
   $('srSpin').textContent = T('spin'); $('btnSrRev').textContent = T('testNitro');
   $('btnEngineListen').textContent=T('listen');
-  $('mTitle').textContent = T('title');
+  updateMenuTitle();
   $('mpCfgBadge').textContent=L('garageTitle');$('mpLblVeh').textContent=L('myTruck');$('mpLblTour').textContent=L('tourTitle');$('btnMpCfgDone').textContent=L('done');document.querySelector('#raceRooms .room-close').setAttribute('aria-label',L('closeMenu'));
   $('lblMode').textContent = T('mode'); $('lblRacers').textContent = L('soloGrid');
   $('lblLaps').textContent = T('laps');
   $('vehGrid').setAttribute('aria-label',L('vehicle'));
   $('vehMeta').setAttribute('aria-label',L('specs'));
-  $('lblCourse').textContent = L('courses');
   const presetKeys={one:'oneCourse',rand3:'random',all5:'terrains',fullTour:'allCourses'};
   document.querySelectorAll('[data-preset]').forEach(b=>{
     b.textContent=L(presetKeys[b.dataset.preset]);
@@ -6580,7 +6593,7 @@ function loadSoloSetup(){
   let s={};try{s=JSON.parse(localStorage.getItem('offroad.setup'))||{};}catch(_){}
   const playlist=Array.isArray(s.playlist)?[...new Set(s.playlist.filter(i=>Number.isInteger(i)&&COURSES[i]))]:[];
   return {
-    level:boundedCount(s.level,1,10,5),count:boundedCount(s.count,1,12,4),
+    level:boundedCount(s.level,1,10,5),count:boundedCount(s.count,2,12,4),
     randomCount:boundedCount(s.randomCount,1,COURSES.length,3),
     mode:['gp3','gp5'].includes(s.mode)?s.mode:'single',laps:s.laps===5?5:3,
     rule:s.rule==='items'?'items':'clean',playlist:playlist.length?playlist:[0],random:s.random===true
@@ -6636,7 +6649,7 @@ document.querySelectorAll('[data-laps]').forEach(b=>b.onclick=()=>{
 $('btnSoloStart').onclick = () => {
   const button=$('btnSoloStart'), menu=$('menuOv');
   SND.unlock();
-  if(menu.inert)return;
+  if(menu.inert||menu.dataset.entry!=='solo')return;
   button.textContent=T('staging'); menu.inert=true;
   // Let the browser paint the start acknowledgement before baking a new circuit.
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -6651,6 +6664,7 @@ async function openMultiplayer(create){
   SND.unlock();
   try {
     await mpReady();
+    if($('menuOv').dataset.entry!=='multi')return;
     if(create){
       mpTourList = G.playlist.slice();
       openRoomMenu(true);
@@ -6730,12 +6744,18 @@ document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e
 
 // Offroad race rules. Absolute effect deadlines use the room clock on every peer.
 const words={
+ chooseMode:['모드 선택','Choose mode','モード選択','选择模式'],
+ soloPlay:['싱글플레이','Single player','シングルプレイ','单人游戏'],multiPlay:['멀티플레이','Multiplayer','マルチプレイ','多人游戏'],
+ soloPlayers:['컴퓨터 차량과 레이스','Race against computer drivers','コンピューターの車とレース','与电脑车手比赛'],
+ multiPlayers:['2~12명이 함께하는 온라인 레이스','Race online with 2–12 players','2〜12人でオンライン対戦','2 至 12 名玩家在线比赛'],
+ createCourses:['방을 만들 때 사용할 코스','Courses for your room','部屋作成時のコース','创建房间时使用的赛道'],
+ openSeats:['빈자리','Open seats','空き枠','空位'],teamWait:['양 팀 인원이 모두 모이면 출발할 수 있어요.','Both teams must be full to start.','両チームがそろうとスタートできます。','两队人齐后即可开始。'],
  teamFormat:['대결 방식','Race format','対戦形式','对战模式'],individual:['개인전','Individual','個人戦','个人赛'],
  blue:['블루팀','Blue team','ブルーチーム','蓝队'],red:['레드팀','Red team','レッドチーム','红队'],
  teamLead:['선두','leads','リード','领先'],
  teamWin:['우승','wins','優勝','获胜'],rankSum:['순위 합','Rank sum','順位合計','名次和'],bestRank:['최고 순위','Best rank','最高順位','最高名次'],
  teamFull:['현재 참가 인원에 맞는 더 큰 팀을 선택하세요.','Choose a larger team size for these drivers.','参加人数に合うチーム人数を選んでください。','请选择能容纳当前车手的队伍规模。'],
- teamRules:['빈자리는 AI가 채웁니다. 순위 합이 낮은 팀이 이기며, 동점이면 최고 순위로 결정합니다.','AI fills empty places. The lower rank sum wins. The best individual rank breaks a tie.','空き枠はAIが走ります。順位合計が小さいチームが勝ち、同点なら最高順位で決まります。','空位由 AI 补齐。名次总和较小的队获胜，打平时比较队内最高名次。'],
+ teamRules:['양 팀 인원이 모두 모이면 출발합니다. 순위 합이 낮은 팀이 이기며, 동점이면 최고 순위로 결정합니다.','The race starts with two full teams. The lower rank sum wins. The best individual rank breaks a tie.','両チームがそろうとスタート。順位合計が小さいチームが勝ち、同点なら最高順位で決まります。','两队人齐后开赛。名次总和较小的队获胜，平局时比较队内最高名次。'],
  driveGuideTitle:['레이스 조작법','Race controls','レースの操作','比赛操作'],
  guideDone:['확인','Got it','確認','知道了'],
  steerHeading:['조향','Steering','ハンドル操作','转向'],
@@ -6746,7 +6766,7 @@ const words={
  raceSound:['게임 소리','Game sound','ゲーム音','游戏声音'],myView:['내 시점','My view','自分の視点','我的视角'],
  specs:['차량 성능','Truck stats','車両性能','车辆性能'],homeLink:['홈','Home','ホーム','首页'],
  preferences:['설정','Settings','設定','设置'],select:['선택','Apply','決定','选定'],paint:['색상','Paint','カラー','车色'],
- courses:['코스','Courses','コース','赛道'],vehicle:['차량','Truck','車両','赛车'],soloGrid:['참가 차량 (솔로)','Solo grid','参加台数（ソロ）','单人赛车数'],
+ courses:['코스','Courses','コース','赛道'],vehicle:['차량','Truck','車両','赛车'],soloGrid:['컴퓨터 상대','Computer opponents','コンピューターの台数','电脑对手数'],
  randomCount:['랜덤 코스 수','Random course count','ランダムコース数','随机赛道数'],random:['랜덤','Random','ランダム','随机'],oneCourse:['한 코스','One course','1コース','单条'],terrains:['지형 5종','5 terrains','5地形','五种地形'],allCourses:['전체','All','すべて','全部'],
  createRoom:['방 만들기','Create room','部屋作成','创建房间'],joinCode:['코드 참가','Join by code','コード参加','凭码加入'],soloStart:['솔로 시작','Race solo','ソロ開始','单人开始'],
  less:['줄이기','Decrease','減らす','减少'],more:['늘리기','Increase','増やす','增加'],
@@ -6754,7 +6774,7 @@ const words={
  chatOpen:['방 채팅 열기','Open room chat','チャットを開く','展开房间聊天'],chatClose:['방 채팅 접기','Collapse chat','チャットを閉じる','收起聊天'],
  camera:['주행 시점','Camera','走行視点','驾驶视角'],whole:['줌아웃','Zoom out','ズームアウト','缩小'],follow:['줌인','Zoom in','ズームイン','放大'],
  auto:['자동','Auto','自動','自动'],
- hostSettings:['경기 설정 · 방장 선택','Race settings · host controls','レース設定・ホスト選択','比赛设置 · 房主选择'],advanced:['투어 · 랩 · AI 설정','Tour, laps and AI','ツアー・周回・AI設定','巡回赛、圈数与 AI'],
+ hostSettings:['경기 설정 · 방장 선택','Race settings · host controls','レース設定・ホスト選択','比赛设置 · 房主选择'],advanced:['투어 · 랩 설정','Tour and laps','ツアー・周回設定','巡回赛与圈数'],
  draft:['슬립스트림','Slipstream','スリップストリーム','尾流加速'],
  draftGuide:['앞차 뒤에 잠시 붙으면 슬립스트림으로 가속합니다. 하늘색 바람줄기가 보일 때 옆으로 빠져 추월하세요.','Follow closely behind a fast rival to build a slipstream. Pull alongside when the cyan trails appear.','速い車の後ろにつくとスリップストリームで加速します。水色の風が見えたら横に出て追い抜きましょう。','紧跟前方快车可获得尾流加速。看到青色气流时，向侧面驶出超车。'],
  empDirect:['EMP 직격','Direct EMP hit','EMP 直撃','EMP 直接命中'],empSplash:['EMP 범위 피격','EMP blast','EMP 範囲被弾','EMP 范围命中'],
@@ -6764,7 +6784,7 @@ const words={
  aimGuide:['EMP와 전복탄은 표시된 지점에 떨어집니다. EMP는 범위 안의 상대와 아군, 발사한 차량까지 멈춥니다.','EMP and flip missiles land at the marked spot. An EMP can stun opponents, teammates and the shooter inside the blast.','EMPと転倒弾は予告地点に着弾します。EMPは範囲内の敵車、味方、発射した車も停止させます。','EMP 和翻车弹在标记处落地。爆炸范围内的对手、队友和发射车辆都可能被 EMP 击晕。'],
 garageTitle:['차고 · 코스 설정','Garage and course setup','ガレージ・コース設定','车库与赛道设置'],myTruck:['내 트럭과 색상','My truck and paint','自分のトラックとカラー','我的赛车与涂装'],tourTitle:['코스 순서 · 방장 선택','Tour order · host selection','コース順・ホスト選択','赛道顺序 · 房主选择'],closeMenu:['닫기','Close','閉じる','关闭'],
 reactionPanel:['응원','React','リアクション','互动'],available:['참가 가능한 방','Available rooms','参加できる部屋','可加入的房间'],drivers:['참가자','Drivers','参加者','参赛车手'],settings:['경기 설정','Race setup','レース設定','比赛设置'],
-raceMode:['진행 방식','Format','形式','赛制'],firstTrack:['첫 코스','First course','最初のコース','首条赛道'],lapCount:['랩 수','Laps','周回数','圈数'],botFill:['AI 포함 차량 수','Grid with AI','AI込みの台数','含 AI 的车数'],
+raceMode:['진행 방식','Format','形式','赛制'],firstTrack:['첫 코스','First course','最初のコース','首条赛道'],lapCount:['랩 수','Laps','周回数','圈数'],
 helpPublic:['목록에 공개되어 누구나 참가할 수 있어요.','Anyone can find and join this room.','一覧から誰でも参加できます。','任何人都可以从大厅加入。'],
 helpNamed:['정확한 방 제목과 비밀번호를 아는 사람만 참가해요.','Share the exact title and PIN with your friends.','部屋名と暗証番号を友達に伝えましょう。','请与好友分享完整房名和密码。'],
 helpHidden:['목록에 표시되지 않아요. 초대 링크·QR·방 코드로 참가해요.','Unlisted. Share the invite link, QR or room code.','非掲載。リンク・QR・コードで招待できます。','不列入大厅。通过链接、二维码或房间码邀请。'],
@@ -6971,10 +6991,7 @@ function setupRules(){
  $('soloRule').onchange=e=>{soloSetup.rule=e.target.value;saveSoloSetup();};
  function saveLevel(value){soloSetup.level=boundedCount(value,1,10,5);$('botLevel').value=String(soloSetup.level);saveSoloSetup();}
  $('botLevel').onchange=e=>saveLevel(e.target.value);
- document.addEventListener('change',e=>{
-   if(e.target.matches('.lpr-settings select[data-key="botLevel"]')&&isMpHost())saveLevel(e.target.value);
- });
- initStepper('soloCount',12,()=>soloSetup.count,n=>{soloSetup.count=G.soloCount=n;saveSoloSetup();});
+ initStepper('soloCount',11,()=>soloSetup.count-1,n=>{soloSetup.count=G.soloCount=n+1;saveSoloSetup();});
  for(const [id,presets] of [['soloRandomCount','coursePresets'],['mpRandomCount','mpPresets']]){
    const solo=id==='soloRandomCount';
    initStepper(id,COURSES.length,()=>solo?soloSetup.randomCount:mpDrawCount,n=>{
@@ -7020,7 +7037,7 @@ function setupRules(){
    $('itemRack').append(b);
  }
  for(const id of ['brakeL','brakeR'])$(id).setAttribute('aria-label',T('brake'));
- $('browseRooms').onclick=()=>mpReady().then(()=>openRoomMenu(false)).catch(()=>toast(L('network'),2200));
+ $('browseRooms').onclick=()=>mpReady().then(()=>{if($('menuOv').dataset.entry==='multi')openRoomMenu(false);}).catch(()=>toast(L('network'),2200));
 }
 function syncBag(){
  const me=G.cars[G.mySlot],show=G.rule==='items'&&!!me&&!me.retired&&!me.isBot;
@@ -7628,7 +7645,7 @@ async function directoryUpdate(){
  ch.subscribe(st=>{if(ch!==adChan)return;adReady=st==='SUBSCRIBED';if(adReady){adKey='';setTimeout(directoryUpdate,0);}});return;}
  if(!adReady)return;
  const teamSize=teamSizeOf(o);
- const card={topic,code:r.code,title:tidyTitle(o.title)||'Offroad',rule:o.rule==='items'?'items':'clean',seats:S.roster.filter(m=>!m.bot&&m.r!=='spec').length,max:2*teamSize||12,teamSize};
+ const card={topic,code:r.code,title:tidyTitle(o.title)||'Offroad',rule:o.rule==='items'?'items':'clean',seats:S.roster.filter(isHumanDriver).length,max:2*teamSize||12,teamSize};
  const key=JSON.stringify(card);if(key===adKey&&Date.now()-adAt<24000)return;
  card.at=Date.now();const packet=await r.offroadListing(card);if(!packet||epoch!==adEpoch)return;
  if(await adChan.track(packet)==='ok'){adKey=key;adAt=Date.now();}
@@ -7656,7 +7673,6 @@ function openRoomMenu(create){
  const dialog=$('raceRooms');$('roomCreatePanel').hidden=!create;$('roomSearchPanel').hidden=create;$('roomMsg').textContent='';
  $('roomsHeading').textContent=create?T('mpCreate'):L('browse');if(!dialog.open)dialog.showModal();
  if(create){
-   $('roomRule').value=$('soloRule').value;
    const update=()=>{const access=$('roomAccess').value;
      $('pinRow').hidden=access!=='named';$('titleRow').hidden=access==='hidden';
      $('accessHint').textContent=L(({public:'helpPublic',named:'helpNamed',hidden:'helpHidden'})[access])+(+$('roomTeamSize').value?' '+L('teamRules'):'');
@@ -7669,7 +7685,7 @@ function setupDirectory(){
  $('roomContinue').onclick=async()=>{const access=$('roomAccess').value,title=tidyTitle($('roomTitle').value),pin=$('roomPin').value;
  if(access==='named'&&(!title||!/^\d{4}$/.test(pin))){$('roomMsg').textContent=L('need');return;}
  $('raceRooms').close();$('roomPin').value='';mpTourList=G.playlist.slice();
- await LpRoomsUI.openCreate({gameId:GAME_ID,roomSetup:{access,title:access==='hidden'?'':title||'Offroad',course:mpTourList[0]||0,tour:mpTourList.slice(),randomTour:soloSetup.random,rule:$('roomRule').value,teamSize:+$('roomTeamSize').value,botLevel:+$('botLevel').value},pin:access==='named'?pin:undefined});
+ await LpRoomsUI.openCreate({gameId:GAME_ID,roomSetup:{access,title:access==='hidden'?'':title||'Offroad',course:mpTourList[0]||0,tour:mpTourList.slice(),randomTour:soloSetup.random,rule:$('roomRule').value,teamSize:+$('roomTeamSize').value},pin:access==='named'?pin:undefined});
  };
  $('publicTab').onclick=()=>browse(dirPublic);$('findPrivate').onclick=async()=>{const title=tidyTitle($('searchTitle').value);if(!title)return;const topic=await privateTopic(title);if($('raceRooms').open)browse(topic);};
  $('searchTitle').onkeydown=e=>{if(e.key==='Enter')$('findPrivate').click();};
@@ -7692,7 +7708,31 @@ function setupDirectory(){
  },1000);
 }
 
+function updateMenuTitle(){
+  const mode=$('menuOv').dataset.entry;
+  $('mTitle').textContent=mode==='choose'?T('title'):L(mode==='solo'?'soloPlay':'multiPlay');
+  $('lblCourse').textContent=L(mode==='multi'?'createCourses':'courses');
+  for(const el of document.querySelectorAll('.entry-modes [data-rtext],#chooseMode'))el.textContent=L(el.dataset.rtext);
+}
+function setMenuMode(mode){
+  $('menuOv').dataset.entry=mode;
+  updateMenuTitle();
+}
+for(const [mode,id] of [['solo','chooseSolo'],['multi','chooseMulti']]){
+  $(id).onclick=()=>{
+    setMenuMode(mode);
+    $(mode==='solo'?'btnSoloStart':'browseRooms').focus({preventScroll:true});
+    showEntryGuide();
+  };
+}
+$('chooseMode').onclick=()=>{
+  const prev=$('menuOv').dataset.entry;
+  closePaint();setMenuMode('choose');
+  $(prev==='solo'?'chooseSolo':'chooseMulti').focus({preventScroll:true});
+};
+let entryGuidePromise;
 function showEntryGuide(){
+  if(entryGuidePromise)return entryGuidePromise;
   const key='offroad.driveGuide.v1';
   try{if(sessionStorage.getItem(key))return Promise.resolve();}catch(_){}
   const guide=$('driveGuide'),rack=guide.querySelector('.guide-rack');
@@ -7701,7 +7741,7 @@ function showEntryGuide(){
     if(item)slot.innerHTML=ItemArt.badges[item];else slot.textContent='·';
     rack.append(slot);
   }
-  return new Promise(resolve=>{
+  return entryGuidePromise=new Promise(resolve=>{
     guide.addEventListener('close',()=>{
       try{sessionStorage.setItem(key,'1');}catch(_){}
       resolve();
@@ -7718,7 +7758,7 @@ buildColorRow('colorRow');
 resize();
 requestAnimationFrame(loop);
 
-showEntryGuide().then(function bootV2(){
+(function bootV2(){
   if(!LPV2) return;
   let hot = false;
   try{
@@ -7727,14 +7767,18 @@ showEntryGuide().then(function bootV2(){
     const rc = JSON.parse(localStorage.getItem('lpr_recovery') || 'null');
     hot = !!(q.get('r') || q.get('lpr') || (a && a.gameId === GAME_ID) || (rc && rc.gameId === GAME_ID && Date.now() - (rc.t||0) < 6e5));
   }catch(_){}
-  if(hot){ window.__lprBoot = window.__lprBoot || 'turn'; mpReady().then(k => k.boot()).catch(()=>{}); }
-});
+  if(hot){
+    setMenuMode('multi');
+    window.__lprBoot = window.__lprBoot || 'turn';
+    showEntryGuide().then(()=>mpReady()).then(k=>k.boot()).catch(()=>{});
+  }
+})();
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796355095"></script>
+<script src="/js/supabase-config.js?v=1796356017"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796355095" defer></script>
+<script src="/js/siteFooter.js?v=1796356017" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

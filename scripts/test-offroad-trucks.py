@@ -118,7 +118,7 @@ def verify(pg):
     assert pg.locator('.sr-paint').evaluate("picker=>showroomCv.offsetHeight<=picker.offsetTop+1")
     pg.locator('#mainPaint .paint-apply').click()
     assert not pg.locator('#mainPaint').is_visible()
-    pg.reload(wait_until='domcontentloaded')
+    pg.reload(wait_until='domcontentloaded');pg.click('#chooseSolo')
     pg.wait_for_function('__offroad.G.myVeh===4 && __offroad.G.myColor===2')
     assert pg.evaluate("""()=>{
       const {G}=__offroad,rows=truckLab.VEHICLES.map((v,i)=>({rank:i+1,slot:i,name:v.id,
@@ -140,7 +140,7 @@ def verify(pg):
 
 
 def verify_resume(pg):
-    pg.reload(wait_until='domcontentloaded')
+    pg.reload(wait_until='domcontentloaded');pg.click('#chooseSolo')
     pg.wait_for_function('!!window.__offroad')
     pg.evaluate('truckLab.raceAtlas.decode()')
     pg.evaluate("""()=>{
@@ -209,7 +209,7 @@ def run(refresh=False, callback=None, src_path=None):
                         body=src.replace(HOOK,TOOLS+HOOK),content_type='text/html; charset=utf-8'))
                     pg.goto(origin+'/games/offroad/',wait_until='domcontentloaded')
                     pg.wait_for_function('!!window.__offroad')
-                    pg.click('#guideDone')
+                    pg.click('#chooseSolo');pg.click('#guideDone')
                     if callback:
                         callback(pg)
                     elif refresh:

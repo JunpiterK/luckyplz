@@ -1,4 +1,4 @@
-"""Exercise Offroad team races with two independent players on the local relay."""
+"""Exercise Offroad team races with 4–12 independent network drivers on the local relay."""
 import argparse
 import runpy
 from pathlib import Path
@@ -21,7 +21,7 @@ def visit(browser, origin, lang, errors):
     page = context.new_page()
     page.on('pageerror', lambda e:errors.append(str(e)))
     page.goto(origin+'/games/offroad/?lang='+lang, wait_until='domcontentloaded')
-    page.click('#guideDone')
+    page.click('#chooseMulti');page.click('#guideDone')
     return page
 
 
@@ -40,8 +40,12 @@ def items(host, guest):
     # Tap a teammate's marker, then an opponent, using the actual canvas input handler.
     host.evaluate("""()=>{
       const {G,K,test}=__offroad,me=G.cars[G.mySlot],mate=G.cars.find(c=>c!==me&&c.team===me.team),
-        rival=G.cars.find(c=>c.team!==me.team&&c.isBot),tr=G.track;
-      const move=(c,i)=>Object.assign(c,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,vx:0,vy:0,z:0,netBuf:[]});
+        rival=G.cars.find(c=>c.team!==me.team),tr=G.track;
+      const move=(c,i)=>{
+        const {x,y}=tr.sp[i];
+        Object.assign(c,{x,y,spIdx:i,vx:0,vy:0,z:0,netBuf:[{t:performance.now(),x,y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:i}]});
+      };
+      G.cars.forEach((c,i)=>move(c,300+i));
       move(me,10);move(mate,120);move(rival,220);
       for(const k of ['flip','spin','stun']){
         if(test.canTarget(me,k,mate))throw Error('An ally is targetable: '+k);
@@ -61,6 +65,7 @@ def items(host, guest):
       if(shot.dst!==rival.slot)throw Error('Wrong target');
       for(const c of [me,mate,rival]){
         Object.assign(c,{x:shot.tx,y:shot.ty,z:0,spIdx:shot.tk,hit:{},shield:{},guardUntil:0});
+        c.netBuf=[{t:performance.now(),x:c.x,y:c.y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:c.spIdx}];
       }
       test.detonate(shot,K.room.clock());test.gearSave();
       const struck=K.S().game.gear.bursts.at(-1).struck;
@@ -69,35 +74,15 @@ def items(host, guest):
     guest.wait_for_function('__offroad.K.S().game.gear.bursts.some(b=>b.k==="stun"&&b.struck.length>=3)')
 
 
-def full_grid(origin,browser,h,g):
-    h.select_option('.lpr-settings [data-key="teamSize"]',label='2대2')
-    seats=[]
-    code=h.evaluate('LpRoomsUI.room().code')
-    for i in range(10):
-        context=browser.new_context()
-        p=context.new_page();seats.append(p)
-        p.goto(origin+'/build.json')
-        p.set_content('<!doctype html><title>Network seat</title>')
-        for src in ('vendor/supabase.min.js','js/supabase-config.js','js/lpGames.js','js/lpRoomsCore.js'):
-            p.add_script_tag(url=origin+'/'+src)
-        p.evaluate("""async ([code,i])=>{await LpRooms.ready();LpRooms.profile.set({nick:'Driver '+i});
-          window.seat=await LpRooms.join({code,gameId:'offroad'});}""",[code,i])
-    h.wait_for_function('__offroad.K.S().roster.length===12')
-    assert h.evaluate('__offroad.K.seatList().length')==4
-    h.select_option('.lpr-settings [data-key="teamSize"]',label='6대6')
-    h.wait_for_function('__offroad.K.seatList().length===12')
-    for p in seats:
-        p.wait_for_function("seat.state().roster.find(m=>m.p===seat.me.pid).r==='player'")
-        p.evaluate("seat.intent('ready',true)")
-    g.click('.lpr-ft>button[aria-pressed="false"]')
-    h.click('.lpr-ft>.go:enabled')
-    h.wait_for_function("__offroad.G.screen==='race'")
-    expected=h.evaluate('__offroad.K.S().game.gridOrder')
-    for p in seats:
-        p.wait_for_function('seat.state().game?.racers.length===12')
-        assert p.evaluate('seat.state().game.gridOrder')==expected
-    assert h.evaluate("['blue','red'].every(t=>__offroad.G.cars.filter(c=>!c.isBot&&c.team===t).length===6)")
-    print('Twelve network drivers shared one 6v6 draw; excess 2v2 entrants waited for a seat.',flush=True)
+def join_seat(origin,browser,code,i):
+    p=browser.new_context().new_page()
+    p.goto(origin+'/build.json')
+    p.set_content('<!doctype html><title>Network seat</title>')
+    for src in ('vendor/supabase.min.js','js/supabase-config.js','js/lpGames.js','js/lpRoomsCore.js'):
+        p.add_script_tag(url=origin+'/'+src)
+    p.evaluate("""async ([code,i])=>{await LpRooms.ready();LpRooms.profile.set({nick:'Driver '+i});
+      window.seat=await LpRooms.join({code,gameId:'offroad'});}""",[code,i])
+    return p
 
 
 def run(origin,browser,screens,full):
@@ -115,15 +100,32 @@ def run(origin,browser,screens,full):
     g.fill('.lpr-prof input','Guest');g.click('.lpr-join-sheet .pri')
     for p in (h,g):p.wait_for_function("document.querySelectorAll('.lpr-body .team-column .lpr-m').length===2")
     shot(h,'team-lobby')
+    seats=[]
+    code=h.evaluate('LpRoomsUI.room().code')
+    h.evaluate("__offroad.K.setOpt('bots',12)")
     for size in range(2,7):
         h.select_option('.lpr-settings [data-key="teamSize"]',label=f'{size}대{size}')
         g.wait_for_function('n=>__offroad.K.opts().teamSize===n',arg=size)
         if size==6:
             h.click('.room-advanced summary');h.click('#btnMpTour')
             h.click('#mpCourseGrid [data-course="1"]');h.click('#btnMpCfgDone')
-        before=h.locator('.lpr-body .team-column').all_inner_texts()
         g.wait_for_selector('.lpr-ft>button[aria-pressed="false"]')
         g.click('.lpr-ft>button[aria-pressed="false"]')
+        if len(seats)<2*size-2:
+            assert not h.evaluate('__offroad.K.canStart()')
+            assert h.locator('.lpr-ft>.go').is_disabled() and h.locator('.lpr-body .team-column>small').count()>0
+        while len(seats)<(10 if full else 2*size-2):
+            seats.append(join_seat(origin,browser,code,len(seats)+1))
+        if full and size>2:
+            for page in seats[:2*size-2]:
+                page.evaluate("seat.intent('role','play')")
+        h.wait_for_function('n=>__offroad.K.seatList().length===n',arg=size*2)
+        active=h.evaluate('__offroad.K.seatList().map(m=>m.p)')
+        for page in seats:
+            if page.evaluate('seat.me.pid') in active:
+                page.wait_for_function("seat.state().roster.find(m=>m.p===seat.me.pid).r==='player'")
+                page.evaluate("seat.intent('ready',true)")
+        before=h.locator('.lpr-body .team-column').all_inner_texts()
         try:
             h.wait_for_function('__offroad.K.canStart()',timeout=7000)
             h.click('.lpr-ft>.go',timeout=5000)
@@ -141,6 +143,11 @@ def run(origin,browser,screens,full):
             }""")
         entries=grid(h)
         assert entries==grid(g) and len(entries)==len({r[0] for r in entries})==2*size
+        assert h.evaluate('__offroad.G.cars.every(c=>!c.isBot)')
+        order=h.evaluate('__offroad.K.S().game.gridOrder')
+        for seat in seats:
+            seat.wait_for_function('n=>seat.state().game?.racers?.length===n',arg=size*2)
+            assert seat.evaluate('seat.state().game.gridOrder')==order
         for team,roster in zip(('blue','red'),before):
             side=[r for r in entries if r[1]==team]
             assert len(side)==size and all(r[2]==team for r in side)
@@ -170,17 +177,27 @@ def run(origin,browser,screens,full):
                 t:first[t]+sum(r for side,r in next_ranks if side==t) for t in first}
             assert h.locator('#resTitle').inner_text()=='레드팀 우승'
         print(f'{size}v{size}: shared grid, two rosters and {winner} win',flush=True)
-        h.click('#btnResMenu');h.wait_for_selector('.lpr-ft>.go')
+        if size==6:
+            # A team that loses a driver between races must recruit a replacement.
+            leaving=seats[-1].evaluate('seat.me.pid')
+            seats[-1].evaluate('seat.leave()')
+            h.wait_for_function("id=>!__offroad.K.S().roster.some(m=>m.p===id&&m.c!=='off')",arg=leaving)
+            h.click('#btnResNext')
+            h.wait_for_selector('.lpr-ft>.go:disabled')
+            h.wait_for_function("document.querySelectorAll('.lpr-body .team-column>small').length===1")
+        else:
+            h.click('#btnResMenu');h.wait_for_selector('.lpr-ft>.go')
     orders=h.evaluate("""()=>Array.from({length:64},()=>__offroad.test.startingOrder(12))""")
     assert all(sorted(o)==list(range(12)) for o in orders) and len({o[0] for o in orders})>1
-    if full:full_grid(origin,browser,h,g)
+    h.evaluate("LpRoomsUI.room().close()")
+    for seat in seats:seat.context.close()
     assert not errors,errors
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--screens',type=Path)
-    parser.add_argument('--full-grid',action='store_true',help='Also admit twelve independent network identities')
+    parser.add_argument('--full-grid',action='store_true',help='Queue excess drivers as spectators before expanding the teams')
     args=parser.parse_args()
     with TemporaryDirectory(dir=layout['lib']['PUBLIC'].parent,prefix='.offroad-test-') as temp:
         fixture=Path(temp)/'index.html';fixture.write_text(game,encoding='utf8')

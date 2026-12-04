@@ -19,7 +19,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 origin='https://luckyplz.com' if args.live else 'http://127.0.0.1:'+str(server.server_port)
 suffix=uuid.uuid4().hex[:9]
 errors=[]
-def visit(b,land=False):
+def visit(b,land=False,mode='solo'):
  ctx=b.new_context(viewport={'width':844 if land else 390,'height':390 if land else 844},is_mobile=True,has_touch=True,locale='ko-KR',reduced_motion='reduce')
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
@@ -30,8 +30,28 @@ def visit(b,land=False):
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded',timeout=65000)
  p.wait_for_function('!!window.__offroad')
- if p.locator('#driveGuide[open]').count(): p.click('#guideDone')
+ if mode:
+  p.click('#chooseSolo' if mode=='solo' else '#chooseMulti')
+  p.click('#guideDone')
  return ctx,p
+def solo_opponents(b):
+ ctx,p=visit(b)
+ try:
+  ctx.route('https://**/*',lambda route:route.abort())
+  p.evaluate("localStorage.setItem('offroad.setup',JSON.stringify({count:1}))")
+  p.reload(wait_until='domcontentloaded')
+  assert p.locator('#chooseSolo').is_visible() and not p.locator('#btnSoloStart').is_visible()
+  p.click('#chooseSolo')
+  assert p.locator('#soloCount').input_value()=='1'
+  for n in (1,11):
+   p.fill('#soloCount',str(n));p.locator('#soloCount').press('Enter')
+   p.click('#btnSoloStart')
+   p.wait_for_function("__offroad.G.screen==='count'")
+   assert p.evaluate("""n=>{const {G}=__offroad;return !G.online && G.cars.length===n+1 &&
+     G.cars[0].isMe && G.cars.slice(1).every(c=>c.isBot&&!c.isRemote)}""",n)
+   p.click('#raceOptions summary');p.click('#btnMenu')
+  print('Solo starts with 1 or 11 computer rivals, including a saved one-car setup.',flush=True)
+ finally:ctx.close()
 def camera_rules(b):
  ctx,p=visit(b)
  try:
@@ -39,9 +59,9 @@ def camera_rules(b):
   assert view.input_value()=='auto'
   for old,mode in [('1','follow'),('0','whole')]:
    p.evaluate("v=>localStorage.setItem('lp_offroad_view3_follow',v)",old)
-   p.reload(wait_until='domcontentloaded');assert view.input_value()==mode
+   p.reload(wait_until='domcontentloaded');p.click('#chooseSolo');assert view.input_value()==mode
   p.click('#openSettings');view.select_option('auto');p.click('.settings-done')
-  p.reload(wait_until='domcontentloaded');assert view.input_value()=='auto'
+  p.reload(wait_until='domcontentloaded');p.click('#chooseSolo');assert view.input_value()=='auto'
   p.select_option('#soloRule','clean');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='count'&&!__offroad.CAM.follow")
   p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
@@ -55,7 +75,7 @@ def camera_rules(b):
   p.click('#raceOptions summary');p.click('#btnMenu');assert view.input_value()=='auto'
   start_view=p.locator('#startView')
   start_view.select_option('follow')
-  p.reload(wait_until='domcontentloaded')
+  p.reload(wait_until='domcontentloaded');p.click('#chooseSolo')
   assert start_view.input_value()==view.input_value()=='follow'
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.follow")
@@ -177,6 +197,7 @@ def local(b):
    assert p.evaluate('__offroad.CAM.w>__offroad.CAM.h')
    box=p.locator('#courseDrawer').bounding_box();assert box['width']>w*.90 and box['height']>h*.90,box
    p.locator('#courseGrid [data-course="13"]').click();p.locator('#courseDone').click()
+  p.click('#chooseMode');p.click('#chooseMulti')
   for w,h in [(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.locator('#btnMpJoin').click()
    inp=p.locator('.lpr-cells input');cells=p.locator('.lpr-cell:not(.dash)');inp.fill('')
@@ -185,21 +206,22 @@ def local(b):
    box=cells.nth(3).bounding_box();p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
    p.keyboard.insert_text('9');assert ''.join(cells.all_text_contents())=='ABC952'
    p.locator('.lpr-sheet .lpr-x').first.click()
-  assert not p.locator('#botLevel').is_visible() and p.locator('#soloCount').input_value()=='4'
+  p.click('#chooseMode');p.click('#chooseSolo')
+  assert not p.locator('#botLevel').is_visible() and p.locator('#soloCount').input_value()=='3'
   p.click('#openSettings')
   assert p.locator('#botLevel').input_value()=='5'
   p.select_option('#botLevel','7')
   p.locator('#engineSlider').press('End')
   p.click('.settings-done')
   count=p.locator('#soloCount')
-  count.fill('21');count.press('Enter');assert count.input_value()=='12'
-  p.locator('.count-field [data-step="-1"]').click();assert count.input_value()=='11'
-  count.fill('3');count.press('Enter')
+  count.fill('21');count.press('Enter');assert count.input_value()=='11'
+  p.locator('.count-field [data-step="-1"]').click();assert count.input_value()=='10'
+  count.fill('2');count.press('Enter')
   p.locator('.count-field [data-step="1"]').click()
   p.click('#btnCourseToggle');p.click('#coursePresets [data-preset="rand3"]')
   random_count=p.locator('#soloRandomCount');random_count.fill('7');random_count.press('Enter')
   assert p.locator('#courseGrid .on').count()==7
-  p.click('#courseDone');p.reload(wait_until='domcontentloaded')
+  p.click('#courseDone');p.reload(wait_until='domcontentloaded');p.click('#chooseSolo')
   assert p.locator('#botLevel').input_value()=='7' and p.locator('#engineSlider').input_value()=='200'
   assert p.evaluate('new Set(__offroad.G.playlist).size===7 && __offroad.G.soloCount===4')
   p.click('#btnCourseToggle');p.click('#coursePresets [data-preset="one"]');p.click('#courseDone')
@@ -350,7 +372,7 @@ def local(b):
  finally:ctx.close()
 def rooms(b):
  for access in ['public','named','hidden']:
-  ch,h=visit(b);cg,g=visit(b)
+  ch,h=visit(b,mode='multi');cg,g=visit(b,mode='multi')
   title='QA '+suffix+' '+access
   try:
    h.locator('#btnMpCreate').click();h.select_option('#roomAccess',access);h.select_option('#roomRule','items')
@@ -435,7 +457,7 @@ def rooms(b):
     except Exception:pass
    cg.close();ch.close()
 def hosting(b):
- ch,h=visit(b);cg=None
+ ch,h=visit(b,mode='multi');cg=None
  try:
   h.click('#btnMpCreate');h.select_option('#roomAccess','hidden');h.click('#roomContinue')
   h.locator('.lpr-prof input').fill('Host policy QA');h.locator('.lpr-sheet .lpr-btn.go').click()
@@ -445,7 +467,7 @@ def hosting(b):
   assert h.evaluate('r.isHost&&!r._left&&r.offroadLobbyStatus().away')
   h.evaluate("r._lobbyVisibility(false);r._save()");h.reload(wait_until='domcontentloaded',timeout=60000)
   h.wait_for_function('c=>window.LpRoomsUI?.room()?.isHost&&LpRoomsUI.room().code===c',arg=code,timeout=25000)
-  cg,g=visit(b)
+  cg,g=visit(b,mode=None)
   # Visit the real short-link entry while the host browser is genuinely frozen.
   from urllib.parse import urlsplit
   invite=urlsplit(h.evaluate('LpRoomsUI.room().inviteUrl()'))
@@ -454,6 +476,8 @@ def hosting(b):
   try:
    g.goto(origin+invite.path+'?'+invite.query+'#'+invite.fragment,wait_until='domcontentloaded',timeout=60000)
    g.wait_for_url('**/games/offroad/**',timeout=22000)
+   g.click('#guideDone')
+   assert g.locator('#menuOv').get_attribute('data-entry')=='multi'
    g.locator('.lpr-prof input').fill('Successor');g.locator('.lpr-sheet .lpr-btn.go.wide,.lpr-sheet .lpr-btn.pri.wide').first.click()
    g.wait_for_function("() => [...document.querySelectorAll('.lpr-msg,.lpr-card .tt')].some(x=>/메신저|reconnecting automatically/i.test(x.textContent))",timeout=55000)
   finally:cdp.send('Page.setWebLifecycleState',{'state':'active'})
@@ -488,7 +512,7 @@ def hosting(b):
   ch.close()
 
 def capacity(b):
- ch,h=visit(b);guests=[]
+ ch,h=visit(b,mode='multi');guests=[]
  try:
   h.click('#btnMpCreate');h.select_option('#roomAccess','hidden');h.click('#roomContinue')
   h.locator('.lpr-prof input').fill('Capacity Host');h.locator('.lpr-sheet .lpr-btn.go').click()
@@ -514,7 +538,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   local(b);camera_rules(b)
+   solo_opponents(b);local(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
