@@ -339,8 +339,37 @@
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    /** Mark all unread messages FROM a friend as read. */
-    async function markThreadRead(friendId, {through, expectedUserId} = {}) {
+    /* "Appear offline" must not give the member away through side channels (2026-12-06): while hidden — or while
+       the status is still unknown — typing pings are not sent and read receipts (DM read_at, group last_read_at)
+       are held back, then written once the member is visible again. Unread badges therefore stay while hidden.
+       The gate is LpPresence.isHidden(); a page without LpPresence (guest, /u/) is never hidden. */
+    const _heldReads = new Map();
+    let _heldWired = false;
+    async function _hiding() {
+        try { return !!(window.LpPresence && window.LpPresence.isHidden && await window.LpPresence.isHidden()); }
+        catch (_) { return false; }
+    }
+    function _holdRead(key, run) {
+        _heldReads.set(key, run);          // the newest `through` per thread wins
+        if (_heldWired || !window.LpPresence || !window.LpPresence.onChange) return;
+        _heldWired = true;
+        window.LpPresence.onChange(() => {
+            if (!_heldReads.size || (window.LpPresence.hiddenNow && window.LpPresence.hiddenNow())) return;
+            const runs = Array.from(_heldReads.values());
+            _heldReads.clear();
+            runs.forEach(run => { Promise.resolve().then(run).catch(() => {}); });
+        });
+    }
+
+    /** Mark all unread messages FROM a friend as read (held back while the member appears offline). */
+    async function markThreadRead(friendId, opts = {}) {
+        if (await _hiding()) {
+            _holdRead('dm:' + friendId, () => _markThreadReadNow(friendId, opts));
+            return { ok: true, deferred: true };
+        }
+        return _markThreadReadNow(friendId, opts);
+    }
+    async function _markThreadReadNow(friendId, {through, expectedUserId} = {}) {
         const user = await getUser();
         if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false };
         try {
@@ -624,6 +653,7 @@
         const entry = _typingChannels.get(threadKey);
         if (!entry || Date.now()-entry.lastSent < 2800) return;
         entry.lastSent = Date.now();
+        if (await _hiding()) return;   // typing would show a hidden member as online
         try {
             const session = await getSession();
             if (!session?.user?.id || _typingChannels.get(threadKey) !== entry) return;
@@ -939,7 +969,14 @@
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    async function markGroupRead(roomId, {through,expectedUserId} = {}) {
+    async function markGroupRead(roomId, opts = {}) {
+        if (await _hiding()) {
+            _holdRead('grp:' + roomId, () => _markGroupReadNow(roomId, opts));
+            return { ok: true, deferred: true };
+        }
+        return _markGroupReadNow(roomId, opts);
+    }
+    async function _markGroupReadNow(roomId, {through,expectedUserId} = {}) {
         try {
             const session = await getSession(), uid = session?.user?.id;
             if (!uid || !session.access_token || (expectedUserId && uid !== expectedUserId)) return {ok:false,error:'not_authenticated'};

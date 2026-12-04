@@ -173,7 +173,7 @@
     // Only event ids and expiration times cross tabs. Message bodies stay in memory.
     function announce(s, id, options, path, allowed = () => true){
         const deliver = () => {
-            if (scope !== s || !allowed() || window.LpPresence?.getMyStatus?.() === 'dnd') return;
+            if (scope !== s || !allowed() || ['dnd','unknown'].includes(window.LpPresence?.getMyStatus?.())) return;
             const key = 'lp_messenger_seen_' + s.uid, now = Date.now();
             let recent = s.seen;
             try { recent = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {}

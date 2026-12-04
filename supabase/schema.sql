@@ -4804,3 +4804,401 @@ do $$ begin
         revoke execute on function public._admin_log(text,uuid,jsonb) from public, anon, authenticated;
     end if;
 end $$;
+
+-- ============================================================
+-- 20. Profile column privacy (2026-12-06)
+-- See supabase/migrations/2026-12-06-profile-column-privacy.sql
+-- ============================================================
+-- anon / authenticated may SELECT only the public profiles columns; own row via get_my_profile();
+-- presence (status, last seen) lives in the private profile_presence table so no profiles row is written
+-- by a heartbeat; read receipts are ignored server-side while hidden; send_game_invite no longer reveals a
+-- hidden recipient. Never select('*') from profiles.
+
+-- Fail early, with a message, on a database that is missing the 2026-12-05 pieces this relies on.
+do $$
+begin
+    if to_regclass('public.profiles') is null
+       or to_regprocedure('public.send_game_invite(uuid,text,text)') is null
+       or to_regprocedure('public.is_admin()') is null
+       or to_regprocedure('public.is_active()') is null
+       or to_regprocedure('public.profiles_privileged_guard()') is null
+       or to_regprocedure('public.publish_friend_activity(uuid,bigint,text,text,text,boolean)') is null
+       or to_regprocedure('public.current_friend_sessions(uuid)') is null
+       or to_regclass('public.friend_activity_sessions') is null then
+        raise exception 'profile-column-privacy: apply the 2026-12-05 migrations first';
+    end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 1. Private presence table: the only place presence writes. RLS on, no grants to any API role (the
+--    definer functions below run as the owner), so nobody can read it, count it or time it.
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.profile_presence (
+    user_id      uuid primary key references public.profiles(id) on delete cascade,
+    manual_status text not null default 'online' check (manual_status in ('online','dnd','offline')),
+    last_seen_at timestamptz
+);
+alter table public.profile_presence enable row level security;
+revoke all on public.profile_presence from public, anon, authenticated, service_role;
+
+-- Backfill from the old columns; a re-run never overwrites a status that was changed since.
+insert into public.profile_presence(user_id, manual_status, last_seen_at)
+select p.id, coalesce(p.manual_status,'online'), p.last_seen_at from public.profiles p
+on conflict (user_id) do nothing;
+
+comment on column public.profiles.manual_status is
+    'DEAD since 2026-12-06: never written, never read. Source of truth is public.profile_presence.manual_status (private).';
+comment on column public.profiles.last_seen_at is
+    'DEAD since 2026-12-06: no longer updated. Source of truth is public.profile_presence.last_seen_at (private).';
+
+-- ---------------------------------------------------------------------------------------------
+-- 2. Writers. Neither touches public.profiles.
+-- ---------------------------------------------------------------------------------------------
+-- Heartbeat: stamp last-seen, a no-op while the member appears offline.
+create or replace function public.presence_heartbeat()
+returns void language sql security definer set search_path = '' as $$
+    insert into public.profile_presence(user_id, last_seen_at)
+    select p.id, now() from public.profiles p where p.id = (select auth.uid())
+    on conflict (user_id) do update set last_seen_at = now()
+        where public.profile_presence.manual_status <> 'offline';
+$$;
+revoke all on function public.presence_heartbeat() from public, anon, authenticated, service_role;
+grant execute on function public.presence_heartbeat() to authenticated;
+
+create or replace function public.set_manual_status(p_status text)
+returns text language plpgsql security definer set search_path = '' as $$
+begin
+    if p_status is null or p_status not in ('online','dnd','offline') then
+        raise exception 'bad_status';
+    end if;
+    insert into public.profile_presence(user_id)
+        select p.id from public.profiles p where p.id = (select auth.uid())
+        on conflict (user_id) do nothing;
+    update public.profile_presence
+       set manual_status = p_status, last_seen_at = now()
+     where user_id = (select auth.uid());
+    return p_status;
+end;
+$$;
+revoke all on function public.set_manual_status(text) from public, anon, authenticated, service_role;
+grant execute on function public.set_manual_status(text) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- 3. Triggers that followed profiles.manual_status now follow profile_presence. The ban trigger stays on
+--    profiles (banned_at only).
+-- ---------------------------------------------------------------------------------------------
+drop trigger if exists mask_friend_activity_dnd on public.profiles;
+drop trigger if exists hide_friend_activity on public.profiles;
+create trigger hide_friend_activity after update of banned_at on public.profiles for each row
+    when (new.banned_at is not null and old.banned_at is null)
+    execute function public.hide_friend_activity();
+
+-- Switching to do-not-disturb revokes existing room handles on every device at once (the account stays online).
+create or replace function public.mask_friend_activity_dnd_presence()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+    update public.friend_activity_sessions set game_id=null, room_code=null, room_fp=null,
+        activity_id=gen_random_uuid(), updated_at=statement_timestamp()
+    where user_id=new.user_id;
+    return new;
+end;
+$$;
+revoke all on function public.mask_friend_activity_dnd_presence() from public, anon, authenticated, service_role;
+drop trigger if exists mask_friend_activity_dnd on public.profile_presence;
+create trigger mask_friend_activity_dnd after update of manual_status on public.profile_presence for each row
+    when (new.manual_status='dnd' and old.manual_status is distinct from new.manual_status)
+    execute function public.mask_friend_activity_dnd_presence();
+
+-- Going invisible revokes existing room handles at once, including from other devices.
+create or replace function public.hide_friend_activity_presence()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+    update public.friend_activity_sessions set is_online=false, game_id=null, room_code=null, room_fp=null,
+        activity_id=gen_random_uuid(), online_since=null, last_online_at=null, updated_at=statement_timestamp()
+    where user_id=new.user_id;
+    return new;
+end;
+$$;
+revoke all on function public.hide_friend_activity_presence() from public, anon, authenticated, service_role;
+drop trigger if exists hide_friend_activity on public.profile_presence;
+create trigger hide_friend_activity after update of manual_status on public.profile_presence for each row
+    when (new.manual_status='offline' and old.manual_status is distinct from new.manual_status)
+    execute function public.hide_friend_activity_presence();
+
+drop function if exists public.mask_friend_activity_dnd();
+
+-- ---------------------------------------------------------------------------------------------
+-- 4. Readers of the status (same bodies as before except where the status comes from).
+-- ---------------------------------------------------------------------------------------------
+create or replace function public.publish_friend_activity(
+    p_session uuid, p_revision bigint, p_game_id text, p_room_code text, p_room_fp text,
+    p_online boolean default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    stamp timestamptz;
+    account_status text;
+    active boolean := coalesce(p_online, p_game_id is not null);
+    previous public.friend_activity_sessions%rowtype;
+    episode timestamptz;
+    changed boolean;
+begin
+    if me is null then raise exception 'not_authenticated' using errcode='42501'; end if;
+    if p_session is null or p_revision is null or p_revision < 0
+       or (p_game_id is not null and p_game_id collate "C" !~ '^[a-z0-9][a-z0-9-]{0,31}$')
+       or (p_room_code is null) <> (p_room_fp is null)
+       or (p_room_code is not null and (p_game_id is null
+           or p_room_code collate "C" !~ '^[2-9A-HJKMNP-TV-Z]{6}$'
+           or p_room_fp collate "C" !~ '^[A-Za-z0-9_-]{22}$'))
+       or (not active and p_game_id is not null) then
+        raise exception 'invalid_activity' using errcode='22023';
+    end if;
+    -- Serialize writes from this account's tabs, including changes to visibility.
+    insert into public.profile_presence(user_id)
+        select p.id from public.profiles p where p.id = me and p.banned_at is null and p.profile_complete
+        on conflict (user_id) do nothing;
+    select pp.manual_status into account_status from public.profile_presence pp
+        join public.profiles p on p.id = pp.user_id
+       where pp.user_id = me and p.banned_at is null and p.profile_complete for no key update of pp;
+    if not found then return; end if;
+    stamp := clock_timestamp();
+    if account_status = 'offline' then active := false; end if;
+    -- Do-not-disturb or a multiplayer suspension: friends may see the status, never the game or room,
+    -- even from an old client or a stale tab. Nothing is stored for such an account.
+    if account_status = 'dnd' or public.is_mp_suspended(me) then
+        p_game_id := null; p_room_code := null; p_room_fp := null;
+    end if;
+    if not active then p_game_id := null; p_room_code := null; p_room_fp := null; end if;
+
+    select * into previous from public.friend_activity_sessions where user_id=me and session_id=p_session;
+    if found and previous.revision >= p_revision then return; end if;
+    if previous.user_id is null then
+        -- Keep withdrawal revisions briefly so an earlier write arriving late cannot re-publish a room.
+        delete from public.friend_activity_sessions s where (s.user_id,s.session_id) in
+            (select old.user_id,old.session_id from public.friend_activity_sessions old
+              where old.updated_at < stamp - interval '10 minutes' order by old.updated_at
+              limit 128 for update skip locked);
+        if (select count(*) from public.friend_activity_sessions where user_id=me) >= 64 then
+            delete from public.friend_activity_sessions where user_id=me and session_id=(
+                select s.session_id from public.friend_activity_sessions s where s.user_id=me
+                order by s.is_online, s.updated_at, s.session_id limit 1);
+        end if;
+    end if;
+    if active then
+        -- Retain the login epoch through a short navigation gap and across multiple devices.
+        select s.online_since into episode from public.friend_activity_sessions s
+        where s.user_id=me and s.last_online_at > stamp - interval '75 seconds'
+        order by s.last_online_at desc limit 1;
+        episode := coalesce(episode,stamp);
+    end if;
+    changed := previous.user_id is null or previous.updated_at <= stamp - interval '75 seconds'
+        or (previous.is_online,previous.game_id,previous.room_code,previous.room_fp)
+            is distinct from (active,p_game_id,p_room_code,p_room_fp);
+    insert into public.friend_activity_sessions(user_id,session_id,revision,is_online,game_id,room_code,room_fp,
+        activity_id,online_since,last_online_at,changed_at,updated_at)
+    values(me,p_session,p_revision,active,p_game_id,p_room_code,p_room_fp,
+        case when changed then gen_random_uuid() else previous.activity_id end,
+        case when active then episode else previous.online_since end,
+        case when active then stamp else previous.last_online_at end,
+        case when changed then stamp else previous.changed_at end,stamp)
+    on conflict(user_id,session_id) do update set revision=excluded.revision,is_online=excluded.is_online,
+        game_id=excluded.game_id,room_code=excluded.room_code,room_fp=excluded.room_fp,activity_id=excluded.activity_id,
+        online_since=excluded.online_since,last_online_at=excluded.last_online_at,
+        changed_at=excluded.changed_at,updated_at=excluded.updated_at;
+end;
+$$;
+revoke all on function public.publish_friend_activity(uuid,bigint,text,text,text,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.publish_friend_activity(uuid,bigint,text,text,text,boolean) to authenticated;
+
+create or replace function public.current_friend_sessions(p_target uuid)
+returns table(friend_id uuid,game_id text,status text,activity_id uuid,online_since timestamptz,room_code text,room_fp text)
+language sql stable security definer set search_path='' as $$
+    select p.id,
+           case when v.visible then s.game_id end,
+           coalesce(pp.manual_status,'online'),s.activity_id,s.online_since,
+           case when v.visible then s.room_code end,
+           case when v.visible then s.room_fp end
+    from public.friendships f
+    join public.profiles p on p.id=case when f.user_a=auth.uid() then f.user_b else f.user_a end
+    left join public.profile_presence pp on pp.user_id=p.id
+    cross join lateral (
+        select a.* from public.friend_activity_sessions a where a.user_id=p.id and a.is_online
+           and a.updated_at > statement_timestamp()-interval '75 seconds'
+        order by (a.game_id is not null) desc,a.changed_at desc,a.session_id limit 1
+    ) s
+    cross join lateral (
+        select coalesce(pp.manual_status,'online')='online' and not public.is_mp_suspended(p.id) as visible
+    ) v
+    where auth.uid() in (f.user_a,f.user_b) and f.status='accepted' and public.is_active()
+      and not public.is_mp_suspended(auth.uid())
+      and (p_target is null or p_target=p.id) and p.profile_complete and p.banned_at is null
+      and coalesce(pp.manual_status,'online') <> 'offline';
+$$;
+revoke all on function public.current_friend_sessions(uuid) from public,anon,authenticated,service_role;
+
+create or replace function public.admin_list_users(
+    p_query text default '',
+    p_limit int  default 50,
+    p_offset int default 0
+) returns table (
+    id uuid,
+    nickname text,
+    email text,
+    avatar_url text,
+    role text,
+    banned_at timestamptz,
+    banned_by uuid,
+    ban_reason text,
+    profile_complete boolean,
+    manual_status text,
+    last_seen_at timestamptz,
+    created_at timestamptz
+)
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+    if not public.is_admin() then raise exception 'not_admin'; end if;
+    return query
+        select p.id, p.nickname, p.email, p.avatar_url, p.role,
+               p.banned_at, p.banned_by, p.ban_reason,
+               p.profile_complete, coalesce(pp.manual_status,'online'), coalesce(pp.last_seen_at, p.last_seen_at),
+               p.created_at
+        from public.profiles p
+        left join public.profile_presence pp on pp.user_id = p.id
+        where p_query = '' or
+              p.nickname ilike (p_query || '%') or
+              p.email    ilike (p_query || '%')
+        order by (p.banned_at is not null) desc, p.created_at desc
+        limit greatest(1, least(p_limit, 200))
+        offset greatest(0, p_offset);
+end;
+$$;
+grant execute on function public.admin_list_users(text, int, int) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- 5. Server-side read-mark guard: while the caller appears offline, a read receipt cannot be written.
+-- ---------------------------------------------------------------------------------------------
+create or replace function public.hidden_read_marks_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+begin
+    if me is null then return new; end if;
+    if tg_table_name = 'direct_messages' then
+        if me is distinct from old.to_id then return new; end if;
+        if new.read_at is not distinct from old.read_at then return new; end if;
+    elsif tg_table_name = 'chat_members' then
+        if me is distinct from old.user_id then return new; end if;
+        if new.last_read_at is not distinct from old.last_read_at or new.last_read_at <= old.last_read_at then return new; end if;
+    else
+        return new;
+    end if;
+    if exists (select 1 from public.profile_presence pp where pp.user_id = me and pp.manual_status = 'offline') then
+        -- Skip the row entirely: no error for the caller, and no new row version either
+        -- (a rewritten row would move in the table and tell the other side someone just read it).
+        return null;
+    end if;
+    return new;
+end;
+$$;
+revoke all on function public.hidden_read_marks_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zz_hidden_read_marks on public.direct_messages;
+create trigger zz_hidden_read_marks before update of read_at on public.direct_messages for each row
+    when (new.read_at is distinct from old.read_at)
+    execute function public.hidden_read_marks_guard();
+drop trigger if exists zz_hidden_read_marks on public.chat_members;
+create trigger zz_hidden_read_marks before update of last_read_at on public.chat_members for each row
+    when (new.last_read_at is distinct from old.last_read_at)
+    execute function public.hidden_read_marks_guard();
+
+-- ---------------------------------------------------------------------------------------------
+-- 6. Own-row reader. to_jsonb(p) carries whatever columns exist (consent timestamps are not in
+--    schema.sql on every database), so this never breaks on drift. Not for other users, ever.
+--    manual_status / last_seen_at come from profile_presence (the profiles columns are dead).
+-- ---------------------------------------------------------------------------------------------
+create or replace function public.get_my_profile()
+returns jsonb language sql stable security definer set search_path = '' as $$
+    select (to_jsonb(p) - 'banned_by' - 'ban_reason')
+           || jsonb_build_object('manual_status', coalesce(pp.manual_status, 'online'),
+                                 'last_seen_at', coalesce(pp.last_seen_at, p.last_seen_at))
+      from public.profiles p
+      left join public.profile_presence pp on pp.user_id = p.id
+     where p.id = (select auth.uid())
+$$;
+revoke all on function public.get_my_profile() from public, anon, authenticated, service_role;
+grant execute on function public.get_my_profile() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- 7. Policies that read a private column as the caller
+-- ---------------------------------------------------------------------------------------------
+drop policy if exists "nickname_changes_select_admin" on public.nickname_changes;
+create policy "nickname_changes_select_admin" on public.nickname_changes for select
+    using (public.is_admin());
+
+drop policy if exists "invites_insert_from_friend" on public.game_invites;
+
+-- ---------------------------------------------------------------------------------------------
+-- 8. Invitations: no recipient-status check any more (see the header). Same body as the live
+--    function otherwise.
+-- ---------------------------------------------------------------------------------------------
+create or replace function public.send_game_invite(p_to_id uuid, p_game_type text, p_game_url text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    destination text;
+    pathname text;
+    new_id uuid;
+begin
+    if me is null then raise exception 'not_authenticated'; end if;
+    if me = p_to_id then raise exception 'self_invite'; end if;
+    if not public.is_active() then raise exception 'blocked'; end if;
+    if p_game_url is null or char_length(p_game_url) not between 1 and 300
+       or p_game_url ~ '[[:space:][:cntrl:]]' or strpos(p_game_url, chr(92)) > 0
+       or p_game_type is null or p_game_type collate "C" !~ '^[a-z0-9][a-z0-9-]{0,29}$' then
+        raise exception 'invalid_game_url';
+    end if;
+    destination := regexp_replace(p_game_url, '^https://(www[.])?luckyplz[.]com/', '/');
+    pathname := split_part(split_part(destination, '?', 1), '#', 1);
+    if not (pathname collate "C" ~ '^/r/[2-9A-HJKMNP-TV-Z]{6}/?$'
+        or (p_game_type = 'lobby' and pathname = '/lobby/')
+        or pathname = '/games/' || p_game_type || '/') then
+        raise exception 'invalid_game_url';
+    end if;
+    -- The friendship row also serializes concurrent sends from the same pair.
+    perform 1 from public.friendships f where f.user_a = least(me,p_to_id)
+        and f.user_b = greatest(me,p_to_id) and f.status = 'accepted' for update;
+    if not found then raise exception 'not_friends'; end if;
+    update public.game_invites set status='cancelled', responded_at=now()
+        where from_id = me and to_id = p_to_id and status='pending';
+    insert into public.game_invites(from_id,to_id,game_type,game_url)
+        values(me,p_to_id,p_game_type,destination) returning id into new_id;
+    return new_id;
+end;
+$$;
+revoke all on function public.send_game_invite(uuid,text,text) from public, anon, authenticated, service_role;
+grant execute on function public.send_game_invite(uuid,text,text) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- 9. Realtime must never stream profile rows (it would bypass nothing today; keep it that way).
+-- ---------------------------------------------------------------------------------------------
+do $$
+begin
+    if exists (select 1 from pg_publication_tables
+                where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'profiles') then
+        alter publication supabase_realtime drop table public.profiles;
+    end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 10. The lock. Revoking the table-level privilege also drops every column grant of that kind, so a
+--    re-run starts from a clean slate. service_role (bypassrls) and the table owner are untouched, so
+--    every SECURITY DEFINER function keeps full access.
+--    INSERT / UPDATE grants are deliberately left alone: the guard trigger and the own-row policies
+--    already pin what a client may write, and older clients keep saving.
+-- ---------------------------------------------------------------------------------------------
+revoke select on public.profiles from public, anon, authenticated;
+grant select (id, nickname, battle_tag, avatar_url, bio, profile_complete, created_at, nickname_key)
+    on public.profiles to anon, authenticated;

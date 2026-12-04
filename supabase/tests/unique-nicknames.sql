@@ -8,6 +8,10 @@ select gen_random_uuid() as a, gen_random_uuid() as b, gen_random_uuid() as c, g
 insert into auth.users(id, created_at) values (:'a', now() - interval '5 days'), (:'b', now() - interval '4 days'),
     (:'c', now() - interval '3 days'), (:'d', now() - interval '2 days'), (:'e', now() - interval '1 day'), (:'f', now());
 
+-- profiles.nickname_needs_change is not readable by the API roles any more (2026-12-06 column privacy), so the
+-- assertions that run under SET ROLE authenticated read it as the owner.
+create function pg_temp.flag(u uuid) returns boolean language sql security definer as
+$$ select nickname_needs_change from public.profiles where id = u $$;
 create function pg_temp.expect(ok boolean, message text) returns void language plpgsql as $$
 begin
     if ok is not true then raise exception '%', message; end if;
@@ -206,16 +210,16 @@ select pg_temp.as_user(:'d');
 select pg_temp.expect(public.nickname_cooldown_remaining() = 0, 'flagged users are never on cooldown');
 -- Clients cannot clear or set the flag without picking a new name.
 update public.profiles set nickname_needs_change = false where id = :'d';
-select pg_temp.expect(nickname_needs_change, 'flag survives a direct clear') from public.profiles where id = :'d';
+select pg_temp.expect(pg_temp.flag(:'d'), 'flag survives a direct clear');
 update public.profiles set bio = 'still flagged' where id = :'d';
-select pg_temp.expect(nickname_needs_change, 'flag survives other edits') from public.profiles where id = :'d';
+select pg_temp.expect(pg_temp.flag(:'d'), 'flag survives other edits');
 select pg_temp.as_user(:'c');
 update public.profiles set nickname_needs_change = true where id = :'c';
-select pg_temp.expect(not nickname_needs_change, 'clients cannot flag themselves') from public.profiles where id = :'c';
+select pg_temp.expect(not pg_temp.flag(:'c'), 'clients cannot flag themselves');
 select pg_temp.as_user(:'d');
 select pg_temp.expect_error($q$update public.profiles set nickname = 'minsu' where id = current_setting('request.jwt.claim.sub')::uuid$q$, 'nickname_taken');
 update public.profiles set nickname = 'DoraTheNew' where id = :'d';
-select pg_temp.expect(not nickname_needs_change and nickname = 'DoraTheNew', 'forced pick clears the flag') from public.profiles where id = :'d';
+select pg_temp.expect(not pg_temp.flag(:'d') and (select nickname from public.profiles where id = :'d') = 'DoraTheNew', 'forced pick clears the flag');
 select pg_temp.expect(public.nickname_cooldown_remaining() = 0, 'forced pick does not consume the allowance');
 update public.profiles set nickname = 'DoraAgain' where id = :'d';
 select pg_temp.expect((select nickname from public.profiles where id = :'d') = 'DoraAgain', 'first voluntary change after a forced pick is free');

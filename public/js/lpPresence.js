@@ -21,9 +21,28 @@
        tracking — the only way to truly disappear.
     3. A 45-second presence_heartbeat() RPC updates last_seen_at so we
        have a server-side freshness signal if the realtime channel
-       flakes.
+       flakes. The same beat re-reads the member's OWN status (other tab,
+       other device), so a stale tab cannot keep a hider on the channel.
     4. Public API is observer-based — UI modules register a callback
        and get re-notified whenever the status map changes.
+
+  "Appear offline" must be indistinguishable from really being offline
+  (2026-12-06). The status is read through get_my_profile() — profiles'
+  manual_status / last_seen_at are not readable from the table any more — and
+  a status that cannot be read counts as HIDDEN: the tab neither tracks nor
+  publishes activity until a read succeeds (never 'online' by default).
+  isHidden() is the gate other modules use before typing pings, read receipts
+  and invite toasts. getMyStatus() answers 'unknown' (never 'online') until the
+  own status has been read; pickers draw a neutral dot for it.
+
+  Inherent limits of "appear offline" (documented in docs/OPERATOR_SQL_2026-12-05.md §5):
+    - A hider's OTHER tab or device keeps its realtime presence entry for up to
+      one heartbeat (~45 s) after the switch, until that tab re-reads the status
+      (same-browser tabs are told at once through localStorage 'lp_status_sync').
+      The server hides the friend roster / activity / invites / read marks at
+      once; only the global presence map can lag.
+    - Friends you chat with still see the messages you SEND; hiding does not
+      conceal what you actively do.
 
   Scale note: a single global channel means every client sees every
   other online user. Fine for now; at >5k concurrent users we'd
@@ -37,6 +56,12 @@
     let _channel       = null;
     let _hbTimer       = null;
     let _myStatus      = 'online';   /* persisted status, mirrored to UI */
+    let _statusKnown   = false;      /* true once _myStatus came from the server; until then we act hidden */
+    let _statusSeq     = 0;          /* bumped by every local change so an older read cannot overwrite it */
+    let _statusRetry   = null, _statusRetryMs = 0;
+    let _rpcMissing    = false;      /* get_my_profile() not installed yet (PGRST202 / 42883): remembered for this page load */
+    let _statusBusy    = false;      /* setMyStatus in flight: background reads must not overwrite it */
+    const STATUS_SYNC_KEY = 'lp_status_sync';
     const _statusMap   = new Map();  /* user_id → 'online'|'dnd'|'offline' */
     let _listeners     = [];
     let _booted        = false;
@@ -85,13 +110,13 @@
         }, 120);
     }
     function activityState(withdraw) {
-        const online = !withdraw && !document.hidden && !pageGone && _myStatus !== 'offline';
+        const online = !withdraw && !document.hidden && !pageGone && _statusKnown && _myStatus !== 'offline';
         const match = online && /^\/games\/([a-z0-9-]+)(?:\/|$)/.exec(location.pathname);
         /* 방해 금지: 친구에게는 '방해 금지' 표시만 보인다 — 어느 게임인지도 올리지 않는다(방 코드는 어차피 online 일 때만) */
-        const game = _myStatus === 'online' && match && window.LpGames?.has(match[1]) ? match[1] : null;
+        const game = _statusKnown && _myStatus === 'online' && match && window.LpGames?.has(match[1]) ? match[1] : null;
         const room = game && window.LpRooms?.current?.();
         const multiplayer = game && window.LpGames?.get(game)?.mp;
-        const open = _myStatus === 'online' && multiplayer?.v === 'v2' && !multiplayer.later &&
+        const open = _statusKnown && _myStatus === 'online' && multiplayer?.v === 'v2' && !multiplayer.later &&
             room && room.gameId === game && room.friendJoinable?.();
         return {p_online:online, p_game_id:game, p_room_code:open ? room.code : null, p_room_fp:open ? room.fp : null};
     }
@@ -244,16 +269,10 @@
             if (_generation !== epoch) return;
             if (!user) { _bootingPromise = null; return; }
             _accountId = user.id;
-            const sb = getSupabase();
 
-            /* Read persisted status. If the row doesn't have
-               manual_status yet (migration ran but setup never saved),
-               default to 'online'. */
-            try {
-                const { data: prof } = await sb.from('profiles')
-                    .select('manual_status').eq('id', user.id).maybeSingle();
-                if (_generation === epoch && prof && prof.manual_status) { _myStatus = prof.manual_status; _notify(); }
-            } catch (_) { /* ignore — keep default 'online' */ }
+            /* Read the persisted status (own row, through get_my_profile). A failed read leaves us hidden and
+               retries; it never defaults to 'online'. */
+            await _syncStatus(user.id, epoch);
 
             if (_generation !== epoch) return;
             const verified = await sessionFor(user.id);
@@ -275,6 +294,61 @@
         })();
         const work = _bootingPromise;
         try { await work; } finally { if (_bootingPromise === work) _bootingPromise = null; }
+    }
+
+    /* Own status. get_my_profile() first; before the 2026-12-06 SQL it does not exist (PGRST202 / 42883) and the
+       column is still directly readable. Resolves 'online' | 'dnd' | 'offline', or null when it could not be read.
+       A profile row that does not exist yet has nothing to hide, so it counts as 'online'. */
+    async function _readMyStatus(id, reprobed) {
+        const known = v => ['online', 'dnd', 'offline'].includes(v) ? v : 'online';
+        try {
+            const sb = getSupabase();
+            if (!_rpcMissing) {
+                const viaRpc = await sb.rpc('get_my_profile');
+                if (!viaRpc.error) {
+                    const row = viaRpc.data && typeof viaRpc.data === 'object' ? viaRpc.data : null;
+                    return known(row && row.manual_status);
+                }
+                if (viaRpc.error.code !== 'PGRST202' && viaRpc.error.code !== '42883') return null;
+                _rpcMissing = true;   // not 404 again on every heartbeat; the next page load probes again
+            }
+            const { data, error } = await sb.from('profiles').select('manual_status').eq('id', id).maybeSingle();
+            if (error && error.code === '42501' && !reprobed) {
+                // The column lock arrived while this page was open: the RPC exists now.
+                _rpcMissing = false;
+                return _readMyStatus(id, true);
+            }
+            return error ? null : known(data && data.manual_status);
+        } catch (_) { return null; }
+    }
+    function _scheduleStatusRetry() {
+        if (_statusRetry || !_accountId) return;
+        _statusRetryMs = Math.min(60000, _statusRetryMs ? _statusRetryMs * 2 : 3000);
+        const id = _accountId, epoch = _generation;
+        _statusRetry = setTimeout(() => { _statusRetry = null; _syncStatus(id, epoch); }, _statusRetryMs);
+    }
+    /* Pull the authoritative status and apply it (boot, heartbeat, another tab's change, retry). */
+    async function _syncStatus(id, epoch) {
+        if (_statusBusy) return false;
+        const seq = _statusSeq;
+        const s = await _readMyStatus(id);
+        if (_generation !== epoch || id !== _accountId || seq !== _statusSeq || _statusBusy) return false;
+        if (s === null) { _scheduleStatusRetry(); return false; }
+        clearTimeout(_statusRetry); _statusRetry = null; _statusRetryMs = 0;
+        const changed = !_statusKnown || s !== _myStatus;
+        _myStatus = s; _statusKnown = true;
+        if (changed) { publish(); await _track(); _notify(); }
+        return true;
+    }
+    /* True while this account must act as offline: appear-offline is on, or the status is not known yet.
+       isHidden() waits (briefly) for a boot in progress, so a read receipt fired during page load cannot
+       slip out before we know. Signed-out visitors are never "hidden". */
+    function hiddenNow() { return !!_accountId && (_myStatus === 'offline' || !_statusKnown); }
+    async function isHidden() {
+        if (_bootingPromise) {
+            try { await Promise.race([_bootingPromise, new Promise(r => setTimeout(r, 4000))]); } catch (_) {}
+        }
+        return hiddenNow();
     }
 
     async function _connect(myId) {
@@ -317,7 +391,7 @@
     async function _track() {
         if (!_channel) return;
         try {
-            if (_myStatus === 'offline') {
+            if (_myStatus === 'offline' || !_statusKnown) {
                 await _channel.untrack();
             } else {
                 await _channel.track({
@@ -330,7 +404,11 @@
 
     function _startHeartbeat() {
         if (_hbTimer) clearInterval(_hbTimer);
-        function beat() { Promise.resolve(getSupabase().rpc('presence_heartbeat')).catch(() => {}); }
+        function beat() {
+            Promise.resolve(getSupabase().rpc('presence_heartbeat')).catch(() => {});
+            // Another tab or device may have changed the status since we last looked.
+            if (_accountId) _syncStatus(_accountId, _generation);
+        }
         _hbTimer = setInterval(beat, HEARTBEAT_MS);
         /* Fire once immediately so last_seen_at reflects this session
            from the start. */
@@ -339,30 +417,50 @@
 
     function _notify() {
         for (const cb of _listeners) {
-            try { cb({ statusMap: _statusMap, myStatus: _myStatus }); } catch (_) {}
+            try { cb({ statusMap: _statusMap, myStatus: getMyStatus() }); } catch (_) {}
         }
     }
 
     /* ---- Public API ------------------------------------------ */
     async function setMyStatus(status) {
         if (!['online','dnd','offline'].includes(status)) return { ok:false, error:'bad_status' };
+        const previous = _myStatus, wasKnown = _statusKnown;
+        _statusBusy = true;
         try {
             const account = _accountId, epoch = _generation, session = await sessionFor(account);
             if (!session) return {ok:false,error:'signed_out'};
+            _statusSeq++;
+            // Going hidden: leave the presence channel BEFORE the round trip, so no friend sees us in the gap.
+            if (status === 'offline') { _myStatus = 'offline'; await _track(); }
             const { error } = await rpc(session,'set_manual_status', { p_status: status });
             if (_generation !== epoch) return {ok:false,error:'signed_out'};
-            if (error) return { ok:false, error: error.message };
-            _myStatus = status;
+            if (error) {
+                _statusSeq++;
+                _myStatus = previous; _statusKnown = wasKnown;
+                await _track();
+                return { ok:false, error: error.message };
+            }
+            _statusSeq++;
+            _myStatus = status; _statusKnown = true;
             publish();
             await _track();
             _notify();
+            // Other tabs of this browser re-read the server value at once (others wait for their next heartbeat).
+            try { localStorage.setItem(STATUS_SYNC_KEY, JSON.stringify({ id: account, t: Date.now() })); } catch (_) {}
             return { ok:true, status };
         } catch (e) {
+            _statusSeq++;
+            _myStatus = previous; _statusKnown = wasKnown;
+            try { await _track(); } catch (_) {}
             return { ok:false, error: String(e) };
-        }
+        } finally { _statusBusy = false; }
     }
 
-    function getMyStatus() { return _myStatus; }
+    /* 'online' | 'dnd' | 'offline', or 'unknown' while a signed-in tab has not read its own status yet (the read
+       failed or is still running). Unknown is never reported as 'online': callers treat it as hidden and show a
+       neutral indicator. A signed-out page has no status and reports 'online' (nothing to protect). */
+    function getMyStatus() { return _accountId && !_statusKnown ? 'unknown' : _myStatus; }
+    function isStatusKnown() { return !_accountId || _statusKnown; }
 
     /* Returns the live status of a given user id:
          'online' | 'dnd' | 'offline'
@@ -381,7 +479,7 @@
         _listeners.push(cb);
         /* Fire once right away so the caller gets the current state
            without needing a separate read. */
-        try { cb({ statusMap: _statusMap, myStatus: _myStatus }); } catch (_) {}
+        try { cb({ statusMap: _statusMap, myStatus: getMyStatus() }); } catch (_) {}
         return () => { _listeners = _listeners.filter(x => x !== cb); };
     }
 
@@ -416,6 +514,9 @@
         _bootingPromise = null;
         _accountId = null;
         _myStatus = 'online';
+        _statusKnown = false;
+        _statusSeq++;
+        clearTimeout(_statusRetry); _statusRetry = null; _statusRetryMs = 0;
         if (_hbTimer) { clearInterval(_hbTimer); _hbTimer = null; }
         if (_channel) { try { getSupabase().removeChannel(_channel); } catch (_) {} _channel = null; }
         _statusMap.clear();
@@ -427,6 +528,7 @@
         if (_channel) { try { getSupabase().removeChannel(_channel); } catch (_) {} }
     });
     document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && _accountId) _syncStatus(_accountId, _generation);
         publish();
         if (!document.hidden && activityListeners.size) refreshFriendActivities();
     });
@@ -434,6 +536,9 @@
     window.addEventListener('pageshow', () => { pageGone = false; publish(true); });
     window.addEventListener('online', () => { publish(true); if (activityListeners.size) refreshFriendActivities(); });
     window.addEventListener('lp:rooms-ready', wireRooms);
+    window.addEventListener('storage', e => {
+        if (e.key === STATUS_SYNC_KEY && _accountId) _syncStatus(_accountId, _generation);
+    });
 
     /* Kick boot — non-fatal if called before auth is ready (getUser
        returns null, boot() no-ops). */
@@ -441,7 +546,7 @@
     (async () => { try { await boot(); } catch (_) {} })();
 
     window.LpPresence = {
-        boot, setMyStatus, getMyStatus, getStatus, onChange, refreshFriendActivities,
+        boot, setMyStatus, getMyStatus, isStatusKnown, isHidden, hiddenNow, getStatus, onChange, refreshFriendActivities,
         watchFriendActivities, getActivity, joinFriend
     };
 })();

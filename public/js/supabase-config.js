@@ -302,10 +302,42 @@ function clearProfileCache() {
     try { localStorage.removeItem(PROFILE_CACHE_KEY); } catch (_) {}
 }
 
+/* Own profile row. Since 2026-12-06 (supabase/migrations/2026-12-06-profile-column-privacy.sql) the API
+   roles may SELECT only the public profile columns (id, nickname, battle_tag, avatar_url, bio,
+   profile_complete, created_at, nickname_key). email, role, manual_status, last_seen_at, updated_at, the
+   consent timestamps ... come back only through get_my_profile(), and select('*') / RETURNING * on profiles
+   fail with 42501. RULE FOR NEW CODE: never select('*') from profiles; read your own row through
+   _fetchProfile() / get_my_profile(); name only public columns for other users.
+   Works before the migration too: a missing RPC (PGRST202 / 42883) falls back to the old direct select. */
+const OWN_PROFILE_KEYS = ['id', 'nickname', 'email', 'avatar_url', 'bio', 'role', 'profile_complete', 'created_at',
+    'updated_at', 'battle_tag', 'terms_agreed_at', 'privacy_agreed_at', 'marketing_agreed_at', 'nickname_needs_change'];
+
+/* → { missing:true } when the RPC is not installed yet, { row } (null = no profile row) otherwise; throws on any
+   other error so a network failure never looks like "no profile". */
+let _getMyProfileMissing = false;   // remembered for this page load only: a reload probes again
+async function _myProfileViaRpc() {
+    if (_getMyProfileMissing) return { missing: true };   // before the SQL: one 404 per page, not one per call
+    const { data, error } = await getSupabase().rpc('get_my_profile');
+    if (error) {
+        if (isMissingProfileRpc(error)) { _getMyProfileMissing = true; return { missing: true }; }
+        throw error;
+    }
+    return { row: data && typeof data === 'object' && !Array.isArray(data) ? data : null };
+}
+
 /* A missing row starts nickname setup. Login callers request errors
    explicitly so a network failure cannot send members through setup. */
-async function _fetchProfile(userId, throwOnError) {
+async function _fetchProfile(userId, throwOnError, reprobed) {
     try {
+        const viaRpc = await _myProfileViaRpc();
+        if (!viaRpc.missing) {
+            const row = viaRpc.row;
+            if (!row || row.id !== userId) return null;
+            const out = { battle_tag: null };
+            for (const k of OWN_PROFILE_KEYS) if (k in row) out[k] = row[k];
+            return out;
+        }
+        // RPC not installed yet (client deployed before the SQL): the old direct select still works then.
         const base = 'id, nickname, email, avatar_url, bio, role, profile_complete, created_at, updated_at';
         const consent = ', terms_agreed_at, privacy_agreed_at, marketing_agreed_at';
         // Each database migration may land independently of the static client.
@@ -315,6 +347,8 @@ async function _fetchProfile(userId, throwOnError) {
             const { data, error } = await getSupabase().from('profiles')
                 .select(base + extra).eq('id', userId).maybeSingle();
             if (!error) return data ? { battle_tag: null, ...data } : null;
+            // The column lock was applied while this page was open: the RPC exists now, probe it again once.
+            if (error.code === '42501' && !reprobed) { _getMyProfileMissing = false; return _fetchProfile(userId, throwOnError, true); }
             if (!extra || !isMissingProfileColumn(error)) throw error;
             /* Only a missing re-pick flag (migration 2026-12-05 not applied yet) keeps the
                BattleTag column; any other missing column falls back to the older sets. */
@@ -534,6 +568,28 @@ function _validateNicknameLocal(nickname) {
     return nicknameProblemLocal(nickname);
 }
 
+/* Existing-row save without RETURNING of private columns (profiles are column-locked) and without an upsert:
+   INSERT .. ON CONFLICT DO UPDATE reads EXCLUDED.email, which the API roles may no longer read.
+   UPDATE first; a missing row (0 rows back) is created with a plain INSERT. The saved row is read back
+   through get_my_profile(). Resolves like the old upsert did: { data, error }. */
+async function _writeProfileRow(client, payload) {
+    const { id, ...fields } = payload;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let r = await client.from('profiles').update(fields).eq('id', id).select('id');
+        if (r.error) return { data: null, error: r.error };
+        if (!(r.data && r.data.length)) {
+            r = await client.from('profiles').insert(payload);
+            // Another tab created the row between our UPDATE and INSERT: update it now.
+            if (r.error && (r.error.code === '23505' && /profiles_pkey/.test(String(r.error.message || ''))) && attempt === 0) continue;
+            if (r.error) return { data: null, error: r.error };
+        }
+        break;
+    }
+    let row = null;
+    try { row = await _fetchProfile(id, true); } catch (_) { /* the write succeeded; fall through */ }
+    return { data: row || { ...payload }, error: null };
+}
+
 async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, expectedUserId }) {
     const user = await getUser();
     if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false, error: 'not_authenticated' };
@@ -564,7 +620,7 @@ async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, ex
                 p_bio: payload.bio, p_tag_name: battleTagBase || null
             }).setHeader('Authorization', 'Bearer ' + session.access_token);
         } else {
-            result = await client.from('profiles').upsert(payload, { onConflict: 'id' }).select().single();
+            result = await _writeProfileRow(client, payload);
         }
         const { data, error } = result;
         if (error) {

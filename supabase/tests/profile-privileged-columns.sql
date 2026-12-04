@@ -24,7 +24,7 @@ update public.profiles set role = 'super_admin' where id = :'u';
 update public.profiles set nickname_needs_change = true, created_at = '2000-01-01' where id = :'u';
 update public.profiles set profile_complete = false where id = :'u';
 insert into public.profiles(id, nickname, role, banned_at, profile_complete) values (:'u', 'PrivUser', 'super_admin', null, true)
-    on conflict (id) do update set role = excluded.role, banned_at = excluded.banned_at, ban_reason = null;
+    on conflict (id) do update set role = 'super_admin', banned_at = null, ban_reason = null;
 reset role;
 select pg_temp.expect(banned_at is not null and ban_reason = 'earlier ban' and banned_by = :'adm',
     'user cannot lift their own ban (update or upsert)') from public.profiles where id = :'u';
@@ -80,13 +80,13 @@ select pg_temp.expect((public.finish_player_setup('PrivFresh', null, null, null,
     'finish_player_setup still completes a profile');
 select pg_temp.expect(public.set_manual_status('dnd') = 'dnd', 'set_manual_status runs');
 reset role;
-update public.profiles set last_seen_at = now() - interval '1 day' where id = :'fresh';
+update public.profile_presence set last_seen_at = now() - interval '1 day' where user_id = :'fresh';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', :'fresh', true);
 select public.presence_heartbeat();
 reset role;
 select pg_temp.expect(manual_status = 'dnd' and last_seen_at > now() - interval '1 minute', 'presence writes still work')
-    from public.profiles where id = :'fresh';
+    from public.profile_presence where user_id = :'fresh';
 
 -- ---- the policy now has a WITH CHECK, and the trigger is the invoker-side kind ---------------------------
 select pg_temp.expect((select with_check is not null from pg_policies where tablename = 'profiles' and policyname = 'profiles_update_own'),

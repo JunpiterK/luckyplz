@@ -51,6 +51,15 @@
         pt:['Meu status','Online','Não perturbe','Aparecer offline']
     };
     const statusKeys = ['online','dnd','offline'];
+    // One line under "Appear offline": hiding cannot cover a room you join (the roster shows you there).
+    const statusHint = {
+        en:'You are still visible to people in a room you join.',
+        ko:'방에 들어가면 그 방 사람들에게는 보여요',
+        ja:'部屋に入ると、その部屋の人には見えます。',
+        zh:'进入房间后，房间里的人仍能看到你。',
+        es:'Si entras en una sala, la gente de esa sala te verá.',
+        pt:'Se você entrar numa sala, as pessoas da sala vão te ver.'
+    };
     const t = i => words[locale()][i];
     const libraryCopy = {
         en: ['All','Direct','Groups','Friends','Search chats or friends','New group','Group name','Choose friends','Create group','Cancel','No matches','No group chats yet.','Choose a conversation','Members','Maximize','Restore','Conversations','Open full messenger','Chat with a friend','You','Up to 50 friends','Select a friend before creating a group.'],
@@ -152,9 +161,12 @@
     statusMenu.id = 'lpMessengerStatusMenu'; statusMenu.setAttribute('role','menu'); statusMenu.hidden = true;
     const statusItems = new Map();
     for (const key of statusKeys) {
-        const item = el('button','lp-m-statusitem'), dot = el('span','lp-m-dot'), label = el('span');
+        const item = el('button','lp-m-statusitem'), dot = el('span','lp-m-dot'), label = el('span'), box = el('span','lp-m-statusbox');
         item.type = 'button'; item.setAttribute('role','menuitemradio'); item.dataset.status = key; dot.dataset.status = key; dot.setAttribute('aria-hidden','true');
-        item.append(dot,label); statusItems.set(key,item); statusMenu.append(item);
+        box.append(label);
+        if (key === 'offline') { const hint = el('small','lp-m-statushint'); box.append(hint); item.hint = hint; }
+        item.label = label;
+        item.append(dot,box); statusItems.set(key,item); statusMenu.append(item);
         item.addEventListener('click',()=>chooseStatus(key));
     }
     statusWrap.append(statusBtn,statusMenu); statusWrap.hidden = true;
@@ -607,7 +619,8 @@
     let myStatus = 'online', statusBusy = false, statusWired = false;
     function currentStatus() {
         const s = window.LpPresence?.getMyStatus?.();
-        return statusKeys.includes(s) ? s : 'online';
+        // 'unknown' = the own status has not been read yet: neutral dot, never drawn as online.
+        return statusKeys.includes(s) ? s : (s === 'unknown' ? 'unknown' : 'online');
     }
     function closeStatusMenu(focusBack) {
         if (statusMenu.hidden) return;
@@ -623,11 +636,12 @@
         statusWrap.hidden = !(owner && window.LpPresence?.setMyStatus) || (selected && (accepted(selected) || selected.startsWith('group:')));
         if (statusWrap.hidden) closeStatusMenu();
         statusDot.dataset.status = myStatus;
-        statusText.textContent = copy[1 + statusKeys.indexOf(myStatus)];
+        statusText.textContent = myStatus === 'unknown' ? '…' : copy[1 + statusKeys.indexOf(myStatus)];
         statusBtn.title = statusBtn.ariaLabel = copy[0] + ': ' + statusText.textContent;
         statusMenu.setAttribute('aria-label',copy[0]);
         for (const [key,item] of statusItems) {
-            item.lastChild.textContent = copy[1 + statusKeys.indexOf(key)];
+            item.label.textContent = copy[1 + statusKeys.indexOf(key)];
+            if (item.hint) item.hint.textContent = statusHint[locale()] || statusHint.en;
             item.setAttribute('aria-checked',String(key === myStatus));
         }
     }

@@ -97,7 +97,7 @@ class AuthFlow(unittest.TestCase):
 
         headers = {"Access-Control-Allow-Origin": ORIGIN,
                    "Access-Control-Allow-Headers": req.headers.get("access-control-request-headers", "*"),
-                   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
+                   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS"}
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=headers)
         self.requests.append((path, query))
@@ -114,17 +114,25 @@ class AuthFlow(unittest.TestCase):
             user = session(provider)["user"]
             if path.endswith("/user"):
                 data = user
-            elif req.method == "POST":
+            elif req.method in ("POST", "PATCH"):
+                # PATCH = saveProfile updating an existing row (UPDATE .. RETURNING id); POST = first insert.
                 fields = req.post_data_json
                 self.writes.append(fields)
                 if self.profile and self.profile["nickname"] != fields["nickname"]:
                     self.cooldown = 30 * 24 * 3600
+                existed = bool(self.profile)
                 self.profile = {**(self.profile or {}), **fields}
-                data = self.profile
+                data = [{"id": user["id"]}] if existed else [] if req.method == "PATCH" else self.profile
             elif not self.has_battle_tags and "battle_tag" in query.get("select", [""])[0]:
                 return route.fulfill(status=400, headers=headers, json={"code": "42703", "message": "missing column"})
             else:
                 data = [{"id": user["id"], **self.profile}] if self.profile else []
+        elif path == "/rest/v1/rpc/get_my_profile":
+            # 2026-12-06 column privacy: the own row (email, role, consent ...) is read through this RPC.
+            if not self.has_battle_tags:   # pre-migration database: the RPC does not exist, the client falls back
+                return route.fulfill(status=404, headers=headers, json={"code": "PGRST202", "message": "missing RPC"})
+            user = session(req.headers["authorization"].rsplit("-", 1)[-1])["user"]
+            data = {"id": user["id"], **self.profile} if self.profile else None
         elif path == "/rest/v1/rpc/get_my_battle_tag":
             if self.tag_offline:
                 return route.fulfill(status=503, headers=headers, json={"message": "offline"})

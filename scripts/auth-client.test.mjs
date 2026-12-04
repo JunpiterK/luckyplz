@@ -126,12 +126,91 @@ test('a failed profile lookup stays distinguishable from a new user without a pr
     const query = { select() { return this; }, eq() { return this; }, maybeSingle: async () => result };
     const client = {
         auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
+        rpc: async () => ({ data: null, error: { code: 'PGRST202' } }),   // before 2026-12-06: get_my_profile does not exist
         from: () => query
     };
     const { ensureProfile } = page('/auth/', { client });
     assert.equal((await ensureProfile({ throwOnError: true })).needsSetup, true);
     result = { data: null, error: new Error('network unavailable') };
     await assert.rejects(ensureProfile({ throwOnError: true }), /network unavailable/);
+});
+
+test('after the column lock the own row comes from get_my_profile and no private column is named on the table', async () => {
+    const row = { id: 'member', nickname: 'Nova', email: 'n@example.test', role: 'admin', profile_complete: true, battle_tag: 'Nova#100001',
+        created_at: 'c', updated_at: 'u', manual_status: 'offline', last_seen_at: 'seen', nickname_needs_change: false, terms_agreed_at: 'agreed' };
+    let reply = { data: row, error: null }, tableTouched = false;
+    const client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
+        rpc: async name => { assert.equal(name, 'get_my_profile'); return reply; },
+        from: () => { tableTouched = true; throw new Error('profiles must not be read directly'); }
+    };
+    const shared = storage();
+    const { ensureProfile } = page('/me/', { client, shared });
+    const state = await ensureProfile({ throwOnError: true });
+    assert.equal(state.profile.role, 'admin');
+    assert.equal(state.profile.email, 'n@example.test');
+    assert.equal(state.profile.terms_agreed_at, 'agreed');
+    assert.equal(state.needsSetup, false);
+    // Presence columns are not copied into the profile object, and so never into the localStorage cache.
+    assert.equal('manual_status' in state.profile, false);
+    assert.equal('last_seen_at' in state.profile, false);
+    assert.doesNotMatch(shared.getItem('lp_profile_cache_v1'), /manual_status|last_seen_at/);
+    reply = { data: null, error: null };                                    // no row yet -> setup
+    assert.equal((await ensureProfile({ force: true, throwOnError: true })).needsSetup, true);
+    reply = { data: null, error: Object.assign(new Error('timeout'), { code: '57014' }) };   // a failed read is not "no profile"
+    await assert.rejects(ensureProfile({ force: true, throwOnError: true }), /timeout/);
+    assert.equal(tableTouched, false);
+});
+
+test('a missing get_my_profile RPC is probed once per page load; a refused direct select re-probes it once', async () => {
+    let rpcCalls = 0, locked = false, rpcInstalled = false;
+    const row = { id: 'member', nickname: 'Nova', profile_complete: true, role: 'user' };
+    const query = { select() { return this; }, eq() { return this; },
+        maybeSingle: async () => locked ? { data: null, error: { code: '42501', message: 'permission denied' } } : { data: row, error: null } };
+    const client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
+        rpc: async () => { rpcCalls++; return rpcInstalled ? { data: row, error: null } : { data: null, error: { code: 'PGRST202' } }; },
+        from: () => query
+    };
+    const { ensureProfile } = page('/me/', { client });
+    await ensureProfile({ force: true, throwOnError: true });
+    await ensureProfile({ force: true, throwOnError: true });
+    await ensureProfile({ force: true, throwOnError: true });
+    assert.equal(rpcCalls, 1, 'one probe, then the direct select');
+    locked = true; rpcInstalled = true;   // the SQL was applied while the page was open
+    const after = await ensureProfile({ force: true, throwOnError: true });
+    assert.equal(after.profile.nickname, 'Nova');
+    assert.equal(rpcCalls, 2, 'the refused select triggered exactly one new probe');
+});
+
+test('an existing profile is saved with UPDATE by id (no upsert, no RETURNING of private columns); a missing row is inserted', async () => {
+    const calls = [];
+    let rows = [{ id: 'member' }];
+    const table = {
+        update(fields) { calls.push(['update', fields]); return this; },
+        eq(key, value) { calls.push(['eq', key, value]); return this; },
+        select(cols) { calls.push(['select', cols]); return Promise.resolve({ data: rows, error: null }); },
+        insert(payload) { calls.push(['insert', payload]); return Promise.resolve({ error: null }); },
+        upsert() { throw new Error('upsert reads EXCLUDED.email, which the API roles cannot read any more'); }
+    };
+    const client = {
+        auth: { getUser: async () => ({ data: { user: { id: 'member', email: 'm@example.test' } } }) },
+        rpc: async () => ({ data: { id: 'member', nickname: 'NovaFox', profile_complete: true, role: 'user' }, error: null }),
+        from: t => { assert.equal(t, 'profiles'); return table; }
+    };
+    const { saveProfile } = page('/me/', { client });
+    const saved = await saveProfile({ nickname: 'NovaFox', bio: 'hi', expectedUserId: 'member' });
+    assert.equal(saved.ok, true);
+    assert.equal(saved.profile.nickname, 'NovaFox');
+    assert.deepEqual(calls.filter(c => c[0] === 'select'), [['select', 'id']]);
+    assert.equal(calls.some(c => c[0] === 'insert'), false);
+    assert.equal(calls[0][0], 'update');
+    assert.equal('id' in calls[0][1], false);
+    rows = [];                                                              // 0 rows updated -> create the row
+    calls.length = 0;
+    assert.equal((await saveProfile({ nickname: 'NovaFox', expectedUserId: 'member' })).ok, true);
+    assert.equal(calls.filter(c => c[0] === 'insert').length, 1);
+    assert.equal(calls.find(c => c[0] === 'insert')[1].id, 'member');
 });
 
 test('permanent tags work before profile setup and keep the same link after a rename', async () => {
@@ -220,6 +299,7 @@ test('a pre-tag cache is refreshed and a pre-tag database still returns existing
     const fieldsRead = [];
     const client = {
         auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
+        rpc: async () => ({ data: null, error: { code: '42883' } }),        // before 2026-12-06: no get_my_profile
         from: () => ({
             select(fields) { fieldsRead.push(fields); return this; }, eq() { return this; },
             maybeSingle() {

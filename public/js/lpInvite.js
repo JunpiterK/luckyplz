@@ -27,9 +27,10 @@
     • 2-minute server-side TTL; the client shows a 60-second countdown
       so the user knows it'll disappear. Server-side expiry is
       authoritative — late Accept returns {ok:false, error:'expired'}.
-    • Sender presence gate: we don't send the invite if
-      LpPresence.getStatus(target) !== 'online'. DB also enforces via
-      RLS + RPC so a malicious client can't bypass.
+    • Sender presence gate: the UI only offers friends that
+      get_friend_activities reports online. The server does NOT refuse an
+      invite to a hidden friend (that would reveal "appear offline"); it
+      stores it and the hidden friend's client stays silent.
     • Self-invite guard on server so host-clicking-themselves is a
       no-op.
 */
@@ -110,7 +111,17 @@
 
     async function _handleIncoming(row) {
         if (!row || row.status !== 'pending' || row.to_id !== _recipientId || _latestId === row.id) return;
+        /* Appear offline: an invitation is neither shown nor answered, so the sender sees what an offline friend
+           looks like (a pending invite nobody answers). The server stores it for hidden friends on purpose
+           (2026-12-06) — a missing row would be the tell. A still-fresh one shows when the member is visible. */
+        /* Take the dedupe slot BEFORE the await: realtime and catchUp() can deliver the same row together. */
+        const previousId = _latestId;
         _latestId = row.id;
+        if (window.LpPresence && window.LpPresence.isHidden && await window.LpPresence.isHidden()) {
+            // Hidden: nothing was shown, so release the slot — the same row may be shown once the member is visible.
+            if (_latestId === row.id) _latestId = previousId;
+            return;
+        }
 
         /* Fire onIncoming listeners first — pages can suppress the
            default toast if they want to show their own UI. */
@@ -122,7 +133,7 @@
 
         /* DND mode — persist no toast + auto-decline after a tick so
            the host gets a fast signal. */
-        if (window.LpPresence && LpPresence.getMyStatus() === 'dnd') {
+        if (window.LpPresence && ['dnd','unknown'].includes(LpPresence.getMyStatus())) {
             respond(row.id, 'decline');
             return;
         }
@@ -318,9 +329,8 @@
 
     /* ---- Public API ----------------------------------------- */
     /* Create a new invite. Returns { ok, id? , error? }. Client is
-       expected to filter the target by LpPresence.getStatus before
-       calling, but the DB enforces "no invites to offline targets" as
-       a safety net. */
+       expected to offer only online friends; the server accepts an invite
+       to an offline or hidden friend alike (nobody answers it). */
     async function sendInvite(targetId, gameType, gameUrl, expectedUserId) {
         const destination = safeInviteUrl(gameUrl, gameType);
         if (!targetId || !destination) return { ok:false, error:'missing_params' };
