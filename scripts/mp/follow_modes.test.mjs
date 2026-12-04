@@ -219,13 +219,39 @@ async function s6_fm() {
     await closeAll(E, [H, G2, P, F]);
 }
 
+async function s7_friends() {
+    /* access 'friends'(친구에게 열기): 목록엔 없지만 방장의 친구는 따라 들어온다. 게스트는 자기 친구에게 방을 내보내지 않는다 */
+    const H = await hp('fr-h', 'reversi', 'Ann'), G2 = await hp('fr-g', 'reversi', 'Gus'), P = await hp('fr-p', 'reversi', 'Pat');
+    const c = await create(H, { gameId: 'reversi', opts: { access: 'friends' } });
+    let m = await mode(H), pr = await probe(P, c, 'reversi');
+    const hj = await H.ev('LpRooms.current().friendJoinable()');
+    ok('7a', m === 'play' && pr === 'play' && hj === true, 'friends room, one seat free → host mode play, probe play, host friendJoinable', { host: m, probe: pr, hj, hello: await helloFo(H) });
+    await G2.ev(`(async()=>{const x=LpRooms.parseInvite(${J(c.url)});const r=await LpRooms.join({code:x.code,inv:x.inv});T.bind(r);return 1})()`);
+    await sleep(800);
+    const gj = await G2.ev('LpRooms.current().friendJoinable()');
+    m = await mode(H); pr = await probe(P, c, 'reversi');
+    ok('7b', gj === false && m === 'watch' && pr === 'watch', 'guest member of a friends room is not friendJoinable (host still watch)', { guest: gj, host: m, probe: pr });
+    const F = await hp('fr-f', 'reversi', 'Fol');
+    const fj = await friendJoin(F, c, 'reversi', 'watch');
+    await sleep(800);
+    const mm = fj.ok ? await memberOf(H, await pidOf(F)) : null;
+    ok('7c', fj.ok && mm && mm.r === 'spec', 'friend-route join into a friends room is admitted', { fj, host: mm });
+    await H.ev(`LpRooms.current().setState(function(S){S.opts.access='hidden'})`); await sleep(500);
+    m = await mode(H); pr = await probe(P, c, 'reversi');
+    ok('7d', m === null && pr === false, 'hidden still refuses friend follow', { host: m, probe: pr });
+    await H.ev(`LpRooms.current().setState(function(S){S.opts.access='friends'});LpRooms.current().lock(true)`); await sleep(500);
+    m = await mode(H);
+    ok('7e', m === null, 'friends room still honours lock', m);
+    await closeAll(E, [H, G2, P, F]);
+}
+
 async function main() {
     relay = await startRelay({ port: PORT });
     E = new Edge(relay.base);
     const dog = setTimeout(async () => { console.log('WATCHDOG 5 min'); try { await E.stop(); } catch (_) {} process.exit(3); }, 300000);
     try {
         await E.start();
-        for (const [n, f] of [['S1', s1_reversi], ['S2', s2_yut], ['S3', s3_race], ['S4', s4_draw], ['S5', s5_gates], ['S6', s6_fm]]) {
+        for (const [n, f] of [['S1', s1_reversi], ['S2', s2_yut], ['S3', s3_race], ['S4', s4_draw], ['S5', s5_gates], ['S6', s6_fm], ['S7', s7_friends]]) {
             try { await f(); } catch (e) { ok(n + '-CRASH', false, 'scenario crashed', String(e && e.stack || e).slice(0, 700)); }
         }
     } catch (e) { ok('RUN', false, 'runner crashed', String(e && e.stack || e).slice(0, 900)); }

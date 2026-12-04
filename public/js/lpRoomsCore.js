@@ -1304,7 +1304,7 @@
     Room.prototype._followMode = function () {
         var S = this._S, H = this._H;
         if (!S || this._left || this._wd || this._netOk === false ||
-            !S.opts || S.opts.access !== 'public' || S.lock || S.appr || S.pinReq ||
+            !S.opts || (S.opts.access !== 'public' && S.opts.access !== 'friends') || S.lock || S.appr || S.pinReq ||
             (H && (H.pinReq || now() < H.apprAuto))) return null;
         var max = H ? H.max : S.roomMax;
         if (this._humans().length >= max) return null;
@@ -1319,6 +1319,8 @@
     Room.prototype._openPlayerSeat = function () { return this._followMode() === 'play'; };
     Room.prototype.friendJoinable = function () {
         var member = this._S && this._member(this.me.pid);
+        /* access 'friends'(친구에게 열기)는 방장만 친구 활동에 올린다 — 게스트가 앉아 있다고 그 게스트의 친구들에게 방이 새면 안 된다 */
+        if (member && this._S.opts && this._S.opts.access === 'friends' && member.r !== 'host') return false;
         return !!member && (member.r === 'host' || member.r === 'player') && member.c !== 'off' && !!this._followMode();
     };
     Room.prototype.followMode = function () { return this.friendJoinable() ? this._followMode() : null; };
@@ -2000,7 +2002,7 @@
     // Domain-separated signature for the offroad waiting-room directory.
     Room.prototype.offroadListing = async function(card) {
         hostOnly(this);
-        if(this.gameId!=='offroad'||!this._S||this._S.phase!=='lobby'||card.code!==this.code||this._S.opts.access==='hidden')return null;
+        if(this.gameId!=='offroad'||!this._S||this._S.phase!=='lobby'||card.code!==this.code||this._S.opts.access==='hidden'||this._S.opts.access==='friends')return null;
         return {card:card,pk:this._rpk,chain:this._chain||[],sig:await signStr(this._H.sk,'offroad/list/1/'+canon(card))};
     };
     // Generic waiting-room directory card (domain 'lpr/list/1/'). Host, waiting room, public|named only.

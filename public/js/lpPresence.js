@@ -87,7 +87,8 @@
     function activityState(withdraw) {
         const online = !withdraw && !document.hidden && !pageGone && _myStatus !== 'offline';
         const match = online && /^\/games\/([a-z0-9-]+)(?:\/|$)/.exec(location.pathname);
-        const game = match && window.LpGames?.has(match[1]) ? match[1] : null;
+        /* 방해 금지: 친구에게는 '방해 금지' 표시만 보인다 — 어느 게임인지도 올리지 않는다(방 코드는 어차피 online 일 때만) */
+        const game = _myStatus === 'online' && match && window.LpGames?.has(match[1]) ? match[1] : null;
         const room = game && window.LpRooms?.current?.();
         const multiplayer = game && window.LpGames?.get(game)?.mp;
         const open = _myStatus === 'online' && multiplayer?.v === 'v2' && !multiplayer.later &&
@@ -126,7 +127,11 @@
             if (error || !Array.isArray(data) || epoch !== _generation) return false;
             const next = new Map();
             for (const row of data) {
-                if (row.friend_id && row.activity_id) next.set(row.friend_id, Object.freeze({...row}));
+                if (row.friend_id && row.activity_id) {
+                    // Do-not-disturb shows the status only. The server already withholds the game; this covers a server not yet migrated.
+                    const masked = row.status === 'dnd' ? {...row, game_id:null, can_join:false} : row;
+                    next.set(row.friend_id, Object.freeze({...masked}));
+                }
             }
             activities = next;
             lastRead = Date.now();
@@ -247,7 +252,7 @@
             try {
                 const { data: prof } = await sb.from('profiles')
                     .select('manual_status').eq('id', user.id).maybeSingle();
-                if (_generation === epoch && prof && prof.manual_status) _myStatus = prof.manual_status;
+                if (_generation === epoch && prof && prof.manual_status) { _myStatus = prof.manual_status; _notify(); }
             } catch (_) { /* ignore — keep default 'online' */ }
 
             if (_generation !== epoch) return;

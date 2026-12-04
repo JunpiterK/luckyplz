@@ -138,8 +138,9 @@ end$$;
 --
 -- Key design choices:
 --   • id = auth.uid (1:1 with auth.users)
---   • nickname: 2-20 chars, whitelist (latin + digits + 한글 + _-),
---     shared names allowed, reserved names blocked
+--   • nickname: 2-20 chars of ONE script family (+ digits, _ and -),
+--     globally unique on lower(NFKC(nickname)), reserved names blocked,
+--     released names held 30 days (see the nickname rules block below)
 --   • email stored separately from auth.users so users can opt to
 --     expose a different contact address (also lets us add column-
 --     level grants later without touching auth schema)
@@ -157,12 +158,8 @@ create table if not exists public.profiles (
     profile_complete boolean     not null default false,
     created_at       timestamptz not null default now(),
     updated_at       timestamptz not null default now(),
-    constraint nickname_length check (char_length(nickname) between 2 and 20),
-    -- Whitelist: A-Z, a-z, 0-9, 한글, underscore, hyphen. No spaces,
-    -- no HTML-breakers, no invisible unicode. Keeps display rendering
-    -- predictable across every surface without needing per-render
-    -- sanitisation. DB rejects violations symmetrically with client.
-    constraint nickname_chars  check (nickname ~ '^[A-Za-z0-9_\-가-힣]+$')
+    -- Character set (nickname_chars) is added below with the shared script classes.
+    constraint nickname_length check (char_length(nickname) between 2 and 20)
 );
 
 -- BattleTags are allocated at account creation, including before nickname setup.
@@ -329,7 +326,9 @@ create policy "profiles_insert_own"
 
 create policy "profiles_update_own"
     on public.profiles for update
-    using (auth.uid() = id);
+    using (auth.uid() = id) with check (auth.uid() = id);
+-- Privileged columns (role, ban fields, nickname_needs_change, created_at) are pinned for client roles by
+-- aa_profile_privileged_guard, installed with the moderation section at the end of this file.
 
 -- Reserved nicknames — names users shouldn't be able to claim so
 -- nobody can impersonate staff/system/etc. Extend over time.
@@ -346,6 +345,304 @@ insert into public.reserved_nicknames (nickname_lower) values
 on conflict do nothing;
 -- Only the operator maintains the reserved names used by both validators.
 revoke insert, update, delete, truncate, references, trigger on public.reserved_nicknames from public, anon, authenticated;
+
+-- ---- Unique multilingual nicknames (migrations/2026-12-05-unique-nicknames.sql) ----
+-- Keep this block identical to that migration. An existing database with duplicate
+-- names must run the migration first: it renames later duplicates before the unique
+-- index below can be built.
+do $guard$
+begin
+    if lower(U&'\00C9\0414\0419') is distinct from U&'\00E9\0434\0439' then
+        raise exception 'unique-nicknames aborted, nothing applied: this database ctype (%) cannot case-fold non-ASCII text with lower(), so nickname uniqueness would be wrong for accented Latin and Cyrillic names. Use a UTF-8 database with a real ctype (Supabase default en_US.UTF-8 / C.UTF-8).',
+            (select datctype from pg_database where datname = current_database())
+            using errcode = '0A000';
+    end if;
+end
+$guard$;
+
+-- Character classes live in ONE place. Regex classes use explicit ranges because
+-- \p{Script} is not available in PostgreSQL regular expressions.
+create or replace function public.nickname_char_class(kind text)
+returns text language sql immutable parallel safe set search_path = '' as $$
+    select case kind
+        when 'neutral'      then '0-9_\-'
+        when 'latin'        then 'A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF'
+        when 'cyrillic'     then '\u0400-\u0481\u048A-\u052F'
+        when 'arabic'       then '\u0621-\u063F\u0641-\u064A\u066E\u066F\u0671-\u06D3\u06D5\u06FA-\u06FF\u0750-\u077F\u0660-\u0669\u06F0-\u06F9'
+        when 'arabic_m'     then '\u064B-\u065F\u0670'
+        when 'devanagari'   then '\u0904-\u0939\u093D\u0950\u0958-\u0961\u0971-\u097F\u0966-\u096F'
+        when 'devanagari_m' then '\u0900-\u0903\u093A-\u093C\u093E-\u094D\u0951-\u0957\u0962\u0963'
+        when 'thai'         then '\u0E01-\u0E30\u0E32\u0E33\u0E40-\u0E46\u0E50-\u0E59'
+        when 'thai_m'       then '\u0E31\u0E34-\u0E3A\u0E47-\u0E4E'
+        when 'hangul'       then '\uAC00-\uD7A3'
+        when 'han_kana'     then '\u3041-\u3096\u309D\u309E\u30A1-\u30FA\u30FC-\u30FE\u3005\u3007\u3400-\u4DBF\u4E00-\u9FFF\U00020000-\U0002A6DF'
+        else ''
+    end;
+$$;
+
+-- Script families that may not be mixed inside one nickname. Allowing Latin next to
+-- Hangul or Han (e.g. "minsu민수") would be a one-line change here and in LP_NICK_FAMILIES
+-- in public/js/supabase-config.js.
+create or replace function public.nickname_script_state(n text)
+returns text language plpgsql immutable parallel safe set search_path = '' as $$
+declare
+    fams constant text[] := array['latin','cyrillic','arabic','devanagari','thai','hangul','han_kana'];
+    neutral constant text := public.nickname_char_class('neutral');
+    f text; l text; m text; all_l text := ''; all_m text := '';
+begin
+    foreach f in array fams loop
+        all_l := all_l || public.nickname_char_class(f);
+        all_m := all_m || public.nickname_char_class(f || '_m');
+    end loop;
+    -- Every character is allowed somewhere; marks only follow a letter, at most 3 in a row.
+    if n !~ ('^(?:[' || neutral || ']|[' || all_l || '][' || all_m || ']{0,3})+$') then
+        return 'invalid';
+    end if;
+    foreach f in array fams loop
+        l := public.nickname_char_class(f);
+        m := public.nickname_char_class(f || '_m');
+        if m = '' then
+            if n ~ ('^[' || neutral || l || ']+$') then return 'ok'; end if;
+        elsif n ~ ('^(?:[' || neutral || ']|[' || l || '][' || m || ']{0,3})+$') then
+            return 'ok';
+        end if;
+    end loop;
+    return 'mixed_script';
+end;
+$$;
+revoke all on function public.nickname_script_state(text) from public, anon, authenticated, service_role;
+
+-- Uniqueness key. IMMUTABLE so it can back a generated column; callable by table writers.
+create or replace function public.nickname_norm_key(p text)
+returns text language sql immutable strict parallel safe set search_path = '' as $$
+    select lower(normalize(p, nfkc));
+$$;
+-- Confusable skeleton, used ONLY to compare against reserved names. Cyrillic letters that
+-- are visually identical to a Latin one fold to it; Latin diacritics are stripped (NFD).
+-- Deliberately small: digits and rarer scripts are not folded.
+create or replace function public.nickname_confusable_key(p text)
+returns text language sql immutable strict parallel safe set search_path = '' as $$
+    select translate(
+        regexp_replace(normalize(lower(normalize(p, nfkc)), nfd), '[\u0300-\u036F]', '', 'g'),
+        U&'\0430\0435\043E\0440\0441\0443\0445\0456\0458\0455\0501\04BB\043A\043C\043D\0442\0475\051B\051D\04CF',
+        'aeopcyxijsdhkmhtvqwl');
+$$;
+-- Character-set guard used by the table CHECK (does not judge script mixing, so legacy
+-- rows that mixed Hangul and Latin keep passing every unrelated UPDATE).
+create or replace function public.nickname_shape_ok(p text)
+returns boolean language sql immutable parallel safe set search_path = '' as $$
+    select p ~ ('^[' || public.nickname_char_class('neutral')
+        || public.nickname_char_class('latin') || public.nickname_char_class('cyrillic')
+        || public.nickname_char_class('arabic') || public.nickname_char_class('arabic_m')
+        || public.nickname_char_class('devanagari') || public.nickname_char_class('devanagari_m')
+        || public.nickname_char_class('thai') || public.nickname_char_class('thai_m')
+        || public.nickname_char_class('hangul') || public.nickname_char_class('han_kana') || ']+$');
+$$;
+grant execute on function public.nickname_char_class(text), public.nickname_norm_key(text),
+    public.nickname_shape_ok(text), public.nickname_confusable_key(text) to public, anon, authenticated;
+
+-- Released names are held for 30 days; the previous owner may take theirs back.
+create table if not exists public.nickname_holds (
+    nickname_key text primary key,
+    user_id      uuid not null references auth.users(id) on delete cascade,
+    held_until   timestamptz not null
+);
+create index if not exists nickname_holds_until_idx on public.nickname_holds (held_until);
+alter table public.nickname_holds enable row level security;
+revoke all on public.nickname_holds from public, anon, authenticated, service_role;
+
+-- History (also created by 2026-04-30-nickname-cooldown.sql). "forced" rows come from
+-- a duplicate re-pick and never count toward the 30-day allowance.
+create table if not exists public.nickname_changes (
+    id            bigserial   primary key,
+    user_id       uuid        not null references auth.users(id) on delete cascade,
+    old_nickname  text        not null,
+    new_nickname  text        not null,
+    changed_at    timestamptz not null default now()
+);
+alter table public.nickname_changes add column if not exists forced boolean not null default false;
+create index if not exists nickname_changes_user_idx on public.nickname_changes (user_id, changed_at desc);
+alter table public.nickname_changes enable row level security;
+alter table public.profiles add column if not exists nickname_needs_change boolean not null default false;
+alter table public.profiles add column if not exists nickname_key text
+    generated always as (public.nickname_norm_key(nickname)) stored;
+
+-- Lets other scripts and the legacy check keep their name; the CHECK now follows the
+-- shared character classes instead of the old Latin+Hangul whitelist.
+alter table public.profiles drop constraint if exists nickname_chars;
+alter table public.profiles add constraint nickname_chars check (public.nickname_shape_ok(nickname));
+create unique index if not exists profiles_nickname_key_uidx on public.profiles (nickname_key);
+
+-- Returns NULL when the nickname may be used by p_me, otherwise the reason:
+-- invalid | mixed_script | reserved | taken | held. Internal; clients use
+-- check_nickname_available or the profiles trigger.
+create or replace function public.nickname_problem(p_raw text, p_me uuid)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+    n text; k text; sk text; state text; hold_owner uuid; hold_until timestamptz;
+begin
+    if p_raw is null or char_length(p_raw) > 64 then return 'invalid'; end if;
+    n := normalize(p_raw, nfkc);
+    if char_length(n) < 2 or char_length(n) > 20 then return 'invalid'; end if;
+    state := public.nickname_script_state(n);
+    if state <> 'ok' then return state; end if;
+    if n !~ '[^_\-]' then return 'invalid'; end if;
+    k := public.nickname_norm_key(n);
+    sk := public.nickname_confusable_key(n);
+    if exists (select 1 from public.reserved_nicknames r
+                where r.nickname_lower = k or public.nickname_confusable_key(r.nickname_lower) = sk) then
+        return 'reserved';
+    end if;
+    if exists (select 1 from public.profiles where nickname_key = k and id is distinct from p_me) then return 'taken'; end if;
+    select h.user_id, h.held_until into hold_owner, hold_until from public.nickname_holds h where h.nickname_key = k;
+    if found and hold_until > now() and hold_owner is distinct from p_me then return 'held'; end if;
+    return null;
+end;
+$$;
+revoke all on function public.nickname_problem(text, uuid) from public, anon, authenticated, service_role;
+
+create or replace function public.raise_nickname_problem(problem text)
+returns void language plpgsql set search_path = '' as $$
+begin
+    if problem = 'taken' then
+        raise exception using errcode = '23505', message = 'nickname_taken';
+    elsif problem = 'held' then
+        raise exception using errcode = '23505', message = 'nickname_held';
+    elsif problem = 'reserved' then
+        raise exception using errcode = 'P0001', message = 'nickname_reserved';
+    elsif problem = 'mixed_script' then
+        raise exception using errcode = '23514', message = 'nickname_mixed_script';
+    else
+        raise exception using errcode = '23514', message = 'nickname_invalid';
+    end if;
+end;
+$$;
+revoke all on function public.raise_nickname_problem(text) from public, anon, authenticated, service_role;
+
+-- Server-side authority for every write path (direct upsert from /me/, the
+-- finish_player_setup RPC, legacy clients). Runs before profiles_before_write.
+create or replace function public.profiles_nickname_rules()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    prev_nick text; prev_flag boolean; prev_complete boolean; existing boolean := false;
+    n text; k text; prev_key text; problem text; forced boolean := false;
+    last_change timestamptz; next_at timestamptz; is_super boolean := false;
+    established boolean; mod_ok boolean;
+begin
+    n := normalize(new.nickname, nfkc);
+    if tg_op = 'UPDATE' then
+        prev_nick := old.nickname; prev_flag := old.nickname_needs_change; prev_complete := old.profile_complete;
+        existing := true;
+    else
+        -- An upsert fires BEFORE INSERT even when it will update the existing row.
+        select p.nickname, p.nickname_needs_change, p.profile_complete
+          into prev_nick, prev_flag, prev_complete from public.profiles p where p.id = new.id;
+        existing := found;
+    end if;
+    prev_flag := coalesce(prev_flag, false);
+
+    if me is not null then
+        select (role = 'super_admin') into is_super from public.profiles where id = me;
+        is_super := coalesce(is_super, false);
+    end if;
+
+    -- The moderation RPC announces a flag change for exactly this transaction and account.
+    mod_ok := coalesce(current_setting('lp.mod_rename_flag', true), '') = txid_current()::text || ':' || new.id::text;
+    -- "Established" = past first setup: the profile was completed, or the account already has
+    -- nickname history. A client cannot flip profile_complete to false to look new again.
+    established := coalesce(prev_complete, false)
+        or exists (select 1 from public.nickname_changes c where c.user_id = new.id);
+
+    if existing and n is not distinct from prev_nick then
+        -- Not a rename. The re-pick flag may only be flipped by the operator (no JWT subject),
+        -- a super_admin, or the moderation RPC (mod_ok).
+        if tg_op = 'UPDATE' and (me is null or is_super or mod_ok) then null;
+        else new.nickname_needs_change := prev_flag; end if;
+        new.nickname := n;
+        return new;
+    end if;
+
+    problem := public.nickname_problem(n, new.id);
+    if problem is not null then perform public.raise_nickname_problem(problem); end if;
+    k := public.nickname_norm_key(n);
+
+    if tg_op = 'UPDATE' then
+        forced := prev_flag;
+        -- A required re-pick must be a different name, not the same one in another case or width.
+        if forced and k is not distinct from public.nickname_norm_key(old.nickname) then
+            perform public.raise_nickname_problem('taken');
+        end if;
+        if established and not forced and me is not null and not is_super then
+            select max(c.changed_at) into last_change from public.nickname_changes c
+             where c.user_id = new.id and not c.forced;
+            if last_change is not null and now() - last_change < interval '30 days' then
+                next_at := last_change + interval '30 days';
+                raise exception using errcode = 'P0001',
+                    message = 'nickname_cooldown:' || ceil(extract(epoch from next_at - now()))::int,
+                    detail = to_char(next_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+            end if;
+        end if;
+        if established then
+            insert into public.nickname_changes (user_id, old_nickname, new_nickname, forced)
+                values (new.id, old.nickname, n, forced);
+            prev_key := public.nickname_norm_key(old.nickname);
+            if not forced and prev_key is distinct from k then
+                insert into public.nickname_holds (nickname_key, user_id, held_until)
+                    values (prev_key, new.id, now() + interval '30 days')
+                    on conflict (nickname_key) do update
+                        set user_id = excluded.user_id, held_until = excluded.held_until;
+            end if;
+        end if;
+        new.nickname_needs_change := false;
+    elsif not existing then
+        new.nickname_needs_change := false;
+    else
+        new.nickname_needs_change := prev_flag;
+    end if;
+
+    -- Taking a held name back (or one whose hold lapsed) ends the hold; stale holds go too.
+    delete from public.nickname_holds h
+     where (h.nickname_key = k and (h.user_id = new.id or h.held_until <= now()))
+        or h.held_until < now() - interval '1 day';
+    new.nickname := n;
+    return new;
+end;
+$$;
+revoke all on function public.profiles_nickname_rules() from public, anon, authenticated, service_role;
+drop trigger if exists profile_nickname_cooldown on public.profiles;
+drop trigger if exists bind_profile_nickname on public.profiles;
+create trigger bind_profile_nickname before insert or update of nickname, nickname_needs_change on public.profiles
+    for each row execute function public.profiles_nickname_rules();
+drop function if exists public._profile_nickname_cooldown();
+
+-- Seconds until the next voluntary change is allowed (0 = allowed now).
+create or replace function public.nickname_cooldown_remaining()
+returns int language plpgsql stable security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid(); last_change timestamptz; flagged boolean;
+begin
+    if me is null then return 0; end if;
+    select p.nickname_needs_change into flagged from public.profiles p where p.id = me;
+    if coalesce(flagged, false) then return 0; end if;
+    select max(c.changed_at) into last_change from public.nickname_changes c
+     where c.user_id = me and not c.forced;
+    if last_change is null then return 0; end if;
+    return greatest(0, ceil(extract(epoch from last_change + interval '30 days' - now()))::int);
+end;
+$$;
+revoke all on function public.nickname_cooldown_remaining() from public, anon;
+grant execute on function public.nickname_cooldown_remaining() to authenticated;
+
+create or replace function public.my_nickname_history(p_limit int default 20)
+returns table (old_nickname text, new_nickname text, changed_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+    select h.old_nickname, h.new_nickname, h.changed_at from public.nickname_changes h
+     where h.user_id = (select auth.uid())
+     order by h.changed_at desc limit greatest(1, least(p_limit, 100));
+$$;
+revoke all on function public.my_nickname_history(int) from public, anon;
+grant execute on function public.my_nickname_history(int) to authenticated;
 
 -- Guard trigger: enforce reserved-list check and keep updated_at
 -- fresh on every write. Raising a custom exception gives the client
@@ -370,40 +667,25 @@ create trigger profiles_before_write
     before insert or update on public.profiles
     for each row execute function public.profiles_before_write();
 
--- Availability RPC — client calls this while the user types. Kept as
--- security definer so the caller doesn't need select-on-reserved
--- privileges (keeps that table readable only via this RPC's filter).
--- Returns a strict enum-like reason so the UI can localise the message.
--- Display names can be shared. The BattleTag identifies the account.
+-- Availability RPC for live typing feedback. reason: invalid | mixed_script | reserved |
+-- taken | held. The caller's own current name counts as available.
 create or replace function public.check_nickname_available(candidate text)
 returns table(available boolean, reason text)
 language plpgsql security definer
 set search_path = ''
 as $$
-declare
-    lc text;
+declare problem text;
 begin
-    if candidate is null then
-        return query select false, 'invalid'::text; return;
-    end if;
-    lc := lower(candidate);
-    if char_length(candidate) < 2 or char_length(candidate) > 20 then
-        return query select false, 'invalid'::text; return;
-    end if;
-    if candidate !~ '^[A-Za-z0-9_\-가-힣]+$' then
-        return query select false, 'invalid'::text; return;
-    end if;
-    if exists (select 1 from public.reserved_nicknames where nickname_lower = lc) then
-        return query select false, 'reserved'::text; return;
-    end if;
-    return query select true, null::text;
+    problem := public.nickname_problem(candidate, auth.uid());
+    return query select problem is null, problem;
 end;
 $$;
-
-grant execute on function public.check_nickname_available(text) to authenticated, anon;
+revoke all on function public.check_nickname_available(text) from public, anon, authenticated, service_role;
+grant execute on function public.check_nickname_available(text) to authenticated, anon, service_role;
 
 -- First setup may personalize just the base. Lock the registry before the
 -- profile in every signup path and commit both choices in the same transaction.
+-- Nickname rules are enforced here and again by the profiles trigger.
 create or replace function public.finish_player_setup(
     p_nickname text, p_email text, p_avatar_url text, p_bio text, p_tag_name text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -413,8 +695,10 @@ declare
     profile public.profiles%rowtype;
     base text;
     reserved_base text;
+    problem text;
 begin
     if me is null then raise exception 'not_authenticated' using errcode = '42501'; end if;
+    if p_nickname is not null and char_length(p_nickname) <= 64 then p_nickname := normalize(p_nickname, nfkc); end if;
     select * into strict account from public.account_battle_tags where user_id = me for update;
     select * into profile from public.profiles where id = me for update;
     base := split_part(account.battle_tag, '#', 1);
@@ -437,16 +721,23 @@ begin
             raise exception 'battle_tag_locked';
         end if;
     else
+        problem := public.nickname_problem(p_nickname, me);
+        if problem is not null then perform public.raise_nickname_problem(problem); end if;
         if not account.setup_locked then
             update public.account_battle_tags
                set battle_tag = base || '#' || split_part(account.battle_tag, '#', 2), setup_locked = true
              where user_id = me;
         end if;
-        insert into public.profiles(id, nickname, email, avatar_url, bio, profile_complete)
-            values (me, p_nickname, p_email, p_avatar_url, p_bio, true)
-            on conflict (id) do update set nickname = excluded.nickname, email = excluded.email,
-                avatar_url = excluded.avatar_url, bio = excluded.bio, profile_complete = true
-            returning * into profile;
+        begin
+            insert into public.profiles(id, nickname, email, avatar_url, bio, profile_complete)
+                values (me, p_nickname, p_email, p_avatar_url, p_bio, true)
+                on conflict (id) do update set nickname = excluded.nickname, email = excluded.email,
+                    avatar_url = excluded.avatar_url, bio = excluded.bio, profile_complete = true
+                returning * into profile;
+        exception when unique_violation then
+            -- Lost a race for the same name between the check and the write.
+            raise exception using errcode = '23505', message = 'nickname_taken';
+        end;
     end if;
     return to_jsonb(profile);
 end;
@@ -454,6 +745,8 @@ $$;
 revoke all on function public.finish_player_setup(text,text,text,text,text) from public, anon, authenticated, service_role;
 grant execute on function public.finish_player_setup(text,text,text,text,text) to authenticated;
 
+-- A BattleTag (contains #) identifies one account; a nickname is unique, so it matches
+-- on the same normalised key the unique index uses.
 create or replace function public.find_public_players(identifier text)
 returns table(id uuid, nickname text, battle_tag text, avatar_url text, bio text, profile_complete boolean, created_at timestamptz)
 language sql stable security invoker set search_path = '' as $$
@@ -463,7 +756,7 @@ language sql stable security invoker set search_path = '' as $$
     union all
     select p.id, p.nickname, p.battle_tag, p.avatar_url, p.bio, p.profile_complete, p.created_at
     from public.profiles p
-    where strpos(identifier, '#') = 0 and lower(p.nickname) = lower(btrim(identifier))
+    where strpos(identifier, '#') = 0 and p.nickname_key = public.nickname_norm_key(btrim(identifier))
     limit 2;
 $$;
 revoke all on function public.find_public_players(text) from public, anon, authenticated, service_role;
@@ -1624,6 +1917,7 @@ alter table public.profiles
 -- Lightweight heartbeat. Client pings this every ~45 seconds from any
 -- logged-in tab so we have a server-side "last active" signal. SQL
 -- language function = cheapest possible RPC (no plpgsql context).
+-- Appearing offline must not keep refreshing last_seen_at (profiles are world-readable).
 create or replace function public.presence_heartbeat()
 returns void
 language sql security definer
@@ -1631,9 +1925,8 @@ set search_path = public
 as $$
     update public.profiles
        set last_seen_at = now()
-     where id = auth.uid();
+     where id = auth.uid() and coalesce(manual_status,'online') <> 'offline';
 $$;
-
 grant execute on function public.presence_heartbeat() to authenticated;
 
 -- Convenience setter — keeps logic (validation, RLS bypass via
@@ -1879,6 +2172,17 @@ alter table public.profiles
 
 create index if not exists profiles_role_idx on public.profiles (role) where role <> 'user';
 create index if not exists profiles_banned_idx on public.profiles (banned_at) where banned_at is not null;
+
+-- nickname_changes policies need profiles.role (table: see the nickname block in section 3).
+-- (schema.sql places these after profiles.role exists)
+alter table public.nickname_changes enable row level security;
+drop policy if exists "nickname_changes_select_own" on public.nickname_changes;
+create policy "nickname_changes_select_own" on public.nickname_changes for select using (auth.uid() = user_id);
+drop policy if exists "nickname_changes_select_admin" on public.nickname_changes;
+create policy "nickname_changes_select_admin" on public.nickname_changes for select using (
+    exists (select 1 from public.profiles where id = auth.uid() and role in ('admin','super_admin')));
+drop policy if exists "nickname_changes_no_direct_insert" on public.nickname_changes;
+create policy "nickname_changes_no_direct_insert" on public.nickname_changes for insert with check (false);
 
 
 -- ---------------------------------------------------------------------
@@ -2760,6 +3064,7 @@ create index if not exists friend_activity_expiry_idx on public.friend_activity_
 alter table public.friend_activity_sessions enable row level security;
 revoke all on public.friend_activity_sessions from public, anon, authenticated, service_role;
 
+
 create or replace function public.publish_friend_activity(
     p_session uuid, p_revision bigint, p_game_id text, p_room_code text, p_room_fp text,
     p_online boolean default null
@@ -2789,6 +3094,11 @@ begin
     if not found then return; end if;
     stamp := clock_timestamp();
     if account_status = 'offline' then active := false; end if;
+    -- Do-not-disturb or a multiplayer suspension: friends may see the status, never the game or room,
+    -- even from an old client or a stale tab. Nothing is stored for such an account.
+    if account_status = 'dnd' or public.is_mp_suspended(me) then
+        p_game_id := null; p_room_code := null; p_room_fp := null;
+    end if;
     if not active then p_game_id := null; p_room_code := null; p_room_fp := null; end if;
 
     select * into previous from public.friend_activity_sessions where user_id=me and session_id=p_session;
@@ -2831,6 +3141,22 @@ $$;
 revoke all on function public.publish_friend_activity(uuid,bigint,text,text,text,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.publish_friend_activity(uuid,bigint,text,text,text,boolean) to authenticated;
 
+-- Switching to do-not-disturb revokes existing room handles on every device at once (the account stays online).
+create or replace function public.mask_friend_activity_dnd()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+    update public.friend_activity_sessions set game_id=null, room_code=null, room_fp=null,
+        activity_id=gen_random_uuid(), updated_at=statement_timestamp()
+    where user_id=new.id;
+    return new;
+end;
+$$;
+revoke all on function public.mask_friend_activity_dnd() from public,anon,authenticated,service_role;
+drop trigger if exists mask_friend_activity_dnd on public.profiles;
+create trigger mask_friend_activity_dnd after update of manual_status on public.profiles for each row
+    when (new.manual_status='dnd' and old.manual_status is distinct from new.manual_status)
+    execute function public.mask_friend_activity_dnd();
+
 -- Going invisible revokes existing room handles at once, including from other devices.
 create or replace function public.hide_friend_activity()
 returns trigger language plpgsql security definer set search_path='' as $$
@@ -2848,12 +3174,29 @@ create trigger hide_friend_activity after update of manual_status,banned_at on p
         or (new.banned_at is not null and old.banned_at is null))
     execute function public.hide_friend_activity();
 
--- Shared selection for both list and click: a recently active game outranks a
--- non-game tab; heartbeats keep a lease alive without stealing focus from newer games.
+-- Placeholder for the moderation helper (the real one is defined in the moderation section at the end of this
+-- file and replaces it). Same text as in 2026-12-05-friend-visibility.sql.
+do $stub$
+begin
+    if to_regprocedure('public.is_mp_suspended(uuid)') is null then
+        create function public.is_mp_suspended(p_user uuid)
+        returns boolean language sql stable security definer set search_path = '' as 'select false';
+    end if;
+end
+$stub$;
+revoke all on function public.is_mp_suspended(uuid) from public, anon, authenticated, service_role;
+
+-- Read side: the single shared selector for the roster and for the click-time recheck.
+-- A target that is offline is dropped; one that is dnd or multiplayer-suspended shows its status only.
+-- A suspended VIEWER sees nothing (get_friend_activities and get_friend_join_target both read this).
 create or replace function public.current_friend_sessions(p_target uuid)
 returns table(friend_id uuid,game_id text,status text,activity_id uuid,online_since timestamptz,room_code text,room_fp text)
 language sql stable security definer set search_path='' as $$
-    select p.id,s.game_id,coalesce(p.manual_status,'online'),s.activity_id,s.online_since,s.room_code,s.room_fp
+    select p.id,
+           case when v.visible then s.game_id end,
+           coalesce(p.manual_status,'online'),s.activity_id,s.online_since,
+           case when v.visible then s.room_code end,
+           case when v.visible then s.room_fp end
     from public.friendships f
     join public.profiles p on p.id=case when f.user_a=auth.uid() then f.user_b else f.user_a end
     cross join lateral (
@@ -2861,7 +3204,11 @@ language sql stable security definer set search_path='' as $$
            and a.updated_at > statement_timestamp()-interval '75 seconds'
         order by (a.game_id is not null) desc,a.changed_at desc,a.session_id limit 1
     ) s
+    cross join lateral (
+        select coalesce(p.manual_status,'online')='online' and not public.is_mp_suspended(p.id) as visible
+    ) v
     where auth.uid() in (f.user_a,f.user_b) and f.status='accepted' and public.is_active()
+      and not public.is_mp_suspended(auth.uid())
       and (p_target is null or p_target=p.id) and p.profile_complete and p.banned_at is null
       and coalesce(p.manual_status,'online') <> 'offline';
 $$;
@@ -3761,3 +4108,699 @@ begin
 end;
 $$;
 grant execute on function public.pacman_rank_info() to authenticated;
+
+-- ============================================================
+-- 2026-12-05 reports, sanctions, chat mute, multiplayer suspension, privileged profile columns
+-- (mirror of migrations/2026-12-05-reports-sanctions.sql; keep the two identical)
+-- ============================================================
+-- Player moderation, phase 1: reports, graduated sanctions, operator queue.
+-- Apply by hand in the Supabase SQL editor. Idempotent. ORDER INDEPENDENT with
+-- 2026-12-05-friend-visibility.sql and 2026-12-05-unique-nicknames.sql (see the notes below);
+-- it needs 2026-12-04-friend-activity.sql (friend_activity_sessions) and the admin/RBAC
+-- migration (is_admin) to exist already.
+--
+-- What this adds
+--   player_reports      one row per (reporter,target) while open. Evidence (last 20 messages
+--                       of the reporter<->target DM, or of a shared group chat) is copied
+--                       SERVER-SIDE in submit_player_report(); the client cannot supply it.
+--                       Bodies are stripped of control characters and cut to 300 chars; an
+--                       oversize array drops its oldest items instead of failing the report.
+--   player_sanctions    warning | chat_mute | mp_suspend | ban | rename
+--   moderation_audit    append-only log of every operator action
+--   Enforcement         chat_mute  -> BEFORE INSERT triggers on direct_messages / chat_messages
+--                       mp_suspend -> BEFORE INSERT trigger on game_invites; current_friend_sessions()
+--                                     (drives get_friend_activities / get_friend_join_target) shows a
+--                                     suspended TARGET's status only (no game, room or can_join) and a
+--                                     suspended VIEWER nothing; publish_friend_activity() stores no
+--                                     game or room for a suspended account
+--                       ban        -> existing profiles.banned_at path (is_active())
+--                       rename     -> profiles.nickname_needs_change, set and lifted through the
+--                                     definer RPCs for any is_admin() caller (the nickname trigger
+--                                     honours the transaction-local flag lp.mod_rename_flag).
+--                                     A flag that was already set (duplicate-rename step of
+--                                     unique-nicknames, or an earlier sanction) is NOT owned by the
+--                                     new sanction and lifting it never clears it.
+--   Privileged columns  profiles.role / banned_at / banned_by / ban_reason / nickname_needs_change /
+--                       created_at are pinned for client roles (same block as
+--                       2026-12-05-profile-privileged-columns.sql, which can be applied on its own first).
+--
+-- Order independence with friend-visibility: both files declare the SAME final bodies of
+-- publish_friend_activity() and current_friend_sessions() (marked shared-block) and both call
+-- public.is_mp_suspended(uuid). friend-visibility creates that helper only as a stub returning
+-- false when it is missing; this file always installs the real one. No function body is patched.
+--
+-- NOT enforceable in the database: games are playable without login and Rooms v2 is
+-- device-keyed peer-to-peer. A suspended or muted account can still open a game, create or
+-- join a room as an anonymous device, and chat inside a room (room chat never touches the DB).
+-- mp_suspend therefore limits account-bound multiplayer features only: invitations, following
+-- friends into rooms, and seeing friends' room activity.
+do $pre$
+begin
+    if to_regclass('public.friend_activity_sessions') is null then
+        raise exception 'reports-sanctions: apply 2026-12-04-friend-activity.sql first (public.friend_activity_sessions is missing)';
+    end if;
+end
+$pre$;
+
+-- ---------------------------------------------------------------------
+-- 0. Privileged profile columns (identical to 2026-12-05-profile-privileged-columns.sql)
+-- ---------------------------------------------------------------------
+-- Same definitions as 2026-04-21-admin-rbac.sql and 2026-12-05-unique-nicknames.sql, so this file
+-- works on any database no matter which of those ran.
+alter table public.profiles add column if not exists role text default 'user'
+    check (role in ('user','admin','super_admin'));
+alter table public.profiles add column if not exists banned_at timestamptz;
+alter table public.profiles add column if not exists banned_by uuid references auth.users(id) on delete set null;
+alter table public.profiles add column if not exists ban_reason text
+    check (ban_reason is null or char_length(ban_reason) <= 500);
+alter table public.profiles add column if not exists nickname_needs_change boolean not null default false;
+
+create or replace function public.profiles_privileged_guard()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+    if current_user not in ('authenticated', 'anon') then return new; end if;
+    if tg_op = 'INSERT' then
+        new.role := 'user';
+        new.banned_at := null; new.banned_by := null; new.ban_reason := null;
+        new.nickname_needs_change := false;
+        new.created_at := now();
+        return new;
+    end if;
+    new.role := old.role;
+    new.banned_at := old.banned_at; new.banned_by := old.banned_by; new.ban_reason := old.ban_reason;
+    new.nickname_needs_change := old.nickname_needs_change;
+    new.created_at := old.created_at;
+    if old.profile_complete and not new.profile_complete then new.profile_complete := true; end if;
+    return new;
+end;
+$$;
+revoke all on function public.profiles_privileged_guard() from public, anon, authenticated, service_role;
+drop trigger if exists aa_profile_privileged_guard on public.profiles;
+create trigger aa_profile_privileged_guard before insert or update on public.profiles
+    for each row execute function public.profiles_privileged_guard();
+
+-- Defence in depth: the updated row must still be the caller's own.
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles for update
+    using (auth.uid() = id) with check (auth.uid() = id);
+
+-- ---------------------------------------------------------------------
+-- 1. Tables
+-- ---------------------------------------------------------------------
+create table if not exists public.player_reports (
+    id          bigint generated always as identity primary key,
+    reporter_id uuid not null references auth.users(id) on delete cascade,
+    target_id   uuid not null references auth.users(id) on delete cascade,
+    reason      text not null check (reason in ('abuse','unsporting','cheating','name')),
+    note        text check (note is null or char_length(note) <= 300),
+    context     jsonb not null default '{}'::jsonb check (jsonb_typeof(context) = 'object' and length(context::text) <= 1000),
+    evidence    jsonb not null default '[]'::jsonb check (jsonb_typeof(evidence) = 'array' and length(evidence::text) <= 60000),
+    status      text not null default 'open' check (status in ('open','actioned','dismissed')),
+    handled_by  uuid references auth.users(id) on delete set null,
+    handled_at  timestamptz,
+    created_at  timestamptz not null default now(),
+    constraint player_reports_not_self check (reporter_id <> target_id)
+);
+create unique index if not exists player_reports_one_open
+    on public.player_reports (reporter_id, target_id) where status = 'open';
+create index if not exists player_reports_status_target_idx
+    on public.player_reports (status, target_id, created_at desc);
+create index if not exists player_reports_reporter_time_idx
+    on public.player_reports (reporter_id, created_at desc);
+create index if not exists player_reports_evidence_purge_idx
+    on public.player_reports (handled_at) where handled_at is not null and evidence <> '[]'::jsonb;
+alter table public.player_reports enable row level security;
+revoke all on public.player_reports from public, anon, authenticated, service_role;
+
+create table if not exists public.player_sanctions (
+    id              bigint generated always as identity primary key,
+    target_id       uuid not null references auth.users(id) on delete cascade,
+    kind            text not null check (kind in ('warning','chat_mute','mp_suspend','ban','rename')),
+    reason          text not null check (char_length(reason) between 1 and 300),
+    starts_at       timestamptz not null default now(),
+    ends_at         timestamptz,
+    issued_by       uuid references auth.users(id) on delete set null,
+    report_id       bigint references public.player_reports(id) on delete set null,
+    acknowledged_at timestamptz,
+    lifted_at       timestamptz,
+    lifted_by       uuid references auth.users(id) on delete set null,
+    created_at      timestamptz not null default now(),
+    constraint player_sanctions_timed check (
+        (kind in ('chat_mute','mp_suspend') and ends_at is not null and ends_at > starts_at)
+        or (kind not in ('chat_mute','mp_suspend') and ends_at is null))
+);
+-- rename sanctions: true when this sanction is the one that raised profiles.nickname_needs_change
+-- (false = the flag was already set by something else, e.g. the duplicate-rename migration step).
+alter table public.player_sanctions add column if not exists owns_rename_flag boolean;
+create index if not exists player_sanctions_target_idx on public.player_sanctions (target_id, created_at desc);
+create index if not exists player_sanctions_active_idx
+    on public.player_sanctions (target_id, kind) where lifted_at is null;
+alter table public.player_sanctions enable row level security;
+revoke all on public.player_sanctions from public, anon, authenticated, service_role;
+
+create table if not exists public.moderation_audit (
+    id          bigint generated always as identity primary key,
+    admin_id    uuid references auth.users(id) on delete set null,
+    action      text not null check (char_length(action) <= 40),
+    target_id   uuid references auth.users(id) on delete set null,
+    sanction_id bigint,
+    report_ids  bigint[] not null default '{}',
+    detail      jsonb not null default '{}'::jsonb,
+    created_at  timestamptz not null default now()
+);
+create index if not exists moderation_audit_time_idx on public.moderation_audit (created_at desc);
+alter table public.moderation_audit enable row level security;
+revoke all on public.moderation_audit from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- 2. Internal helpers (never granted to clients)
+-- ---------------------------------------------------------------------
+create or replace function public.has_active_sanction(p_user uuid, p_kind text)
+returns boolean language sql stable security definer set search_path = '' as $$
+    select exists (
+        select 1 from public.player_sanctions s
+        where s.target_id = p_user and s.kind = p_kind and s.lifted_at is null
+          and s.starts_at <= now() and (s.ends_at is null or s.ends_at > now()));
+$$;
+revoke all on function public.has_active_sanction(uuid,text) from public, anon, authenticated, service_role;
+
+create or replace function public.is_mp_suspended(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+    select public.has_active_sanction(p_user, 'mp_suspend');
+$$;
+revoke all on function public.is_mp_suspended(uuid) from public, anon, authenticated, service_role;
+
+-- True when either of the two accounts blocked the other. Not callable by clients:
+-- it would let a user probe whether somebody blocked them.
+create or replace function public.is_blocked_between(a uuid, b uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+    select a is not null and b is not null and exists (
+        select 1 from public.friendships f
+        where f.user_a = least(a, b) and f.user_b = greatest(a, b) and f.status = 'blocked');
+$$;
+revoke all on function public.is_blocked_between(uuid,uuid) from public, anon, authenticated, service_role;
+
+-- Sets/clears profiles.nickname_needs_change for one account. The nickname trigger only honours a
+-- flag change from a non-super, non-operator session when this transaction announced it through
+-- lp.mod_rename_flag (a client cannot call set_config through the API). Returns true only when the
+-- stored value really changed (re-read after the update), false when nothing changed.
+create or replace function public._mod_set_rename_flag(p_user uuid, p_on boolean)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+    cur boolean;
+begin
+    select p.nickname_needs_change into cur from public.profiles p where p.id = p_user for update;
+    if not found or cur is not distinct from p_on then return false; end if;
+    perform set_config('lp.mod_rename_flag', txid_current()::text || ':' || p_user::text, true);
+    update public.profiles set nickname_needs_change = p_on where id = p_user;
+    perform set_config('lp.mod_rename_flag', '', true);
+    select p.nickname_needs_change into cur from public.profiles p where p.id = p_user;
+    return cur is not distinct from p_on;
+end;
+$$;
+revoke all on function public._mod_set_rename_flag(uuid,boolean) from public, anon, authenticated, service_role;
+
+-- Strips control, bidi and zero-width characters (keeps tab and newline) and cuts to p_max chars.
+create or replace function public._mod_clean_text(p text, p_max int)
+returns text language sql immutable set search_path = '' as $$
+    select left(regexp_replace(p, '[\u0001-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]', '', 'g'), p_max);
+$$;
+revoke all on function public._mod_clean_text(text,int) from public, anon, authenticated, service_role;
+
+-- Drops the OLDEST items until the evidence array fits the column check (never fails the caller).
+create or replace function public._mod_fit_evidence(p_ev jsonb, p_max int default 50000)
+returns jsonb language plpgsql immutable set search_path = '' as $$
+declare ev jsonb := coalesce(p_ev, '[]'::jsonb);
+begin
+    if jsonb_typeof(ev) <> 'array' then return '[]'::jsonb; end if;
+    while jsonb_array_length(ev) > 0 and length(ev::text) > p_max loop
+        ev := ev - 0;
+    end loop;
+    return ev;
+end;
+$$;
+revoke all on function public._mod_fit_evidence(jsonb,int) from public, anon, authenticated, service_role;
+
+-- Evidence is kept 90 days after a report is handled, then blanked (the report row stays so
+-- counts and the audit trail remain). Bounded batch, no pg_cron.
+create or replace function public._mod_purge_evidence()
+returns void language sql security definer set search_path = '' as $$
+    update public.player_reports set evidence = '[]'::jsonb
+    where id in (
+        select r.id from public.player_reports r
+        where r.handled_at is not null and r.handled_at < now() - interval '90 days'
+          and r.evidence <> '[]'::jsonb
+        order by r.handled_at limit 200 for update skip locked);
+$$;
+revoke all on function public._mod_purge_evidence() from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- 3. Enforcement triggers
+-- ---------------------------------------------------------------------
+create or replace function public.chat_mute_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+    if public.has_active_sanction(new.from_id, 'chat_mute') then
+        raise exception using errcode = 'P0010', message = 'chat_muted';
+    end if;
+    return new;
+end;
+$$;
+revoke all on function public.chat_mute_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zz_chat_mute_guard on public.direct_messages;
+create trigger zz_chat_mute_guard before insert on public.direct_messages
+    for each row execute function public.chat_mute_guard();
+drop trigger if exists zz_chat_mute_guard on public.chat_messages;
+create trigger zz_chat_mute_guard before insert on public.chat_messages
+    for each row execute function public.chat_mute_guard();
+
+create or replace function public.game_invite_moderation_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+    if public.has_active_sanction(new.from_id, 'mp_suspend') then
+        raise exception using errcode = 'P0011', message = 'mp_suspended';
+    end if;
+    if public.is_blocked_between(new.from_id, new.to_id) then
+        raise exception using errcode = 'P0004', message = 'blocked';
+    end if;
+    return new;
+end;
+$$;
+revoke all on function public.game_invite_moderation_guard() from public, anon, authenticated, service_role;
+drop trigger if exists zz_game_invite_moderation_guard on public.game_invites;
+create trigger zz_game_invite_moderation_guard before insert on public.game_invites
+    for each row execute function public.game_invite_moderation_guard();
+
+-- Friend activity: publish_friend_activity() and current_friend_sessions() are declared in the friend section
+-- above with the same text as 2026-12-05-reports-sanctions.sql; they already call public.is_mp_suspended().
+
+-- ---------------------------------------------------------------------
+-- 4. Player-facing RPCs
+-- ---------------------------------------------------------------------
+create or replace function public.submit_player_report(
+    p_target  uuid,
+    p_reason  text,
+    p_note    text  default null,
+    p_context jsonb default '{}'::jsonb
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    note_clean text := nullif(btrim(public._mod_clean_text(p_note, 1000)), '');
+    ctx jsonb := '{}'::jsonb;
+    k text;
+    v jsonb;
+    conv uuid;
+    tid uuid;
+    ev jsonb := '[]'::jsonb;
+    old_ev jsonb;
+    merged jsonb;
+    item jsonb;
+    existing_id bigint;
+begin
+    if me is null then return jsonb_build_object('ok', false, 'error', 'not_authenticated'); end if;
+    if not public.is_active() then return jsonb_build_object('ok', false, 'error', 'blocked'); end if;
+    if p_target is null or p_target = me then return jsonb_build_object('ok', false, 'error', 'self'); end if;
+    if p_reason is null or p_reason not in ('abuse','unsporting','cheating','name') then
+        return jsonb_build_object('ok', false, 'error', 'invalid_reason');
+    end if;
+    if note_clean is not null and char_length(note_clean) > 300 then
+        return jsonb_build_object('ok', false, 'error', 'note_too_long');
+    end if;
+    -- Only accounts with a finished profile can be reported.
+    if not exists (select 1 from public.profiles p where p.id = p_target and p.profile_complete) then
+        return jsonb_build_object('ok', false, 'error', 'not_found');
+    end if;
+    -- Serialize this reporter's submissions so the rolling quota cannot be raced.
+    perform 1 from public.profiles where id = me for no key update;
+
+    -- Whitelisted context keys, short id-like strings only.
+    if jsonb_typeof(p_context) = 'object' then
+        foreach k in array array['game','room','conversation_id','source'] loop
+            v := p_context -> k;
+            if v is not null and jsonb_typeof(v) = 'string'
+               and (v #>> '{}') collate "C" ~ '^[A-Za-z0-9_-]{1,64}$' then
+                ctx := ctx || jsonb_build_object(k, v #>> '{}');
+            end if;
+        end loop;
+    end if;
+
+    -- Evidence, copied here from the message tables. A name report needs no chat log.
+    if p_reason <> 'name' then
+        if (ctx ->> 'conversation_id') is not null and (ctx ->> 'conversation_id') collate "C"
+               ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+            conv := (ctx ->> 'conversation_id')::uuid;
+            -- Group chat: the reporter must be a member; the target a member or a past sender.
+            if exists (select 1 from public.chat_members m where m.room_id = conv and m.user_id = me)
+               and (exists (select 1 from public.chat_members m where m.room_id = conv and m.user_id = p_target)
+                    or exists (select 1 from public.chat_messages c where c.room_id = conv and c.from_id = p_target)) then
+                select coalesce(jsonb_agg(to_jsonb(e) order by e.at, e.id), '[]'::jsonb) into ev
+                from (select m.id, 'group'::text as kind, m.from_id as "from",
+                             public._mod_clean_text(coalesce(m.body, ''), 300) as body, m.created_at as at,
+                             (m.deleted_at is not null) as deleted, public._mod_clean_text(m.attachment_url, 300) as att
+                      from public.chat_messages m where m.room_id = conv
+                      order by m.created_at desc, m.id desc limit 20) e;
+            end if;
+        end if;
+        if jsonb_array_length(ev) = 0 then
+            tid := md5(least(me, p_target)::text || '_' || greatest(me, p_target)::text)::uuid;
+            select coalesce(jsonb_agg(to_jsonb(e) order by e.at, e.id), '[]'::jsonb) into ev
+            from (select m.id, 'dm'::text as kind, m.from_id as "from",
+                         public._mod_clean_text(coalesce(m.body, ''), 300) as body, m.created_at as at,
+                         (m.deleted_at is not null) as deleted, public._mod_clean_text(m.attachment_url, 300) as att
+                  from public.direct_messages m where m.thread_id = tid
+                  order by m.created_at desc, m.id desc limit 20) e;
+        end if;
+        ev := public._mod_fit_evidence(ev);
+    end if;
+
+    -- One open report per (reporter, target): a repeat refreshes it and costs no quota.
+    -- The FIRST non-empty evidence snapshot is kept; later snapshots only append messages not seen yet.
+    select r.id, r.evidence into existing_id, old_ev from public.player_reports r
+        where r.reporter_id = me and r.target_id = p_target and r.status = 'open' for update;
+    if found then
+        if jsonb_array_length(old_ev) = 0 then
+            merged := ev;
+        else
+            merged := old_ev;
+            for item in select t.e from jsonb_array_elements(ev) with ordinality as t(e, i) order by t.i loop
+                if jsonb_array_length(merged) < 60
+                   and not exists (select 1 from jsonb_array_elements(merged) m
+                                    where m ->> 'id' = item ->> 'id' and m ->> 'kind' = item ->> 'kind')
+                   and length((merged || jsonb_build_array(item))::text) <= 50000 then
+                    merged := merged || jsonb_build_array(item);
+                end if;
+            end loop;
+        end if;
+        update public.player_reports
+           set reason = p_reason, note = note_clean, context = ctx, evidence = merged
+         where id = existing_id;
+        return jsonb_build_object('ok', true, 'updated', true);
+    end if;
+
+    if (select count(*) from public.player_reports r
+         where r.reporter_id = me and r.created_at > now() - interval '24 hours') >= 5 then
+        return jsonb_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+
+    insert into public.player_reports (reporter_id, target_id, reason, note, context, evidence)
+        values (me, p_target, p_reason, note_clean, ctx, ev);
+
+    if random() < 0.02 then perform public._mod_purge_evidence(); end if;
+    return jsonb_build_object('ok', true, 'updated', false);
+end;
+$$;
+revoke all on function public.submit_player_report(uuid,text,text,jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.submit_player_report(uuid,text,text,jsonb) to authenticated;
+
+-- Active restrictions plus warnings/rename notices not yet acknowledged.
+create or replace function public.my_sanctions()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    act jsonb;
+    notices jsonb;
+begin
+    if me is null then return jsonb_build_object('ok', false, 'error', 'not_authenticated'); end if;
+    select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'reason', s.reason,
+               'starts_at', s.starts_at, 'ends_at', s.ends_at) order by s.created_at desc), '[]'::jsonb)
+      into act
+      from public.player_sanctions s
+     where s.target_id = me and s.kind in ('chat_mute','mp_suspend','ban') and s.lifted_at is null
+       and s.starts_at <= now() and (s.ends_at is null or s.ends_at > now());
+    select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'reason', s.reason,
+               'created_at', s.created_at) order by s.created_at desc), '[]'::jsonb)
+      into notices
+      from public.player_sanctions s
+     where s.target_id = me and s.kind in ('warning','rename') and s.lifted_at is null
+       and s.acknowledged_at is null;
+    return jsonb_build_object('ok', true, 'active', act, 'notices', notices);
+end;
+$$;
+revoke all on function public.my_sanctions() from public, anon, authenticated, service_role;
+grant execute on function public.my_sanctions() to authenticated;
+
+create or replace function public.acknowledge_sanction(p_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+    if me is null then return jsonb_build_object('ok', false, 'error', 'not_authenticated'); end if;
+    update public.player_sanctions set acknowledged_at = now()
+     where id = p_id and target_id = me and kind in ('warning','rename') and acknowledged_at is null;
+    return jsonb_build_object('ok', true, 'acknowledged', found);
+end;
+$$;
+revoke all on function public.acknowledge_sanction(bigint) from public, anon, authenticated, service_role;
+grant execute on function public.acknowledge_sanction(bigint) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 5. Operator RPCs (is_admin() gated)
+-- ---------------------------------------------------------------------
+create or replace function public.ops_report_queue(p_status text default 'open', p_limit int default 50)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    st  text := coalesce(p_status, 'open');
+    lim int  := greatest(1, least(coalesce(p_limit, 50), 100));
+    result jsonb;
+begin
+    if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+    if st not in ('open','actioned','dismissed') then raise exception 'bad_status' using errcode = '22023'; end if;
+    perform public._mod_purge_evidence();
+
+    with r as (
+        select x.id, x.reporter_id, x.target_id, x.reason, x.note, x.context, x.evidence, x.created_at
+        from public.player_reports x where x.status = st
+    ),
+    g as (
+        select r.target_id, count(*)::int as report_count, count(distinct r.reporter_id)::int as reporters,
+               max(r.created_at) as latest_at, array_agg(r.id order by r.id desc) as ids
+        from r group by r.target_id
+        order by count(distinct r.reporter_id) desc, max(r.created_at) desc
+        limit lim
+    ),
+    rs as (
+        select r.target_id, r.reason, count(*)::int as c
+        from r join g on g.target_id = r.target_id group by r.target_id, r.reason
+    ),
+    rsj as (select rs.target_id, jsonb_object_agg(rs.reason, rs.c) as reasons from rs group by rs.target_id),
+    ln as (
+        select distinct on (r.target_id) r.target_id, r.note
+        from r join g on g.target_id = r.target_id where r.note is not null
+        order by r.target_id, r.created_at desc
+    ),
+    rk as (
+        select r.id, r.reporter_id, r.target_id, r.reason, r.note, r.context, r.evidence, r.created_at,
+               row_number() over (partition by r.target_id order by r.created_at desc) as rn
+        from r join g on g.target_id = r.target_id
+    ),
+    ev as (
+        select rk.target_id,
+               jsonb_agg(jsonb_build_object('id', rk.id, 'at', rk.created_at, 'reason', rk.reason,
+                   'note', rk.note, 'context', rk.context, 'evidence', rk.evidence,
+                   'reporter', jsonb_build_object('id', rk.reporter_id, 'nickname', pr.nickname,
+                                                  'battle_tag', pr.battle_tag))
+                   order by rk.created_at desc) as items
+        from rk left join public.profiles pr on pr.id = rk.reporter_id
+        where rk.rn <= 5 group by rk.target_id
+    ),
+    sk0 as (
+        select s.id, s.target_id, s.kind, s.reason, s.starts_at, s.ends_at, s.lifted_at, s.created_at,
+               row_number() over (partition by s.target_id order by s.created_at desc) as rn
+        from public.player_sanctions s join g on g.target_id = s.target_id
+    ),
+    sk as (
+        select sk0.target_id,
+               jsonb_agg(jsonb_build_object('id', sk0.id, 'kind', sk0.kind, 'reason', sk0.reason,
+                   'starts_at', sk0.starts_at, 'ends_at', sk0.ends_at, 'lifted_at', sk0.lifted_at,
+                   'created_at', sk0.created_at) order by sk0.created_at desc) as items
+        from sk0 where sk0.rn <= 10 group by sk0.target_id
+    ),
+    act as (
+        select s.target_id, jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'ends_at', s.ends_at)) as items
+        from public.player_sanctions s join g on g.target_id = s.target_id
+        where s.lifted_at is null and s.kind in ('chat_mute','mp_suspend')
+          and s.starts_at <= now() and s.ends_at > now()
+        group by s.target_id
+    )
+    select jsonb_build_object(
+        'ok', true,
+        'status', st,
+        'counts', (select coalesce(jsonb_object_agg(c.status, c.n), '{}'::jsonb)
+                   from (select x.status, count(distinct x.target_id)::int as n
+                         from public.player_reports x group by x.status) c),
+        'rows', coalesce((
+            select jsonb_agg(jsonb_build_object(
+                'target_id', g.target_id, 'nickname', p.nickname, 'battle_tag', p.battle_tag,
+                'role', p.role, 'banned_at', p.banned_at,
+                'report_count', g.report_count, 'reporters', g.reporters,
+                'reasons', coalesce(rsj.reasons, '{}'::jsonb), 'latest_note', ln.note,
+                'latest_at', g.latest_at, 'report_ids', to_jsonb(g.ids),
+                'reports', coalesce(ev.items, '[]'::jsonb),
+                'sanctions', coalesce(sk.items, '[]'::jsonb),
+                'active', coalesce(act.items, '[]'::jsonb))
+                order by g.reporters desc, g.latest_at desc)
+            from g
+            left join public.profiles p on p.id = g.target_id
+            left join rsj on rsj.target_id = g.target_id
+            left join ln  on ln.target_id  = g.target_id
+            left join ev  on ev.target_id  = g.target_id
+            left join sk  on sk.target_id  = g.target_id
+            left join act on act.target_id = g.target_id), '[]'::jsonb),
+        'audit', coalesce((
+            select jsonb_agg(jsonb_build_object(
+                'id', a.id, 'at', a.created_at, 'action', a.action, 'admin', pa.nickname,
+                'target_id', a.target_id, 'target', pt.nickname, 'detail', a.detail,
+                'report_ids', to_jsonb(a.report_ids)) order by a.created_at desc, a.id desc)
+            from (select x.* from public.moderation_audit x order by x.created_at desc, x.id desc limit 20) a
+            left join public.profiles pa on pa.id = a.admin_id
+            left join public.profiles pt on pt.id = a.target_id), '[]'::jsonb)
+    ) into result;
+    return result;
+end;
+$$;
+revoke all on function public.ops_report_queue(text,int) from public, anon, authenticated, service_role;
+grant execute on function public.ops_report_queue(text,int) to authenticated;
+
+create or replace function public.ops_apply_sanction(
+    p_target     uuid,
+    p_kind       text,
+    p_reason     text,
+    p_hours      int      default null,
+    p_report_ids bigint[] default '{}'
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    reason_clean text := btrim(coalesce(p_reason, ''));
+    target_role text;
+    hrs int;
+    ends timestamptz;
+    sid bigint;
+    marked int := 0;
+    flag boolean := null;
+    first_report bigint;
+begin
+    if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+    if p_kind is null or p_kind not in ('warning','chat_mute','mp_suspend','ban','rename') then
+        return jsonb_build_object('ok', false, 'error', 'bad_kind');
+    end if;
+    if char_length(reason_clean) not between 1 and 300 then
+        return jsonb_build_object('ok', false, 'error', 'bad_reason');
+    end if;
+    if p_target is null or p_target = me then return jsonb_build_object('ok', false, 'error', 'cannot_target_self'); end if;
+    select role into target_role from public.profiles where id = p_target;
+    if not found then return jsonb_build_object('ok', false, 'error', 'target_not_found'); end if;
+    if target_role in ('admin','super_admin') and not public.is_super_admin() then
+        return jsonb_build_object('ok', false, 'error', 'target_is_admin');
+    end if;
+
+    if p_kind in ('chat_mute','mp_suspend') then
+        hrs := least(greatest(coalesce(p_hours, case p_kind when 'chat_mute' then 24 else 168 end), 1), 24 * 90);
+        ends := now() + make_interval(hours => hrs);
+    end if;
+
+    p_report_ids := coalesce(p_report_ids, '{}');
+    select min(r.id) into first_report from public.player_reports r
+        where r.id = any(p_report_ids) and r.target_id = p_target;
+
+    -- rename: flag first, so the sanction records whether it owns the flag. flag is true only when the
+    -- stored value really changed; a flag that was already set belongs to someone else.
+    if p_kind = 'rename' then
+        flag := public._mod_set_rename_flag(p_target, true);
+    end if;
+
+    insert into public.player_sanctions (target_id, kind, reason, ends_at, issued_by, report_id, owns_rename_flag)
+        values (p_target, p_kind, reason_clean, ends, me, first_report,
+                case when p_kind = 'rename' then coalesce(flag, false) end) returning id into sid;
+
+    if p_kind = 'ban' then
+        update public.profiles set banned_at = now(), banned_by = me, ban_reason = left(reason_clean, 500)
+         where id = p_target;
+    elsif p_kind = 'mp_suspend' then
+        -- Revoke the room handles friends may already hold (the read side hides them as well).
+        update public.friend_activity_sessions set game_id = null, room_code = null, room_fp = null,
+            activity_id = gen_random_uuid(), updated_at = statement_timestamp()
+         where user_id = p_target;
+    end if;
+
+    update public.player_reports
+       set status = 'actioned', handled_by = me, handled_at = now()
+     where id = any(p_report_ids) and target_id = p_target and status = 'open';
+    get diagnostics marked = row_count;
+
+    insert into public.moderation_audit (admin_id, action, target_id, sanction_id, report_ids, detail)
+        values (me, 'sanction_' || p_kind, p_target, sid, p_report_ids,
+                jsonb_build_object('reason', reason_clean, 'hours', hrs, 'ends_at', ends,
+                                   'rename_flag_set', flag, 'reports_marked', marked));
+    return jsonb_build_object('ok', true, 'sanction_id', sid, 'reports_marked', marked,
+                              'ends_at', ends, 'rename_flag_set', flag);
+end;
+$$;
+revoke all on function public.ops_apply_sanction(uuid,text,text,int,bigint[]) from public, anon, authenticated, service_role;
+grant execute on function public.ops_apply_sanction(uuid,text,text,int,bigint[]) to authenticated;
+
+create or replace function public.ops_dismiss_reports(p_report_ids bigint[])
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    done bigint[];
+begin
+    if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+    with u as (
+        update public.player_reports set status = 'dismissed', handled_by = me, handled_at = now()
+         where id = any(coalesce(p_report_ids, '{}')) and status = 'open' returning id, target_id)
+    select array_agg(id) into done from u;
+    done := coalesce(done, '{}');
+    if cardinality(done) > 0 then
+        insert into public.moderation_audit (admin_id, action, target_id, report_ids, detail)
+            select me, 'dismiss', r.target_id, array_agg(r.id), '{}'::jsonb
+            from public.player_reports r where r.id = any(done) group by r.target_id;
+    end if;
+    return jsonb_build_object('ok', true, 'dismissed', cardinality(done));
+end;
+$$;
+revoke all on function public.ops_dismiss_reports(bigint[]) from public, anon, authenticated, service_role;
+grant execute on function public.ops_dismiss_reports(bigint[]) to authenticated;
+
+create or replace function public.ops_lift_sanction(p_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+    me uuid := auth.uid();
+    s public.player_sanctions%rowtype;
+    flag boolean := null;
+    heir bigint;
+begin
+    if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+    select * into s from public.player_sanctions where id = p_id for update;
+    if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+    if s.lifted_at is not null then return jsonb_build_object('ok', false, 'error', 'already_lifted'); end if;
+    update public.player_sanctions set lifted_at = now(), lifted_by = me where id = p_id;
+    if s.kind = 'ban' and not exists (select 1 from public.player_sanctions o
+            where o.target_id = s.target_id and o.kind = 'ban' and o.lifted_at is null and o.id <> p_id) then
+        update public.profiles set banned_at = null, banned_by = null, ban_reason = null where id = s.target_id;
+    elsif s.kind = 'rename' then
+        flag := false;
+        if coalesce(s.owns_rename_flag, false) then
+            -- Hand the flag to another still-active rename sanction instead of clearing it.
+            select o.id into heir from public.player_sanctions o
+             where o.target_id = s.target_id and o.kind = 'rename' and o.lifted_at is null and o.id <> p_id
+             order by o.id limit 1;
+            if heir is not null then
+                update public.player_sanctions set owns_rename_flag = true where id = heir;
+            else
+                flag := public._mod_set_rename_flag(s.target_id, false);
+            end if;
+        end if;
+    end if;
+    insert into public.moderation_audit (admin_id, action, target_id, sanction_id, detail)
+        values (me, 'lift_' || s.kind, s.target_id, p_id, case when s.kind = 'rename' then jsonb_build_object('rename_flag_cleared', flag, 'owned', coalesce(s.owns_rename_flag, false)) else '{}'::jsonb end);
+    return jsonb_build_object('ok', true, 'rename_flag_cleared', flag);
+end;
+$$;
+revoke all on function public.ops_lift_sanction(bigint) from public, anon, authenticated, service_role;
+grant execute on function public.ops_lift_sanction(bigint) to authenticated;
+
+-- Audit rows are written only by the admin RPCs; clients must not call the logger directly.
+do $$ begin
+    if to_regprocedure('public._admin_log(text,uuid,jsonb)') is not null then
+        revoke execute on function public._admin_log(text,uuid,jsonb) from public, anon, authenticated;
+    end if;
+end $$;

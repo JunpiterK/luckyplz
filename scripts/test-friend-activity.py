@@ -122,6 +122,10 @@ def exercise(origin, pw, rpc, sessions, actions, lookup, host_id, viewer_id):
         for command in ["S.opts.access='hidden'", "S.opts.access='named'", "S.lock=true", "S.appr=true", "S.phase='play'"]:
             host.evaluate(f"()=>LpRooms.current().setState(S=>{{S.opts.access='public';S.lock=false;S.appr=false;S.phase='lobby';{command}}})")
             assert not host.evaluate('LpRooms.current().friendJoinable()'), command
+        # 'friends' (open to the host's friends) is advertised like 'public' but is not a listing access.
+        host.evaluate("()=>LpRooms.current().setState(S=>{S.opts.access='friends';S.lock=false;S.appr=false;S.phase='lobby'})")
+        assert host.evaluate('LpRooms.current().friendJoinable()'), 'friends access'
+        host.evaluate("()=>LpRooms.current().setState(S=>{S.opts.access='public';S.phase='play'})")
         host.wait_for_function('window.published?.p_room_code===null')
         attempt = "snap=>LpPresence.joinFriend('room-owner',snap,'viewer')"
         assert viewer.evaluate(attempt, initial) == {'ok': False, 'error': 'unavailable'}

@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796409770">
+<meta name="lp-build" content="1796416461">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796409770";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796416461";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Edit profile · Lucky Please</title>
@@ -406,7 +406,7 @@ h1.headline{
     </div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796409770"></script>
+<script src="/js/supabase-config.js?v=1796416461"></script>
 <script>
 /* ================================================================
    /me/ — own profile editor.
@@ -427,15 +427,17 @@ const T = {
         battleTag:'BattleTag',
         nextNickname:'You can change your nickname every 30 days. Next change available {date}.',
         signedInWith:'Signed in with',
-        nicknameLabel:'Nickname', nicknameHint:'2–20 chars · letters · digits · 한글 · _ -',
+        nicknameLabel:'Nickname', nicknameHint:'2–20 chars · one script · digits _ -',
         bioLabel:'Bio', bioPh:'A short intro — hobbies, mood, inside joke…',
         emailLabel:'Email', emailHint:'Private · only visible to you',
         save:'SAVE', saving:'SAVING…', cancel:'Cancel', signOut:'Sign out', viewProfile:'View public page →',
         home:'← Home',
         soH:'Sign in to edit profile', soP:'Your Lucky Please profile is private to you. Sign in to view and edit.', soBtn:'SIGN IN',
         ok_saved:'✓ Saved', msg_checking:'Checking nickname…', msg_available:'✓ You can use this nickname.',
-        msg_invalid:'Invalid — use 2–20 letters, digits, 한글, underscore or hyphen.',
+        msg_invalid:'Use 2–20 letters, digits, _ or -. No spaces or emoji.',
+        msg_mixed_script:'Use one alphabet only, e.g. don\'t mix Latin and Cyrillic.',
         msg_taken:'Already taken — try another.', msg_reserved:'This name is reserved.',
+        msg_held:'Recently released — held for its owner for 30 days.',
         msg_empty:'Enter a nickname.', msg_error:'Connection error. Retrying…',
         deleteAcct:'Delete account',
         delTitle:'Delete your account?',
@@ -465,7 +467,7 @@ const T = {
         battleTag:'배틀태그',
         nextNickname:'닉네임은 30일에 한 번 바꿀 수 있어요. {date}부터 다시 변경할 수 있어요.',
         signedInWith:'로그인 계정',
-        nicknameLabel:'닉네임', nicknameHint:'2–20자 · 영문 · 숫자 · 한글 · _ -',
+        nicknameLabel:'닉네임', nicknameHint:'2–20자 · 한 가지 문자만 · 숫자 _ -',
         bioLabel:'소개', bioPh:'짧은 자기소개 — 취미, 분위기, 농담…',
         emailLabel:'이메일', emailHint:'비공개 · 본인에게만 보여요',
         save:'저장', saving:'저장 중…', cancel:'취소', signOut:'로그아웃', viewProfile:'공개 페이지 보기 →',
@@ -493,8 +495,10 @@ const T = {
         loadFailed:'계정 정보를 불러오지 못했습니다.',reload:'다시 시도',
         reauthRequired:'보안을 위해 계정 탈퇴는 최근 30분 이내에 로그인한 경우에만 가능해요. 지금 다시 로그인하시겠어요?',
         ok_saved:'✓ 저장됐어요', msg_checking:'닉네임 확인 중…', msg_available:'✓ 사용할 수 있는 닉네임이에요.',
-        msg_invalid:'영문·숫자·한글·_·- 만 가능 (2–20자)',
-        msg_taken:'이미 사용 중이에요.', msg_reserved:'사용할 수 없는 이름이에요.',
+        msg_invalid:'2–20자, 글자·숫자·_·- 만 가능해요. 공백·이모지는 안 돼요.',
+        msg_mixed_script:'한 가지 문자만 쓸 수 있어요. 한글과 영문은 섞을 수 없어요.',
+        msg_taken:'이미 사용 중인 닉네임이에요.', msg_reserved:'사용할 수 없는 이름이에요.',
+        msg_held:'최근에 쓰던 분이 있어 30일간 사용할 수 없어요.',
         msg_empty:'닉네임을 입력해주세요.', msg_error:'연결 오류. 다시 시도 중…'
     },
     ja:{
@@ -503,14 +507,17 @@ const T = {
         battleTag:'バトルタグ',
         nextNickname:'ニックネームは30日に1回変更できます。次回は{date}から変更できます。',
         signedInWith:'ログイン',
-        nicknameLabel:'ニックネーム', nicknameHint:'2〜20文字',
+        nicknameLabel:'ニックネーム', nicknameHint:'2〜20文字 · 1種類の文字 · 数字 _ -',
         bioLabel:'自己紹介', bioPh:'趣味・気分・小話…',
         emailLabel:'メール', emailHint:'非公開',
         save:'保存', saving:'保存中…', cancel:'キャンセル', signOut:'ログアウト', viewProfile:'公開ページを見る →',
         home:'← ホーム',
         soH:'ログインして編集', soP:'プロフィールはあなた専用です。', soBtn:'ログイン',
         ok_saved:'✓ 保存しました', msg_checking:'確認中…', msg_available:'✓ 利用可能',
-        msg_invalid:'使用できる文字は 2〜20 文字', msg_taken:'既に使われています。', msg_reserved:'使用できません。',
+        msg_invalid:'2〜20文字の文字・数字・_ - が使えます。スペースや絵文字は不可。',
+        msg_mixed_script:'文字の種類は混ぜられません（かな・漢字は併用可）。',
+        msg_taken:'既に使われています。', msg_reserved:'使用できません。',
+        msg_held:'最近まで使われていたため、30日間は使えません。',
         msg_empty:'ニックネームを入力。', msg_error:'通信エラー。',
         deleteAcct:'アカウント削除',
         delTitle:'本当に退会しますか？',
@@ -540,14 +547,17 @@ const T = {
         battleTag:'玩家标签',
         nextNickname:'昵称每30天可以修改一次。下次可修改时间为{date}。',
         signedInWith:'登录方式',
-        nicknameLabel:'昵称', nicknameHint:'2–20 字符',
+        nicknameLabel:'昵称', nicknameHint:'2–20 字符 · 单一文字 · 数字 _ -',
         bioLabel:'简介', bioPh:'兴趣、心情、小段子…',
         emailLabel:'邮箱', emailHint:'仅自己可见',
         save:'保存', saving:'保存中…', cancel:'取消', signOut:'退出登录', viewProfile:'查看公开页面 →',
         home:'← 返回首页',
         soH:'登录后编辑', soP:'你的 Lucky Please 资料仅限本人查看。', soBtn:'登录',
         ok_saved:'✓ 已保存', msg_checking:'检查中…', msg_available:'✓ 可用',
-        msg_invalid:'只能使用 2–20 字符', msg_taken:'已被使用。', msg_reserved:'不可使用。',
+        msg_invalid:'请使用 2–20 个字母、数字、_ 或 -，不能含空格或表情。',
+        msg_mixed_script:'不能混用多种文字（如汉字与字母）。',
+        msg_taken:'此昵称已被使用。', msg_reserved:'不可使用。',
+        msg_held:'该昵称刚被释放，30 天内不可用。',
         msg_empty:'请输入昵称。', msg_error:'连接错误。',
         deleteAcct:'注销账号',
         delTitle:'确定要注销账号吗？',
@@ -570,6 +580,86 @@ const T = {
         signOutFailed:'未能确认退出登录。请检查网络连接后重试。',
         loadFailed:'无法加载账号信息。',reload:'重试',
         reauthRequired:'为了安全，注销账号只能在最近30分钟内登录的情况下进行。是否现在重新登录？'
+    },
+    es:{
+        progress:'EDITAR PERFIL', headline:'Tu perfil',
+        sub:'Tus amigos te encuentran por tu BattleTag. No cambia aunque cambies de apodo.',
+        battleTag:'BattleTag',
+        nextNickname:'Puedes cambiar tu apodo cada 30 días. Próximo cambio disponible: {date}.',
+        signedInWith:'Sesión con',
+        nicknameLabel:'Apodo', nicknameHint:'2–20 caracteres · un solo alfabeto · dígitos _ -',
+        bioLabel:'Bio', bioPh:'Una presentación breve: aficiones, ánimo, bromas…',
+        emailLabel:'Correo', emailHint:'Privado · solo visible para ti',
+        save:'GUARDAR', saving:'GUARDANDO…', cancel:'Cancelar', signOut:'Cerrar sesión', viewProfile:'Ver página pública →',
+        home:'← Inicio',
+        soH:'Inicia sesión para editar tu perfil', soP:'Tu perfil de Lucky Please es privado. Inicia sesión para verlo y editarlo.', soBtn:'INICIAR SESIÓN',
+        ok_saved:'✓ Guardado', msg_checking:'Comprobando apodo…', msg_available:'✓ Puedes usar este apodo.',
+        msg_invalid:'Usa 2–20 letras, dígitos, _ o -. Sin espacios ni emojis.',
+        msg_mixed_script:'Usa un solo alfabeto; no mezcles p. ej. latino y cirílico.',
+        msg_taken:'Ya está en uso. Prueba otro.', msg_reserved:'Este nombre está reservado.',
+        msg_held:'Liberado hace poco: reservado 30 días para su dueño.',
+        msg_empty:'Escribe un apodo.', msg_error:'Error de conexión. Reintentando…',
+        deleteAcct:'Eliminar cuenta',
+        delTitle:'¿Eliminar tu cuenta?',
+        delBody:'Al eliminar tu cuenta se <strong>borrará de forma permanente</strong> lo siguiente. No se puede deshacer:',
+        delC1:'Perfil y apodo',
+        delC2:'Amistades y lista de bloqueados',
+        delC3:'Mensajes enviados y recibidos',
+        delC4:'Salas de grupo e historial multijugador',
+        delC5:'Imágenes de perfil subidas',
+        delC6:'Récords y puntuaciones de los marcadores',
+        delFinal:'Una cuenta nueva recibe un BattleTag nuevo.',
+        delNo:'No', delYes:'Sí, eliminar mi cuenta',
+        delErrAdmin:'Las cuentas de superadministrador no pueden eliminarse solas. Cambia antes el rol a usuario normal.',
+        delErrGeneric:'No se pudo eliminar: ',
+        lastSigninPrefix:'Último acceso',
+        autoStaySuffix:'· la sesión se mantiene 30 días si no la cierras',
+        signOutAll:'Cerrar sesión en todos los dispositivos',
+        signOutAllConfirm:'¿Cerrar sesión en todos los dispositivos con tu cuenta? También se cerrará aquí.',
+        signOutAllDone:'Sesión cerrada en todas partes. Redirigiendo…',
+        signOutFailed:'No se pudo confirmar el cierre de sesión. Revisa tu conexión e inténtalo de nuevo.',
+        loadFailed:'No se pudo cargar tu cuenta.',reload:'Reintentar',
+        reauthRequired:'Por seguridad, solo puedes eliminar la cuenta dentro de los 30 minutos posteriores a iniciar sesión. ¿Iniciar sesión de nuevo?'
+    },
+    pt:{
+        progress:'EDITAR PERFIL', headline:'Seu perfil',
+        sub:'Seus amigos encontram você pelo BattleTag. Ele não muda quando você troca de apelido.',
+        battleTag:'BattleTag',
+        nextNickname:'Você pode trocar de apelido a cada 30 dias. Próxima troca disponível em {date}.',
+        signedInWith:'Conectado com',
+        nicknameLabel:'Apelido', nicknameHint:'2–20 caracteres · um só alfabeto · dígitos _ -',
+        bioLabel:'Bio', bioPh:'Uma apresentação curta: hobbies, humor, piadas internas…',
+        emailLabel:'E-mail', emailHint:'Privado · visível só para você',
+        save:'SALVAR', saving:'SALVANDO…', cancel:'Cancelar', signOut:'Sair', viewProfile:'Ver página pública →',
+        home:'← Início',
+        soH:'Entre para editar o perfil', soP:'Seu perfil do Lucky Please é privado. Entre para ver e editar.', soBtn:'ENTRAR',
+        ok_saved:'✓ Salvo', msg_checking:'Verificando apelido…', msg_available:'✓ Você pode usar este apelido.',
+        msg_invalid:'Use 2–20 letras, dígitos, _ ou -. Sem espaços nem emojis.',
+        msg_mixed_script:'Use um só alfabeto; não misture ex.: latino e cirílico.',
+        msg_taken:'Já está em uso. Tente outro.', msg_reserved:'Este nome é reservado.',
+        msg_held:'Liberado há pouco: reservado por 30 dias para o dono.',
+        msg_empty:'Digite um apelido.', msg_error:'Erro de conexão. Tentando de novo…',
+        deleteAcct:'Excluir conta',
+        delTitle:'Excluir sua conta?',
+        delBody:'Excluir a conta <strong>apaga permanentemente</strong> o seguinte e não pode ser desfeito:',
+        delC1:'Perfil e apelido',
+        delC2:'Amizades e lista de bloqueio',
+        delC3:'Mensagens enviadas e recebidas',
+        delC4:'Salas em grupo e histórico multijogador',
+        delC5:'Imagens de perfil enviadas',
+        delC6:'Recordes e pontuações dos rankings',
+        delFinal:'Uma conta nova recebe um BattleTag novo.',
+        delNo:'Não', delYes:'Sim, excluir minha conta',
+        delErrAdmin:'Contas de superadministrador não podem se excluir sozinhas. Rebaixe antes para usuário comum.',
+        delErrGeneric:'Falha ao excluir: ',
+        lastSigninPrefix:'Último acesso',
+        autoStaySuffix:'· a sessão dura 30 dias se você não sair',
+        signOutAll:'Sair de todos os dispositivos',
+        signOutAllConfirm:'Sair de todos os dispositivos com a sua conta? Você também sairá aqui.',
+        signOutAllDone:'Você saiu de todos os lugares. Redirecionando…',
+        signOutFailed:'Não foi possível confirmar a saída. Verifique a conexão e tente de novo.',
+        loadFailed:'Não foi possível carregar sua conta.',reload:'Tentar de novo',
+        reauthRequired:'Por segurança, a exclusão da conta só é permitida nos 30 minutos após o login. Entrar de novo agora?'
     }
 };
 function detectLang(){
@@ -660,8 +750,9 @@ let currentUser=null, currentProfile=null, originalNickname='';
     }
 })();
 
-function nicknameCooldownMessage(seconds){
-    const date=new Date(Date.now()+seconds*1000);
+function nicknameCooldownMessage(seconds,nextAt){
+    /* The server sends the exact next allowed time; the seconds are a fallback. */
+    const date=nextAt?new Date(nextAt):new Date(Date.now()+seconds*1000);
     const when=date.toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
     return t.nextNickname.replace('{date}',when);
 }
@@ -750,9 +841,10 @@ function scheduleCheck(){
     clearTimeout(checkTimer);
     const mySeq=++checkSeq;
     const val=$('nicknameInput').value.trim();
-    /* If nickname matches what we already have, skip check (no edit
-       + don't flash "taken" warnings on our own current name). */
-    if(val===originalNickname){
+    /* If nickname matches what we already have (after NFKC, so a full-width
+       spelling of the same name counts), skip check (no edit + don't flash
+       "taken" warnings on our own current name). */
+    if(normalizeNickname(val)===originalNickname){
         setStatus(null);setMsg('',null);
         refreshSaveButton();
         return;
@@ -783,7 +875,7 @@ function refreshSaveButton(){
     /* Enabled when: nickname non-empty + (either unchanged OR passed
        availability) AND at least one field differs from saved
        state. */
-    const nick=$('nicknameInput').value.trim();
+    const nick=normalizeNickname($('nicknameInput').value.trim());
     if(!nick){$('saveBtn').disabled=true;return}
     const email=$('emailInput').value.trim();
     const bio=$('bioInput').value.trim();
@@ -828,7 +920,7 @@ $('editForm').addEventListener('submit',async function(e){
                countdown badge so the user gets immediate feedback. */
             if(res.error === 'cooldown'){
                 const remaining = res.remainingSec || 0;
-                setMsg(nicknameCooldownMessage(remaining),'err');
+                setMsg(nicknameCooldownMessage(remaining,res.nextAt),'err');
                 setStatus('err');
                 /* Also refresh the persistent cooldown badge so the lock
                    is visible even after the user clicks elsewhere. */
@@ -1097,6 +1189,6 @@ if ($('dataExportBtn')){
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script defer src="/js/lpMessengerBar.js?v=1796409770"></script>
+<script defer src="/js/lpMessengerBar.js?v=1796416461"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+-- Nicknames are globally unique since 2026-12-05-unique-nicknames.sql, so every fixture below uses its own
+-- nickname, and the 'taken' assertions need that migration (run this file after it).
 -- Run with psql -v ON_ERROR_STOP=1 on a disposable local Supabase database
 -- after the BattleTag migration. Rows roll back; the sequence advances.
 begin;
@@ -56,27 +58,28 @@ $$;
 select set_config('request.jwt.claim.sub', :'b', true);
 select public.get_my_battle_tag() as original_b \gset
 select pg_temp.expect(split_part(:'tag_a','#',2) <> split_part(:'original_b','#',2), 'different accounts received different numbers');
-select pg_temp.expect((select available from public.check_nickname_available('battletagfixture')), 'shared nickname allowed');
+-- Nicknames are unique since 2026-12-05-unique-nicknames.sql: the fixture name is already in use.
+select pg_temp.expect((select reason = 'taken' from public.check_nickname_available('battletagfixture')), 'shared nickname rejected');
 select pg_temp.expect((select reason = 'reserved' from public.check_nickname_available('Admin')), 'reserved nickname blocked');
-select pg_temp.expect_setup_error('battletagfixture', 'AB', 'battle_tag_invalid');
-select pg_temp.expect_setup_error('battletagfixture', 'Ｐixel', 'battle_tag_invalid');
-select pg_temp.expect_setup_error('battletagfixture', '9Pilot', 'battle_tag_invalid');
-select pg_temp.expect_setup_error('battletagfixture', 'Pixel Pilot', 'battle_tag_invalid');
-select pg_temp.expect_setup_error('battletagfixture', 'Admin99', 'battle_tag_reserved');
+select pg_temp.expect_setup_error('BattleTagFixtureB', 'AB', 'battle_tag_invalid');
+select pg_temp.expect_setup_error('BattleTagFixtureB', 'Ｐixel', 'battle_tag_invalid');
+select pg_temp.expect_setup_error('BattleTagFixtureB', '9Pilot', 'battle_tag_invalid');
+select pg_temp.expect_setup_error('BattleTagFixtureB', 'Pixel Pilot', 'battle_tag_invalid');
+select pg_temp.expect_setup_error('BattleTagFixtureB', 'Admin99', 'battle_tag_reserved');
 select pg_temp.expect_setup_error('Admin', 'PocketPilot7', 'nickname_reserved');
 select pg_temp.expect(public.get_my_battle_tag() = :'original_b' and not exists (select from public.profiles where id=auth.uid()),
     'failed profile creation rolled back name selection');
-select public.finish_player_setup('battletagfixture', 'private@example.test', null, null, 'PocketPilot7')->>'battle_tag' as tag_b \gset
+select public.finish_player_setup('BattleTagFixtureB', 'private@example.test', null, null, 'PocketPilot7')->>'battle_tag' as tag_b \gset
 select pg_temp.expect(:'tag_b' = 'PocketPilot7#' || split_part(:'original_b','#',2), 'confirmed custom base retained original number');
-select pg_temp.expect(public.finish_player_setup('battletagfixture','private@example.test',null,null,'PocketPilot7')->>'id'=:'b', 'identical replay is safe');
-select pg_temp.expect_setup_error('battletagfixture', 'StormWren', 'battle_tag_locked');
+select pg_temp.expect(public.finish_player_setup('BattleTagFixtureB','private@example.test',null,null,'PocketPilot7')->>'id'=:'b', 'identical replay is safe');
+select pg_temp.expect_setup_error('BattleTagFixtureB', 'StormWren', 'battle_tag_locked');
 select pg_temp.expect_setup_error('NewNick', null, 'battle_tag_locked');
-insert into public.profiles(id,nickname) values (:'b','battletagfixture')
+insert into public.profiles(id,nickname) values (:'b','BattleTagFixtureB')
     on conflict (id) do update set nickname = excluded.nickname;
 select pg_temp.expect(public.get_my_battle_tag()=:'tag_b', 'legacy upsert preserved a confirmed custom base');
 
 set local role anon;
-select pg_temp.expect(count(*)=2, 'public lookup distinguishes duplicate legacy names') from public.find_public_players('BATTLETAGFIXTURE');
+select pg_temp.expect(count(*)=1 and bool_and(p.id=:'a'), 'public lookup by nickname ignores case and finds one account') from public.find_public_players('BATTLETAGFIXTURE') p;
 select pg_temp.expect(count(*)=1 and bool_and(p.id=:'b' and p.battle_tag=:'tag_b'
        and not (to_jsonb(p) ?| array['email','role','updated_at'])), 'public lookup preserves case without returning private fields')
     from public.find_public_players(lower(:'tag_b')) p;
@@ -85,7 +88,7 @@ select pg_temp.expect(count(*)=0, 'search input wildcards are literal') from pub
 set local role authenticated;
 
 select set_config('request.jwt.claim.sub', :'c', true);
-select pg_temp.expect(public.send_friend_request('BattleTagFixture')->>'error' = 'ambiguous', 'ambiguous legacy name');
+select pg_temp.expect(public.send_friend_request('BattleTagFixture')->>'ok' = 'true', 'a unique nickname resolves to exactly one account');
 select pg_temp.expect(public.send_friend_request(lower(:'tag_b'))->>'ok' = 'true', 'exact case-insensitive BattleTag');
 select pg_temp.expect((select count(*) = 1 from public.friendships where :'b' in (user_a,user_b)), 'correct account received request');
 select pg_temp.expect(public.send_friend_request(:'tag_b')->>'error' = 'already_requested', 'retry preserves friendship');
@@ -98,8 +101,10 @@ select pg_temp.expect(public.send_friend_request('Lucky#99999999999999999999')->
 select public.get_my_battle_tag() as original_c \gset
 select pg_temp.expect(public.finish_player_setup('DefaultTag',null,null,null,null)->>'battle_tag'=:'original_c', 'null kept the initial name');
 select set_config('request.jwt.claim.sub', :'d', true);
-select pg_temp.expect(split_part(public.finish_player_setup('DefaultTag',null,null,null,'PocketPilot7')->>'battle_tag','#',1)='PocketPilot7',
-    'different members may pick the same base and nickname');
+select pg_temp.expect(split_part(public.finish_player_setup('DefaultTagD',null,null,null,'PocketPilot7')->>'battle_tag','#',1)='PocketPilot7',
+    'different members may pick the same BattleTag base (but not the same nickname)');
+select set_config('request.jwt.claim.sub', :'a', true);
+select pg_temp.expect_setup_error('DefaultTag', null, 'nickname_taken');
 reset role;
 update public.profiles set banned_at=now() where id=:'c';
 set local role authenticated;

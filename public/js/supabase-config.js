@@ -195,7 +195,9 @@ function mountPlayerTagCopy(tag, button, status, lang) {
         en: ['Copy tag', 'Tag copied.', 'Select and copy the tag above.'],
         ko: ['태그 복사', '태그를 복사했어요.', '위의 태그를 선택해 복사해 주세요.'],
         ja: ['タグをコピー', 'コピーしました。', '上のタグを選択してコピーしてください。'],
-        zh: ['复制标签', '标签已复制。', '请选择并复制上面的标签。']
+        zh: ['复制标签', '标签已复制。', '请选择并复制上面的标签。'],
+        es: ['Copiar etiqueta', 'Etiqueta copiada.', 'Selecciona y copia la etiqueta de arriba.'],
+        pt: ['Copiar tag', 'Tag copiada.', 'Selecione e copie a tag acima.']
     }[lang] || ['Copy tag', 'Tag copied.', 'Select and copy the tag above.'];
     button.textContent = labels[0];
     button.addEventListener('click', async () => {
@@ -256,7 +258,7 @@ async function suggestBattleTagName() {
 async function fetchPublicPlayer(identifier) {
     const name = typeof identifier === 'string' ? identifier.trim() : '';
     const tag = normalizeBattleTag(name);
-    if (!tag && _validateNicknameLocal(name)) return { profile: null, error: 'not_found' };
+    if (!tag && !_nicknameShapeOk(name)) return { profile: null, error: 'not_found' };
 
     try {
         const client = getSupabase();
@@ -307,11 +309,16 @@ async function _fetchProfile(userId, throwOnError) {
         const base = 'id, nickname, email, avatar_url, bio, role, profile_complete, created_at, updated_at';
         const consent = ', terms_agreed_at, privacy_agreed_at, marketing_agreed_at';
         // Each database migration may land independently of the static client.
-        for (const extra of [', battle_tag' + consent, consent, ', battle_tag', '']) {
+        const attempts = [', battle_tag' + consent + ', nickname_needs_change', ', battle_tag' + consent, consent, ', battle_tag', ''];
+        for (let i = 0; i < attempts.length; i++) {
+            const extra = attempts[i];
             const { data, error } = await getSupabase().from('profiles')
                 .select(base + extra).eq('id', userId).maybeSingle();
             if (!error) return data ? { battle_tag: null, ...data } : null;
             if (!extra || !isMissingProfileColumn(error)) throw error;
+            /* Only a missing re-pick flag (migration 2026-12-05 not applied yet) keeps the
+               BattleTag column; any other missing column falls back to the older sets. */
+            if (i === 0 && !/nickname_needs_change/i.test(String(error.message || ''))) i++;
         }
     } catch (e) {
         if (throwOnError) throw e;
@@ -320,10 +327,19 @@ async function _fetchProfile(userId, throwOnError) {
     }
 }
 
+/* A profile needs setup when it is missing/incomplete, or when the account lost a
+   duplicate nickname to an earlier account and must pick a new one
+   (profiles.nickname_needs_change, set by the 2026-12-05 migration). Before that
+   migration the column does not exist and the flag is simply absent. */
+function _profileNeedsSetup(profile) {
+    return !profile || !profile.profile_complete || profile.nickname_needs_change === true;
+}
+
 /* Primary entry point used by every page that cares about auth
    state. Resolves to:
      { signedIn:false }                       — no session
      { signedIn:true, needsSetup:true,  ... } — logged in, no profile row OR profile_complete=false
+                                                OR nicknameForced (must pick a new nickname)
      { signedIn:true, needsSetup:false, profile:{...} } — complete
    Callers can decide whether to redirect to /auth/setup/ or just
    render a passive "complete your profile" banner. */
@@ -336,7 +352,8 @@ async function ensureProfile({ force = false, throwOnError = false } = {}) {
         if (cached?.profile && Object.prototype.hasOwnProperty.call(cached.profile, 'battle_tag') && cached.age < PROFILE_CACHE_FRESH_MS) {
             return {
                 signedIn: true,
-                needsSetup: !cached.profile || !cached.profile.profile_complete,
+                needsSetup: _profileNeedsSetup(cached.profile),
+                nicknameForced: cached.profile.nickname_needs_change === true,
                 profile: cached.profile,
                 authUser: user
             };
@@ -349,7 +366,8 @@ async function ensureProfile({ force = false, throwOnError = false } = {}) {
 
     return {
         signedIn: true,
-        needsSetup: !profile || !profile.profile_complete,
+        needsSetup: _profileNeedsSetup(profile),
+        nicknameForced: !!profile && profile.nickname_needs_change === true,
         profile: profile,
         authUser: user
     };
@@ -395,15 +413,108 @@ async function commitAuthConsent(userId, profile) {
     return true;
 }
 
-/* Debounced availability RPC. Handy for live typing feedback. Strict
-   3-case response shape — UI branches on `reason` to localise. */
+/* ================================================================
+   Nickname rules — client mirror of
+   supabase/migrations/2026-12-05-unique-nicknames.sql (the server is the
+   authority; this only gives instant feedback and prefill clean-up).
+   • Compared after NFKC; the uniqueness key is lower(NFKC(name)).
+   • 2–20 characters of ONE script family plus digits, "_" and "-".
+   • Han + Hiragana + Katakana count as one family (Japanese); Latin next to
+     Hangul or Han is "mixed" on purpose. To allow it, edit the family list
+     here AND nickname_script_state() in the migration.
+   • Combining marks are only valid straight after a letter of their family.
+   ================================================================ */
+const LP_NICK_NEUTRAL = '0-9_\\-';
+const LP_NICK_FAMILIES = [
+    ['latin',      'A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF', ''],
+    ['cyrillic',   '\u0400-\u0481\u048A-\u052F', ''],
+    ['arabic',     '\u0621-\u063F\u0641-\u064A\u066E\u066F\u0671-\u06D3\u06D5\u06FA-\u06FF\u0750-\u077F\u0660-\u0669\u06F0-\u06F9', '\u064B-\u065F\u0670'],
+    ['devanagari', '\u0904-\u0939\u093D\u0950\u0958-\u0961\u0971-\u097F\u0966-\u096F', '\u0900-\u0903\u093A-\u093C\u093E-\u094D\u0951-\u0957\u0962\u0963'],
+    ['thai',       '\u0E01-\u0E30\u0E32\u0E33\u0E40-\u0E46\u0E50-\u0E59', '\u0E31\u0E34-\u0E3A\u0E47-\u0E4E'],
+    ['hangul',     '\uAC00-\uD7A3', ''],
+    ['han_kana',   '\u3041-\u3096\u309D\u309E\u30A1-\u30FA\u30FC-\u30FE\u3005\u3007\u3400-\u4DBF\u4E00-\u9FFF\u{20000}-\u{2A6DF}', '']
+].map(function (f) {
+    const unit = '[' + f[1] + ']' + (f[2] ? '[' + f[2] + ']*' : '');
+    return {
+        name: f[0],
+        letter: new RegExp('^[' + f[1] + ']$', 'u'),
+        mark: f[2] ? new RegExp('^[' + f[2] + ']$', 'u') : null,
+        whole: new RegExp('^(?:[' + LP_NICK_NEUTRAL + ']|' + unit + ')+$', 'u')
+    };
+});
+const LP_NICK_ANY_LETTER = new RegExp('^(?:[' + LP_NICK_NEUTRAL + ']|(?:' +
+    LP_NICK_FAMILIES.map(function (f) { return f.letter.source.slice(1, -1); }).join('|') + ')(?:' +
+    LP_NICK_FAMILIES.filter(function (f) { return f.mark; }).map(function (f) { return f.mark.source.slice(1, -1); }).join('|') + ')*)+$', 'u');
+const LP_NICK_NEUTRAL_ONLY = new RegExp('^[' + LP_NICK_NEUTRAL + ']$', 'u');
+
+function normalizeNickname(value) {
+    return typeof value === 'string' ? value.normalize('NFKC') : '';
+}
+
+/* Same key the server's unique index uses. */
+function nicknameKey(value) {
+    return normalizeNickname(value).toLowerCase();
+}
+
+/* null when the name is acceptable shape-wise, else 'invalid' | 'mixed_script'. */
+function nicknameProblemLocal(raw) {
+    if (typeof raw !== 'string' || raw.length > 64) return 'invalid';
+    const n = normalizeNickname(raw);
+    const length = Array.from(n).length;
+    if (length < 2 || length > 20) return 'invalid';
+    if (!LP_NICK_ANY_LETTER.test(n)) return 'invalid';
+    if (!/[^_\-]/.test(n)) return 'invalid';
+    return LP_NICK_FAMILIES.some(function (f) { return f.whole.test(n); }) ? null : 'mixed_script';
+}
+
+/* Lenient shape check (length + allowed characters, scripts may mix). Used for
+   lookups so grandfathered names such as a Hangul + Latin mix still resolve. */
+function _nicknameShapeOk(raw) {
+    if (typeof raw !== 'string' || raw.length > 64) return false;
+    const n = normalizeNickname(raw);
+    const length = Array.from(n).length;
+    return length >= 2 && length <= 20 && LP_NICK_ANY_LETTER.test(n);
+}
+
+/* Turns free text (an OAuth display name, an e-mail prefix) into the closest valid
+   nickname seed: allowed characters of the first script only, at most 20 characters. */
+function nicknameSeed(raw) {
+    const family = function (ch) {
+        for (let i = 0; i < LP_NICK_FAMILIES.length; i++) {
+            const f = LP_NICK_FAMILIES[i];
+            if (f.letter.test(ch)) return f.name;
+            if (f.mark && f.mark.test(ch)) return f.name + ':mark';
+        }
+        return LP_NICK_NEUTRAL_ONLY.test(ch) ? '' : null;
+    };
+    let chosen = '', out = '', lastWasBase = false;
+    Array.from(normalizeNickname(raw)).forEach(function (ch) {
+        const fam = family(ch);
+        if (fam === null) { lastWasBase = false; return; }
+        if (fam === '') { out += ch; lastWasBase = false; return; }
+        const isMark = fam.endsWith(':mark');
+        const name = isMark ? fam.slice(0, -5) : fam;
+        if (!chosen && !isMark) chosen = name;
+        if (name !== chosen) { lastWasBase = false; return; }
+        if (isMark && !lastWasBase) return;
+        out += ch;
+        lastWasBase = true;
+    });
+    return Array.from(out).slice(0, 20).join('');
+}
+
+/* Debounced availability RPC. Handy for live typing feedback. The reasons are
+   invalid | mixed_script | reserved | taken | held (UI branches on `reason` to
+   localise). Shape problems are answered locally without a round trip. */
 async function checkNicknameAvailable(candidate) {
     if (!candidate || typeof candidate !== 'string') {
         return { available: false, reason: 'invalid' };
     }
+    const local = nicknameProblemLocal(candidate);
+    if (local) return { available: false, reason: local };
     try {
         const { data, error } = await getSupabase()
-            .rpc('check_nickname_available', { candidate: candidate });
+            .rpc('check_nickname_available', { candidate: normalizeNickname(candidate) });
         if (error) return { available: false, reason: 'error', err: error.message };
         const row = Array.isArray(data) ? data[0] : data;
         return {
@@ -417,21 +528,17 @@ async function checkNicknameAvailable(candidate) {
 
 /* Upsert-flavoured save used by the setup page and profile editor.
    Client-side validation first (cheap, fast UX) then trusts the DB
-   CHECK + trigger to enforce the same rules server-side. Both layers
-   share the same regex/length bounds so an attacker can't bypass the
-   client checks and hit the DB with invalid data. */
+   CHECK + trigger to enforce the same rules server-side (uniqueness, 30-day
+   cooldown and name holds only exist there). */
 function _validateNicknameLocal(nickname) {
-    if (!nickname || typeof nickname !== 'string') return 'invalid';
-    if (nickname.length < 2 || nickname.length > 20) return 'invalid';
-    if (!/^[A-Za-z0-9_\-가-힣]+$/.test(nickname)) return 'invalid';
-    return null;
+    return nicknameProblemLocal(nickname);
 }
 
 async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, expectedUserId }) {
     const user = await getUser();
     if (!user || (expectedUserId && expectedUserId !== user.id)) return { ok: false, error: 'not_authenticated' };
 
-    const localErr = _validateNicknameLocal(nickname);
+    const localErr = _validateNicknameLocal(typeof nickname === 'string' ? nickname.trim() : nickname);
     if (localErr) return { ok: false, error: localErr };
     const firstSetup = battleTagBase !== undefined;
     if (firstSetup && battleTagBase !== '' && !isBattleTagName(battleTagBase)) {
@@ -440,7 +547,7 @@ async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, ex
 
     const payload = {
         id: user.id,
-        nickname: nickname.trim(),
+        nickname: normalizeNickname(nickname.trim()),
         email: (email || user.email || '').trim() || null,
         avatar_url: avatar_url || null,
         bio: (bio || '').trim() || null,
@@ -466,19 +573,25 @@ async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, ex
             for (const reason of ['battle_tag_invalid', 'battle_tag_reserved', 'battle_tag_locked']) {
                 if (msg.includes(reason)) return { ok: false, error: reason };
             }
-            if (msg.includes('duplicate key') || error.code === '23505') {
-                return { ok: false, error: 'taken' };
-            }
-            /* Nickname cooldown trigger throws 'nickname_cooldown:<sec>'.
-               P0001 covers both this and reserved; we disambiguate by
-               substring. The remaining-seconds suffix lets the UI render
-               "X days, Y hours remaining" without a separate RPC call. */
+            /* The nickname trigger raises these by message (the SQLSTATE is shared
+               with generic errors, so check the message before the code). */
             if (msg.includes('nickname_cooldown')) {
                 const m = (error.message || '').match(/nickname_cooldown:(\d+)/i);
                 const remainingSec = m ? parseInt(m[1], 10) : 0;
-                return { ok: false, error: 'cooldown', remainingSec };
+                /* DETAIL carries the next allowed time (UTC ISO-8601). */
+                const at = Date.parse(String(error.details || ''));
+                return { ok: false, error: 'cooldown', remainingSec,
+                    nextAt: Number.isFinite(at) ? new Date(at).toISOString() : null };
             }
-            if (msg.includes('nickname_reserved') || error.code === 'P0001') {
+            if (msg.includes('nickname_taken')) return { ok: false, error: 'taken' };
+            if (msg.includes('nickname_held')) return { ok: false, error: 'held' };
+            if (msg.includes('nickname_mixed_script')) return { ok: false, error: 'mixed_script' };
+            if (msg.includes('nickname_invalid')) return { ok: false, error: 'invalid' };
+            if (msg.includes('nickname_reserved')) return { ok: false, error: 'reserved' };
+            if (msg.includes('duplicate key') || error.code === '23505') {
+                return { ok: false, error: 'taken' };
+            }
+            if (error.code === 'P0001') {
                 return { ok: false, error: 'reserved' };
             }
             if (error.code === '23514' || msg.includes('check constraint')) {

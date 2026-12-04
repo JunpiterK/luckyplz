@@ -410,6 +410,7 @@
             const r = await sendToRoom(friendId, gid, url, accountId);
             btn.textContent = r?.ok ? IBT().waiting : _errToLabel(r?.error);
             btn.disabled = !!r?.ok;
+            if (!r?.ok && /mp_suspended|P0011/.test(String(r?.error || ''))) explainSuspension(r.error, btn);
         } catch (_) { btn.textContent = IBT().errRetry; btn.disabled = false; }
     }
 
@@ -438,6 +439,20 @@
         _watchAccount();
         const r = await sendToRoom(pending.friendId, room.gameId, room.inviteUrl(), user.id);
         ui.toast(r?.ok ? words().sent : _errToLabel(r?.error));
+    }
+
+    // A multiplayer suspension is explained with its end time. lpModeration.js loads only when this error actually happens.
+    function explainSuspension(error, btn) {
+        const node = document.createElement('script'), meta = document.querySelector('meta[name="lp-build"]');
+        node.src = '/js/lpModeration.js' + (meta?.content ? '?v=' + encodeURIComponent(meta.content) : '');
+        node.onload = async () => {
+            const why = window.LpModeration?.mpBlockedReason?.({ message: String(error) });
+            if (!why) return;
+            btn.title = why;
+            try { const ui = await window.lpRoomsLoad?.(); ui?.toast?.(why); } catch (_) {}
+        };
+        node.onerror = () => node.remove();
+        document.head.appendChild(node);
     }
 
     function _errToLabel(err) {

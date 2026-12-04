@@ -24,13 +24,33 @@
         return words[code] ? code : 'en';
     }
     const addCopy = {
-        en:['BattleTag','Send request','Friend request sent.','Check the complete BattleTag and try again.'],
-        ko:['배틀태그','요청 보내기','친구 요청을 보냈어요.','전체 배틀태그를 확인하고 다시 시도해 주세요.'],
-        ja:['バトルタグ','申請する','フレンド申請を送りました。','タグ全体を確認してもう一度お試しください。'],
-        zh:['玩家标签','发送请求','好友请求已发送。','请确认完整的玩家标签后重试。'],
-        es:['BattleTag','Enviar solicitud','Solicitud enviada.','Comprueba el BattleTag completo y vuelve a intentarlo.'],
-        pt:['BattleTag','Enviar pedido','Pedido enviado.','Confira a BattleTag completa e tente novamente.']
+        en:['BattleTag or nickname','Send request','Friend request sent.','Check the BattleTag or nickname and try again.'],
+        ko:['배틀태그 또는 닉네임','요청 보내기','친구 요청을 보냈어요.','배틀태그나 닉네임을 확인하고 다시 시도해 주세요.'],
+        ja:['バトルタグまたはニックネーム','申請する','フレンド申請を送りました。','バトルタグかニックネームを確認してもう一度お試しください。'],
+        zh:['玩家标签或昵称','发送请求','好友请求已发送。','请确认玩家标签或昵称后重试。'],
+        es:['BattleTag o apodo','Enviar solicitud','Solicitud enviada.','Comprueba el BattleTag o el apodo y vuelve a intentarlo.'],
+        pt:['BattleTag ou apelido','Enviar pedido','Pedido enviado.','Confira a BattleTag ou o apelido e tente novamente.']
     };
+    // Specific RPC errors from send_friend_request: not_found, ambiguous, cannot_friend_self, already_friends, already_requested, blocked.
+    const addErrors = {
+        en:{not_found:'No one matches that.',ambiguous:'Several people match. Use the full BattleTag.',cannot_friend_self:'That is you.',already_friends:'Already friends.',already_requested:'Request already sent.',blocked:'You cannot add this person.'},
+        ko:{not_found:'찾을 수 없어요.',ambiguous:'같은 닉네임이 여럿이에요. 배틀태그를 입력해 주세요.',cannot_friend_self:'내 계정이에요.',already_friends:'이미 친구예요.',already_requested:'이미 요청을 보냈어요.',blocked:'추가할 수 없는 상대예요.'},
+        ja:{not_found:'見つかりませんでした。',ambiguous:'同じ名前が複数います。バトルタグを入力してください。',cannot_friend_self:'自分のアカウントです。',already_friends:'すでにフレンドです。',already_requested:'申請済みです。',blocked:'追加できない相手です。'},
+        zh:{not_found:'找不到这个玩家。',ambiguous:'有多个同名玩家，请输入完整标签。',cannot_friend_self:'这是你自己。',already_friends:'已经是好友。',already_requested:'已发送过请求。',blocked:'无法添加此人。'},
+        es:{not_found:'No se encontró a nadie.',ambiguous:'Hay varias personas. Usa el BattleTag completo.',cannot_friend_self:'Eres tú.',already_friends:'Ya sois amigos.',already_requested:'Solicitud ya enviada.',blocked:'No puedes añadir a esta persona.'},
+        pt:{not_found:'Ninguém encontrado.',ambiguous:'Há várias pessoas. Use a BattleTag completa.',cannot_friend_self:'Esse é você.',already_friends:'Vocês já são amigos.',already_requested:'Pedido já enviado.',blocked:'Não dá para adicionar esta pessoa.'}
+    };
+    const addFailure = result => addErrors[locale()][result?.error] || addCopy[locale()][3];
+    // My presence: online, do not disturb, or appear offline (friends see me as offline).
+    const statusCopy = {
+        en:['My status','Online','Do not disturb','Appear offline'],
+        ko:['내 상태','온라인','방해 금지','오프라인으로 표시'],
+        ja:['ステータス','オンライン','取り込み中','オフライン表示'],
+        zh:['我的状态','在线','请勿打扰','隐身'],
+        es:['Mi estado','En línea','No molestar','Aparecer sin conexión'],
+        pt:['Meu status','Online','Não perturbe','Aparecer offline']
+    };
+    const statusKeys = ['online','dnd','offline'];
     const t = i => words[locale()][i];
     const libraryCopy = {
         en: ['All','Direct','Groups','Friends','Search chats or friends','New group','Group name','Choose friends','Create group','Cancel','No matches','No group chats yet.','Choose a conversation','Members','Maximize','Restore','Conversations','Open full messenger','Chat with a friend','You','Up to 50 friends','Select a friend before creating a group.'],
@@ -121,7 +141,30 @@
     brandIcon.setAttribute('aria-hidden','true');
     brand.append(brandIcon);
     const heading = el('div','lp-m-title');
-    heading.append(title,caption); header.append(back,brand,heading,maximize,close);
+    // Status picker: one tap from the header opens three choices.
+    const statusWrap = el('span','lp-m-mystatus');
+    const statusBtn = el('button','lp-m-mystatus-btn'), statusDot = el('span','lp-m-dot'), statusText = el('span','lp-m-mystatus-text');
+    statusBtn.type = 'button'; statusBtn.id = 'lpMessengerStatus';
+    statusBtn.setAttribute('aria-haspopup','menu'); statusBtn.setAttribute('aria-expanded','false'); statusBtn.setAttribute('aria-controls','lpMessengerStatusMenu');
+    statusDot.setAttribute('aria-hidden','true');
+    statusBtn.append(statusDot,statusText);
+    const statusMenu = el('div','lp-m-statusmenu');
+    statusMenu.id = 'lpMessengerStatusMenu'; statusMenu.setAttribute('role','menu'); statusMenu.hidden = true;
+    const statusItems = new Map();
+    for (const key of statusKeys) {
+        const item = el('button','lp-m-statusitem'), dot = el('span','lp-m-dot'), label = el('span');
+        item.type = 'button'; item.setAttribute('role','menuitemradio'); item.dataset.status = key; dot.dataset.status = key; dot.setAttribute('aria-hidden','true');
+        item.append(dot,label); statusItems.set(key,item); statusMenu.append(item);
+        item.addEventListener('click',()=>chooseStatus(key));
+    }
+    statusWrap.append(statusBtn,statusMenu); statusWrap.hidden = true;
+    // Overflow menu in the thread header: the only place Report lives, kept off the Send row on purpose.
+    const moreWrap = el('span','lp-m-mystatus lp-m-more'), moreBtn = btn('⋯',()=>{ if (moreMenu.hidden) openMoreMenu(); else closeMoreMenu(true); },'lp-m-tool lp-m-morebtn');
+    const moreMenu = el('div','lp-m-statusmenu');
+    moreBtn.id = 'lpMessengerMore'; moreBtn.setAttribute('aria-haspopup','menu'); moreBtn.setAttribute('aria-expanded','false'); moreBtn.setAttribute('aria-controls','lpMessengerMoreMenu');
+    moreMenu.id = 'lpMessengerMoreMenu'; moreMenu.setAttribute('role','menu'); moreMenu.hidden = true;
+    moreWrap.append(moreBtn,moreMenu); moreWrap.hidden = true;
+    heading.append(title,caption); header.append(back,brand,heading,statusWrap,moreWrap,maximize,close);
     const workspace = el('div','lp-m-workspace');
     const library = el('aside','lp-m-library');
     const searchBox = el('label','lp-m-search'), search = el('input');
@@ -187,7 +230,7 @@
         try {
             const result = await LpSocial.sendFriendRequest(tag,{expectedUserId:uid});
             if (owner !== uid) return;
-            report(addCopy[locale()][result.ok ? 2 : 3]);
+            report(result.ok ? addCopy[locale()][2] : addFailure(result));
             if (result.ok) { tagField.value = ''; await refreshFriends(); }
         } catch (_) { if (owner === uid) report(t(9)); }
         finally { if (owner === uid) requestButton.disabled = false; }
@@ -525,6 +568,7 @@
             const parent = document.fullscreenElement || document.webkitFullscreenElement || document.documentElement;
             if (sheet.parentElement !== parent) parent.append(sheet);
             if (!sheet.open) sheet.showModal();
+            window.LpModeration?.refit?.();
             updateViewport();
             close.focus({preventScroll:true});
         }
@@ -535,6 +579,7 @@
             if (hasSession() || owner || window.LpNotify) await ready();
             if (!expanded || revision !== openRevision) return;
             if (owner) {
+                noticeOnce();
                 await Promise.all([!rosterReady && refreshFriends(), !groupsReady && refreshGroups()]);
                 if (!expanded || revision !== openRevision) return;
                 if (selectedIntent && conversationAvailable(selectedIntent)) select(selectedIntent);
@@ -551,6 +596,7 @@
         stopConversation();
         selectedIntent = null;
         if (sheet.open) sheet.close();
+        window.LpModeration?.refit?.();
         topLayer(false);
         launcher.hidden = false;
         launcher.setAttribute('aria-expanded','false');
@@ -558,6 +604,129 @@
         const target = previousFocus?.isConnected && previousFocus !== document.body && previousFocus !== document.documentElement ? previousFocus : homeEntry || launcher;
         target.focus?.({preventScroll:true});
     }
+    let myStatus = 'online', statusBusy = false, statusWired = false;
+    function currentStatus() {
+        const s = window.LpPresence?.getMyStatus?.();
+        return statusKeys.includes(s) ? s : 'online';
+    }
+    function closeStatusMenu(focusBack) {
+        if (statusMenu.hidden) return;
+        statusMenu.hidden = true; statusBtn.setAttribute('aria-expanded','false');
+        if (focusBack) statusBtn.focus({preventScroll:true});
+    }
+    function openStatusMenu() {
+        statusMenu.hidden = false; statusBtn.setAttribute('aria-expanded','true');
+        statusItems.get(myStatus)?.focus({preventScroll:true});
+    }
+    function paintStatus() {
+        const copy = statusCopy[locale()];
+        statusWrap.hidden = !(owner && window.LpPresence?.setMyStatus) || (selected && (accepted(selected) || selected.startsWith('group:')));
+        if (statusWrap.hidden) closeStatusMenu();
+        statusDot.dataset.status = myStatus;
+        statusText.textContent = copy[1 + statusKeys.indexOf(myStatus)];
+        statusBtn.title = statusBtn.ariaLabel = copy[0] + ': ' + statusText.textContent;
+        statusMenu.setAttribute('aria-label',copy[0]);
+        for (const [key,item] of statusItems) {
+            item.lastChild.textContent = copy[1 + statusKeys.indexOf(key)];
+            item.setAttribute('aria-checked',String(key === myStatus));
+        }
+    }
+    async function chooseStatus(next) {
+        if (statusBusy || !statusKeys.includes(next)) return;
+        closeStatusMenu(true);
+        if (next === myStatus) return;
+        const uid = owner;
+        statusBusy = true; myStatus = next; paintStatus();      // optimistic; rolled back below if the save fails
+        try {
+            const result = await window.LpPresence.setMyStatus(next);
+            if (owner !== uid) return;
+            if (!result?.ok) { myStatus = currentStatus(); report(t(9)); }
+        } catch (_) { if (owner === uid) { myStatus = currentStatus(); report(t(9)); } }
+        finally { statusBusy = false; if (owner === uid) paintStatus(); }
+    }
+    function syncStatus() {
+        if (!statusWired && window.LpPresence?.onChange) { statusWired = true; window.LpPresence.onChange(() => { if (!statusBusy) { myStatus = currentStatus(); paintStatus(); } }); }
+        if (!statusBusy) myStatus = currentStatus();
+        paintStatus();
+    }
+    statusBtn.addEventListener('click',()=>{ if (statusMenu.hidden) openStatusMenu(); else closeStatusMenu(true); });
+    statusBtn.addEventListener('keydown',e=>{ if (e.key === 'ArrowDown' && statusMenu.hidden) { e.preventDefault(); openStatusMenu(); } });
+    statusMenu.addEventListener('keydown',e=>{
+        const items = [...statusItems.values()], at = items.indexOf(document.activeElement);
+        const go = n => { e.preventDefault(); items[(n + items.length) % items.length].focus({preventScroll:true}); };
+        if (e.key === 'ArrowDown') go(at + 1);
+        else if (e.key === 'ArrowUp') go(at - 1);
+        else if (e.key === 'Home') go(0);
+        else if (e.key === 'End') go(items.length - 1);
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStatusMenu(true); }
+        else if (e.key === 'Tab') closeStatusMenu();
+    });
+    sheet.addEventListener('click',e=>{ if (!statusWrap.contains(e.target)) closeStatusMenu(); });
+    const moreWords = {
+        ko:['더보기','신고','신고 · {name}'], en:['More','Report','Report · {name}'], ja:['その他','通報','通報 · {name}'],
+        zh:['更多','举报','举报 · {name}'], es:['Más','Denunciar','Denunciar · {name}'], pt:['Mais','Denunciar','Denunciar · {name}']
+    };
+    const chatLocked = {
+        ko:'지금은 채팅할 수 없어요.', en:'Chat is restricted right now.', ja:'現在チャットできません。',
+        zh:'目前无法聊天。', es:'El chat está restringido ahora.', pt:'O chat está restrito agora.'
+    };
+    // lpModeration.js is loaded on first use only; its ?v= comes from this script's own URL (siteFooter stamps it).
+    const moderation = () => script('/js/lpModeration.js', () => !!window.LpModeration).then(() => window.LpModeration);
+    let noticeShown = false;
+    function noticeOnce() {
+        if (noticeShown || !owner) return;
+        noticeShown = true;
+        moderation().then(m => m.notice()).catch(() => { noticeShown = false; });
+    }
+    function closeMoreMenu(focusBack) {
+        if (moreMenu.hidden) return;
+        moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded','false');
+        if (focusBack) moreBtn.focus({preventScroll:true});
+    }
+    function reportTargets() {
+        const room = groupRoom();
+        if (room) return [...members].filter(([id]) => id !== owner).map(([id,name]) => ({id,name:name || String(id).slice(0,4),context:{conversation_id:room,source:'group'}}));
+        const f = selected && accepted(selected);
+        return f ? [{id:f.friend_id,name:f.nickname,context:{source:'dm'}}] : [];
+    }
+    function openMoreMenu() {
+        const copy = moreWords[locale()], targets = reportTargets();
+        if (!targets.length) { report(t(18)); return; }
+        moreMenu.replaceChildren(...targets.map(target => {
+            const item = el('button','lp-m-statusitem');
+            item.type = 'button'; item.setAttribute('role','menuitem');
+            item.append(el('span','',targets.length > 1 || groupRoom() ? copy[2].replace('{name}',target.name) : copy[1]));
+            item.addEventListener('click',()=>{
+                closeMoreMenu(false);
+                const uid = owner;
+                moderation().then(m => owner === uid ? m.report({userId:target.id,name:target.name,context:target.context}) : null)
+                    .catch(() => { if (owner === uid) report(t(9)); })
+                    .then(() => { if (expanded && sheet.open && !moreWrap.hidden) moreBtn.focus({preventScroll:true}); });   // the menu item that opened the dialog is hidden now
+            });
+            return item;
+        }));
+        moreMenu.setAttribute('aria-label',copy[0]);
+        moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded','true');
+        moreMenu.firstElementChild?.focus({preventScroll:true});
+    }
+    function paintMore() {
+        const copy = moreWords[locale()];
+        moreWrap.hidden = !(owner && selected && conversationAvailable(selected));
+        if (moreWrap.hidden) closeMoreMenu();
+        moreBtn.title = moreBtn.ariaLabel = copy[0];
+    }
+    moreBtn.addEventListener('keydown',e=>{ if (e.key === 'ArrowDown' && moreMenu.hidden) { e.preventDefault(); openMoreMenu(); } });
+    moreMenu.addEventListener('keydown',e=>{
+        const items = [...moreMenu.children], at = items.indexOf(document.activeElement);
+        const go = n => { e.preventDefault(); items[(n + items.length) % items.length].focus({preventScroll:true}); };
+        if (e.key === 'ArrowDown') go(at + 1);
+        else if (e.key === 'ArrowUp') go(at - 1);
+        else if (e.key === 'Home') go(0);
+        else if (e.key === 'End') go(items.length - 1);
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMoreMenu(true); }
+        else if (e.key === 'Tab') closeMoreMenu();
+    });
+    sheet.addEventListener('click',e=>{ if (!moreWrap.contains(e.target)) closeMoreMenu(); });
     function report(text) { status.textContent = text || ''; }
     function accepted(id) { return friends.find(f => f.friend_id === id && f.direction === 'accepted'); }
     function activity(f) { return window.LpPresence?.getActivity?.(f.friend_id); }
@@ -842,6 +1011,7 @@
             if (b.textContent !== label) b.textContent = label;
         }
         input.placeholder = t(13); input.setAttribute('aria-label',t(13)); send.textContent = t(12);
+        syncStatus(); paintMore();
         drawFriends();
     }
     async function refreshFriends() {
@@ -1068,7 +1238,16 @@
             if (owner !== user) return;
             if (r.ok && drafts.get(peer) === original) drafts.delete(peer);
             if (selected !== peer) return;
-            if (!r.ok) { if (expanded) report(t(9)); return; }
+            if (!r.ok) {
+                if (expanded) {
+                    // chat_muted comes back as the raw error text; show the specific reason (with the end time) instead of the generic failure.
+                    if (/chat_muted|P0010/.test(String(r.error || ''))) {
+                        report(chatLocked[locale()]);
+                        moderation().then(m => { const why = m.chatBlockedReason({message:r.error}); if (why && owner === user && selected === peer) report(why); }).catch(()=>{});
+                    } else report(t(9));
+                }
+                return;
+            }
             if (input.value === original) input.value = '';
             if (!expanded) return;
             if (r.message && typeof r.message === 'object') merge([r.message]);

@@ -320,6 +320,7 @@
         acceptFriend: { ko: '친구 요청 수락', en: 'Accept friend request', ja: 'フレンド申請を承認', zh: '接受好友请求', es: 'Aceptar solicitud', pt: 'Aceitar pedido' },
         friendAdded: { ko: '친구', en: 'Friends', ja: 'フレンド', zh: '已是好友', es: 'Amigos', pt: 'Amigos' },
         friendSent: { ko: '친구 요청 보냄', en: 'Request sent', ja: '申請済み', zh: '请求已发送', es: 'Solicitud enviada', pt: 'Pedido enviado' },
+        report: { ko: '신고', en: 'Report', ja: '通報', zh: '举报', es: 'Denunciar', pt: 'Denunciar' },
         friendUnavailable: { ko: '이 계정에 친구 요청을 보낼 수 없어요.', en: 'This account cannot receive this request.', ja: 'このアカウントには申請できません。', zh: '无法向该账号发送请求。' },
         waitHostMsg: { ko: '방장 응답 대기 중 · 메신저에서 돌아오면 자동으로 연결합니다.', en: 'Waiting for the host to return from sharing. Reconnecting automatically.',
             ja: '招待中のホストの復帰を待っています。自動で再接続します。', zh: '正在等待房主返回，随后自动连接。',
@@ -328,6 +329,7 @@
         findRooms: { ko: '대기실 찾기', en: 'Find rooms', ja: 'ルームを探す', zh: '找房间', es: 'Buscar salas', pt: 'Buscar salas' },
         access: { ko: '공개 범위', en: 'Visibility', ja: '公開範囲', zh: '公开范围', es: 'Visibilidad', pt: 'Visibilidade' },
         accInvite: { ko: '초대 전용', en: 'Invite only', ja: '招待のみ', zh: '仅邀请', es: 'Solo invitación', pt: 'Só convite' },
+        accFriends: { ko: '친구에게 열기', en: 'Open to friends', ja: 'フレンドに公開', zh: '向好友开放', es: 'Abierta a amigos', pt: 'Aberta a amigos' },
         accPublic: { ko: '공개 대기실', en: 'Public lobby', ja: '公開ロビー', zh: '公开大厅', es: 'Sala pública', pt: 'Sala pública' },
         accNamed: { ko: '제목+비밀번호', en: 'Title + PIN', ja: 'タイトル+PIN', zh: '标题+PIN', es: 'Título + PIN', pt: 'Título + PIN' },
         roomTitle: { ko: '방 제목', en: 'Room title', ja: 'ルーム名', zh: '房间名', es: 'Título de sala', pt: 'Título da sala' },
@@ -609,7 +611,7 @@
         '.lpr-board .lpr-lobby-head{grid-area:head}.lpr-board .lpr-body{grid-area:roster;min-height:0;overflow-y:auto}.lpr-board .lpr-settings{grid-area:settings;max-height:none;min-height:0}' +
         '.lpr-board .lpr-chat{grid-area:chat;min-height:0}.lpr-board .lpr-chat-log{height:clamp(40px,14dvh,110px)!important}.lpr-board .lpr-ft{grid-area:foot;position:static;background:none;padding:2px 0 0}}' +
         /* 같이 하기 시트 · 방 만들기(공개 범위) · 대기실 찾기 */
-        '.lpr-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.lpr-seg .lpr-btn{white-space:normal;line-height:1.15;min-height:52px;padding:0 6px;font-size:13px;flex-direction:column;gap:2px}' +
+        '.lpr-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.lpr-seg .lpr-btn{white-space:normal;line-height:1.15;min-height:52px;padding:0 6px;font-size:13px;flex-direction:column;gap:2px}' +
         '.lpr-big{min-height:58px;font-size:16px}.lpr-dirq{display:flex;gap:6px}.lpr-dirq .lpr-in{flex:1;min-width:0}.lpr-dirq>.lpr-btn{flex:0 0 auto}' +
         '.lpr-dirlist{max-height:40vh;max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}.lpr-dirlist .lpr-mn{font-size:15px}' +
         '@media(prefers-reduced-motion:reduce){.lpr-bd,.lpr-sheet,.lpr-float,.lpr-toast{animation:none!important}}' +
@@ -662,7 +664,12 @@
         bd.addEventListener('click', function (e) { if (e.target === bd && o.dismiss !== false) close(); });
         var closed = false, rec = { el: sh, bd: bd, close: close, title: tt };
         function close() { if (closed) return; closed = true; bd.remove(); var i = sheets.indexOf(rec); if (i >= 0) sheets.splice(i, 1); D.removeEventListener('keydown', esc, true); try { o.onClose && o.onClose(); } catch (_) {} }
-        function esc(e) { if (e.key === 'Escape' && sheets[sheets.length - 1] === rec) { e.stopPropagation(); close(); } }
+        function esc(e) {
+            if (e.key !== 'Escape' || sheets[sheets.length - 1] !== rec) return;
+            /* A report dialog opened from this sheet owns the key: its own cancel closes only itself. */
+            if (D.querySelector('dialog.lpmod-dlg[open]')) return;
+            e.stopPropagation(); close();
+        }
         D.addEventListener('keydown', esc, true);
         D.body.appendChild(bd); sheets.push(rec);
         setTimeout(function () { var f = sh.querySelector('[data-focus]') || x; try { f.focus({ preventScroll: true }); } catch (_) {} }, 30);
@@ -845,6 +852,8 @@
     var waitForOffroad = waitForHost;     /* 별칭(하위 호환) */
     function joinHere(code, o, ui) {
         o = o || {};
+        var blockedWhy = mpBlocked();
+        if (blockedWhy) { toast(blockedWhy, 4200); return Promise.resolve(null); }
         ui = ui || statusCard();ui.waitGate=(ui.waitGate||0)+1;
         ui.busy(true); ui.msg(t('joining'));
         var inv = o.inv || invFor(code);
@@ -946,6 +955,8 @@
     /* 코드·링크 → resolve → 여기서 참가 / 다른 페이지로 이동 */
     function route(input, o, ui) {
         o = o || {};
+        var blockedWhy = mpBlocked();
+        if (blockedWhy) { ui.busy(false); ui.msg(blockedWhy, true); return Promise.resolve(null); }
         ui.busy(true); ui.msg(t('finding'));
         var p = G.LpRooms.parseInvite(input);
         // The first-timer profile form submits a plain code after the landing
@@ -999,6 +1010,7 @@
     function openJoin(o) {
         o = o || {};
         if (!G.LpRooms) return Promise.resolve();
+        if (mpGate()) return Promise.resolve();
         /* [+] 링크로 온 게임의 자동 참가(추첨 게임 계약) — 코드가 온전하고 닉이 저장돼 있으면 시트 없이 바로 */
         var oc = o.code && G.LpRooms.util && G.LpRooms.util.normCode ? G.LpRooms.util.normCode(o.code) : null;
         if (oc && o.inv && o.inv.fp) saveInv({ code: oc, inv: o.inv });
@@ -1108,11 +1120,12 @@
         return ad && ad.gameId === gid ? ad.kind : (reg(gid) && reg(gid).mp ? reg(gid).mp.kind : 'turn');
     }
     /* 방 만들기 시트. 오프로드처럼 o.roomSetup 을 직접 주면 일반 선택 UI(공개 범위·제목·PIN)는 숨긴다.
-       일반판: 초대 전용(= roomSetup 없음, 예전과 같다) · 공개 대기실({access:'public',title}) · 제목+비밀번호({access:'named',title}+PIN 필수) */
+       일반판: 초대 전용(= roomSetup 없음, 예전과 같다) · 공개 대기실({access:'public',title}) · 친구에게 열기({access:'friends'}, 목록 없음·방장의 친구만 따라 들어옴) · 제목+비밀번호({access:'named',title}+PIN 필수) */
     function openCreate(o) {
         o = o || {};
         if (!G.LpRooms) return Promise.resolve(null);
         if (cur) { openRoom(cur); return Promise.resolve(cur); }
+        if (mpGate()) return Promise.resolve(null);
         var gid = o.gameId || CFG.gameId || pageGid();
         if (o.pick || !gid) return new Promise(function (res) { gameGrid({ title: '＋ ' + t('create'), withGather: true, onPick: function (id) { res(null); goCreate(id); } }); });
         return new Promise(function (res) {
@@ -1121,7 +1134,7 @@
             var gen = !custom && gid !== 'lobby' && gid !== 'offroad';
             var acc = 'hidden', titleIn = null, pinCi = null, titleRow = null, pinRow = null, segs = {};
             var accKey = kindOf(gid) === 'draw' ? 'lpr_access_draw' : 'lpr_access';
-            if (gen) { var sv = lsGet(accKey); acc = (sv === 'hidden' || sv === 'public' || sv === 'named') ? sv : (kindOf(gid) === 'draw' ? 'hidden' : 'public'); }
+            if (gen) { var sv = lsGet(accKey); acc = (sv === 'hidden' || sv === 'public' || sv === 'named' || sv === 'friends') ? sv : (kindOf(gid) === 'draw' ? 'hidden' : 'public'); }
             var pinB = B('', '🔑 ' + t('pin'), function () { pinOn = !pinOn; pinB.classList.toggle('on', pinOn); pinB.setAttribute('aria-pressed', pinOn ? 'true' : 'false'); });
             pinB.setAttribute('aria-pressed', 'false'); pinB.style.flex = '0 0 auto';
             function typedTitle() { return titleIn ? dirTidy(titleIn.value) : ''; }
@@ -1130,6 +1143,7 @@
                 if (custom) { pin = o.pin; }
                 else if (gen) {
                     if (acc === 'public') { setup = { access: 'public', title: typedTitle() || dirTidy(t('roomTitlePh', { n: v.nick, g: gname(gid) })) }; pinReq = false; }
+                    else if (acc === 'friends') { setup = { access: 'friends' }; pinReq = false; }
                     else if (acc === 'named') {
                         var ttl = typedTitle(), pn = pinCi.raw();
                         if (!ttl || !/^\d{4}$/.test(pn)) { ui.msg(t('needTitlePin'), true); if (!ttl) titleIn.focus(); else pinCi.bad(); return; }
@@ -1144,7 +1158,7 @@
             body.appendChild(prof.el);
             if (gen) {
                 var seg = E('div', 'lpr-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', t('access'));
-                [['hidden', '🔒', 'accInvite'], ['public', '🌐', 'accPublic'], ['named', '🔑', 'accNamed']].forEach(function (x) {
+                [['hidden', '🔒', 'accInvite'], ['friends', '👥', 'accFriends'], ['public', '🌐', 'accPublic'], ['named', '🔑', 'accNamed']].forEach(function (x) {
                     var b = B('', '', function () { acc = x[0]; sync(); });
                     b.appendChild(E('span', 'lpr-ico', x[1])); b.appendChild(E('span', null, t(x[2])));
                     b.setAttribute('role', 'radio'); segs[x[0]] = b; seg.appendChild(b);
@@ -1163,9 +1177,9 @@
             function sync() {
                 if (!gen) return;
                 Object.keys(segs).forEach(function (k) { segs[k].classList.toggle('on', k === acc); segs[k].setAttribute('aria-checked', k === acc ? 'true' : 'false'); });
-                titleRow.style.display = acc === 'hidden' ? 'none' : '';
+                titleRow.style.display = acc === 'hidden' || acc === 'friends' ? 'none' : '';
                 pinRow.style.display = acc === 'named' ? '' : 'none';
-                pinB.style.display = acc === 'hidden' ? '' : 'none';
+                pinB.style.display = acc === 'hidden' ? '' : 'none';   /* friends: PIN 이 있으면 친구도 못 들어와서 숨긴다 */
                 ui.msg('');
             }
             var row = E('div', 'lpr-row'); if (!custom) row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
@@ -1368,6 +1382,43 @@
         };
     }
 
+    var modLoading = null;
+    function loadModeration() {
+        if (G.LpModeration) return Promise.resolve(G.LpModeration);
+        if (modLoading) return modLoading;
+        modLoading = new Promise(function (resolve, reject) {
+            var n = D.createElement('script'), meta = D.querySelector('meta[name="lp-build"]'), v = meta && meta.content;
+            n.src = '/js/lpModeration.js' + (v ? '?v=' + encodeURIComponent(v) : '');
+            n.onload = function () { G.LpModeration ? resolve(G.LpModeration) : reject(new Error('moderation')); };
+            n.onerror = function () { n.remove(); reject(new Error('moderation')); };
+            D.head.appendChild(n);
+        }).catch(function (e) { modLoading = null; throw e; });
+        return modLoading;
+    }
+    /* Soft multiplayer-suspension gate. Reads only LpModeration's cached my_sanctions (never awaits the network),
+       does nothing for guests / before the migration / while the module is still loading — the server stays the
+       real enforcement. Gates create, join (code/link) and the public finder; never single-player. */
+    function hasAccountHint() {
+        try { return Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }); } catch (_) { return false; }
+    }
+    function warmModeration() {
+        if (!hasAccountHint()) return;
+        loadModeration().then(function (M) { return M.sanctions(); }).catch(function () {});
+    }
+    function mpBlocked() {
+        if (!hasAccountHint()) return '';
+        var M = G.LpModeration;
+        if (!M) { warmModeration(); return ''; }
+        var why = '';
+        try { why = M.mpBlockedReason() || ''; } catch (_) {}
+        try { M.sanctions(); } catch (_) {}          /* refresh in the background when the cached value is stale */
+        return why;
+    }
+    function mpGate() {
+        var why = mpBlocked();
+        if (why) toast(why, 4200);
+        return !!why;
+    }
     function memberFriendActions(room, m, body) {
         var cards = roomAccounts, target = cards && cards.member(m), viewer = cards && cards.viewer();
         if (!target || target.user_id === viewer) return;
@@ -1390,6 +1441,19 @@
         });
         add.setAttribute('data-room-friend-action', '');
         body.appendChild(add);
+        // Quiet text button: reporting is deliberate, not a primary action. Only accounts with a known user id get one.
+        var rep = B('', t('report'), function () {
+            rep.disabled = true;
+            loadModeration().then(function (M) {
+                var current = room.roster().find(function (peer) { return peer.p === m.p; });
+                var confirmed = current && cards === roomAccounts && cards.member(current);
+                if (!confirmed || confirmed.user_id !== target.user_id || cards.viewer() !== viewer) { toast(t('friendUnavailable')); return; }
+                return M.report({ userId: confirmed.user_id, name: confirmed.nickname || m.n || '', context: { game: room.gameId, room: room.fp, source: 'room' } });
+            }).catch(function () {}).then(function () { rep.disabled = false; });
+        });
+        rep.setAttribute('data-room-report-action', '');
+        rep.style.cssText = 'background:none;border:0;box-shadow:none;color:rgba(255,255,255,.55);font-size:13px;min-height:36px;text-decoration:underline;align-self:center';
+        body.appendChild(rep);
         var socialReady = G.LpSocial || !G.lpGameSocialReady ? Promise.resolve() : G.lpGameSocialReady();
         add.disabled = true;
         socialReady.then(function () {
@@ -2049,6 +2113,7 @@
     function openBrowse(o) {
         o = o || {};
         if (!G.LpRooms) return null;
+        if (mpGate()) return null;
         injectCss();
         var gid = o.gameId || CFG.gameId || pageGid();
         if (!gid || gid === 'lobby') return null;
@@ -2535,6 +2600,7 @@
         bootP = (async function () {
             injectCss();
             hookFair();
+            warmModeration();                       /* background only; never awaited, never blocks anonymous play */
             if (G.LpRooms && !G.LpRooms.UI) try { G.LpRooms.UI = G.LpRoomsUI; } catch (_) {}
             G.LpRooms.on('room', function (r) { if (bindsHere(r) && !r._left) bind(r); });
             G.LpRooms.on('left', function (x) { if (cur && x && x.code === cur.code && cur._left) { var r = cur; teardownUI(); unbind(); emit('left', { reason: x.reason, room: r }); } });

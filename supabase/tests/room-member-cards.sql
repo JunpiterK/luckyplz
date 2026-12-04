@@ -2,7 +2,7 @@
 begin;
 select gen_random_uuid() as a, gen_random_uuid() as b, gen_random_uuid() as c \gset
 insert into auth.users(id) values (:'a'), (:'b'), (:'c');
-insert into public.profiles(id,nickname,profile_complete) values (:'a','RoomMember',true),(:'b','RoomMember',true),(:'c','NewMember',false);
+insert into public.profiles(id,nickname,profile_complete) values (:'a','RoomMember',true),(:'b','RoomMemberB',true),(:'c','NewMember',false);
 insert into public.friendships(user_a,user_b,requester_id,status) values(least(:'a'::uuid,:'b'::uuid),greatest(:'a'::uuid,:'b'::uuid),:'a','accepted');
 create function pg_temp.expect(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is not true then raise exception '%', message; end if; end; $$;
