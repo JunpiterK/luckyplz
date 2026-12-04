@@ -84,7 +84,6 @@ def camera_rules(b):
   start_view.select_option('whole')
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='race'&&!__offroad.CAM.follow")
-  p.evaluate("__offroad.test.driverVisibility(true)")
   for w,h in [(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    p.evaluate("""()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
@@ -482,11 +481,35 @@ def local(b):
       if(nodes.slice(i+1).some(s=>s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top))throw Error('controls overlap');
     }
    }""")
-  p.evaluate("__offroad.test.driverVisibility(true);window.parked=__offroad.G.raceElapsed;window.parkPos=__offroad.G.cars[0].x")
-  p.wait_for_timeout(450)
-  assert p.evaluate("parked===__offroad.G.raceElapsed&&parkPos===__offroad.G.cars[0].x")
-  p.evaluate('__offroad.test.driverVisibility(false)')
-  p.wait_for_function('__offroad.G.raceElapsed>parked && !__offroad.G.cars[0].retired')
+  p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[0];
+    Object.assign(c,{bag:['airlift','medkit'],useAt:0,repair:0,z:0,hit:{}});
+    t.syncBag();document.querySelector('#itemRack [data-item="airlift"]').click();
+    if(c.hit.airliftAt==null)throw Error('expected active hover');
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.parkedClock=t.raceClock();window.parkedElapsed=g.raceElapsed;
+    window.parkedCars=g.cars.map(c=>[c.x,c.y,c.z,c.progress]);
+  }""")
+  p.wait_for_timeout(100)
+  p.evaluate("""()=>{window.dispatchEvent(new Event('pagehide'));delete document.hidden;
+    window.dispatchEvent(new Event('pageshow'));window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));document.dispatchEvent(new Event('resume'));}""")
+  resume=p.locator('#soloResume')
+  assert resume.is_visible() and p.locator('#soloPauseTitle').inner_text()=='경기 일시정지'
+  p.keyboard.press('Digit1');p.keyboard.press('Escape')
+  p.wait_for_timeout(600)
+  assert p.evaluate("""()=>{const {G:g,test:t}=__offroad;
+    return !__offroad.SND.active&&__offroad.BGM._state().decks.every(d=>d.paused&&!d.want)&&
+      parkedClock===t.raceClock()&&parkedElapsed===g.raceElapsed&&g.cars[0].bag.join()==='medkit'&&
+      JSON.stringify(parkedCars)===JSON.stringify(g.cars.map(c=>[c.x,c.y,c.z,c.progress]));
+  }""")
+  # Measure immediately inside the click event so polling and browser load cannot consume the allowance.
+  p.evaluate("""()=>document.querySelector('#soloResume').addEventListener('click',()=>{
+    window.resumedAt=__offroad.test.raceClock();
+  },{once:true})""")
+  resume.click()
+  assert p.evaluate('resumedAt-parkedClock>=0&&resumedAt-parkedClock<100')
+  p.wait_for_function('__offroad.G.raceElapsed>parkedElapsed && __offroad.G.cars[0].z>16 && !__offroad.G.cars[0].retired')
   print('Responsive four-slot rack, pedals and race options passed.')
   # Isolate the ford. A driver holding the gas without steering can otherwise hit a bend.
   print('Hazards',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;
@@ -580,6 +603,7 @@ def rooms(b):
     away,active=(g,h) if access=='named' else (h,g)
     slot=away.evaluate('__offroad.G.mySlot')
     away.evaluate('__offroad.test.driverVisibility(true)')
+    assert not away.locator('#soloResume').is_visible()
     for i in range(29 if access=='hidden' else 5):
      active.keyboard.press('ArrowRight');active.wait_for_timeout(2200)
      if access=='hidden' and i in (4,10,24):

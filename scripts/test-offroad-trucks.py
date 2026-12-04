@@ -146,6 +146,7 @@ def verify_resume(pg):
     pg.evaluate("""()=>{
       const g=__offroad.G;g.playlist=[13];g.soloCount=12;g.viewMode='whole';
       __offroad.startSoloMatch();window.driversBefore=g.cars;
+      window.dispatchEvent(new Event('blur'));
       window.frameChecksums=()=>{
         const sums=[];
         for(const close of [false,true])for(let i=0;i<5;i++){
@@ -170,7 +171,7 @@ def verify_resume(pg):
       }finally{proto.isContextLost=original;}
     }""")
     session=pg.context.new_cdp_session(pg)
-    for hide,show in [('pagehide','pageshow'),('freeze','resume'),('pagehide','pageshow')]:
+    for index,(hide,show) in enumerate([('pagehide','pageshow'),('freeze','resume'),('pagehide','pageshow')]):
         # A restored 2D context can have the same size with a transparent bitmap.
         # Wipe already-used frames, the visible canvas and the course, keeping the JS race intact.
         pg.evaluate("""hide=>{
@@ -183,11 +184,25 @@ def verify_resume(pg):
         session.send('Page.setWebLifecycleState',{'state':'frozen'})
         session.send('Page.setWebLifecycleState',{'state':'active'})
         pg.evaluate("show=>(show==='resume'?document:window).dispatchEvent(new Event(show))",show)
+        resume=pg.locator('#soloResume')
+        resume.wait_for(state='visible')
+        center=resume.evaluate("""button=>{const r=button.getBoundingClientRect();
+          return [Math.abs(r.x+r.width/2-innerWidth/2),Math.abs(r.y+r.height/2-innerHeight/2)];}""")
+        assert max(center)<32,center
         pg.wait_for_function("""()=>{const t=__offroad.G.track;return t.off.getContext('2d').getImageData(0,0,1,1).data[3]===255}""")
         assert pg.evaluate('frameChecksums()')==baseline
         assert pg.evaluate('driversBefore===__offroad.G.cars && driversBefore.length===12 && !driversBefore.some(c=>c.retired)')
-    pg.wait_for_function("__offroad.G.screen==='race' && __offroad.G.raceElapsed>.1")
-    print('After three frozen/background returns all five truck models matched their original pixels in both resolutions; terrain, 12 drivers and racing recovered.')
+        if index==0:
+            # Spend longer away than the full starting countdown, then resume the same grid.
+            pg.wait_for_timeout(2700)
+            assert pg.evaluate("__offroad.G.screen==='count' && __offroad.G.raceElapsed===0")
+            resume.tap()
+            assert pg.evaluate("__offroad.G.screen==='count'")
+        else:
+            resume.tap()
+        assert not resume.is_visible()
+        pg.wait_for_function("__offroad.G.screen==='race' && __offroad.G.raceElapsed>.1")
+    print('Countdown and race resumed only after RESUME. All truck sprites, terrain and 12 original drivers survived three background returns.')
 
 def run(refresh=False, callback=None, src_path=None):
     with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(LocalFiles,directory=str(PUBLIC))) as server:

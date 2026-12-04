@@ -480,6 +480,11 @@ def run(pw, origin, screens, seven=False):
         g.click('#btnZoom');g.wait_for_function('!__offroad.CAM.follow')
         assert h.locator('#btnZoom').inner_text()=='+'
         if origin.startswith('http://127.0.0.1:'):
+            if not seven:
+                elapsed=g.evaluate("""()=>{window.dispatchEvent(new Event('pagehide'));
+                  window.dispatchEvent(new Event('pageshow'));return __offroad.G.raceElapsed;}""")
+                g.wait_for_function('at=>__offroad.G.raceElapsed>at+.25',arg=elapsed)
+                assert all(not p.locator('#soloResume').is_visible() for p in (h,g))
             guest_recovery(h,g)
             guest_kit_pickup(h,g)
             guest_support_items(h,g)

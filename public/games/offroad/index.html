@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796369610">
+<meta name="lp-build" content="1796371458">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796369610";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796371458";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -48,6 +48,13 @@ body.has-top-nav #stageWrap{top:56px;height:calc(100% - 56px)}
 /* Full-screen 2.5D Stadium Canvas */
 #stageWrap{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:#1a0f08}
 #cv{display:block;width:100%;height:100%;touch-action:none}
+#soloPause{position:fixed;inset:0;margin:auto;width:max-content;height:max-content;padding:0;border:0;overflow:visible;background:transparent;color:white;text-align:center}
+#soloPause::backdrop{background:rgba(16,18,16,.7)}
+#soloPauseTitle{position:absolute;bottom:calc(100% + 10px);inset-inline:0;white-space:nowrap;font:700 15px/1.4 'Noto Sans KR',system-ui,sans-serif;text-shadow:0 1px 4px #000}
+#soloResume{display:flex;gap:12px;align-items:center;justify-content:center;min-width:170px;min-height:56px;padding:10px 22px;border:2px solid #302b20;border-radius:10px;background:#ffd35b;color:#221e16;box-shadow:0 4px 0 #836721;font:900 23px/1.15 Orbitron,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#soloResume::before{content:'';border-block:8px solid transparent;border-left:12px solid currentColor}
+#soloResume:focus-visible{outline:3px solid white;outline-offset:4px}
+@media(orientation:portrait){#soloPause:modal{inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}}
 
 /* Retro Super Off Road style Scoreboard + Compact Controls HUD */
 #hud{position:fixed;top:calc(var(--sat) + 6px);left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);
@@ -870,6 +877,10 @@ body:has(#menuOv:not([data-entry="multi"])) .lp-rooms-btn{display:none}
 <body>
 <div id="stageWrap"><canvas id="cv"></canvas></div>
 <div id="nitroFlash"></div>
+<dialog id="soloPause" aria-labelledby="soloPauseTitle" closedby="none">
+  <div id="soloPauseTitle" data-rtext="racePaused"></div>
+  <button id="soloResume" type="button" lang="en" autofocus>RESUME</button>
+</dialog>
 
 <dialog id="driveGuide" aria-labelledby="driveGuideTitle">
   <header><h2 id="driveGuideTitle" data-rtext="driveGuideTitle"></h2>
@@ -1954,6 +1965,12 @@ const BGM = (function(){
   /* 매 프레임 + 입력·화면 전환 때 부른다. 같은 상태면 아무것도 안 한다 */
   function sync(){
     try{
+      if(soloPausedAt){
+        for(const d of decks)if(d.want||!d.el.paused){
+          halt(d,0);if(d===cur)d.held=true;
+        }
+        return;
+      }
       const hidden = document.hidden;
       if(hidden || away || SND.muted || prefMuted()){
         if(cur && cur.want){ halt(cur, hidden ? 0 : .25); cur.held = true; }
@@ -2005,7 +2022,7 @@ const BGM = (function(){
 
   /* away = 창이 포커스를 잃음(데스크탑에서 다른 창을 누름). 효과음 엔진처럼 멈추되, 페이지 안 입력이 들어오면 돌아온 것으로 본다
      (SND 의 정지 표시는 조작 버튼을 눌러야 풀려서 결과 화면에서는 계속 멈춰 있을 수 있다) */
-  const onGesture = () => { away = false; unlock(); sync(); setTimeout(sync, 0); };
+  const onGesture = () => { if(soloPausedAt)return; away = false; unlock(); sync(); setTimeout(sync, 0); };
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, onGesture, { capture:true, passive:true }));
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('blur', () => { away = true; sync(); });
@@ -2013,7 +2030,7 @@ const BGM = (function(){
   window.addEventListener('pagehide', () => { for(const d of decks){ d.want = false; d.tok++; try{ d.el.pause(); }catch(_){} } });
 
   return {
-    sync, prefetch, unlock, SONGS, COURSE_SONG,
+    sync, prefetch, unlock, onGesture, SONGS, COURSE_SONG,
     _decks: decks,   /* 검증용(끝 부분으로 건너뛰어 되돌림·1회 재생 확인) */
     _state(){
       return { ctx: ac ? ac.state : 'none', prefMuted: prefMuted(),
@@ -3195,6 +3212,9 @@ function containTruck(c,tr,hint=c.spIdx,steerDt=0){
 }
 
 /* ════════════ 5. GAME STATE & ARCADE 2.5D PHYSICS ════════════ */
+let soloPausedAt=0,soloPausedMs=0;
+const soloClock=(ts=performance.now())=>(soloPausedAt||ts)-soloPausedMs;
+
 const G = {
   screen: 'menu', mode: 'single', online: false,
   trackIdx: 0, track: null, lapsTotal: 3, soloCount: 4, myColor: 0, myVeh: 0,
@@ -3902,6 +3922,7 @@ function resize(){
   }
   cv.width = Math.round(CAM.w * CAM.dpr);
   cv.height = Math.round(CAM.h * CAM.dpr);
+  if(soloPausedAt)checkRaceGraphics=true;
 }
 window.addEventListener('resize',resize);
 window.addEventListener('pageshow',resize);
@@ -5605,6 +5626,7 @@ function syncControlsToCar(now=performance.now()){
   paintBrake(drivePedal.strength(now));
 }
 function fireMyNitro(){
+  if(soloPausedAt)return;
   SND.unlock();
   const me = G.cars[G.mySlot];
   if(!me || G.screen !== 'race') return;
@@ -5632,6 +5654,7 @@ function resetControls(){
   syncHeldControls();
 }
 function holdControl(id,action,now){
+  if(soloPausedAt)return;
   SND.unlock();markControl();
   heldControls.set(id,action);
   syncHeldControls(now);
@@ -5666,7 +5689,7 @@ for(const btn of boostButtons){
 }
 
 window.addEventListener('keydown', e => {
-  if(G.screen!=='race' && G.screen!=='count') return;
+  if(soloPausedAt || (G.screen!=='race' && G.screen!=='count')) return;
   if(e.target?.closest?.('input,textarea,select,[contenteditable=true],dialog[open]')||$('raceOptions').open||
      (e.code==='Space'&&e.target?.closest?.('#raceOptions,#btnZoom')))return;
   const k = e.code;
@@ -5712,6 +5735,7 @@ function showOv(id){
   if(id==='menuOv')restoreSoloSetup();
   ['menuOv','shopOv','resOv','mpCfgOv'].forEach(k => { const el = $(k); if(el) el.classList.toggle('show', k === id); });
   const inPlay = (G.screen === 'count' || G.screen === 'race') && !id;
+  if(!inPlay)clearSoloPause();
   if(!inPlay||G.screen==='count')SND.stopAirJets();
   if($('itemGuide').open && (inPlay || id==='menuOv'))$('itemGuide').close();
   if(!inPlay){resetControls();setAim();$('raceNotice').textContent='';}
@@ -5942,7 +5966,7 @@ function buildActivePlaylist(baseList, mode, exact=false){
   return pl;
 }
 function startSoloMatch(){
-  soloPausedAt=soloPausedMs=0;
+  clearSoloPause();soloPausedMs=0;
   G.rule=$('soloRule').value;G.botLevel=+$('botLevel').value;
   SND.unlock(); G.online = false; G.gpRound = 1;
   const pl = buildActivePlaylist(G.playlist,G.mode,soloSetup.random);
@@ -5982,6 +6006,7 @@ function launchSoloRace(trIdx){
   G.cars = cars; G.mySlot = 0; resetRoundRules();placeGrid(G.track, G.cars); CAM.ready=false;
   G.screen = 'count'; G.raceStartAt = soloClock() + 2600; G.raceElapsed = 0; G.countVal = 4;
   showOv(null); updateNitroUI(); spawnPickup(true);
+  if(document.hidden)driverVisibility(true);
 }
 function finishSoloRace(){
   const sorted=G.cars.slice().sort((a,b)=>Number(a.retired)-Number(b.retired)||b.progress-a.progress);
@@ -6381,7 +6406,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796369610';
+      script.src = '/js/lpRoomsTurn.js?v=1796371458';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -6623,13 +6648,14 @@ function loop(ts){
     if(tr && (tr.graphicsLost||!tr.off.width||!tr.off.height||!tr.off.getContext('2d').getImageData(0,0,1,1).data[3])){
       TRACK_CACHE.delete(tr.idx);G.track=buildCourse(tr.idx);
     }
+    if(soloPausedAt)render(soloPausedAt);
   }
   if(!lastTs) lastTs = ts;
   const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
   lastTs = ts;
   const clkNow = G.online && K && K.room ? K.room.clock() : soloClock(ts);
   BGM.sync();
-  if(!G.online&&soloPausedAt&&(G.screen==='count'||G.screen==='race'))return;
+  if(soloPausedAt)return;
 
   if(G.shake > 0) G.shake = Math.max(0, G.shake - dt * 16);
   for(let i = G.parts.length - 1; i >= 0; i--){
@@ -7247,15 +7273,7 @@ updateRaceSound();
 $('btnMenu').onclick = async () => { if(G.online && K){if(isMpHost()&&G.screen==='race'&&successor()){if(await K.ask(L('leaveRace'),L('exit'))){if(!passRaceHost(true))toast(L('retry'),2200);}return;}K.leave(); return; } G.screen = 'menu'; SND.stopEngine(); hideCallout(); showOv('menuOv'); };
 $('btnHomeLink').addEventListener('click', () => SND.suspend(true));
 document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href]'); if(a) SND.suspend(true); }, true);
-window.addEventListener('pagehide', () => { mpSaveSnap(true); SND.suspend(true); });
 window.addEventListener('beforeunload', () => SND.suspend(true));
-window.addEventListener('blur', () => { resetControls(); SND.suspend(false); });
-window.addEventListener('focus', () => SND.resumeIfActive());
-document.addEventListener('freeze', () => SND.suspend(true));
-document.addEventListener('visibilitychange', () => {
-  if(document.hidden){ resetControls(); mpSaveSnap(true); SND.suspend(false); }
-  else { SND.resumeIfActive(); }
-});
 document.addEventListener('lp:langchanged', e => { const l = String((e.detail&&e.detail.lang)||localStorage.getItem('luckyplz_lang')||'ko').slice(0,2); if(I18N[l]){ LANG = l; applyLang(); } });
 
 
@@ -7279,6 +7297,7 @@ const words={
  steerHeading:['조향','Steering','ハンドル操作','转向'],
  steerGuide:['화면 중앙선을 기준으로 빈 곳을 길게 누르세요. 왼쪽을 누르면 좌회전, 오른쪽을 누르면 우회전합니다. 손을 떼면 조향이 풀립니다.','Hold an empty spot on the left or right half of the screen to steer that way. Lift your finger to stop steering.','画面の中央を境に、左半分の空いた場所を長押しすると左へ、右半分なら右へ曲がります。指を離すと旋回が止まります。','以屏幕中线为界，按住左半边空白处向左转，按住右半边空白处向右转。松手即可停止转向。'],
  rackTitle:['아이템','Items','アイテム','道具'],
+ racePaused:['경기 일시정지','Race paused','一時停止','比赛已暂停'],
  itemGuideTitle:['아이템 도감','Item guide','アイテム図鑑','道具手册'],
  phoneHelp:['전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.','Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.','着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。','来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'],
  supportItems:['주행·지원','Driving aids','走行・サポート','驾驶辅助'],attackItems:['공격·함정','Attacks & traps','攻撃・トラップ','攻击与陷阱'],defenseItems:['방어','Defense','防御','防御装备'],
@@ -7326,7 +7345,7 @@ helpNamed:['정확한 방 제목과 비밀번호를 아는 사람만 참가해�
 helpHidden:['목록에 표시되지 않아요. 초대 링크·QR·방 코드로 참가해요.','Unlisted. Share the invite link, QR or room code.','非掲載。リンク・QR・コードで招待できます。','不列入大厅。通过链接、二维码或房间码邀请。'],
 needTwo:['연결된 참가자 2명이 필요합니다. 대기실에서 다시 모일 수 있어요.','Two connected racers required. Return to the lobby to invite more.','接続中の参加者が2人必要です。','至少需要两名在线车手。'],
 leaveRace:['방장을 넘기고 경기를 나갈까요?','Pass hosting and leave this race?','ホストを譲って退出しますか？','移交房主并退出比赛？'],exit:['나가기','Leave','退出','退出'],retry:['잠시 후 다시 시도해 주세요.','Please try again.','もう一度お試しください。','请再试一次。'],
-rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 혼자 달릴 때는 화면을 벗어나면 일시정지합니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo pauses while away.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロは離席中に一時停止します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式离开时暂停。']};
+rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 싱글플레이는 화면을 벗어나면 멈춥니다. 돌아와서 RESUME을 누르면 이어집니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo play pauses when you leave. Press RESUME when you return.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロでは画面を離れると一時停止します。戻ったらRESUMEを押して再開します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式切换到后台时会暂停，回来后按 RESUME 继续。']};
 const L=k=>(words[k]||[k,k])[({ko:0,ja:2,zh:3})[LANG]??1]||k;
 const ItemArt=(()=>{
  const TAU=Math.PI*2,cl=x=>Math.max(0,Math.min(1,x)),dischargeLength=1.25;
@@ -7533,8 +7552,6 @@ function applyAirliftPose(c,now){
  c.airliftFlying=active;return active;
 }
 const ITEM_KEYS=Object.keys(ITEMS),itemName=k=>ITEMS[k][({ko:5,ja:7,zh:8})[LANG]??6];
-let soloPausedAt=0,soloPausedMs=0;
-const soloClock=(ts=performance.now())=>(soloPausedAt||ts)-soloPausedMs;
 const raceClock=()=>G.online&&K?.room?K.room.clock():soloClock();
 const awayLimit=()=>G.online&&isMpHost()?60000:10000;
 G.rule='clean';G.botLevel=5;
@@ -7649,7 +7666,7 @@ function setupRules(){
  $('browseRooms').onclick=()=>mpReady().then(()=>{if($('menuOv').dataset.entry==='multi')openRoomMenu(false);}).catch(()=>toast(L('network'),2200));
 }
 function gearReady(c,k,now){
- if(!ITEMS[k]||!c||c.retired||c.finished||G.rule!=='items'||G.screen!=='race')return false;
+ if(soloPausedAt||!ITEMS[k]||!c||c.retired||c.finished||G.rule!=='items'||G.screen!=='race')return false;
  if(lockedUntil(c)>now)return k==='medkit';
  if((c.useAt||0)>now)return false;
  if(k==='magnet')return !magnetActive(c,now);
@@ -7861,10 +7878,10 @@ function useGear(c,i,k,dst){
 function requestGear(i,dst){const c=G.cars[G.mySlot],k=c?.bag[i];if(!k||(dst>=0&&k!==targetKey))return;markControl();if(G.online&&!isMpHost()){K.room.x('gearUse',{r:mpRound,i,k,dst,rev:gearSeen});setAim();syncBag();}else useGear(c,i,k,dst);}
 function chooseItem(i){const c=G.cars[G.mySlot],k=c?.bag[i];if(!gearReady(c,k,raceClock()))return;markControl();
  if(ITEMS[k][2]==='active'){if(targetSlot===i)setAim();else setAim(i,k);syncBag();return;}requestGear(i,-1);}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&targetSlot>=0){setAim();syncBag();}});
+document.addEventListener('keydown',e=>{if(!soloPausedAt&&e.key==='Escape'&&targetSlot>=0){setAim();syncBag();}});
 cv.addEventListener('pointerdown',e=>{
  const me=G.cars[G.mySlot];
- if(e.button!==0||!['race','count'].includes(G.screen)||!me||me.isBot||me.finished||me.retired||$('ctrl').classList.contains('off'))return;
+ if(soloPausedAt||e.button!==0||!['race','count'].includes(G.screen)||!me||me.isBot||me.finished||me.retired||$('ctrl').classList.contains('off'))return;
  e.preventDefault();
  const {x,y}=pointerInGame(e,cv);
  if(targetSlot>=0){
@@ -8235,21 +8252,47 @@ function checkLeases(now){
 }
 function pulse(){if(G.screen!=='race')return;const now=raceClock();checkLeases(now);if(G.online&&!isMpHost()&&G.cars[G.mySlot]&&!G.cars[G.mySlot].finished&&!G.cars[G.mySlot].retired){
  K.room.x('driverPulse',{r:mpRound,seq:localCount,away:!!localAway});}lastPulse=now;}
-function driverVisibility(hidden){
- if(!hidden){checkRaceGraphics=true;}
- if(G.screen!=='race'&&G.screen!=='count')return;
- if(!G.online){const t=performance.now();if(hidden&&!soloPausedAt){soloPausedAt=t;resetControls();}else if(!hidden&&soloPausedAt){soloPausedMs+=t-soloPausedAt;soloPausedAt=0;localAct=soloClock();}return;}
+const soloPauseDialog=$('soloPause');
+soloPauseDialog.addEventListener('cancel',e=>e.preventDefault());
+function clearSoloPause(now=performance.now()){
+ if(!soloPausedAt)return;
+ soloPausedMs+=now-soloPausedAt;soloPausedAt=0;
+ if(soloPauseDialog.open)soloPauseDialog.close();
+}
+$('soloResume').addEventListener('click',()=>{
+ if(!soloPausedAt||G.online||document.hidden)return;
+ const now=performance.now();
+ clearSoloPause(now);
+ lastTs=now;localAct=soloClock(now);localAway=0;
+ resetControls();syncBag();
+ SND.unlock();BGM.onGesture();
+});
+function driverVisibility(hidden,hard=false){
+ const driving=G.screen==='race'||G.screen==='count';
+ if(hidden){
+   if(driving&&!G.online&&!soloPausedAt)soloPausedAt=performance.now();
+   resetControls();SND.suspend(hard);
+   if(soloPausedAt)BGM.sync();
+ }else{
+   checkRaceGraphics=true;
+   if(!soloPausedAt)SND.resumeIfActive();
+ }
+ if(!driving)return;
+ if(!G.online){
+   if(soloPausedAt&&!document.hidden&&!soloPauseDialog.open)soloPauseDialog.showModal();
+   return;
+ }
  const now=raceClock();
- if(hidden){localAway=localAway||Math.max(now,G.raceStartAt);resetControls();mpSaveSnap(true);}else{
+ if(hidden){localAway=localAway||Math.max(now,G.raceStartAt);mpSaveSnap(true);}else{
    // A sleeping host cannot use missed network deliveries as evidence of guest inactivity.
    if(G.online&&isMpHost()&&localAway&&now-localAway>3000){for(const p of leases.values()){p.seen=p.act=now;}}
    checkLeases(now);if(localAway){localAct=now;localCount++;}localAway=0;
  }pulse();}
 document.addEventListener('visibilitychange',()=>driverVisibility(document.hidden));
 window.addEventListener('blur',()=>driverVisibility(true));window.addEventListener('focus',()=>{if(!document.hidden)driverVisibility(false);});
-window.addEventListener('pagehide',()=>driverVisibility(true));
+window.addEventListener('pagehide',()=>driverVisibility(true,true));
 window.addEventListener('pageshow',()=>{if(!document.hidden)driverVisibility(false);});
-document.addEventListener('freeze',()=>driverVisibility(true));
+document.addEventListener('freeze',()=>driverVisibility(true,true));
 document.addEventListener('resume',()=>{if(!document.hidden)driverVisibility(false);});
 setInterval(()=>{if(G.screen==='race'&&raceClock()-lastPulse>850)pulse();},900);
 function updateHoverAudio(now){
@@ -8510,9 +8553,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796369610"></script>
+<script src="/js/supabase-config.js?v=1796371458"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796369610" defer></script>
+<script src="/js/siteFooter.js?v=1796371458" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

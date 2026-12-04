@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,driverVisibility,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -136,15 +136,25 @@ try:
         touch('touchEnd');assert state()[:2]==[True,False]
         page.keyboard.up('a');assert state()[:2]==[False,False]
         touch('touchStart',(1,'brakeR'));touch('touchCancel');assert state()[2:4]==[False,True]
-        page.keyboard.down('s');page.evaluate("window.dispatchEvent(new Event('blur'))");assert state()[2:4]==[False,True];page.keyboard.up('s')
+        page.keyboard.down('s');page.evaluate("window.dispatchEvent(new Event('blur'))");page.keyboard.up('s')
         page.evaluate("window.dispatchEvent(new Event('focus'))")
+        resume=page.locator('#soloResume')
+        assert resume.is_visible() and resume.inner_text().strip()=='RESUME' and not state()[2]
+        n=state()[-1]
+        page.keyboard.down('ArrowRight');page.keyboard.press('Shift');page.touchscreen.tap(750,145)
+        assert state()[:2]==[False,False] and state()[-1]==n and resume.is_visible()
+        resume.tap()
+        assert not resume.is_visible() and state()[:2]==[False,False]
+        page.keyboard.up('ArrowRight')
         for id in ['btnNitroLeft','btnNitro']:
             n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1
             page.wait_for_function('__offroad.G.cars[0].nitroT<=0.12')
         # Keep a real rival stationary while a steering thumb and an aiming thumb overlap.
         aim=page.evaluate("""()=>{
           const {G:g}=__offroad,t=driveTest,me=g.cars[0],rival=g.cars[1],tr=g.track;
-          t.driverVisibility(true);g.cars=[me,rival];me.hit={};me.bag=['flip'];me.useAt=0;t.syncBag();
+          g.cars=[me,rival];g.pickups=[];g.pickupTimer=60;
+          Object.assign(rival,{isBot:false,inGas:false,inBrk:true,vx:0,vy:0,vz:0,z:0,bag:[]});
+          me.hit={};me.bag=['flip'];me.useAt=0;t.syncBag();
           for(let i=0;i<tr.N;i+=8){
             Object.assign(rival,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,finished:false,retired:false});
             t.render(performance.now());
@@ -168,7 +178,9 @@ try:
             touch('touchStart',hold,second)
             assert state()[:2]==[True,False]
             touch('touchEnd',second)
-        assert page.evaluate('!__offroad.G.cars[0].bag.length')
+        assert page.evaluate('!__offroad.G.cars[0].bag.length'),page.evaluate("""()=>{const {G:g}=__offroad,r=g.cars[1];
+          return {bag:g.cars[0].bag,target:driveTest.bakeToView(...driveTest.gearPoint(r,15)),phase:g.screen};
+        }""")
         touch('touchEnd');assert state()[:2]==[False,False]
         if preview:
             preview.parent.mkdir(parents=True,exist_ok=True)
