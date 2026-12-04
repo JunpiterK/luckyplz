@@ -100,7 +100,6 @@
     launcher.setAttribute('aria-expanded','false');
     const icon = el('span','lp-m-icon');
     icon.setAttribute('aria-hidden','true');
-    icon.append(el('i'), el('b'), el('em'));
     const badge = el('span','lp-m-badge');
     launcher.append(icon,badge);
     const sheet = el('dialog','lp-m-sheet');
@@ -171,7 +170,7 @@
     let expanded = false, selected = null, rosterReady = false, selectedIntent = null;
     let rowsVersion = 0, gen = 0, stopActivity = null, stopThread = null, poll = null;
     let loading = null, again = false, lastRead = '', busyJoin = false;
-    let composing = false, compositionEnd = -Infinity, previousFocus = null, rosterKey = '', homeKey = '';
+    let composing = false, compositionEnd = -Infinity, previousFocus = null, rosterKey = '';
     const drafts = new Map();
     let messages = new Map(), pendingRead = false, followTail = true, sendAfterComposition = false;
     const addForm = el('form','lp-m-add');
@@ -193,7 +192,8 @@
         } catch (_) { if (owner === uid) report(t(9)); }
         finally { if (owner === uid) requestButton.disabled = false; }
     });
-    const home = document.getElementById('lpHomeFriends');
+    // The home pages keep one entry: the Chat button in their header.
+    const homeEntry = document.getElementById('lpHomeMsgsBtn');
 
     // The popover sits outside the game's transformed coordinate system. Track
     // the rendered quarter-turn, including games which simulate landscape.
@@ -297,7 +297,7 @@
         if (dialog !== sheet && dialog.matches(':modal')) modalStack.push(dialog);
     }
     function moveLauncher(promote = false) {
-        if (expanded) return;
+        if (expanded || homeEntry) return;
         const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
         const liveModals = Array.from(document.querySelectorAll('dialog:modal')).filter(d=>d!==sheet);
         modalStack = modalStack.filter(d=>liveModals.includes(d));
@@ -555,7 +555,7 @@
         launcher.hidden = false;
         launcher.setAttribute('aria-expanded','false');
         moveLauncher();
-        const target = previousFocus?.isConnected && previousFocus !== document.body && previousFocus !== document.documentElement ? previousFocus : launcher;
+        const target = previousFocus?.isConnected && previousFocus !== document.body && previousFocus !== document.documentElement ? previousFocus : homeEntry || launcher;
         target.focus?.({preventScroll:true});
     }
     function report(text) { status.textContent = text || ''; }
@@ -767,21 +767,7 @@
         row.append(el('span','lp-m-persontext',f.nickname+' · '+t(7)),accept); return row;
     }
     function drawFriends() {
-        if (!expanded && !home) return;
         const contacts = sorted(), requests = friends.filter(f=>f.direction === 'incoming-pending');
-        const homeSignature = JSON.stringify([owner,locale(),requests.length,contacts.slice(0,3).map(f=>
-            [f.friend_id,f.nickname,f.battle_tag,detail(f),activity(f)?.can_join,inbox.get(f.friend_id)?.unread_count])]);
-        if (home && homeSignature !== homeKey) {
-            homeKey = homeSignature; home.hidden = !owner || (!contacts.length && !requests.length);
-            home.replaceChildren();
-            if (!home.hidden) {
-                const h = el('div','lp-mf-heading');
-                h.append(el('h2','',t(1)),btn(t(0),()=>{ switchTab('friends'); open(); }));
-                const feedback = el('div','lp-m-status'); feedback.setAttribute('role','status');
-                home.append(h,...contacts.slice(0,3).map(f=>friendRow(f,feedback)),feedback);
-                if (requests.length) home.append(link(t(7)+' ('+requests.length+')','/messages/?tab=requests'));
-            }
-        }
         if (!expanded || selected) return;
         const browse = !!owner && !creatingGroup;
         searchBox.hidden = !browse; filters.hidden = !browse; libraryFoot.hidden = !browse;
@@ -898,7 +884,7 @@
             groupsVersion++; groups.clear(); groupsReady = false; groupsFailed = friendsFailed = false; createBusy = false; endGroupForm(); search.value = ''; tab = 'all';
             if (owner && expanded && !selectedIntent) selectedIntent = savedSelection();
             stopActivity = owner ? window.LpPresence?.watchFriendActivities?.(() => paint()) : null;
-            if (owner && (expanded || home)) refreshFriends().catch(()=>{});
+            if (owner && expanded) refreshFriends().catch(()=>{});
             if (owner && expanded) refreshGroups().catch(()=>{});
         }
         paint();

@@ -37,7 +37,7 @@ async def check(browser, origin, path, semaphore):
             page.set_default_timeout(15000)
             await page.goto(origin + path, wait_until="domcontentloaded")
             entry = page.locator("#lpMessengerLauncher")
-            # Exercise the painted browser icon. Its initially empty span has no
+            # Exercise the painted chat-bubble icon. Its initially empty span has no
             # hitbox until the production stylesheet has arrived on a cold load.
             await entry.locator(".lp-m-icon").click()
             modal = page.locator("#lpMessengerSheet:modal")
