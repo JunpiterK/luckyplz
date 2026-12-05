@@ -39,6 +39,11 @@ def finish(host, winner, tie=False):
 def items(host, guest):
     # Tap a teammate's marker, then an opponent, using the actual canvas input handler.
     host.evaluate("""()=>{
+      const {G,test}=__offroad,me=G.cars[G.mySlot];
+      me.bag=['stun'];me.useAt=0;test.chooseItem(0);
+    }""")
+    host.wait_for_selector('#itemRack .aim')
+    host.evaluate("""()=>{
       const {G,K,test}=__offroad,me=G.cars[G.mySlot],mate=G.cars.find(c=>c!==me&&c.team===me.team),
         rival=G.cars.find(c=>c.team!==me.team),tr=G.track;
       const move=(c,i)=>{
@@ -50,7 +55,6 @@ def items(host, guest):
       for(const k of ['flip','spin','stun']){
         if(test.canTarget(me,k,mate))throw Error('An ally is targetable: '+k);
       }
-      me.bag=['stun'];me.useAt=0;test.chooseItem(0);
       if(test.useGear(me,0,'stun',mate.slot))throw Error('Host accepted a friendly target');
       function tap(c){
         const q=test.gearPoint(c,15),[x,y]=test.bakeToView(q[0],q[1]),cv=document.querySelector('#cv'),r=cv.getBoundingClientRect();

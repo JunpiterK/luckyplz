@@ -98,7 +98,7 @@ def guest_kit_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<8}',arg=position)
         setup=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
-          Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','rally','spin','spike'],hit:{},guardUntil:0,useAt:0});
+          Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','spin'],hit:{},guardUntil:0,useAt:0});
           const drop=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (c.pickupLaps[p.gate]||0)<c.lap&&(G.cars[0].pickupLaps[p.gate]||0)<G.cars[0].lap);
           Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'tread'});
@@ -106,18 +106,18 @@ def guest_kit_pickup(host, guest):
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
           return {id:drop.id,gate:drop.gate,guestLap:c.lap,rev:K.S().game.gear.rev};
         }""")
-        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='flip,medkit,medkit,oil,seal,rally,spin,spike'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
+        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='flip,medkit,medkit,oil,seal,spin'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
         assert guest.locator('#itemRack button').evaluate_all("buttons=>buttons.map(b=>b.dataset.item)")==[
-            'flip','oil','spin','spike','medkit','medkit','seal','rally']
+            'flip','oil','spin','medkit','medkit','seal']
         guest.evaluate("""()=>{const snd=__offroad.SND,play=snd.cratePickup;
           window.crateSounds=[];
           snd.cratePickup=(...args)=>{window.crateSounds.push(args);play.apply(snd,args);};
           window.restoreCrateSound=()=>{snd.cratePickup=play;};
         }""")
-        guest.locator('#itemRack [data-slot="4"]').click()
+        guest.locator('#itemRack [data-slot="3"]').click()
         for page in (host,guest):
             page.wait_for_function("""({id,gate})=>{const {G,K}=__offroad,c=G.cars[1],receipts=K.S().game.gear.receipts||[];
-              return c.bag.join()==='flip,medkit,oil,seal,rally,spin,spike,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
+              return c.bag.join()==='flip,medkit,oil,seal,spin,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
                 c.pickupLaps[gate]===c.lap&&G.cars[0].pickupLaps[gate]!==G.cars[0].lap&&
                 receipts.filter(e=>e.slot===1&&e.kind==='tread'&&e.id===id).length===1;
             }""",arg=setup)
@@ -127,11 +127,11 @@ def guest_kit_pickup(host, guest):
         # Deliver an old use request after the replacement kit has moved into the same slot.
         host.evaluate("""rev=>{const {K,G}=__offroad,c=G.cars[1];
           K.spec.client.x('gearUse',{r:K.S().game.r,rev,i:1,k:'medkit',dst:-1},c.id);
-          if(c.bag.join()!=='flip,medkit,oil,seal,rally,spin,spike,tread')throw Error('Old request consumed the replacement kit');
+          if(c.bag.join()!=='flip,medkit,oil,seal,spin,tread')throw Error('Old request consumed the replacement kit');
         }""",setup['rev'])
-        guest.keyboard.press('Digit5')
+        guest.keyboard.press('Digit4')
         for page in (host,guest):
-            page.wait_for_function("__offroad.G.cars[1].bag.join()==='flip,oil,seal,rally,spin,spike,tread'")
+            page.wait_for_function("__offroad.G.cars[1].bag.join()==='flip,oil,seal,spin,tread'")
         assert guest.evaluate('window.crateSounds.filter(([level])=>level===1).length')==1,'Guest should hear its crate exactly once across gear updates'
         print('Guest freed a full slot, opened the waiting crate once and used the next kit after a stale request.',flush=True)
         return setup
@@ -251,11 +251,13 @@ def guest_water_cannon(host, guest):
             g.gear.cars[1]=[target.bag,target.hit,target.shield,0,0,target.rallyUntil];return g;});
         }""")
         host.locator('#itemRack [data-item="spin"]').click()
+        host.wait_for_selector('#itemRack [data-item="spin"].aim')
         host.evaluate("""()=>{const {G,CAM,proj}=__offroad,target=G.cars[1],cv=document.getElementById('cv');
           const [x,y]=proj(target.x,target.y,G.track.surfaceH(target.x,target.y,target.spIdx)+target.z+15);
-          const rect=cv.getBoundingClientRect();
-          cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:rect.left+CAM.ox+(x-CAM.cx)*CAM.scale,
-            clientY:rect.top+CAM.oy+(y-CAM.cy)*CAM.scale}));
+          const rect=cv.getBoundingClientRect(),sx=CAM.ox+(x-CAM.cx)*CAM.scale,sy=CAM.oy+(y-CAM.cy)*CAM.scale;
+          const portrait=innerHeight>innerWidth;
+          cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:portrait?rect.right-sy:rect.left+sx,
+            clientY:portrait?rect.top+sx:rect.top+sy}));
         }""")
         for page in (guest,host):
             page.wait_for_function("""()=>{const {G}=__offroad,target=G.cars[1];
@@ -265,10 +267,13 @@ def guest_water_cannon(host, guest):
         guest.locator('#itemRack [data-item="baffle"]').click()
         for page in (guest,host):
             page.wait_for_function("""()=>{const c=__offroad.G.cars[1];
-              return !c.hit.spin&&!c.bag.includes('baffle')&&!c.shield.water;
+              return !c.hit.spin&&!c.bag.includes('baffle')&&c.shield.water-c.hit.baffleAt===5000;
             }""")
-        print('Both drivers received the water cannon hit and the guest cleared it with the splash shield.',flush=True)
-        host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
+        assert host.evaluate('__offroad.G.cars[1].shield.water')==guest.evaluate('__offroad.G.cars[1].shield.water')
+        print('Both drivers received the water spin, its immediate removal and the same five-second shield expiry.',flush=True)
+        host.evaluate("""()=>{const {G,K}=__offroad,[other,c]=G.cars;
+          const far=G.track.sp.findIndex(s=>Math.hypot(s.x-c.x,s.y-c.y)>420),site=G.track.sp[far];
+          Object.assign(other,{x:site.x,y:site.y,spIdx:far,vx:0,vy:0});
           c.bag=['spin','spin'];c.useAt=0;
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;g.gear.cars[1][4]=0;return g;});
         }""")
@@ -281,6 +286,39 @@ def guest_water_cannon(host, guest):
             }""")
         assert host.evaluate('__offroad.K.S().game.gear.puddles')==guest.evaluate('__offroad.K.S().game.gear.puddles')
         print('Guest double-tap consumed one water charge and synchronized the six-second puddle.',flush=True)
+        guest.evaluate("()=>{const {G}=__offroad,c=G.cars[G.mySlot];c.lap=2;c.cp=1;}")
+        host.wait_for_function("()=>__offroad.G.cars[1].lap===2&&__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
+        host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['stun','stun'];c.useAt=0;
+          K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;g.gear.cars[1][4]=0;return g;});
+        }""")
+        for page,is_holder in ((host,False),(guest,True)):
+            page.evaluate("""holder=>{const {G,K}=__offroad;
+              const data=window.quickEmpProof={shot:null,inside:false};
+              const timer=setInterval(()=>{
+                const shot=K.S().game.gear.shots.find(m=>m.k==='stun'&&m.src===1&&m.safeOwner);
+                const c=G.cars[1];
+                if(shot&&!data.shot){
+                  data.shot={...shot};
+                  if(holder){const line=G.track.sp[shot.tk];Object.assign(c,{x:shot.tx-20*line.nx,y:shot.ty-20*line.ny,
+                    spIdx:shot.tk,vx:0,vy:0,z:0,vz:0});}
+                }
+                const pos=c.netBuf.at(-1);
+                if(shot&&!holder&&pos&&Math.hypot(pos.x-shot.tx,pos.y-shot.ty)<38&&K.room.clock()<shot.end)data.inside=true;
+              },10);
+              setTimeout(()=>clearInterval(timer),3500);
+            }""",is_holder)
+        emp_slot=guest.locator('#itemRack [data-slot="0"][data-item="stun"]')
+        emp_slot.tap()
+        emp_slot.tap()
+        for page in (host,guest):
+            page.wait_for_function("""()=>{const {G,K}=__offroad,shot=window.quickEmpProof.shot;
+              const burst=K.S().game.gear.bursts.find(b=>b.k==='stun'&&b.src===1&&b.dst===0);
+              return shot?.dst===0&&shot.safeOwner&&Number.isFinite(shot.originZ)&&G.cars[1].bag.join()==='stun'&&
+                burst?.struck?.includes(0)&&!burst.struck.includes(1)&&!G.cars[1].hit.stun;
+            }""")
+        assert host.evaluate('quickEmpProof.shot')==guest.evaluate('quickEmpProof.shot')
+        assert host.evaluate('quickEmpProof.inside')
+        print('First-place guest found the trailing host, spent one EMP, and remained safe after entering its blast.',flush=True)
     finally:
         host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')
@@ -297,7 +335,7 @@ def guest_gold_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
         drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive&&p.catchupSlot==null);
-          c.bag=['oil','seal','spin','cage','stun','rally','spike','airlift'];c.useAt=K.room.clock()+2000;
+          c.bag=['oil','seal','spin','cage','stun','rally'];c.useAt=K.room.clock()+2000;
           Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
@@ -307,7 +345,7 @@ def guest_gold_pickup(host, guest):
             page.wait_for_function("""id=>{const {G,K}=__offroad,s=K.S().game.gear;
               const receipt=s.receipts.filter(e=>e.id===id);
               return receipt.length===1&&receipt[0].kind==='goldFlip'&&receipt[0].slot===1&&receipt[0].targetSlot===0&&receipt[0].rack===-1&&
-                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,cage,stun,rally,spike,airlift'&&
+                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,cage,stun,rally'&&
                 [...s.shots,...s.bursts].some(m=>m.gold&&m.k==='flip'&&m.src===1&&m.dst===0);
             }""",arg=drop_id)
         guest.evaluate("""id=>{const {K}=__offroad;K.room.x('cl',{id,r:K.S().game.r})}""",drop_id)

@@ -33,6 +33,7 @@ try:
         contact_labels={'en':'Contact','ja':'車両接触','zh':'车辆碰撞','ko':'차량 충돌'}
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
+        rack_ranges={'en':('1–3','4–6'),'ja':('1〜3','4〜6'),'zh':('1–3','4–6'),'ko':('1~3','4~6')}
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
@@ -44,8 +45,11 @@ try:
             assert page.locator('#driveGuide .guide-columns p:visible').count()==2
             assert page.locator('.guide-rack-row').evaluate_all(
                 "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
-            )==['1234','5678']
-            assert page.locator('#itemRack .rack-row-label').all_text_contents()==rack_labels[lang]
+            )==['123','456']
+            assert page.locator('#itemRack .rack-row').evaluate_all(
+                "rows=>rows.map(row=>row.getAttribute('aria-label'))"
+            )==rack_labels[lang]
+            assert not page.locator('#itemRack .rack-row-label').count()
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
             page.click('#guideDone')
@@ -56,7 +60,9 @@ try:
             guide=page.locator('#itemGuide:modal')
             missile,emp,second,team,per_lap,limit,star=gold_guide[lang]
             assert per_lap in guide.locator('#itemGuideHint').inner_text()
+            assert rack_ranges[lang][1] in guide.locator('#itemGuideHint').inner_text()
             guide.locator('[data-guide-group="attack"]').click()
+            assert rack_ranges[lang][0] in guide.locator('#itemGuideHint').inner_text()
             for usual,gold,name in [('flip','goldFlip',missile),('stun','goldStun',emp)]:
                 card=guide.locator(f'[data-guide-item="{gold}"]')
                 assert card.locator('h3').inner_text()==name
@@ -122,21 +128,22 @@ try:
           }finally{CAM.scale=scale;G.cars=cars;}
         }"""),flush=True)
         fixture="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot];
-          Object.assign(me,{bag:['medkit','flip','cage','spin','rally','spike','tread','oil'],
+          Object.assign(me,{bag:['medkit','flip','cage','spin','tread','oil'],
             useAt:0,repair:0,hit:{},shield:{}});
           driveTest.syncBag();
         }"""
         page.evaluate(fixture)
         rack=page.locator('#itemRack button')
         assert rack.evaluate_all("buttons=>buttons.map(b=>b.dataset.item)") == [
-            'flip','spin','spike','oil','medkit','cage','rally','tread']
-        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('12345678')
-        assert rack.locator('.rack-item-name:visible').count()==8
+            'flip','spin','oil','medkit','cage','tread']
+        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('123456')
+        assert rack.locator('.rack-item-name:visible').count()==6
         for w,h in [(640,320),(390,844),(1280,720)]:
             page.set_viewport_size({'width':w,'height':h})
             page.wait_for_function("""()=>Array.from(document.querySelectorAll('#itemRack .rack-row-buttons')).every(row=>{
               const landscape=innerWidth>=innerHeight,buttons=Array.from(row.children,b=>b.getBoundingClientRect());
-              return buttons.length===4&&buttons.every(r=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&
+              return buttons.length===3&&(landscape?buttons[0].left:buttons[0].top)<=20&&
+                buttons.every(r=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&
                 r.right<=innerWidth&&r.bottom<=innerHeight&&
                 (landscape?r.y===buttons[0].y:r.x===buttons[0].x)&&
                 document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')?.parentElement===row);
@@ -163,26 +170,39 @@ try:
         assert page.evaluate("""()=>{const t=driveTest,{G:g}=__offroad,me=g.cars[g.mySlot],slots=[];
           const buttons=Array.from(document.querySelectorAll('#itemRack button'));
           for(const button of buttons)button.animate=()=>slots.push(Number(button.dataset.slot));
-          try{t.presentCratePickup({slot:me.slot,kind:'tread',rack:6,x:me.x,y:me.y,sp:me.spIdx});}
+          try{t.presentCratePickup({slot:me.slot,kind:'tread',rack:4,x:me.x,y:me.y,sp:me.spIdx});}
           finally{for(const button of buttons)delete button.animate;}
           return slots;
-        }""")==[7]
-        page.keyboard.press('Digit2')
+        }""")==[5]
+        arm_water="""()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2'}));
+          const button=document.querySelector('#itemRack [data-slot="1"]'),style=getComputedStyle(button);
+          return {pending:button.classList.contains('quick-pending'),aimed:button.classList.contains('aim'),
+                  animation:style.animationName,repeats:style.animationIterationCount,duration:style.animationDuration};
+        }"""
+        pending=page.evaluate(arm_water)
+        assert pending['pending'] and not pending['aimed'] and pending['animation']=='none',pending
+        page.wait_for_function("document.querySelector('#itemRack [data-slot=\"1\"].aim')")
         assert rack.nth(1).get_attribute('aria-pressed')=='true'
         page.keyboard.press('Escape')
         assert rack.nth(1).get_attribute('aria-pressed')=='false'
+        page.emulate_media(reduced_motion='no-preference')
+        pending=page.evaluate(arm_water)
+        assert pending=={'pending':True,'aimed':False,'animation':'rackQuickPulse','repeats':'2','duration':'0.16s'},pending
+        page.keyboard.press('Escape')
+        page.emulate_media(reduced_motion='reduce')
+        assert not page.locator('#itemRack .quick-pending').count()
         page.evaluate("""()=>{const now=driveTest.raceClock(),{G:g}=__offroad;
           g.cars[g.mySlot].hit={oil:now+3600,oilAt:now};driveTest.syncBag();
         }""")
         ready=page.locator('#itemRack .counter-ready')
         assert ready.count()==1 and ready.get_attribute('data-item')=='tread'
         assert '지금 대응 가능' in ready.get_attribute('aria-label')
-        page.keyboard.press('Digit8')
+        page.keyboard.press('Digit6')
         assert page.evaluate("""()=>{const me=__offroad.G.cars[0];
-          return !me.hit.oil&&me.bag.join()==='medkit,flip,cage,spin,rally,spike,oil';
+          return !me.hit.oil&&me.bag.join()==='medkit,flip,cage,spin,oil';
         }""")
-        assert not ready.count() and rack.nth(7).is_disabled()
-        assert rack.evaluate_all("buttons=>buttons.slice(0,4).map(b=>b.dataset.item)")==['flip','spin','spike','oil']
+        assert not ready.count() and rack.nth(5).is_disabled()
+        assert rack.evaluate_all("buttons=>buttons.slice(0,3).map(b=>b.dataset.item)")==['flip','spin','oil']
         page.evaluate("()=>{const me=__offroad.G.cars[0];me.bag=[];me.useAt=0;driveTest.syncBag();}")
         print('Dry dirt sample speeds from 200 world units/s:',page.evaluate("""()=>{
           const {G:g}=__offroad,{makeCar,stepCarPhysics,drivePedal:p,createBrakePedal}=driveTest;
@@ -301,6 +321,7 @@ try:
         hold=(1,{'x':240,'y':160})
         slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
         touch('touchStart',hold);touch('touchStart',hold,slot);touch('touchEnd',slot)
+        page.wait_for_function("document.querySelector('#itemRack [data-slot=\"0\"].aim')")
         assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
         touch('touchEnd')
         miss=(1,{'x':832,'y':199})
@@ -356,7 +377,7 @@ try:
             touch('touchStart',(1,'brakeL'));page.wait_for_timeout(480)
             page.screenshot(path=str(preview));touch('touchEnd')
         assert not errors,errors
-        print('Passed four-language guide, attack/defense rack and shortcuts, pickup feedback, counter highlights, multitouch aim, race options, steering, pedals and boosters.')
+        print('Passed four-language guide, six-slot HUD, quick attack cue and reduced motion, pickup feedback, counter highlights, multitouch aim, race options, steering, pedals and boosters.')
         ctx.close();b.close()
 finally:
     server.shutdown()
