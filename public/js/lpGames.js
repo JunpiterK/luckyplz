@@ -217,6 +217,8 @@
         var e = get(id);
         if (!e || !e.mp) return 'off';
         var o = override();
+        /* 보안(RT-11): 실서비스에서는 서명 없는 옛 v1 로 되돌리는 링크(?rooms=v1)·저장값을 v2 가 기본인 게임에선 무시 — 가짜 링크로 서명 보호를 우회하지 못하게 */
+        if (o && o.v === 'v1' && e.mp.v === 'v2' && /(^|\.)luckyplz\.com$/.test((G.location && G.location.hostname) || '')) o = null;
         if (o && o.v === 'v1') return e.mp.v1 ? 'v1' : 'off';
         if (o && o.v === 'v2' && !e.mp.later) return 'v2';
         return e.mp.v;

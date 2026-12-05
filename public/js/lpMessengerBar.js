@@ -603,6 +603,7 @@
     function collapse() {
         if (!expanded) return;
         if (selected) drafts.set(selected,input.value);
+        closeConfirm(false);
         expanded = false;
         openRevision++;
         stopConversation();
@@ -684,6 +685,108 @@
         ko:'지금은 채팅할 수 없어요.', en:'Chat is restricted right now.', ja:'現在チャットできません。',
         zh:'目前无法聊天。', es:'El chat está restringido ahora.', pt:'O chat está restrito agora.'
     };
+    // Blocking: "Block" lives next to "Report" in a conversation's ⋯ menu and on friend rows; the people I blocked sit in a
+    // collapsed section at the bottom of the Friends tab. A block ends the friendship; unblocking does not restore it.
+    const blockCopy = {
+        ko:{block:'차단',unblock:'차단 해제',blocked:'차단한 사람',cancel:'취소',confirm:'이 사람을 차단할까요? 서로 메시지와 초대를 보낼 수 없어요.',done:'차단했어요.',undone:'차단을 해제했어요. 다시 친구가 되려면 새로 요청해야 해요.'},
+        en:{block:'Block',unblock:'Unblock',blocked:'Blocked people',cancel:'Cancel',confirm:'Block this person? Neither of you can send messages or invites.',done:'Blocked.',undone:'Unblocked. To be friends again, send a new request.'},
+        ja:{block:'ブロック',unblock:'ブロック解除',blocked:'ブロックした人',cancel:'キャンセル',confirm:'この人をブロックしますか？お互いにメッセージや招待を送れなくなります。',done:'ブロックしました。',undone:'ブロックを解除しました。もう一度フレンドになるには、新しく申請してください。'},
+        zh:{block:'屏蔽',unblock:'取消屏蔽',blocked:'已屏蔽的人',cancel:'取消',confirm:'要屏蔽这个人吗？你们将无法互相发送消息和邀请。',done:'已屏蔽。',undone:'已取消屏蔽。若要重新成为好友，请重新发送请求。'},
+        es:{block:'Bloquear',unblock:'Desbloquear',blocked:'Personas bloqueadas',cancel:'Cancelar',confirm:'¿Bloquear a esta persona? Ninguno podrá enviar mensajes ni invitaciones.',done:'Bloqueado.',undone:'Desbloqueado. Para volver a ser amigos, envía una solicitud nueva.'},
+        pt:{block:'Bloquear',unblock:'Desbloquear',blocked:'Pessoas bloqueadas',cancel:'Cancelar',confirm:'Bloquear esta pessoa? Nenhum dos dois poderá enviar mensagens nem convites.',done:'Bloqueado.',undone:'Desbloqueado. Para voltar a ser amigos, envie um novo pedido.'}
+    };
+    let blocks = [], blocksReady = false, blocksLoading = false, blocksFailed = false, blocksOpen = false;
+    let blockTarget = null, blockBusy = false, blockReturn = null;
+    const confirmLayer = el('div','lp-m-confirm'), confirmCard = el('div','lp-m-confirm-card');
+    const confirmName = el('strong'), confirmText = el('p'), confirmActions = el('div','lp-m-confirm-actions');
+    const confirmCancel = btn('', () => closeConfirm(true)), confirmOk = btn('', () => runBlock(), 'lp-m-danger');
+    confirmName.id = 'lpMessengerConfirmName'; confirmText.id = 'lpMessengerConfirmText';
+    confirmCard.setAttribute('role','alertdialog'); confirmCard.setAttribute('aria-modal','true');
+    confirmCard.setAttribute('aria-labelledby',confirmName.id); confirmCard.setAttribute('aria-describedby',confirmText.id);
+    confirmActions.append(confirmCancel,confirmOk); confirmCard.append(confirmName,confirmText,confirmActions);
+    confirmLayer.append(confirmCard); confirmLayer.hidden = true; sheet.append(confirmLayer);
+    confirmLayer.addEventListener('keydown',e=>{
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!blockBusy) closeConfirm(true); }
+        else if (e.key === 'Tab') {
+            const order = [confirmCancel,confirmOk].filter(b => !b.disabled), at = order.indexOf(document.activeElement);
+            if (!order.length) { e.preventDefault(); return; }
+            e.preventDefault(); order[(at + (e.shiftKey ? -1 : 1) + order.length) % order.length].focus({preventScroll:true});
+        }
+    });
+    confirmLayer.addEventListener('click',e=>{ if (e.target === confirmLayer && !blockBusy) closeConfirm(true); });
+    function closeConfirm(focusBack) {
+        if (confirmLayer.hidden) return;
+        confirmLayer.hidden = true; blockTarget = null;
+        if (focusBack && blockReturn?.isConnected && !blockReturn.closest('[hidden]')) blockReturn.focus({preventScroll:true});
+        blockReturn = null;
+    }
+    function askBlock(person, from) {
+        if (!owner || !person?.id) return;
+        const copy = blockCopy[locale()];
+        blockTarget = {id:person.id,uid:owner}; blockReturn = from || document.activeElement;
+        confirmName.textContent = person.name; confirmText.textContent = copy.confirm;
+        confirmCancel.textContent = copy.cancel; confirmOk.textContent = copy.block;
+        confirmLayer.hidden = false; confirmCancel.focus({preventScroll:true});
+    }
+    async function runBlock() {
+        const target = blockTarget;
+        if (!target || blockBusy) return;
+        blockBusy = true; confirmOk.disabled = confirmCancel.disabled = true;
+        try {
+            const result = await LpSocial.blockUser(target.id,{expectedUserId:target.uid});
+            if (owner !== target.uid) { closeConfirm(false); return; }
+            if (!result.ok) { closeConfirm(true); report(t(9)); return; }
+            closeConfirm(false);
+            // Close the conversation, drop the person from the lists now, then re-read the truth.
+            if (selected === target.id) { drafts.delete(target.id); select(null); }
+            applyFriends(friends.filter(f => f.friend_id !== target.id));
+            report(blockCopy[locale()].done);
+            filterButtons.get(tab)?.focus({preventScroll:true});
+            refreshFriends().catch(()=>{});
+        } catch (_) { if (owner === target.uid) { closeConfirm(true); report(t(9)); } }
+        finally { blockBusy = false; confirmOk.disabled = confirmCancel.disabled = false; }
+    }
+    async function refreshBlocks() {
+        if (!owner || blocksLoading) return;
+        const uid = owner;
+        blocksLoading = true;
+        try {
+            const result = await LpSocial.listBlocked();
+            if (owner !== uid) return;
+            if (result.ok) { blocks = result.rows; blocksReady = true; blocksFailed = false; } else blocksFailed = true;
+        } catch (_) { if (owner === uid) blocksFailed = true; }
+        finally { blocksLoading = false; }
+        if (owner === uid && expanded) paint(true);
+    }
+    async function runUnblock(person, button) {
+        const uid = owner;
+        button.disabled = true;
+        try {
+            const result = await LpSocial.unblockUser(person.friend_id,{expectedUserId:uid});
+            if (owner !== uid) return;
+            if (!result.ok) { button.disabled = false; report(t(9)); return; }
+            blocks = blocks.filter(b => b.friend_id !== person.friend_id);
+            report(blockCopy[locale()].undone);
+            paint(true);
+            (list.querySelector('.lp-m-blocked > summary') || tagField).focus({preventScroll:true});
+        } catch (_) { if (owner === uid) { button.disabled = false; report(t(9)); } }
+    }
+    function blockedSection() {
+        const copy = blockCopy[locale()];
+        const box = el('details','lp-m-blocked'), head = el('summary','',copy.blocked+' ('+blocks.length+')');
+        box.open = blocksOpen; box.addEventListener('toggle',()=>{ blocksOpen = box.open; });
+        box.append(head);
+        for (const b of blocks) {
+            const row = el('div','lp-m-row'), text = el('span','lp-m-persontext');
+            text.append(el('strong','',b.nickname));
+            if (b.battle_tag) { const tag = el('small','',b.battle_tag); tag.dir = 'ltr'; text.append(tag); }
+            const undo = btn(copy.unblock, () => runUnblock(b,undo), 'lp-m-unblock');
+            undo.setAttribute('aria-label',copy.unblock+' · '+b.nickname);
+            row.append(avatar(b.nickname,'dm',b.avatar_url),text,undo); box.append(row);
+        }
+        return box;
+    }
+    window.addEventListener('lp:blocks-changed',e=>{ if (owner && e.detail?.userId === owner) refreshBlocks(); });
     // lpModeration.js is loaded on first use only; its ?v= comes from this script's own URL (siteFooter stamps it).
     const moderation = () => script('/js/lpModeration.js', () => !!window.LpModeration).then(() => window.LpModeration);
     let noticeShown = false;
@@ -703,10 +806,15 @@
         const f = selected && accepted(selected);
         return f ? [{id:f.friend_id,name:f.nickname,context:{source:'dm'}}] : [];
     }
+    // Only a one-to-one conversation can be blocked from here; shared groups are not touched by a block.
+    function blockableFriend() {
+        const f = selected && !selected.startsWith('group:') && accepted(selected);
+        return f ? {id:f.friend_id,name:f.nickname} : null;
+    }
     function openMoreMenu() {
-        const copy = moreWords[locale()], targets = reportTargets();
-        if (!targets.length) { report(t(18)); return; }
-        moreMenu.replaceChildren(...targets.map(target => {
+        const copy = moreWords[locale()], targets = reportTargets(), blockWho = blockableFriend();
+        if (!targets.length && !blockWho) { report(t(18)); return; }
+        const items = targets.map(target => {
             const item = el('button','lp-m-statusitem');
             item.type = 'button'; item.setAttribute('role','menuitem');
             item.append(el('span','',targets.length > 1 || groupRoom() ? copy[2].replace('{name}',target.name) : copy[1]));
@@ -718,7 +826,15 @@
                     .then(() => { if (expanded && sheet.open && !moreWrap.hidden) moreBtn.focus({preventScroll:true}); });   // the menu item that opened the dialog is hidden now
             });
             return item;
-        }));
+        });
+        if (blockWho) {
+            const item = el('button','lp-m-statusitem lp-m-menu-danger');
+            item.type = 'button'; item.setAttribute('role','menuitem');
+            item.append(el('span','',blockCopy[locale()].block));
+            item.addEventListener('click',()=>{ closeMoreMenu(false); askBlock(blockWho,moreBtn); });
+            items.push(item);
+        }
+        moreMenu.replaceChildren(...items);
         moreMenu.setAttribute('aria-label',copy[0]);
         moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded','true');
         moreMenu.firstElementChild?.focus({preventScroll:true});
@@ -812,6 +928,10 @@
             const b = btn(t(3),() => join(f,b,feedback),'lp-m-join');
             row.append(b);
         }
+        const words = blockCopy[locale()];
+        const block = btn(words.block,() => askBlock({id:f.friend_id,name:f.nickname},block),'lp-m-blockbtn');
+        block.setAttribute('aria-label',words.block+' · '+f.nickname);
+        row.append(block);
         return row;
     }
     function groupCaption(g) { return libraryLabel('group')+' · '+libraryLabel('members')+' '+g.member_count; }
@@ -875,7 +995,7 @@
         return !q || [name,tag].some(value => value && value.normalize('NFKC').toLocaleLowerCase(locale()).includes(q));
     }
     function switchTab(next) {
-        openRevision++; selectedIntent = null; tab = next; endGroupForm(); list.scrollTop = 0; select(null); paint(true);
+        openRevision++; selectedIntent = null; tab = next; blocksFailed = false; endGroupForm(); list.scrollTop = 0; select(null); paint(true);
     }
     function endGroupForm() {
         creatingGroup = false; pickerKey = ''; roomName.value = ''; memberPicker.replaceChildren();
@@ -957,7 +1077,7 @@
         groupForm.hidden = !creatingGroup; list.hidden = creatingGroup;
         if (creatingGroup) { renderGroupForm(contacts); return; }
         const relevant = tab === 'friends' ? [] : entries().filter(r=>matchesSearch(r.name,r.extra));
-        const signature = JSON.stringify([owner,locale(),tab,search.value,rosterReady,groupsReady,friendsFailed,groupsFailed,requests,
+        const signature = JSON.stringify([owner,locale(),tab,search.value,rosterReady,groupsReady,friendsFailed,groupsFailed,requests,tab === 'friends' && blocks.map(b=>[b.friend_id,b.nickname,b.battle_tag]),
             tab === 'friends' ? contacts.map(f=>[f.friend_id,f.nickname,f.battle_tag,detail(f),activity(f)?.can_join,inbox.get(f.friend_id)?.unread_count])
                 : relevant.map(r=>[r.key,r.name,r.preview,r.date,r.unread,r.group?.member_count,r.friend && detail(r.friend),r.friend && activity(r.friend)?.can_join])]);
         if (rosterKey === signature) return;
@@ -981,6 +1101,8 @@
             if (!list.childElementCount) list.append(el('p','lp-m-empty',search.value ? libraryLabel('noMatch') : t(15)));
             tagField.setAttribute('aria-label',addCopy[locale()][0]); requestButton.textContent = addCopy[locale()][1];
             list.append(addForm);
+            if (blocks.length) list.append(blockedSection());
+            if (!blocksReady && !blocksLoading && !blocksFailed) refreshBlocks();
         } else {
             for (const item of relevant) list.append(conversationRow(item));
             if (!list.childElementCount) list.append(el('p','lp-m-empty',search.value ? libraryLabel('noMatch') :
@@ -1066,6 +1188,7 @@
             drafts.clear(); messages.clear(); input.value = ''; tagField.value = ''; requestButton.disabled = false; log.replaceChildren(); report('');
             owner = next.userId; selected = null; friends = []; inbox.clear(); rosterReady = false; rowsVersion++;
             groupsVersion++; groups.clear(); groupsReady = false; groupsFailed = friendsFailed = false; createBusy = false; endGroupForm(); search.value = ''; tab = 'all';
+            closeConfirm(false); blocks = []; blocksReady = blocksFailed = false; blocksOpen = false;
             if (owner && expanded && !selectedIntent) selectedIntent = savedSelection();
             stopActivity = owner ? window.LpPresence?.watchFriendActivities?.(() => paint()) : null;
             if (owner && expanded) refreshFriends().catch(()=>{});

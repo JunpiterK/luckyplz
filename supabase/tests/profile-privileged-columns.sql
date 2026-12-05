@@ -36,9 +36,9 @@ select pg_temp.expect(profile_complete, 'profile_complete cannot go true -> fals
 -- ---- normal edits still work ---------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claim.sub', :'u', true);
-update public.profiles set bio = 'hello', avatar_url = 'https://example.test/a.png', nickname = 'PrivRenamed' where id = :'u';
+update public.profiles set bio = 'hello', avatar_url = 'https://lh3.googleusercontent.com/a.png', nickname = 'PrivRenamed' where id = :'u';
 reset role;
-select pg_temp.expect(bio = 'hello' and avatar_url = 'https://example.test/a.png' and nickname = 'PrivRenamed',
+select pg_temp.expect(bio = 'hello' and avatar_url = 'https://lh3.googleusercontent.com/a.png' and nickname = 'PrivRenamed',
     'nickname, bio and avatar remain editable') from public.profiles where id = :'u';
 
 -- ---- a brand-new row cannot be born privileged ---------------------------------------------------------

@@ -43,7 +43,7 @@ try{
             ||('TelegramWebview' in window)||('TelegramWebviewProxy' in window));
         if(!hit&&!/[?&]openExternalBrowser=1/.test(location.search))return;
         var s=document.createElement('script');
-        s.src='/js/lpInApp.js?v=1796420173';
+        s.src='/js/lpInApp.js?v=1796434150';
         (document.head||document.documentElement).appendChild(s);
     })();
 }catch(_){}
@@ -81,6 +81,11 @@ try{
         function ss(k){try{return sessionStorage.getItem(k)}catch(_){return null}}
         function ver(s){s=String(s==null?'':s).toLowerCase();return s==='v1'||s==='1'?'v1':s==='v2'||s==='2'?'v2':null}
         var qv=ver(q.get('rooms')),lv=ver(ls('lpRoomsV'));
+        /* 보안(RT-11): 실서비스에서 v2 가 기본인 게임은 ?rooms=v1·저장된 v1 을 무시한다(서명 없는 옛 방으로 유인하는 링크 차단). 원래 v1 인 dodge·quiz·lobby 만 예외 */
+        try{
+            var gmv=/^\/games\/([a-z0-9-]+)\//.exec(P),gv=gmv?gmv[1]:'lobby';
+            if(/(^|\.)luckyplz\.com$/.test(location.hostname)&&!/^(dodge|quiz|lobby)$/.test(gv)){if(qv==='v1')qv=null;if(lv==='v1')lv=null;}
+        }catch(_){}
         try{
             if(qv==='v2')sessionStorage.setItem('lpr_v2','1');
             if(qv==='v1')sessionStorage.removeItem('lpr_v2');
@@ -108,12 +113,12 @@ try{
         if(lprP)return lprP;
         lprP=Promise.all([
             socialScript('/vendor/supabase.min.js',function(){return !!window.supabase;}),
-            socialScript('/js/lpGames.js?v=1796420173',function(){return !!window.LpGames;})
+            socialScript('/js/lpGames.js?v=1796434150',function(){return !!window.LpGames;})
         ]).then(function(){return new Promise(function(res,rej){
             var list=[];
-            if(!(window.LpRooms&&window.LpRooms.version&&window.LpRooms.version.indexOf('stub')<0))list.push('/js/lpRoomsCore.js?v=1796420173');
-            if(!(window.LpFair&&window.LpFair.version&&window.LpFair.version.indexOf('stub')<0))list.push('/js/lpFair.js?v=1796420173');
-            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796420173&rev=3');
+            if(!(window.LpRooms&&window.LpRooms.version&&window.LpRooms.version.indexOf('stub')<0))list.push('/js/lpRoomsCore.js?v=1796434150');
+            if(!(window.LpFair&&window.LpFair.version&&window.LpFair.version.indexOf('stub')<0))list.push('/js/lpFair.js?v=1796434150');
+            if(!(window.LpRoomsUI&&window.LpRoomsUI.version&&window.LpRoomsUI.version.indexOf('stub')<0))list.push('/js/lpRoomsUI.js?v=1796434150&rev=3');
             if(!list.length){res(window.LpRoomsUI);return}
             var last=null,failed=false;
             list.forEach(function(u){last=lprAdd(u);last.onerror=function(){failed=true;rej(new Error('load '+u))}});
@@ -217,7 +222,7 @@ try{
        and is idempotent across multiple loads. */
     if(!window.LpFullscreen){
         var fs=document.createElement('script');
-        fs.src='/js/lpFullscreen.js?v=1796420173';
+        fs.src='/js/lpFullscreen.js?v=1796434150';
         document.body.appendChild(fs);
     }
 
@@ -225,7 +230,7 @@ try{
        🎮(topNav) 도 플레이·스크롤·주 버튼 겹침 때 숨긴다. 버튼 모듈보다 늦게 와도 붙어 있는 버튼을 옮긴다. */
     if(isGamePage && !window.LpChrome){
         var ch=document.createElement('script');
-        ch.src='/js/lpChrome.js?v=1796420173';
+        ch.src='/js/lpChrome.js?v=1796434150';
         document.body.appendChild(ch);
     }
 
@@ -239,7 +244,7 @@ try{
             if(!isGamePage || window.LpHelp || document.getElementById('lpHelpJs') || !document.querySelector('.lp-game-about'))return;
             var hp=document.createElement('script');
             hp.id='lpHelpJs';
-            hp.src='/js/lpHelp.js?v=1796420173';
+            hp.src='/js/lpHelp.js?v=1796434150';
             document.body.appendChild(hp);
         }
         if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addHelp);else addHelp();
@@ -248,13 +253,13 @@ try{
     /* 정지·종료 화면 공통 이동 버튼(게임 홈 · 전체 홈 · 모든 게임) */
     if(isGamePage && !window.LpNav){
         var gn=document.createElement('script');
-        gn.src='/js/lpGameNav.js?v=1796420173';
+        gn.src='/js/lpGameNav.js?v=1796434150';
         document.body.appendChild(gn);
     }
     /* 자리 비움 자동 일시정지 + 계속하기/그만하기 — 조작형 게임이 LpAutoPauseQ 에 등록한다 */
     if(isGamePage && !window.LpAutoPause){
         var ap=document.createElement('script');
-        ap.src='/js/lpAutoPause.js?v=1796420173';
+        ap.src='/js/lpAutoPause.js?v=1796434150';
         document.body.appendChild(ap);
     }
 
@@ -270,7 +275,7 @@ try{
        재생 시작. */
     if(isGamePage&&!window.LpBgm){
         var bgm=document.createElement('script');
-        bgm.src='/js/lpBgm.js?v=1796420173';
+        bgm.src='/js/lpBgm.js?v=1796434150';
         bgm.defer=true;
         document.body.appendChild(bgm);
     }
@@ -283,12 +288,12 @@ try{
        without waiting on script-load. */
     if(isGamePage&&!window.LpWakeLock){
         var wl=document.createElement('script');
-        wl.src='/js/lpWakeLock.js?v=1796420173';
+        wl.src='/js/lpWakeLock.js?v=1796434150';
         document.body.appendChild(wl);
     }
     if(isGamePage&&!window.LpPhaseTimer){
         var pt=document.createElement('script');
-        pt.src='/js/lpPhaseTimer.js?v=1796420173';
+        pt.src='/js/lpPhaseTimer.js?v=1796434150';
         document.body.appendChild(pt);
     }
 
@@ -302,7 +307,7 @@ try{
     var robotsNoindex=robotsMeta&&/noindex/i.test(robotsMeta.content||'');
     if(!adPolicyOff&&!robotsNoindex&&document.querySelector('[data-lp-ad]')){
         var s=document.createElement('script');
-        s.src='/js/adSlots.js?v=1796420173';
+        s.src='/js/adSlots.js?v=1796434150';
         s.defer=true;
         document.body.appendChild(s);
     }
@@ -311,7 +316,7 @@ try{
        pages can write results on finish and home page can read them. */
     if(!window.LpRecent){
         var rr=document.createElement('script');
-        rr.src='/js/recentResults.js?v=1796420173';
+        rr.src='/js/recentResults.js?v=1796434150';
         document.body.appendChild(rr);
     }
 
@@ -319,20 +324,20 @@ try{
        and isn't useful mid-race anyway). Home/blog still get it. */
     if(!isGamePage){
         var pwa=document.createElement('script');
-        pwa.src='/js/pwaInstall.js?v=1796420173';
+        pwa.src='/js/pwaInstall.js?v=1796434150';
         pwa.defer=true;
         document.body.appendChild(pwa);
     }
 
     /* Analytics event helper — delegated listeners + LpRecent bridge. */
     var tr=document.createElement('script');
-    tr.src='/js/lpTrack.js?v=1796420173';
+    tr.src='/js/lpTrack.js?v=1796434150';
     tr.defer=true;
     document.body.appendChild(tr);
 
     /* Share helper — Web Share API + clipboard fallback for Kakao. */
     var sh=document.createElement('script');
-    sh.src='/js/lpShare.js?v=1796420173';
+    sh.src='/js/lpShare.js?v=1796434150';
     sh.defer=true;
     document.body.appendChild(sh);
 
@@ -346,7 +351,7 @@ try{
     function lprLoadV1(){
         if(window.supabase){
             var rr2=document.createElement('script');
-            rr2.src='/js/lpRoom.js?v=1796420173';
+            rr2.src='/js/lpRoom.js?v=1796434150';
             rr2.defer=true;
             document.body.appendChild(rr2);
 
@@ -355,7 +360,7 @@ try{
                every online game can `LpHostCtl.install({role,room,...})`
                without per-game script tag bookkeeping. */
             var hc=document.createElement('script');
-            hc.src='/js/lpHostCtl.js?v=1796420173';
+            hc.src='/js/lpHostCtl.js?v=1796434150';
             hc.defer=true;
             document.body.appendChild(hc);
 
@@ -363,7 +368,7 @@ try{
                `lp-room-host-ready` / `lp-room-guest-ready` CustomEvents
                fired by lpRoom; auto-mounts without any per-game wiring. */
             var mp=document.createElement('script');
-            mp.src='/js/lpMultiplayer.js?v=1796420173';
+            mp.src='/js/lpMultiplayer.js?v=1796434150';
             mp.defer=true;
             document.body.appendChild(mp);
         }
@@ -391,34 +396,34 @@ try{
     }
     function gameAuth() {
         return socialScript('/vendor/supabase.min.js', function () { return !!window.supabase; })
-            .then(function () { return socialScript('/js/supabase-config.js?v=1796420173', function () { return typeof getSupabase === 'function'; }); });
+            .then(function () { return socialScript('/js/supabase-config.js?v=1796434150', function () { return typeof getSupabase === 'function'; }); });
     }
     function loadMemberSocial() {
         return gameAuth().then(function () {
             return Promise.all([
-                socialScript('/js/lpSocial.js?v=1796420173', function () { return !!window.LpSocial; }),
-                socialScript('/js/lpPresence.js?v=1796420173', function () { return !!window.LpPresence; }),
-                socialScript('/js/lpInvite.js?v=1796420173', function () { return !!window.LpInvite; }),
-                socialScript('/js/lpGames.js?v=1796420173', function () { return !!window.LpGames; })
+                socialScript('/js/lpSocial.js?v=1796434150', function () { return !!window.LpSocial; }),
+                socialScript('/js/lpPresence.js?v=1796434150', function () { return !!window.LpPresence; }),
+                socialScript('/js/lpInvite.js?v=1796434150', function () { return !!window.LpInvite; }),
+                socialScript('/js/lpGames.js?v=1796434150', function () { return !!window.LpGames; })
             ]);
         });
     }
     function startMessenger() {
         return loadMemberSocial().then(function () {
-            return socialScript('/js/lpNotify.js?v=1796420173', function () { return !!window.LpNotify; });
+            return socialScript('/js/lpNotify.js?v=1796434150', function () { return !!window.LpNotify; });
         });
     }
     window.lpMemberNotifyReady = startMessenger;
     window.lpMessengerInvitesReady = function () {
         return loadMemberSocial().then(function () {
-            return socialScript('/js/lpInviteButton.js?v=1796420173', function () { return !!window.LpInviteButton; });
+            return socialScript('/js/lpInviteButton.js?v=1796434150', function () { return !!window.LpInviteButton; });
         });
     };
-    socialScript('/js/lpMessengerBar.js?v=1796420173', function () { return !!window.LpMessengerBar; }).catch(function () {});
+    socialScript('/js/lpMessengerBar.js?v=1796434150', function () { return !!window.LpMessengerBar; }).catch(function () {});
     window.lpGameSocialReady = loadMemberSocial;
     if (isGamePage) {
         function loadFriendsPanel() {
-            return socialScript('/js/lpInviteButton.js?v=1796420173', function () { return !!window.LpInviteButton; });
+            return socialScript('/js/lpInviteButton.js?v=1796434150', function () { return !!window.LpInviteButton; });
         }
         window.lpOpenFriends = function () {
             return loadFriendsPanel().then(function () { return window.LpInviteButton.open(); },
@@ -457,12 +462,12 @@ try{
             }catch(_){lgV1();}
         };
         setTimeout(lgV1,4500);
-        var lgCore=function(){var c=lprAdd('/js/lpRoomsCore.js?v=1796420173',true);c.onload=lgProbe;c.onerror=lgV1;};
+        var lgCore=function(){var c=lprAdd('/js/lpRoomsCore.js?v=1796434150',true);c.onload=lgProbe;c.onerror=lgV1;};
         if(window.supabase)lgCore();else{var lgSb=lprAdd('/vendor/supabase.min.js',true);lgSb.onload=lgCore;lgSb.onerror=lgV1;}
     }
     else{
         /* 레지스트리 판정 — lpGames.js 하나만 먼저 */
-        var registryReady=socialScript('/js/lpGames.js?v=1796420173',function(){return !!window.LpGames;});
+        var registryReady=socialScript('/js/lpGames.js?v=1796434150',function(){return !!window.LpGames;});
         var lgDone=false;
         var lgGo=function(){if(lgDone)return;lgDone=true;
             var v='v1';try{v=window.LpGames.v(lprMode.gid)}catch(_){}
@@ -478,7 +483,7 @@ try{
        index.html's own script. */
     if(window.supabase&&!window.LpActivity){
         var la=document.createElement('script');
-        la.src='/js/lpActivity.js?v=1796420173';
+        la.src='/js/lpActivity.js?v=1796434150';
         la.defer=true;
         la.onload=function(){
             if(isGamePage&&window.LpActivity){
@@ -538,7 +543,7 @@ try{
        i18n 이 있어 필요 없고, 불필요한 요청을 만들지 않기 위해서다. */
     if (isGamePage && document.documentElement.dataset.gameText !== 'native' && !window.LpGameText) {
         var gt = document.createElement('script');
-        gt.src = '/js/lpGameText.js?v=1796420173';
+        gt.src = '/js/lpGameText.js?v=1796434150';
         gt.defer = true;
         document.body.appendChild(gt);
     }

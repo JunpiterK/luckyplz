@@ -115,9 +115,14 @@ insert into public.friendships(user_a,user_b,requester_id,status,blocked_by) val
 select pg_temp.expect(count(*)=0,'blocker cannot read presence or follow old room') from public.get_friend_join_target(:'player',:'last_room');
 select set_config('request.jwt.claim.sub',:'player',true);
 delete from public.friendships where user_a=:'a' and user_b=:'b';
-select pg_temp.expect(count(*)=1 and bool_and(status='blocked'),'blocked party cannot unblock by deleting the row') from public.friendships;
+-- With 2026-12-06-friend-blocks.sql the blocked party cannot even read the row (count 0); before it, it can (count 1, still blocked).
+select pg_temp.expect(count(*)=0 or bool_and(status='blocked'),'blocked party cannot unblock by deleting the row') from public.friendships;
+reset role;
+select pg_temp.expect(count(*)=1 and bool_and(status='blocked' and blocked_by=:'viewer'::uuid),'the block row survives the blocked party delete') from public.friendships where user_a=:'a' and user_b=:'b';
+set local role authenticated;
+select set_config('request.jwt.claim.sub',:'player',true);
 select pg_temp.expect_denial('update public.friendships set status=''accepted'',blocked_by=null');
-select pg_temp.expect(public.send_friend_request('ActivityViewer')->>'error'='blocked','crossed request cannot remove block');
+select pg_temp.expect(public.send_friend_request('ActivityViewer')->>'error' in ('blocked','not_found'),'crossed request cannot remove block');
 select set_config('request.jwt.claim.sub',:'viewer',true);
 delete from public.friendships where user_a=:'a' and user_b=:'b';
 select pg_temp.expect(count(*)=0,'blocker may clear their own block') from public.friendships;

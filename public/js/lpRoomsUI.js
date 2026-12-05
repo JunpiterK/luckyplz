@@ -2148,13 +2148,16 @@
                     if (!br.ready || epoch !== br.epoch) return;
                     var u = G.LpRooms.util, seen = {}, rows = [], now = Date.now(), entries = [];
                     try { var ps = ch.presenceState(); Object.keys(ps).forEach(function (k) { entries = entries.concat(ps[k] || []); }); } catch (_) {}
-                    entries = entries.slice(0, 120);
-                    for (var i = 0; i < entries.length; i++) {
+                    /* 보안(RT-13): 앞 120개를 서명 확인 전에 자르면 먼저 들어온 쓰레기 항목이 진짜 방을 가린다 → 모양 검사를 통과한 후보 중에서 서명 확인 120번까지, 유효 방 50개까지 */
+                    entries = entries.slice(0, 600);
+                    var tried = 0;
+                    for (var i = 0; i < entries.length && tried < 120 && rows.length < 50; i++) {
                         var e = entries[i], a = e && e.card;
                         if (!u || !a || typeof a !== 'object' || Object.keys(a).length > 8 || a.topic !== topic || a.g !== gid || typeof a.title !== 'string' || a.title.length > 32 ||
                             typeof a.code !== 'string' || a.code.length !== 6 || !Number.isFinite(a.at) || Math.abs(a.at - now) > 65000 || seen[a.code] ||
                             !Number.isInteger(a.seats) || !Number.isInteger(a.max) || a.max < 2 || a.max > 64 || a.seats < 1 || a.seats >= a.max ||
                             !e.pk || typeof e.pk.sig !== 'string' || e.pk.sig.length > 95 || typeof e.pk.dh !== 'string' || e.pk.dh.length > 95) continue;
+                        tried++;
                         try {
                             var f = await u.roomF(e.pk);
                             if (!Array.isArray(e.chain) || e.chain.length > 8 || JSON.stringify(e.chain).length > 16000 || u.codeOfF(f) !== a.code) continue;

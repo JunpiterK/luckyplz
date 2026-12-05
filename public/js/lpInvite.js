@@ -91,6 +91,7 @@
                 if (_channel === channel && status === 'SUBSCRIBED') catchUp();
             });
             _booted = true;
+            _wirePresence();
         })();
         try { await _bootingPromise; } finally { _bootingPromise = null; }
     }
@@ -108,6 +109,16 @@
         } catch (_) {}
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
+    /* A hidden member going online: a still-fresh invite (<2 min) is shown now, not only after the next tab switch. */
+    let _presWired = false;
+    function _wirePresence() {
+        if (_presWired || !window.LpPresence || !window.LpPresence.onChange) return;
+        _presWired = true;
+        window.LpPresence.onChange(() => {
+            if (window.LpPresence.hiddenNow && window.LpPresence.hiddenNow()) return;
+            catchUp();
+        });
+    }
 
     async function _handleIncoming(row) {
         if (!row || row.status !== 'pending' || row.to_id !== _recipientId || _latestId === row.id) return;

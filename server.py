@@ -144,6 +144,11 @@ def stat_beacon():
 @app.route('/<path:path>')
 def static_files(path):
     full = os.path.join(PUBLIC, path)
+    # 보안: public/ 밖으로 나가는 경로(../, %2e%2e, 역슬래시)는 디렉터리 index.html 도 내주지 않는다
+    root = os.path.realpath(PUBLIC)
+    real = os.path.realpath(full)
+    if real != root and not real.startswith(root + os.sep):
+        return 'Not Found', 404
     # Directory -> serve index.html inside it
     if os.path.isdir(full):
         idx = os.path.join(full, 'index.html')

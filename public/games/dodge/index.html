@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796420173">
+<meta name="lp-build" content="1796434150">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796420173";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796434150";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -122,7 +122,7 @@ peek: function () { return { why: why, ctx: ctxs.map(function (c) { return [c.st
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');}</script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{page_location:location.href.split('#')[0].replace(/([?&]r=)[^&#]*/,'$1_').replace(/\/r\/[^\/?#]+/,'/r/_')});}</script>
     <style>
 /* ================================================================
    Mobile portrait — PRIMARY design target.
@@ -1851,10 +1851,10 @@ body.szm6 .score-strip.szm6-near{opacity:.28}                   /* 위험물이 
     </div>
 
 </main>
-<script src="/js/supabase-config.js?v=1796420173"></script>
-<script src="/js/lpI18n.js?v=1796420173"></script>
-<script src="/js/lpRankSheet.js?v=1796420173"></script>
-<script src="/js/lpAudio.js?v=1796420173"></script>
+<script src="/js/supabase-config.js?v=1796434150"></script>
+<script src="/js/lpI18n.js?v=1796434150"></script>
+<script src="/js/lpRankSheet.js?v=1796434150"></script>
+<script src="/js/lpAudio.js?v=1796434150"></script>
 <script>
 /* =====================================================================
    SPACE-Z 불변 목록 (2026-09-27 개편 P0) — 개편 중에도 이름·형식을 바꾸지 말 것.
@@ -20726,13 +20726,13 @@ async function _refreshPvpRooms(){
             const agoTxt = ago < 60 ? ago+'초 전' : Math.floor(ago/60)+'분 전';
             const lock  = r.has_password ? '🔒 ' : '';
             const full  = r.member_count >= 2;
-            const args  = `'${r.room_id}', ${r.has_password?1:0}, '${escapeHtml(r.host_name).replace(/'/g, '&#39;')}'`;
-            return `<div class="pvp-room ${full?'full':''}" data-room-id="${r.room_id}">
-                <div class="pvp-rh">${lock}${escapeHtml(r.host_name)}
+            const hostEsc = escapeHtml(r.host_name);
+            return `<div class="pvp-room ${full?'full':''}" data-room-id="${escapeHtml(String(r.room_id))}">
+                <div class="pvp-rh">${lock}${hostEsc}
                     <small>아이템 ${r.item_count}개 · ${agoTxt} · ${r.member_count}/2 · W:0 L:0</small>
                 </div>
                 <button class="pvp-rjoin-btn" type="button"
-                        onclick="window.spacezTryJoin(${args})"
+                        data-room-id="${escapeHtml(String(r.room_id))}" data-private="${r.has_password?1:0}" data-host="${hostEsc}"
                         ${full ? 'disabled' : ''}>${full ? '만석' : '참여'}</button>
             </div>`;
         }).join('');
@@ -20748,7 +20748,18 @@ async function _refreshPvpRooms(){
     }
 }
 
-/* inline onclick fallback — 카드 click 시 항상 호출되는 함수.
+/* Room rows carry no inline handler (host names are user text): one delegated listener reads data-*. */
+(function(){
+    var list=document.getElementById('pvpRooms');
+    if(!list)return;
+    list.addEventListener('click',function(ev){
+        var b=ev.target&&ev.target.closest?ev.target.closest('.pvp-rjoin-btn'):null;
+        if(!b||b.disabled)return;
+        window.spacezTryJoin(b.getAttribute('data-room-id'),b.getAttribute('data-private')==='1'?1:0,b.getAttribute('data-host')||'');
+    });
+})();
+
+/* (formerly an inline onclick fallback) — 카드 click 시 항상 호출되는 함수.
    addEventListener 가 어떤 이유로 attach 안 되어도 onclick attribute 가
    직접 호출. private 방이면 비번 popup, public 이면 즉시 join. */
 window.spacezTryJoin = function(roomId, isPrivateFlag, hostName){
@@ -32021,7 +32032,7 @@ SZMP8.ok = true;
 })();
 /*</sz:mod:mp8>*/
 </script>
-<script src="/js/siteFooter.js?v=1796420173"></script>
+<script src="/js/siteFooter.js?v=1796434150"></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===

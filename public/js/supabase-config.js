@@ -668,7 +668,17 @@ async function saveProfile({ nickname, email, avatar_url, bio, battleTagBase, ex
 (function wireAuthCacheReset() {
     try {
         getSupabase().auth.onAuthStateChange((event) => {
-            if (event === 'SIGNED_OUT') clearProfileCache();
+            if (event === 'SIGNED_OUT') { clearProfileCache(); clearDeviceRoomState(); }
         });
     } catch (_) { /* SDK might not be loaded yet on some pages */ }
 })();
+
+/* 보안(A10): 로그아웃한 공용 기기에 방 PIN·방장 복구 기록·초대 토큰·닉네임이 남아 다음 사람이 이어받지 않게 */
+function clearDeviceRoomState() {
+    try {
+        ['lp_lastRoom', 'lp_lastHostRoom', 'lp_hostTransit', 'lpr_recovery', 'lpr_recent', 'luckyplz_nick', 'lp_pid'].forEach(function (k) { localStorage.removeItem(k); });
+    } catch (_) {}
+    try {
+        ['lpr_active', 'lp_guestTransit', 'lp_friend_join', 'lpr_inv'].forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (_) {}
+}

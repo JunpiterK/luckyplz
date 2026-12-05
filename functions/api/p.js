@@ -100,8 +100,13 @@ export async function onRequest(ctx) {
 
     const ua = request.headers.get('user-agent') || '';
     if (ua.length < 20 || BOT.test(ua)) return done;
+    /* 브라우저가 보낸 같은 사이트 요청만 받는다. Origin 이 있으면 우리 도메인이어야 하고, 없으면
+     * Sec-Fetch-Site: same-origin 이어야 한다(fetch·sendBeacon 은 항상 둘 중 하나를 붙인다).
+     * 둘 다 없는 스크립트 요청은 버린다 — 2026-12 보안 점검: 300건이 전부 통과했었다 */
     const origin = request.headers.get('origin');
-    if (origin && !/^https:\/\/(www\.)?luckyplz\.com$/.test(origin)) return done;
+    if (origin) {
+        if (!/^https:\/\/(www\.)?luckyplz\.com$/.test(origin)) return done;
+    } else if (request.headers.get('sec-fetch-site') !== 'same-origin') return done;
 
     let b;
     try {
@@ -134,6 +139,10 @@ export async function onRequest(ctx) {
             p: e && e.p && typeof e.p === 'object' && !Array.isArray(e.p) ? e.p : undefined,
         }));
     }
+
+    /* 수집 열쇠(선택): Pages 환경변수 LP_STAT_KEY 가 있으면 Function 이 직접 채운다. DB 에 열쇠 해시를 넣은 뒤에는
+     * 이 값이 있는 호출만 저장된다(docs/OPERATOR_SQL_2026-12-05.md §6). 클라이언트가 보낸 k 는 쓰지 않는다. */
+    if (ctx.env && ctx.env.LP_STAT_KEY) p.k = String(ctx.env.LP_STAT_KEY);
 
     ctx.waitUntil(fetch(SB_URL + '/rest/v1/rpc/lp_stat_ingest', {
         method: 'POST',

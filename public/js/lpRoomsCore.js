@@ -1285,7 +1285,7 @@
         if (typeof env.n === 'string' && env.n.length <= 16 && H.helloN.length < 8) H.helloN.push(env.n);
         /* 증폭 방지: hello 는 방송(N 명 과금)이라 10초에 10건 넘게 청하면 간격을 2초로 늘린다 */
         var t = now(); H.helloReqs = (H.helloReqs || []).filter(function (x) { return t - x < 10000; }); H.helloReqs.push(t);
-        var gap = H.helloReqs.length > 10 ? 2000 : TM.helloGap;
+        var gap = H.helloReqs.length > 10 ? 800 : TM.helloGap;   /* 보안(RT-03): 늘려도 800ms — 코드만 아는 참가자의 충돌 감지 창(1200ms)이 늘어난 간격을 덮는다 */
         var self = this, wait = Math.max(0, H.helloAt + gap - now());
         if (H.helloT) return;
         H.helloT = setTimeout(function () { H.helloT = 0; self._sendHello(); }, wait);
@@ -1447,9 +1447,18 @@
                 return this._deny(p, 'bad_proof');
             }
         }
+        /* 보안(RT-06): 처음 보는 pid 가 5초에 5명 넘게 몰리면 2분간 승인제로 — 한 사람이 가짜 좌석으로 방을 채우는 걸 막는다 */
+        var tn = now(); H.newJ = (H.newJ || []).filter(function (q) { return tn - q < 5000; }); H.newJ.push(tn);
+        if (H.newJ.length >= 5) H.apprAuto = Math.max(H.apprAuto || 0, tn + 120000);
         var needAppr = S.appr || now() < H.apprAuto || (H.pinReq && !H.pin && !tokOk);
         if (needAppr) {
             var nk = nickKey(cleanNick(x.nick));
+            /* 보안(RT-04): 승인 대기열은 상한이 있다 — 서명만 맞는 새 pid 를 쏟아 붓는 한 사람이 방장 메모리·목록을 채우지 못하게 */
+            if (!H.pending[p]) {
+                var npend = Object.keys(H.pending).length, big = false;
+                try { big = JSON.stringify(env).length > 8192; } catch (_) { big = true; }
+                if (big || npend >= 20) return this._deny(p, 'rate');
+            }
             H.pending[p] = { env: env, d: d, x: x, t: now(), flag: H.banNicks[nk] ? 'banned_nick' : undefined };
             this.emit('pending', this.pending());
             return this._deny(p, 'pending');
@@ -1963,6 +1972,7 @@
             H.bans[pid] = 1; H.banNicks[nickKey(m.n)] = 1;
             (H.banInfo || (H.banInfo = {}))[pid] = m.n || pid.slice(0, 7);
             H.apprAuto = now() + 600000;
+            H.tok = rid(16);   /* 보안(RT-05): 쫓겨난 사람·멤버가 들고 있는 옛 초대 링크로 PIN 을 건너뛰지 못하게 */
             S.bans = Object.keys(H.bans); S.banInfo = clone(H.banInfo);
         }
         this._rekey();
@@ -2017,6 +2027,7 @@
     Room.prototype.setPin = function (on, pin) {
         hostOnly(this);
         var H = this._H;
+        if (on && !H.pinReq) H.tok = rid(16);   /* 보안(RT-05): PIN 을 켜는 순간 옛 링크는 PIN 우회권을 잃는다 */
         H.pinReq = !!on;
         if (on) H.pin = /^\d{4}$/.test(String(pin == null ? '' : pin)) ? String(pin) : (/^\d{4}$/.test(String(H.pin || '')) ? String(H.pin) : pin4());
         else H.pin = null;
@@ -2040,7 +2051,9 @@
         if (this._wakeAt && t - this._wakeAt < TM.wd3) return false;
         if (this._netDownAt && this._netOkAt && t - this._netOkAt < TM.wd3) return false;
         if (this._T && !this._T.ok()) return false;
-        return Object.keys(H.members).some(function (q) { var mb = H.members[q]; return q !== exceptP && !mb.bye && t - mb.seen < TM.wd2; });
+        /* 보안(RT-01): 승계를 선언한 사람도 '들리는 멤버'로 센다. 예전에는 빼서, 사람 둘뿐인 방에서 손님이 서명된 승계 링크만 보내면
+           방장이 멀쩡해도 강등됐다. 방장 쪽 소켓·깨어남 검사(위 3줄)가 진짜 단절을 가려내므로 이 한 줄이 없어도 정상 장애 조치는 그대로다. */
+        return Object.keys(H.members).some(function (q) { var mb = H.members[q]; return !mb.bye && t - mb.seen < TM.wd2; });
     };
     Room.prototype._refuseTakeover = function (p) {
         var t = now();
@@ -2419,6 +2432,8 @@
         var iv = (inv && inv.fp) ? { fp: inv.fp, tok: inv.tok } : (prev && prev.inv);
         if (iv) item.inv = iv;
         list.unshift(item);
+        /* 보안(RT-12): 지난 방의 초대 토큰(PIN 우회권)은 24시간만 보관 — 같은 출처 스크립트가 오래된 토큰을 재사용하지 못하게 */
+        list.forEach(function (x) { if (x && x.inv && x.inv.tok && now() - (x.t || 0) > 86400000) x.inv = { fp: x.inv.fp }; });
         lsSet('lpr_recent', JSON.stringify(list.slice(0, 5)));
     }
     function invFromSession(code) {
@@ -2464,7 +2479,8 @@
                     if (fresh && (!Array.isArray(h.n) || !h.n.includes(n))) return;
                     if (!best) {
                         best = { h: h, env: env, F: v.F };
-                        timers.push(setTimeout(function () { end(conflict ? { conflict: true } : best); }, TM.conflictWin));
+                        /* 보안(RT-03): 링크(지문 고정) 없이 코드만으로 들어오면 충돌 감지 창을 길게 — 가짜 방장이 먼저 답하고 진짜 hello 를 늦추는 홍수 공격을 덮는다 */
+                        timers.push(setTimeout(function () { end(conflict ? { conflict: true } : best); }, (inv && inv.fp) ? TM.conflictWin : 1200));
                     } else if (h.hk.sig !== best.h.hk.sig) {
                         if (sameLineage(h, best.h) && chainLen(h) !== chainLen(best.h)) { if (chainLen(h) > chainLen(best.h)) best = { h: h, env: env, F: v.F }; }
                         else conflict = true;

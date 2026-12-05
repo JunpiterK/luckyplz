@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796420173">
+<meta name="lp-build" content="1796434150">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796420173";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796434150";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <title>Messages · Lucky Please</title>
@@ -133,6 +133,17 @@ body{
 .friend-activity{display:block;font-size:.76em;color:#a4e6ef;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .friend-join{margin-right:8px;background:#113b45;border:1px solid #317584;border-radius:9px;color:#aff4fa;padding:8px;cursor:pointer;font:inherit;font-size:.78em}
 .friend-join:disabled{opacity:.6}
+.friend-block{flex:none;min-height:36px;margin-right:6px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:rgba(255,255,255,.72);font:inherit;font-size:.74em;font-weight:700;cursor:pointer}
+.friend-block:hover{background:rgba(255,255,255,.08)}
+.friend-block:focus-visible,.blocked-box>summary:focus-visible{outline:2px solid #FFE66D;outline-offset:2px}
+.blocked-box{margin:14px 6px 8px;border-top:1px solid rgba(255,255,255,.08)}
+.blocked-box>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;color:rgba(255,255,255,.62);font-size:.8em;font-weight:700}
+.blocked-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.blocked-row .row-body{flex:1;min-width:0}
+.blocked-row .row-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn-danger{background:#ffb4a8;color:#3a0d06}
+.chat-thread-header .block-btn{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:rgba(255,255,255,.72);cursor:pointer;font-size:.95em;display:none;align-items:center;justify-content:center;flex-shrink:0;margin-right:6px}
+.chat-thread-header .block-btn:hover{background:rgba(255,107,139,.12);border-color:rgba(255,107,139,.4)}
 .status-picker{position:relative}
 .status-picker .status-btn{
     display:inline-flex;align-items:center;gap:6px;
@@ -688,6 +699,7 @@ body{
                         <div class="peer-sub" id="peerSub">—</div>
                     </div>
                 </div>
+                <button type="button" class="block-btn" id="blockBtn" aria-label="Block" title="Block">🚫</button>
                 <button type="button" class="mute-btn" id="muteBtn" aria-label="Toggle mute" title="알림 음소거">🔔</button>
             </header>
             <div class="chat-messages" id="chatMessages"></div>
@@ -729,6 +741,17 @@ body{
         <div class="modal-actions">
             <button type="button" class="btn-ghost" id="addFriendCancel">Cancel</button>
             <button type="button" class="btn-primary" id="addFriendSend" disabled>Send request</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="blockModal" role="alertdialog" aria-modal="true" aria-labelledby="blockModalName" aria-describedby="blockModalText">
+    <div class="modal-card">
+        <h3 id="blockModalName"></h3>
+        <div class="sub" id="blockModalText"></div>
+        <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="blockModalCancel">Cancel</button>
+            <button type="button" class="btn-danger" id="blockModalOk">Block</button>
         </div>
     </div>
 </div>
@@ -776,15 +799,15 @@ body{
     </div>
 </div>
 
-<script src="/js/supabase-config.js?v=1796420173"></script>
+<script src="/js/supabase-config.js?v=1796434150"></script>
 <!-- Explicit ?v= cache-buster so the bump-cache.sh script updates
      these refs on every commit. Without it, browsers (especially
      mobile Safari / Chrome) cling to old JS across deploys. -->
-<script src="/js/lpSocial.js?v=1796420173"></script>
-<script src="/js/lpGames.js?v=1796420173"></script>
-<script src="/js/lpPresence.js?v=1796420173"></script>
-<script src="/js/lpInvite.js?v=1796420173"></script>
-<script src="/js/lpNotify.js?v=1796420173"></script>
+<script src="/js/lpSocial.js?v=1796434150"></script>
+<script src="/js/lpGames.js?v=1796434150"></script>
+<script src="/js/lpPresence.js?v=1796434150"></script>
+<script src="/js/lpInvite.js?v=1796434150"></script>
+<script src="/js/lpNotify.js?v=1796434150"></script>
 <script>
 /* ================================================================
    Messages controller
@@ -802,7 +825,7 @@ const T = {
         noRequests:'No pending requests.',
         noMessages:'Start the conversation — say hi!',
         composerPh:'Type a message…', peerGuest:'Lucky Please member',
-        accept:'Accept', reject:'Reject', unfriend:'Unfriend', block:'Block', chat:'Chat',
+        accept:'Accept', reject:'Reject', unfriend:'Unfriend', block:'Block', chat:'Chat', unblock:'Unblock', blockedPeople:'Blocked people', blockConfirm:'Block this person? Neither of you can send messages or invites.', blockDone:'Blocked.', unblockDone:'Unblocked. To be friends again, send a new request.',
         outgoing:'Request sent', verified:'Verified member',
         err_not_found:'No player found. Check the BattleTag or nickname.',
         err_ambiguous:'Several players use this nickname. Enter your friend\'s BattleTag.',
@@ -812,7 +835,7 @@ const T = {
         err_blocked:'Cannot send — blocked.',
         ok_requested:'✓ Request sent!',
         ok_auto_accepted:'✓ You\'re now friends!',
-        signOutRootH:'Sign in to chat',
+        signOutRootH:'Sign in to chat',loadFail:'Could not load. Tap to retry.',
         signOutRootP:'Friends & messages are for logged-in Lucky Please members. Sign in with Google or Kakao in seconds.',
         signIn:'SIGN IN', backHome:'← Back to home',
         setupNeededH:'Finish your profile',
@@ -849,7 +872,7 @@ const T = {
         noRequests:'대기 중인 요청이 없어요.',
         noMessages:'먼저 인사해보세요!',
         composerPh:'메시지 입력…', peerGuest:'Lucky Please 회원',
-        accept:'수락', reject:'거절', unfriend:'친구 삭제', block:'차단', chat:'대화',
+        accept:'수락', reject:'거절', unfriend:'친구 삭제', block:'차단', chat:'대화', unblock:'차단 해제', blockedPeople:'차단한 사람', blockConfirm:'이 사람을 차단할까요? 서로 메시지와 초대를 보낼 수 없어요.', blockDone:'차단했어요.', unblockDone:'차단을 해제했어요. 다시 친구가 되려면 새로 요청해야 해요.',
         outgoing:'요청 전송됨', verified:'인증 회원',
         err_not_found:'회원을 찾을 수 없어요. 배틀태그나 닉네임을 확인해 주세요.',
         err_ambiguous:'같은 닉네임을 쓰는 회원이 여러 명이에요. 친구의 배틀태그를 입력해 주세요.',
@@ -859,7 +882,7 @@ const T = {
         err_blocked:'차단되어 요청을 보낼 수 없어요.',
         ok_requested:'✓ 요청을 보냈어요!',
         ok_auto_accepted:'✓ 친구가 되었어요!',
-        signOutRootH:'로그인 후 이용하세요',
+        signOutRootH:'로그인 후 이용하세요',loadFail:'불러오지 못했어요. 눌러서 다시 시도',
         signOutRootP:'친구·메시지 기능은 Lucky Please 회원 전용이에요. Google 또는 Kakao로 몇 초 만에 로그인할 수 있어요.',
         signIn:'로그인', backHome:'← 홈으로',
         setupNeededH:'프로필을 완성해주세요',
@@ -896,7 +919,7 @@ const T = {
         noRequests:'保留中のリクエストはありません。',
         noMessages:'挨拶から始めましょう！',
         composerPh:'メッセージを入力…', peerGuest:'Lucky Please 会員',
-        accept:'承認', reject:'拒否', unfriend:'削除', block:'ブロック', chat:'トーク',
+        accept:'承認', reject:'拒否', unfriend:'削除', block:'ブロック', chat:'トーク', unblock:'ブロック解除', blockedPeople:'ブロックした人', blockConfirm:'この人をブロックしますか？お互いにメッセージや招待を送れなくなります。', blockDone:'ブロックしました。', unblockDone:'ブロックを解除しました。もう一度フレンドになるには、新しく申請してください。',
         outgoing:'リクエスト送信済', verified:'認証会員',
         err_not_found:'プレイヤーが見つかりません。バトルタグかニックネームを確認してください。',
         err_ambiguous:'同じニックネームのプレイヤーが複数います。フレンドのバトルタグを入力してください。',
@@ -906,7 +929,7 @@ const T = {
         err_blocked:'ブロックのため送信できません。',
         ok_requested:'✓ リクエストを送信しました！',
         ok_auto_accepted:'✓ フレンドになりました！',
-        signOutRootH:'ログインしてください',
+        signOutRootH:'ログインしてください',loadFail:'読み込めませんでした。タップで再試行',
         signOutRootP:'フレンド・メッセージ機能は会員限定です。',
         signIn:'ログイン', backHome:'← ホームへ',
         setupNeededH:'プロフィールを完成させてください',
@@ -943,7 +966,7 @@ const T = {
         noRequests:'没有待处理的请求。',
         noMessages:'打个招呼开始对话吧！',
         composerPh:'输入消息…', peerGuest:'Lucky Please 会员',
-        accept:'接受', reject:'拒绝', unfriend:'删除', block:'屏蔽', chat:'聊天',
+        accept:'接受', reject:'拒绝', unfriend:'删除', block:'屏蔽', chat:'聊天', unblock:'取消屏蔽', blockedPeople:'已屏蔽的人', blockConfirm:'要屏蔽这个人吗？你们将无法互相发送消息和邀请。', blockDone:'已屏蔽。', unblockDone:'已取消屏蔽。若要重新成为好友，请重新发送请求。',
         outgoing:'请求已发送', verified:'认证会员',
         err_not_found:'未找到该玩家，请检查玩家标签或昵称。',
         err_ambiguous:'有多位玩家使用这个昵称。请输入好友的玩家标签。',
@@ -953,7 +976,7 @@ const T = {
         err_blocked:'已屏蔽，无法发送。',
         ok_requested:'✓ 请求已发送！',
         ok_auto_accepted:'✓ 已成为好友！',
-        signOutRootH:'登录后使用',
+        signOutRootH:'登录后使用',loadFail:'加载失败，点按重试',
         signOutRootP:'好友和消息功能仅限 Lucky Please 会员。',
         signIn:'登录', backHome:'← 返回首页',
         setupNeededH:'完成你的档案',
@@ -1059,7 +1082,17 @@ const QUICK_EMOJI=['👍','❤️','😂','😮','😢','🔥'];
 
 /* ---- Auth gate ----------------------------------------------- */
 async function boot(){
-    const state=await ensureProfile();
+    let state;
+    try{state=await ensureProfile({throwOnError:true})}
+    catch(_){
+        /* 프로필 읽기가 일시적으로 실패한 것을 '프로필 없음'으로 오해해 닉네임 설정으로 보내지 않는다 */
+        $('signedOutRoot').querySelector('h2').textContent=t.loadFail||"Couldn't load. Tap to retry.";
+        $('signedOutRoot').querySelector('p').textContent='';
+        const pb=$('signedOutRoot').querySelector('.primary');pb.textContent=t.loadFail||'Retry';pb.href='#';
+        pb.addEventListener('click',e=>{e.preventDefault();location.reload()});
+        $('signedOutRoot').style.display='block';
+        return;
+    }
     const next=encodeURIComponent(location.pathname+location.search);
     const originalUid=state.authUser?.id || null;
     getSupabase().auth.onAuthStateChange((_event,session)=>{
@@ -1268,6 +1301,19 @@ function wireEvents(){
     $('addFriendSend').addEventListener('click',submitAddFriend);
     $('addFriendInput').addEventListener('keydown',(e)=>{if(e.key==='Enter'&&!imeKey(e))submitAddFriend()});
     $('addFriendModal').addEventListener('click',(e)=>{if(e.target===$('addFriendModal'))closeAddFriend()});
+    $('blockModalOk').addEventListener('click',runBlock);
+    $('blockModalCancel').addEventListener('click',()=>closeBlockModal(true));
+    $('blockModal').addEventListener('click',(e)=>{if(e.target===$('blockModal')&&!blockBusy)closeBlockModal(true)});
+    $('blockModal').addEventListener('keydown',(e)=>{
+        if(e.key==='Escape'){e.preventDefault();if(!blockBusy)closeBlockModal(true)}
+        else if(e.key==='Tab'){
+            const order=[$('blockModalCancel'),$('blockModalOk')].filter(b=>!b.disabled),at=order.indexOf(document.activeElement);
+            e.preventDefault();if(order.length)order[(at+(e.shiftKey?-1:1)+order.length)%order.length].focus({preventScroll:true});
+        }
+    });
+    $('blockBtn').addEventListener('click',()=>{
+        if(currentThread?.kind==='dm')askBlock(currentThread.friend_id,currentThread.friend_nickname,$('blockBtn'));
+    });
 
     $('chatBackBtn').addEventListener('click',()=>{
         $('app').dataset.pane='sidebar';
@@ -1454,6 +1500,8 @@ function renderSidebar(){
         const list=latestFriends.filter(f=>f.direction==='accepted');
         if(!list.length){html=emptyState('🤝',t.noFriends)}
         else html=list.map(f=>friendRow(f)).join('');
+        html+=blockedBox();
+        if(!blocksReady&&!blocksLoading)loadBlocks();
     }else if(currentTab==='requests'){
         const incoming=latestFriends.filter(f=>f.direction==='incoming-pending');
         const outgoing=latestFriends.filter(f=>f.direction==='outgoing-pending');
@@ -1475,6 +1523,9 @@ function renderSidebar(){
             });
         });
     });
+    body.querySelectorAll('[data-block-friend]').forEach(b=>b.addEventListener('click',()=>askBlock(b.dataset.blockFriend,b.dataset.nickname,b)));
+    body.querySelectorAll('[data-unblock]').forEach(b=>b.addEventListener('click',()=>runUnblock(b.dataset.unblock,b)));
+    body.querySelector('.blocked-box')?.addEventListener('toggle',e=>{blocksOpen=e.currentTarget.open});
     body.querySelectorAll('[data-join-friend]').forEach(btn=>{
         const id=btn.dataset.joinFriend, activity=window.LpPresence?.getActivity(id);
         btn.addEventListener('click',async()=>{
@@ -1617,7 +1668,17 @@ function friendRow(f){
         +'" data-avatar="'+escape(f.avatar_url||'')+'" data-authed="'+(f.profile_complete?'1':'0')+'">'
         +avatarHtml(f.avatar_url,f.nickname,f.profile_complete,f.friend_id)
         +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'<span class="friend-activity">'+escape(activityLabel(row))+'</span></div>'
-        +'</button>'+join+'</div>';
+        +'</button>'+join
+        +'<button type="button" class="friend-block" data-block-friend="'+escape(f.friend_id)+'" data-nickname="'+escape(f.nickname)
+        +'" aria-label="'+escape(t.block+' · '+f.nickname)+'">'+escape(t.block)+'</button></div>';
+}
+function blockedBox(){
+    if(!latestBlocks.length)return '';
+    return '<details class="blocked-box"'+(blocksOpen?' open':'')+'><summary>'+escape(t.blockedPeople)+' ('+latestBlocks.length+')</summary>'
+        +latestBlocks.map(b=>'<div class="blocked-row">'+avatarHtml(b.avatar_url,b.nickname,false,null)
+            +'<div class="row-body"><span class="row-name">'+escape(b.nickname)+'</span>'+tagLine(b.battle_tag)+'</div>'
+            +'<button type="button" class="friend-block" data-unblock="'+escape(b.friend_id)+'" aria-label="'+escape(t.unblock+' · '+b.nickname)+'">'+escape(t.unblock)+'</button></div>').join('')
+        +'</details>';
 }
 function requestRow(f,kind){
     const actions=kind==='incoming'
@@ -1629,6 +1690,77 @@ function requestRow(f,kind){
         +avatarHtml(f.avatar_url,f.nickname,f.profile_complete,f.friend_id)
         +'<div class="row-body"><div class="row-top"><span class="row-name">'+escape(f.nickname)+'</span></div>'+tagLine(f.battle_tag)+'</div>'
         +actions+'</div>';
+}
+
+/* ---- Blocking ------------------------------------------------- */
+/* A block ends the friendship and the DM thread vanishes from both sides' lists; unblocking leaves the two as strangers
+   (a new request is needed). Rows come from LpSocial.listBlocked (RPC first, direct read before the migration). */
+let latestBlocks=[], blocksReady=false, blocksLoading=false, blocksOpen=false;
+let blockPending=null, blockReturn=null, blockBusy=false;
+async function loadBlocks(){
+    if(!me||blocksLoading)return;
+    const uid=me.authUser.id;
+    blocksLoading=true;
+    try{
+        const r=await LpSocial.listBlocked();
+        if(me?.authUser.id!==uid)return;
+        if(r.ok){latestBlocks=r.rows}
+        blocksReady=true;   /* a failed read is not retried in a loop; the next block/unblock reloads */
+    }catch(_){blocksReady=true}
+    finally{blocksLoading=false}
+    if(me&&currentTab==='friends')renderSidebar();
+}
+function closeBlockModal(back){
+    $('blockModal').classList.remove('on');
+    blockPending=null;
+    if(back&&blockReturn?.isConnected)blockReturn.focus({preventScroll:true});
+    blockReturn=null;
+}
+function askBlock(id,name,from){
+    if(!me||!id)return;
+    blockPending={id,uid:me.authUser.id};
+    blockReturn=from||document.activeElement;
+    $('blockModalName').textContent=name||'';
+    $('blockModalText').textContent=t.blockConfirm;
+    $('blockModalCancel').textContent=t.cancel;
+    $('blockModalOk').textContent=t.block;
+    $('blockModal').classList.add('on');
+    $('blockModalCancel').focus({preventScroll:true});
+}
+async function runBlock(){
+    const target=blockPending;
+    if(!target||blockBusy)return;
+    blockBusy=true;$('blockModalOk').disabled=$('blockModalCancel').disabled=true;
+    try{
+        const res=await LpSocial.blockUser(target.id,{expectedUserId:target.uid});
+        if(me?.authUser.id!==target.uid){closeBlockModal(false);return}
+        if(!res.ok){closeBlockModal(true);_toast(_friendlyFailReason(res.error),{error:true});return}
+        closeBlockModal(false);
+        /* Close that conversation, drop the person from every list now, then re-read the truth. */
+        if(currentThread?.kind==='dm'&&currentThread.friend_id===target.id){$('app').dataset.pane='sidebar';closeThread()}
+        latestFriends=latestFriends.filter(f=>f.friend_id!==target.id);
+        latestInbox=latestInbox.filter(r=>r.friend_id!==target.id);
+        updateRequestBadge();renderSidebar();
+        _toast(t.blockDone);
+        blocksReady=false;
+        refresh();
+        if(currentTab==='friends')loadBlocks();
+    }catch(_){if(me){closeBlockModal(true);_toast(_friendlyFailReason('network'),{error:true})}}
+    finally{blockBusy=false;$('blockModalOk').disabled=$('blockModalCancel').disabled=false}
+}
+async function runUnblock(id,button){
+    if(!me)return;
+    const uid=me.authUser.id;
+    button.disabled=true;
+    try{
+        const res=await LpSocial.unblockUser(id,{expectedUserId:uid});
+        if(me?.authUser.id!==uid)return;
+        if(!res.ok){button.disabled=false;_toast(_friendlyFailReason(res.error),{error:true});return}
+        latestBlocks=latestBlocks.filter(b=>b.friend_id!==id);
+        renderSidebar();
+        _toast(t.unblockDone);
+        (document.querySelector('.blocked-box>summary')||$('tabFriends')).focus({preventScroll:true});
+    }catch(_){if(me){button.disabled=false;_toast(_friendlyFailReason('network'),{error:true})}}
 }
 
 /* ---- Add friend modal ---------------------------------------- */
@@ -1692,6 +1824,9 @@ async function openThread(meta){
     const tag=$('peerTag');
     tag.hidden=!friend?.battle_tag;
     if(friend?.battle_tag){tag.href=playerProfileUrl(friend);tag.textContent=friend.battle_tag;}
+    const blockHeadBtn=$('blockBtn');
+    blockHeadBtn.style.display=meta.kind==='dm'?'flex':'none';
+    blockHeadBtn.title=blockHeadBtn.ariaLabel=t.block;
     if(meta.kind==='dm'){
         if(meta.friend_avatar){av.innerHTML='<img src="'+escape(meta.friend_avatar)+'" referrerpolicy="no-referrer" alt="">'}
         else av.textContent=initials(meta.friend_nickname);
@@ -2947,6 +3082,6 @@ window.addEventListener('beforeunload',()=>{
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script defer src="/js/lpMessengerBar.js?v=1796420173"></script>
+<script defer src="/js/lpMessengerBar.js?v=1796434150"></script>
 </body>
 </html>

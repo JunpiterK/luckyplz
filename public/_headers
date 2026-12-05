@@ -1,10 +1,49 @@
+# ============================================================================
+# 보안 헤더 (2026-12 보안 점검) — 모든 경로에 더해진다.
+# Pages 의 _headers 는 매칭되는 규칙을 전부 이어 붙이므로 아래 규칙은 캐시 규칙과 충돌하지 않는다.
+# 단, 같은 이름의 헤더를 두 규칙이 모두 주면 "a, b" 로 합쳐진다 — Referrer-Policy 는
+# /auth/*·/r/* 가 따로 주므로 여기서는 일부러 넣지 않았다(브라우저 기본이 이미 strict-origin-when-cross-origin).
+#
+# 지금 강제하는 것(깨질 위험 0 에 가까운 것만):
+#   - nosniff / X-Frame-Options SAMEORIGIN : 랜딩 페이지가 /games/* 를 같은 출처 iframe 으로 쓰므로 DENY 는 안 됨
+#   - CSP 의 frame-ancestors / object-src / base-uri / form-action : 전부 사이트가 쓰지 않는 기능을 막는 것
+#   - HSTS : includeSubDomains·preload 는 의도적으로 뺐다(다른 서브도메인을 확인하기 전까지)
+#   - Permissions-Policy : 카메라는 QR 스캔(lpRoom.js)만 쓰므로 self, 마이크·위치·결제·USB 등은 끔
+#     (센서·전체화면·자동재생·클립보드는 건드리지 않았다)
+#   - COOP same-origin-allow-popups : 공유 창(window.open)은 그대로 열린다
+# 강제하지 못한 것: script-src. 거의 모든 페이지가 인라인 스크립트·on*= 핸들러라 'unsafe-inline' 이 필요하다.
+#   → 아래 Report-Only 정책으로 위반만 수집하고, 인라인 스크립트를 외부 파일로 옮긴 뒤(/ops /admin /auth /me /messages
+#     부터) 해시/논스로 좁혀 enforce 한다. 자세한 단계는 docs/SECURITY.md.
+# ============================================================================
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://cdn.babylonjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://flagcdn.com https://*.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; media-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://jkrpxijybuljdxkrbsan.supabase.co wss://jkrpxijybuljdxkrbsan.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://api.drand.sh https://drand.cloudflare.com https://cdn.jsdelivr.net https://cdn.babylonjs.com https://assets.babylonjs.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+
+# 로그인·내 정보·관리·상황판·메신저는 어떤 곳에도 iframe 으로 들어가지 않는다 → 같은 출처도 금지.
+# (위 /* 의 'self' 와 함께 적용되면 교집합 = 'none')
+/auth/*
+  Content-Security-Policy: frame-ancestors 'none'
+/me/*
+  Content-Security-Policy: frame-ancestors 'none'
+/admin/*
+  Content-Security-Policy: frame-ancestors 'none'
+/ops/*
+  Content-Security-Policy: frame-ancestors 'none'
+/messages/*
+  Content-Security-Policy: frame-ancestors 'none'
+
 # Start downloading the messenger skin while the browser is parsing the page.
 # Use the same version as the dynamically mounted sheet so they share a request.
 /*/
-  Link: </css/lp-messenger.css?v=1796420173>; rel=preload; as=style
+  Link: </css/lp-messenger.css?v=1796434150>; rel=preload; as=style
 
 /404
-  Link: </css/lp-messenger.css?v=1796420173>; rel=preload; as=style
+  Link: </css/lp-messenger.css?v=1796434150>; rel=preload; as=style
 
 # HTML files — `no-store` is the strongest tier (no-cache only forbids
 # *using* a cached copy without revalidation, but mobile Chrome / Samsung
@@ -22,21 +61,21 @@
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Pragma: no-cache
   Expires: 0
-  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796420173>; rel=preload; as=style
+  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796434150>; rel=preload; as=style
   X-Robots-Tag: index, follow
 
 /
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Pragma: no-cache
   Expires: 0
-  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796420173>; rel=preload; as=style
+  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796434150>; rel=preload; as=style
   X-Robots-Tag: index, follow
 
 /games/*
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Pragma: no-cache
   Expires: 0
-  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796420173>; rel=preload; as=style
+  Link: <https://luckyplz.com/sitemap.xml>; rel="sitemap"; type="application/xml", </css/lp-messenger.css?v=1796434150>; rel=preload; as=style
   X-Robots-Tag: index, follow
 
 # Rooms v2 — 방 허브(/lobby/)와 짧은 초대 링크(/r/CODE) 는 사람마다 다른 방이라 색인 대상이 아니다.

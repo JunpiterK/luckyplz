@@ -926,7 +926,7 @@
         var box = sh.querySelector('.lpt-qr');
         function draw() { try { var q = G.qrcode(0, 'M'); q.addData(url); q.make(); box.innerHTML = q.createImgTag(5, 0); } catch (_) { box.textContent = url; } }
         if (G.qrcode) draw();
-        else { var s = el('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; s.onload = draw; s.onerror = function () { box.textContent = ''; }; G.document.head.appendChild(s); }
+        else { var s = el('script'); s.src = '/vendor/qrcode.js'; s.onload = draw; s.onerror = function () { box.textContent = ''; }; G.document.head.appendChild(s); }
     };
 
     /* HUD 알약 — 플레이 중 방 정보 1개(코드 · 인원 · 연결점). 탭 → 방 시트 */

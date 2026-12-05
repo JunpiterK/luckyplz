@@ -35,6 +35,7 @@
         _cache.inbox = null;
         _cache.uid = null;
         _grpCache.list = null; _grpCache.uid = null;
+        _blockedIds.clear(); _blockedUid = null;
         /* Tear down the shared incoming-message channel so the next
            login re-creates it for the new user id. */
         if (_incomingChannel) {
@@ -102,6 +103,9 @@
                 result.data.forEach(p => profiles[p.id] = p);
             }
 
+            const blockedNow = _blockedFor(user.id);
+            blockedNow.clear();
+            mine.forEach(r => { if (r.status === 'blocked') blockedNow.add(r.user_a === user.id ? r.user_b : r.user_a); });
             const rows = mine.map(r => {
                 const otherId = r.user_a === user.id ? r.user_b : r.user_a;
                 const p = profiles[otherId] || {};
@@ -189,31 +193,115 @@
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
-    /** Block a friend / user. Status flips to 'blocked'; the block_by
-        column records who did it so unblocking can check. */
-    async function blockFriend(friendId, {expectedUserId} = {}) {
+    /* ---- Blocking ---------------------------------------------
+       One friendships row per pair keeps status 'blocked' + blocked_by. The server (2026-12-06-friend-blocks.sql)
+       hides that row from the blocked person, drops the pair from both inboxes and refuses requests, invites and DMs.
+       The RPCs are preferred; PGRST202 / 42883 (RPC not installed yet) falls back to the direct table write.
+       After an unblock there is NO relationship: either side must send a new friend request. */
+    const _blockedIds = new Set();
+    let _blockedUid = null;
+    function _blockedFor(uid) { if (_blockedUid !== uid) { _blockedIds.clear(); _blockedUid = uid; } return _blockedIds; }
+    function _missingRpc(error) {
+        const code = String(error?.code || ''), msg = String(error?.message || '');
+        return code === 'PGRST202' || code === '42883' || code === '404' || /could not find the function|does not exist|schema cache/i.test(msg);
+    }
+    function _blocksChanged(uid) {
+        invalidateFriends(uid);
+        _cache.inbox = null;
+        window.dispatchEvent(new CustomEvent('lp:inbox-invalidated', {detail:{userId:uid}}));
+        window.dispatchEvent(new CustomEvent('lp:blocks-changed', {detail:{userId:uid}}));
+    }
+    function _dropBlocked(rows, uid) {
+        const ids = _blockedFor(uid);
+        return ids.size && Array.isArray(rows) ? rows.filter(r => !ids.has(r.friend_id)) : rows;
+    }
+
+    /** Block a person (friend, requester, or anyone with a conversation). Result {ok} or {ok:false,error}. */
+    async function blockUser(friendId, {expectedUserId} = {}) {
         const session = await getSession();
         const user = session?.user;
         if (!session?.access_token || !user || (expectedUserId && user.id !== expectedUserId)) return {ok:false,error:'not_authenticated'};
-        const a = user.id < friendId ? user.id : friendId;
-        const b = user.id < friendId ? friendId : user.id;
+        if (!friendId || friendId === user.id) return {ok:false,error:'self'};
+        const auth = 'Bearer ' + session.access_token;
         try {
-            /* Upsert because (a,b) row may not exist yet (blocking
-               someone who never requested). */
-            const { error } = await getSupabase()
-                .from('friendships')
-                .upsert({
+            const sb = getSupabase();
+            let { data, error } = await sb.rpc('block_user', { p_target: friendId }).setHeader('Authorization', auth);
+            if (error && _missingRpc(error)) {
+                const a = user.id < friendId ? user.id : friendId;
+                const b = user.id < friendId ? friendId : user.id;
+                /* Upsert because (a,b) row may not exist yet (blocking someone who never requested). */
+                ({ error } = await sb.from('friendships').upsert({
                     user_a: a, user_b: b,
                     requester_id: user.id,
                     status: 'blocked',
                     blocked_by: user.id,
                     blocked_at: new Date().toISOString()
-                }, { onConflict: 'user_a,user_b' }).setHeader('Authorization','Bearer '+session.access_token);
+                }, { onConflict: 'user_a,user_b' }).setHeader('Authorization', auth));
+                data = { ok: true };
+            }
             if (error) return { ok: false, error: error.message };
-            invalidateFriends(user.id);
+            if (data && data.ok === false) return { ok: false, error: data.error || 'failed' };
+            _blockedFor(user.id).add(friendId);
+            _blocksChanged(user.id);
             return { ok: true };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
+    /** Kept for existing callers (the /u/ profile page). */
+    const blockFriend = blockUser;
+
+    /** Lift MY block. Only the blocker can; afterwards the two are strangers (no automatic friendship). */
+    async function unblockUser(friendId, {expectedUserId} = {}) {
+        const session = await getSession();
+        const user = session?.user;
+        if (!session?.access_token || !user || (expectedUserId && user.id !== expectedUserId)) return {ok:false,error:'not_authenticated'};
+        if (!friendId || friendId === user.id) return {ok:false,error:'self'};
+        const auth = 'Bearer ' + session.access_token;
+        try {
+            const sb = getSupabase();
+            let { data, error } = await sb.rpc('unblock_user', { p_target: friendId }).setHeader('Authorization', auth);
+            if (error && _missingRpc(error)) {
+                const a = user.id < friendId ? user.id : friendId;
+                const b = user.id < friendId ? friendId : user.id;
+                ({ error } = await sb.from('friendships').delete().eq('user_a', a).eq('user_b', b)
+                    .eq('status', 'blocked').eq('blocked_by', user.id).setHeader('Authorization', auth));
+                data = { ok: true };
+            }
+            if (error) return { ok: false, error: error.message };
+            if (data && data.ok === false) return { ok: false, error: data.error || 'failed' };
+            _blockedFor(user.id).delete(friendId);
+            _blocksChanged(user.id);
+            return { ok: true };
+        } catch (e) { return { ok: false, error: String(e) }; }
+    }
+
+    /** People I blocked: [{friend_id, nickname, battle_tag, avatar_url, blocked_at}], newest first. */
+    async function listBlocked() {
+        const generation = _accountGeneration;
+        const session = await getSession();
+        const user = session?.user;
+        if (!session?.access_token || !user) return { ok: false, error: 'not_authenticated' };
+        const auth = 'Bearer ' + session.access_token;
+        try {
+            const sb = getSupabase();
+            const { data, error } = await sb.rpc('list_my_blocks').setHeader('Authorization', auth);
+            let rows;
+            if (error) {
+                if (!_missingRpc(error)) return { ok: false, error: error.message };
+                const f = await getFriends({ force: true });
+                if (!f.ok) return f;
+                rows = f.rows.filter(r => r.direction === 'blocked-by-me').map(r => ({
+                    friend_id: r.friend_id, nickname: r.nickname, battle_tag: r.battle_tag, avatar_url: r.avatar_url, blocked_at: null }));
+            } else {
+                rows = (data || []).map(r => ({ friend_id: r.user_id, nickname: r.nickname || '(deleted)', battle_tag: r.battle_tag || null,
+                    avatar_url: r.avatar_url || null, blocked_at: r.blocked_at || null }));
+            }
+            if (generation !== _accountGeneration) return { ok: false, error: 'not_authenticated' };
+            const ids = _blockedFor(user.id);
+            ids.clear(); rows.forEach(r => ids.add(r.friend_id));
+            return { ok: true, rows };
+        } catch (e) { return { ok: false, error: String(e) }; }
+    }
+
 
     /* ---- Inbox + messages ------------------------------------ */
     /** Conversation list with unread counts. Cached 60 s. */
@@ -229,8 +317,9 @@
             const { data, error } = await getSupabase().rpc('dm_inbox');
             if (error) return { ok: false, error: error.message };
             if (_cache.uid !== user.id || generation !== _accountGeneration) return { ok:false, error:'not_authenticated' };
-            _cache.inbox = { rows: data || [], savedAt: Date.now() };
-            return { ok: true, rows: data || [] };
+            const rows = _dropBlocked(data || [], user.id);   // before the server filters it (2026-12-06-friend-blocks.sql)
+            _cache.inbox = { rows, savedAt: Date.now() };
+            return { ok: true, rows };
         } catch (e) { return { ok: false, error: String(e) }; }
     }
 
@@ -355,9 +444,14 @@
         _heldWired = true;
         window.LpPresence.onChange(() => {
             if (!_heldReads.size || (window.LpPresence.hiddenNow && window.LpPresence.hiddenNow())) return;
-            const runs = Array.from(_heldReads.values());
+            const runs = Array.from(_heldReads.entries());
             _heldReads.clear();
-            runs.forEach(run => { Promise.resolve().then(run).catch(() => {}); });
+            /* A flush that failed on the network goes back on hold (unless a newer mark for that thread arrived meanwhile);
+               { ok:false } without an error means "not this account any more" and is dropped on purpose. */
+            runs.forEach(([key, run]) => {
+                const back = () => { if (!_heldReads.has(key)) _heldReads.set(key, run); };
+                Promise.resolve().then(run).then(r => { if (r && r.ok === false && r.error) back(); }, back);
+            });
         });
     }
 
@@ -652,8 +746,9 @@
     async function sendTyping(threadKey) {
         const entry = _typingChannels.get(threadKey);
         if (!entry || Date.now()-entry.lastSent < 2800) return;
+        if (await _hiding()) return;   // typing would show a hidden member as online (checked before the throttle is consumed)
+        if (_typingChannels.get(threadKey) !== entry || Date.now()-entry.lastSent < 2800) return;
         entry.lastSent = Date.now();
-        if (await _hiding()) return;   // typing would show a hidden member as online
         try {
             const session = await getSession();
             if (!session?.user?.id || _typingChannels.get(threadKey) !== entry) return;
@@ -1097,7 +1192,7 @@
 
     window.LpSocial = {
         getFriends, sendFriendRequest, acceptFriendRequest,
-        removeFriend, blockFriend,
+        removeFriend, blockFriend, blockUser, unblockUser, listBlocked,
         getInbox, getUnreadCount, getThreadMessages, sendMessage, markThreadRead,
         getDmById, deleteDm,
         dmThreadId, subscribeToIncoming, subscribeToThread,

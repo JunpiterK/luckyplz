@@ -14,6 +14,11 @@ import { Edge, R, ok, sleep } from './h.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(HERE, '..', '..', 'public');
 const J = JSON.stringify;
+/* 공개 범위 선택기는 4칸(초대 전용·친구·공개·제목+비밀번호)이고 순서가 바뀌어 왔다 — 위치가 아니라 아이콘(칸의 .lpr-ico)으로 고른다 */
+const ACC_ICON = { hidden: '🔒', friends: '👥', public: '🌐', named: '🔑' };
+const SEG_FIND = (k) => `[...document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')].find(b=>{const i=b.querySelector('.lpr-ico');return i&&i.textContent===${J(ACC_ICON[k])}})`;
+const pickAcc = (k) => `(()=>{const b=${SEG_FIND(k)};if(!b)throw new Error('access option not found: ${k}');b.click()})()`;
+const onAcc = () => `(()=>{const m=${J(Object.fromEntries(Object.entries(ACC_ICON).map(([k, v]) => [v, k])))};const b=[...document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')].find(x=>x.classList.contains('on'));const i=b&&b.querySelector('.lpr-ico');return i?m[i.textContent]:null})()`;
 const SHOTS = process.env.BNET_SHOTS || path.join(os.tmpdir(), 'lp-bnet', 'ui', 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -80,19 +85,19 @@ async function main() {
                 if (gid === 'yut') await H.shot(path.join(SHOTS, 'yut-hub-p390.png'));
                 await H.click('.lpr-hub-sheet .lpr-btn.go');
                 await H.wait(`!!document.querySelector('.lpr-create-sheet .lpr-seg')`, 5000);
-                const sel = await H.ev(`[...document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')].findIndex(b=>b.classList.contains('on'))`);
-                const wantDef = gid === 'roulette' ? 0 : 1;
+                const sel = await H.ev(onAcc());
+                const wantDef = gid === 'roulette' ? 'hidden' : 'public';
                 ok(gid + '-default', sel === wantDef, '공개 범위 기본값(draw=초대 전용 · 그 밖=공개 대기실)', { sel, wantDef });
                 if (gid === 'yut') await H.shot(path.join(SHOTS, 'yut-create-p390.png'));
                 const titleVis0 = await H.ev(`getComputedStyle(document.querySelector('.lpr-create-sheet .lpr-in[aria-label]')||document.body).display`);
-                if (gid === 'roulette') { await H.ev(`document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')[1].click()`); }
+                if (gid === 'roulette') { await H.ev(pickAcc('public')); }
                 /* 제목+비밀번호를 PIN 없이 누르면 막힌다(yut 에서만) */
                 if (gid === 'yut') {
-                    await H.ev(`document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')[2].click()`);
+                    await H.ev(pickAcc('named'));
                     await H.click('.lpr-create-sheet .lpr-btn.go'); await sleep(250);
                     const blocked = await H.ev(`({room:!!LpRoomsUI.room(),msg:document.querySelector('.lpr-create-sheet .lpr-msg').textContent})`);
                     ok('yut-named-gate', !blocked.room && /PIN/.test(blocked.msg), '제목+비밀번호는 제목·PIN 없이 못 만든다', blocked);
-                    await H.ev(`document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')[1].click()`);
+                    await H.ev(pickAcc('public'));
                 }
                 const title = 'T ' + gid + ' <b>x</b>';
                 await H.ev(`(()=>{const i=document.querySelector('.lpr-create-sheet input.lpr-in[maxlength="32"]');i.value=${J(title)};i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
@@ -161,7 +166,7 @@ async function main() {
                 await H.click('.lp-rooms-btn'); await H.wait(`!!document.querySelector('.lpr-hub-sheet')`, 5000);
                 await H.click('.lpr-hub-sheet .lpr-btn.go'); await H.wait(`!!document.querySelector('.lpr-create-sheet .lpr-seg')`, 5000);
                 const saved = await H.ev(`localStorage.getItem('lpr_access')`);
-                await H.ev(`document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')[2].click()`);
+                await H.ev(pickAcc('named'));
                 await H.ev(`(()=>{const i=document.querySelector('.lpr-create-sheet input.lpr-in[maxlength="32"]');i.value='  Secret   Room ';i.dispatchEvent(new Event('input',{bubbles:true}));
                   const p=document.querySelector('.lpr-create-sheet .lpr-cells input');p.value='4821';p.dispatchEvent(new Event('input',{bubbles:true}))})()`);
                 await H.click('.lpr-create-sheet .lpr-btn.go');
@@ -199,7 +204,7 @@ async function main() {
                 await H.wait(`!!document.querySelector('.lp-rooms-btn')`, 15000);
                 await H.click('.lp-rooms-btn'); await H.wait(`!!document.querySelector('.lpr-hub-sheet')`, 5000);
                 await H.click('.lpr-hub-sheet .lpr-btn.go'); await H.wait(`!!document.querySelector('.lpr-create-sheet .lpr-seg')`, 5000);
-                await H.ev(`document.querySelectorAll('.lpr-create-sheet .lpr-seg .lpr-btn')[0].click()`);   /* 초대 전용(roomSetup 없음) */
+                await H.ev(pickAcc('hidden'));   /* 초대 전용(roomSetup 없음) */
                 await H.click('.lpr-create-sheet .lpr-btn.go');
                 await H.wait(`LpRoomsUI.room()&&LpRoomsUI.room().isHost`, 15000);
                 const inv = await H.ev(`({url:LpRoomsUI.room().inviteUrl(),code:LpRoomsUI.room().code,opts:LpRoomsUI.room().state().opts||{}})`);

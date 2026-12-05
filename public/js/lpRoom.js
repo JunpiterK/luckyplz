@@ -2341,7 +2341,7 @@
         if(window._lpQrPromise)return window._lpQrPromise;
         window._lpQrPromise=new Promise(function(resolve,reject){
             const s=document.createElement('script');
-            s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+            s.src='/vendor/qrcode.js';
             s.onload=resolve;
             s.onerror=reject;
             document.head.appendChild(s);

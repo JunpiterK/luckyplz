@@ -253,7 +253,7 @@
         var bd = E('div', 'lprc-bdg'), b = E('span');
         bd.appendChild(b); box.appendChild(bd);
         var f = FAIR[g.round] || {};
-        var info = f.wbad ? { kind: 'mismatch', n: f.wbad, round: g.round, cert: f.cert } : (f.wok > 1 ? { kind: 'verified', n: f.wok, round: g.round, cert: f.cert } : { kind: 'seed', round: g.round, cert: f.cert });
+        var info = f.wbad ? { kind: 'mismatch', n: f.wbad, round: g.round, cert: f.cert } : (f.wok > 1 && f.cert && f.cert.L && f.cert.L.length ? { kind: 'verified', n: f.wok, round: g.round, cert: f.cert } : { kind: 'seed', round: g.round, cert: f.cert });
         if (f.ok === false) info = { kind: 'mismatch', n: 1, round: g.round, cert: f.cert };
         try { if (G.LpRoomsUI && G.LpRoomsUI.badge) G.LpRoomsUI.badge(b, info); else if (G.LpFair) G.LpFair.badge(b, info); } catch (_) {}
         box.appendChild(E('div', 'lprc-mut', '📝 ' + t('self')));

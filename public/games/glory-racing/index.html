@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796420173">
+<meta name="lp-build" content="1796434150">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796420173";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796434150";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -130,7 +130,7 @@ peek: function () { return { why: why, ctx: ctxs.map(function (c) { return [c.st
     <meta name="twitter:description" content="액션 레이스 결과로 모임의 순서와 역할을 가볍게 정하세요.">
     <meta name="twitter:image" content="https://luckyplz.com/og/games/glory-racing.png?v=felt1">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');}</script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{page_location:location.href.split('#')[0].replace(/([?&]r=)[^&#]*/,'$1_').replace(/\/r\/[^\/?#]+/,'/r/_')});}</script>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0A0A1A">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1418,7 +1418,9 @@ function closeSaveModal(){document.getElementById('saveModal').style.display='no
 function confirmSave(){const listName=document.getElementById('listNameInput').value.trim();if(!listName){alert(T('a_enterName'));return}const lists=getSavedLists();const existingIndex=lists.findIndex(l=>l.name===listName);const count=parseInt(document.getElementById('playerCount').value);const names=[];for(let i=0;i<count;i++){const input=document.getElementById(`playerName${i}`);names.push(input&&input.value.trim()?input.value.trim():'')}if(existingIndex!==-1){if(confirm(T("a_exists",{name:listName}))){lists[existingIndex]={name:listName,names:names,count:count};saveLists(lists);alert(T('a_updated'));closeSaveModal();showSaveIndicator()}return}if(lists.length>=MAX_LISTS){alert(T('a_max',{max:MAX_LISTS}));return}lists.push({name:listName,names:names,count:count});saveLists(lists);alert(T('a_saved'));closeSaveModal();showSaveIndicator()}
 function openListModal(){renderSavedLists();document.getElementById('listModal').style.display='flex'}
 function closeListModal(){document.getElementById('listModal').style.display='none'}
-function renderSavedLists(){const lists=getSavedLists();const container=document.getElementById('savedListsContainer');if(lists.length===0){container.innerHTML='<div class="no-lists">'+T('noLists')+'</div>'}else{container.innerHTML=lists.map((list,index)=>`<div class="list-item" data-index="${index}"><span class="list-item-name">${list.name}</span><span class="list-item-count">${T('countPeople',{n:list.count})}</span><div class="list-item-buttons"><button class="list-item-btn load" data-action="load" data-index="${index}">${T('loadBtnS')}</button><button class="list-item-btn delete" data-action="delete" data-index="${index}">${T('deleteBtnS')}</button></div></div>`).join('')}}
+/* 보안(CI-05): 저장 목록 이름은 localStorage 값 — HTML 로 넣기 전에 이스케이프 */
+function lpEscL(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function renderSavedLists(){const lists=getSavedLists();const container=document.getElementById('savedListsContainer');if(lists.length===0){container.innerHTML='<div class="no-lists">'+T('noLists')+'</div>'}else{container.innerHTML=lists.map((list,index)=>`<div class="list-item" data-index="${index}"><span class="list-item-name">${lpEscL(list.name)}</span><span class="list-item-count">${T('countPeople',{n:Number(list.count)||0})}</span><div class="list-item-buttons"><button class="list-item-btn load" data-action="load" data-index="${index}">${T('loadBtnS')}</button><button class="list-item-btn delete" data-action="delete" data-index="${index}">${T('deleteBtnS')}</button></div></div>`).join('')}}
 function loadList(index){const lists=getSavedLists();if(index<0||index>=lists.length)return;const list=lists[index];document.getElementById('playerCount').value=clamp(list.count,2,12);document.getElementById('playerCountValue').textContent=clamp(list.count,2,12);generatePlayerNameInputs();for(let i=0;i<list.names.length&&i<12;i++){const input=document.getElementById(`playerName${i}`);if(input&&list.names[i])input.value=list.names[i]}closeListModal();alert(T("a_loaded",{name:list.name}))}
 function deleteList(index){const lists=getSavedLists();if(index<0||index>=lists.length)return;const listName=lists[index].name;if(confirm(T("a_delConfirm",{name:listName}))){lists.splice(index,1);saveLists(lists);renderSavedLists();showSaveIndicator()}}
 function quickLoad(){const lists=getSavedLists();if(lists.length===0){alert(T('a_none'));return}if(lists.length===1)loadList(0);else openListModal()}
@@ -1562,7 +1564,7 @@ function updateItemBoxes(deltaTime){itemBoxes.forEach(box=>{if(!box.active){box.
 function createItemPopup(x,y,itemType){const emojis={[ItemType.BOOST]:'⚡',[ItemType.STUN]:'💫',[ItemType.SLOW]:'🐢',[ItemType.CHILI]:'🌶️',[ItemType.BANANA]:'🍌',[ItemType.GLOVE]:'🥊',[ItemType.FART]:'💨',[ItemType.LID]:'🛡️',[ItemType.LASSO]:'🪢',[ItemType.BEES]:'🐝',[ItemType.BALLOON]:'🎈',[ItemType.SWAP]:'🌀',[ItemType.BOMB]:'💣',[ItemType.SKATES]:'⛸️',[ItemType.MEGA]:'📢',[ItemType.KICK]:'🦶',[ItemType.FREEZE]:'🧊',[ItemType.JET]:'🚀',[ItemType.TASER]:'⚡',[ItemType.EEL]:'🐍',[ItemType.HONEY]:'🍯',[ItemType.WALL]:'📦',[ItemType.ROCK]:'●',[ItemType.FLASH]:'✨'};itemPopups.push({x:x,y:y,emoji:emojis[itemType]||'📦',life:1})}
 function startFight(attacker,victim){if(!canFight(attacker) || !canFight(victim)) return;if(attacker.winnerBoostTimer>0||victim.winnerBoostTimer>0) return;const dx=Math.abs(attacker.x-victim.x),dy=Math.abs(attacker.y-victim.y),actualDist=Math.sqrt(dx*dx+dy*dy);if(actualDist>90)return;const midFX=(attacker.x+victim.x)/2,midFY=(attacker.y+victim.y)/2;if(isFightNearby(midFX,midFY,120))return;if(window.BRG&&BRG.preFight(attacker,victim)===false)return;fightsOccurred++;attacker.fightCount++;victim.fightCount++;AudioEngine.sfx.fightStart();attacker._lbShakeUntil=frameNow+600;victim._lbShakeUntil=frameNow+600;const midProgress=(attacker.progress+victim.progress)/2;attacker.progress=midProgress-0.25;victim.progress=midProgress+0.25;const midLane=(attacker.laneOffset+victim.laneOffset)/2;attacker.laneOffset=midLane-8;attacker.targetLaneOffset=midLane-8;victim.laneOffset=midLane+8;victim.targetLaneOffset=midLane+8;const midX=(attacker.x+victim.x)/2,midY=Math.min(attacker.y,victim.y)-20;createCollisionEffect(midX,midY,1.2);createShockwaveEffect(midX,midY);attacker.shakingEffect=1;victim.shakingEffect=1;attacker.expression='angry';victim.expression='angry';attacker.expressionTimer=5;victim.expressionTimer=5;attacker.state=PlayerState.ATTACKING;attacker.attackFrame=0;attacker.fightTimer=4.5;attacker.fightPartner=victim;attacker.facingRight=attacker.x<victim.x;attacker.currentAction=Math.floor(_grR()*FightActions.length);attacker.actionPhase=0;victim.state=PlayerState.ATTACKING;victim.attackFrame=0;victim.fightTimer=4.5;victim.fightPartner=attacker;victim.facingRight=victim.x<attacker.x;victim.currentAction=Math.floor(_grR()*FightActions.length);victim.actionPhase=0;fightPairs.push({player1:attacker,player2:victim,timer:4.5,hitTimer:0,currentAction:FightActions[Math.floor(_grR()*FightActions.length)],actionChangeTimer:0});addCommentary('fight',{p1:attacker.name,p2:victim.name})}
 function endFight(player1,player2){let _bw=null;if(window.BRG){const _r=BRG.fightResult(player1,player2);if(_r==='draw'){BRG.doubleKO(player1,player2);return}_bw=_r}const winner=_bw||(_grR()<0.5?player1:player2);const loser=winner===player1?player2:player1;createCollisionEffect(loser.x,loser.y-20,2);createShockwaveEffect(loser.x,loser.y-20);AudioEngine.sfx.fightEnd();winner.state=PlayerState.RUNNING;winner.winnerBoostTimer=4.5;winner.fightTimer=0;winner.fightPartner=null;winner.shakingEffect=0;winner.expression='happy';winner.expressionTimer=3;loser.state=PlayerState.KNOCKED_DOWN;loser.knockdownProgress=0;loser.stateTimer=2.8;loser.fightTimer=0;loser.fightPartner=null;loser.hitFlash=1;loser.expression='hurt';loser.expressionTimer=3;loser._lbLoseUntil=frameNow+900;winner._lbWinUntil=frameNow+500;hitEffects.push({x:loser.x,y:loser.y-20,life:1,type:_grRI(0,5)});fightPairs=fightPairs.filter(pair=>!(pair.player1===player1||pair.player1===player2||pair.player2===player1||pair.player2===player2));addCommentary('fightEnd',{winner:winner.name});if(window.BRG)BRG.onKO(winner,loser)}
-function updateFightLabels(){_flCount++;if(_flCount<12)return;_flCount=0;const container=document.getElementById('fightLabelsContainer');if(!fightPairs.length&&!container.firstChild)return;container.innerHTML='';fightPairs.forEach(pair=>{const midX=(pair.player1.x+pair.player2.x)/2,midY=Math.min(pair.player1.y,pair.player2.y)-100;const label=document.createElement('div');label.className='fight-label';label.style.left=`${midX}px`;label.style.top=`${midY}px`;const action=pair.currentAction;label.innerHTML=`<span class="player-name">${pair.player1.name}</span><span class="vs-text">⚔️VS⚔️</span><span class="player-name">${pair.player2.name}</span><br><span class="action-row">${action.emoji} ${action.korean}</span>`;container.appendChild(label)})}
+function updateFightLabels(){_flCount++;if(_flCount<12)return;_flCount=0;const container=document.getElementById('fightLabelsContainer');if(!fightPairs.length&&!container.firstChild)return;container.innerHTML='';fightPairs.forEach(pair=>{const midX=(pair.player1.x+pair.player2.x)/2,midY=Math.min(pair.player1.y,pair.player2.y)-100;const label=document.createElement('div');label.className='fight-label';label.style.left=`${midX}px`;label.style.top=`${midY}px`;const action=pair.currentAction;label.innerHTML=`<span class="player-name">${lpEscL(pair.player1.name)}</span><span class="vs-text">⚔️VS⚔️</span><span class="player-name">${lpEscL(pair.player2.name)}</span><br><span class="action-row">${action.emoji} ${action.korean}</span>`;container.appendChild(label)})}
 function createDust(x,y,direction,color='rgba(210,180,140,0.8)'){for(let i=0;i<6;i++)dustEffects.push({x:x+(_grR()-0.5)*12,y:y+5+_grR()*5,vx:direction*(1.5+_grR()*2.5),vy:-_grR()*2.5,life:0.6+_grR()*0.3,size:4+_grR()*5,color:color})}
 function createSplash(x,y){AudioEngine.sfx.splash();for(let i=0;i<10;i++){const angle=_grR()*Math.PI*2,speed=2+_grR()*4;splashEffects.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-3,life:0.7+_grR()*0.3,size:3+_grR()*4})}}
 function createSpark(x,y,color='#FFD700'){for(let i=0;i<8;i++){const angle=_grR()*Math.PI*2,speed=3+_grR()*5;sparkEffects.push({x:x,y:y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:0.5+_grR()*0.3,size:2+_grR()*3,color:color})}}
@@ -1899,7 +1901,7 @@ function updateLeaderboard(){
         const check=player.finished?'<span class="rank-check">✓</span>':'';
         const kd=(!player.finished&&player.state===PlayerState.KNOCKED_DOWN)?'<span class="rank-kd">💫</span>':'';
         const mv=(!player.finished&&player._lbMoveUntil>now)?`<span class="rank-move ${player._lbMoveDir}">${player._lbMoveDir==='up'?'▲':'▼'}</span>`:'';
-        return `<div class="ranking-item${topClass}${finClass}${fx}" style="border-left:3px solid ${player.shirtColor}${styleLeft}"><span class="rank-number">${rankLabel(rank)}</span>${check}${kd}<span class="rank-name">${player.name}</span>${mv}</div>`;
+        return `<div class="ranking-item${topClass}${finClass}${fx}" style="border-left:3px solid ${player.shirtColor}${styleLeft}"><span class="rank-number">${rankLabel(rank)}</span>${check}${kd}<span class="rank-name">${lpEscL(player.name)}</span>${mv}</div>`;
     }).join('');
 }
 function displayCommentary(){
@@ -4991,7 +4993,7 @@ function lpPodiumHtml(items){
         const p=items[i];if(!p)return '';
         return `<div class="lp-podium-slot s${i+1}"><div class="lp-podium-medal">${medal[i]}</div>`
              + `<span class="lp-podium-color" style="background:${p.color}"></span>`
-             + `<div class="lp-podium-name">${p.name}</div>`
+             + `<div class="lp-podium-name">${lpEscL(p.name)}</div>`
              + (p.sub?`<div class="lp-podium-sub">${p.sub}</div>`:'')
              + `<div class="lp-podium-block">${i+1}</div></div>`;
     };
@@ -5014,7 +5016,7 @@ function showResults(){if(window.__grv2)setTimeout(function(){__grv2.onResults()
     /* 1·2·3위 = 시상대, 4위 이하 = 목록 (2026-08-19, 카레이싱과 동일 규격) */
     const top3=finishOrder.slice(0,3).map(p=>({name:p.name,color:p.shirtColor,sub:p.finished?T('finTime2',{t:p.finishTime.toFixed(3)}):T('dnf')}));
     const restLabel=finishOrder.length>3?`<div class="lp-rest-label">${rankLabel(4)}~</div>`:'';
-    finalRankings.innerHTML=lpPodiumHtml(top3)+restLabel+finishOrder.map((player,index)=>{if(index<3)return '';const rank=index+1;const time=player.finished?T('finTime2',{t:player.finishTime.toFixed(3)}):T('dnf');return `<div class="final-rank"><span class="final-rank-number">${rankLabel(rank)}</span><span class="player-color" style="background:${player.shirtColor}"></span><span class="player-name">${player.name}</span><span class="player-time">${time}</span></div>`}).join('');
+    finalRankings.innerHTML=lpPodiumHtml(top3)+restLabel+finishOrder.map((player,index)=>{if(index<3)return '';const rank=index+1;const time=player.finished?T('finTime2',{t:player.finishTime.toFixed(3)}):T('dnf');return `<div class="final-rank"><span class="final-rank-number">${rankLabel(rank)}</span><span class="player-color" style="background:${player.shirtColor}"></span><span class="player-name">${lpEscL(player.name)}</span><span class="player-time">${time}</span></div>`}).join('');
     lpPodiumReveal(finalRankings);
     showLunchReport();
     document.getElementById('raceAgainBtn').hidden=_grIsV2G()||!!(window.__grv2&&__grv2.certView);
@@ -5368,7 +5370,7 @@ window.__grv2=(function(){
         };
         const go=()=>LpFair.cert.decode(m[1]).then(a=>verifyAtt(a).then(v=>show(v.ok,v.ok?v.fo:(a.params&&a.params.fo)))).catch(()=>show(false,[]));
         if(window.LpFair)go();
-        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796420173';s.onload=go;document.head.appendChild(s);}
+        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796434150';s.onload=go;document.head.appendChild(s);}
     }
     setTimeout(certMode,300);
     return V;
@@ -5376,7 +5378,7 @@ window.__grv2=(function(){
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796420173" defer></script>
+<script src="/js/siteFooter.js?v=1796434150" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===

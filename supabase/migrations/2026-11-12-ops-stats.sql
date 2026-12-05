@@ -157,6 +157,16 @@ $$;
 revoke all on function public.lp_stat_housekeep() from public, anon, authenticated;
 
 
+-- 수집 열쇠(선택): 행이 있으면 body 의 k 가 맞는 호출만 저장한다(Pages Function 이 채움). 설정은 docs/OPERATOR_SQL_2026-12-05.md §6.
+-- 2026-12-06-security-hardening.sql 과 같은 정의다 — 이 파일을 나중에 다시 돌려도 약한 함수로 되돌아가지 않는다.
+create table if not exists public.lp_stat_secret (
+    id       int  primary key check (id = 1),
+    key_hash text not null check (key_hash ~ '^[0-9a-f]{64}$'),
+    set_at   timestamptz not null default now()
+);
+alter table public.lp_stat_secret enable row level security;
+revoke all on public.lp_stat_secret from anon, authenticated;
+
 create or replace function public.lp_stat_ingest(p jsonb)
 returns void
 language plpgsql security definer
@@ -168,8 +178,19 @@ declare
     v_vid uuid;
     v_dur int;
     v_tz  text;
+    v_hash text;
+    v_keyed boolean := false;
 begin
     if p is null or jsonb_typeof(p) <> 'object' then return; end if;
+
+    select s.key_hash into v_hash from public.lp_stat_secret s where s.id = 1;
+    if v_hash is not null then
+        if encode(sha256(convert_to(coalesce(p->>'k', ''), 'UTF8')), 'hex') <> v_hash then
+            return;
+        end if;
+        v_keyed := true;     -- 유효한 열쇠를 가진 호출(우리 Pages Function)
+    end if;
+
     begin
         v_id  := (p->>'id')::uuid;
         v_sid := (p->>'sid')::uuid;
@@ -180,10 +201,19 @@ begin
     end;
     if v_id is null or v_sid is null or v_vid is null then return; end if;
 
+    -- 새 페이지뷰에만 예산: 전체 분당 1500(열쇠 없는 호출에만) · 방문자 하루 400 · 세션 시간당 200.
+    -- 열쇠가 있는 호출에 전체 상한을 걸지 않는다: 제3자가 예산을 먼저 채워 진짜 방문을 떨어뜨릴 수 없다(열쇠 없는 호출은 거절됨).
+    if not exists (select 1 from public.lp_hits where id = v_id) then
+        if not v_keyed
+           and (select count(*) from public.lp_hits where ts > now() - interval '1 minute') >= 1500 then return; end if;
+        if (select count(*) from public.lp_hits where vid = v_vid and ts > now() - interval '1 day') >= 400 then return; end if;
+        if (select count(*) from public.lp_hits where sid = v_sid and ts > now() - interval '1 hour') >= 200 then return; end if;
+    end if;
+
     v_tz := left(nullif(p->>'tz', ''), 50);
     if v_tz is not null then
         begin
-            perform now() at time zone v_tz;      -- 잘못된 이름이면 이후 집계가 깨진다
+            perform now() at time zone v_tz;
         exception when others then
             v_tz := null;
         end;
@@ -223,7 +253,9 @@ begin
             dur  = greatest(h.dur, excluded.dur)
         where h.sid = excluded.sid and h.ts > now() - interval '12 hours';
 
-    if jsonb_typeof(p->'ev') = 'array' then
+    -- 한 페이지뷰에 붙는 이벤트는 100개까지(같은 id 를 되풀이해 보내는 범람 차단)
+    if jsonb_typeof(p->'ev') = 'array'
+       and (select count(*) from public.lp_events where pv = v_id) < 100 then
         insert into public.lp_events (pv, sid, name, game, props)
         select v_id, v_sid, x->>'n', left(nullif(x->>'g', ''), 32),
                case when jsonb_typeof(x->'p') = 'object' and length((x->'p')::text) <= 300 then x->'p' end
@@ -682,7 +714,10 @@ revoke all on function public.lp_ops_read(text, text, jsonb) from public;
 grant execute on function public.lp_ops_read(text, text, jsonb) to anon, authenticated;
 
 
--- 확인: 아래가 7행이면 적용 완료
-select proname from pg_proc
- where proname in ('lp_stat_ingest', 'lp_ops_board', 'lp_ops_sessions', 'lp_ops_live', 'lp_ops_days', 'lp_ops_read', '_lp_ops_allowed')
+-- 확인: 아래가 7행이면 적용 완료. lp_stat_ingest 행의 key_check 는 반드시 true (열쇠 확인이 들어 있다는 뜻), 나머지 행은 비어 있다
+select proname,
+       case when proname = 'lp_stat_ingest' then prosrc like '%lp_stat_secret%' and prosrc like '%v_keyed%' end as key_check
+  from pg_proc
+ where pronamespace = 'public'::regnamespace
+   and proname in ('lp_stat_ingest', 'lp_ops_board', 'lp_ops_sessions', 'lp_ops_live', 'lp_ops_days', 'lp_ops_read', '_lp_ops_allowed')
  order by proname;

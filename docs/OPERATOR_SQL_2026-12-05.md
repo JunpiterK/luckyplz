@@ -144,3 +144,107 @@ select (select bool_or(has_column_privilege(r,'public.profiles',c,'select'))
 - 숨은 친구에게 보낸 초대는 대기 중으로 남아 만료까지 응답이 없다(꺼진 친구와 같다). 숨은 사람이 보임으로 돌아오면 2분 안의 초대는 그때 뜰 수 있다.
 - 운영자(`admin_list_users`)는 `last_seen_at`·이메일을 계속 본다(의도).
 - 규칙: 앞으로 `profiles` 에 `select('*')` 를 쓰지 않는다. 내 행은 `get_my_profile()` / `_fetchProfile()` 로, 다른 사람은 공개 컬럼만 이름으로.
+
+## 6–7. 보안 강화 + 차단 (2026-12-06)
+
+**순서 (이대로):** ① 이 변경이 담긴 **클라이언트 빌드를 먼저 배포**하고 라이브가 된 뒤 10분 기다린다(열린 탭이 새 빌드로 갈아타는 시간). ② 5번(`2026-12-06-profile-column-privacy.sql`) **다음** `2026-12-06-security-hardening.sql`. ③ `2026-12-06-friend-blocks.sql`. 둘 다 멱등·`begin/commit` 한 파일씩 붙여 넣는다.
+- 두 파일은 서로 순서와 무관하다(양쪽 순서·각 2회 적용·새로 만든 DB 와의 비교로 함수 정의·권한·정책·트리거·제약·인덱스가 같음을 확인했다). 그래도 위 순서를 권한다 — 차단 UI 가 없는 옛 탭이 새 서버 규칙(차단당한 쪽에 "찾을 수 없음")을 만나는 시간을 줄이려는 것이다.
+- 통계 테이블(`lp_hits`)이 없는 DB 면 통계 부분만 건너뛴다(`NOTICE: ... skipping lp_stat_ingest`) — 나중에 `2026-11-12-ops-stats.sql` 을 적용해도 같은 강화판 함수가 깔린다. 스토리지 스키마가 없는 DB 면 §9b 도 건너뛴다.
+- 클라이언트는 적용 전에도 후에도 동작한다: 차단·해제·목록은 RPC 가 없으면(`PGRST202`/`42883`) 예전 upsert·delete 경로로, 그 밖의 경로(읽음 표시 UPDATE, 메시지 INSERT, 모든 RPC)는 그대로다. 새로 거절되는 것은 위조 경로뿐이다. 로그인 없이 쓰는 게임은 영향 없다.
+
+**기대 출력 (두 파일 모두):** `Success. No rows returned`. NOTICE 는 정상이다 — 첫 적용 때 `policy "..." does not exist, skipping`, `security-hardening: dropped broad storage SELECT policy <이름>`(지워진 넓은 목록 정책 이름 — **여기에 `chat_attach_write/update/delete_own_folder` 가 나오면 안 된다**), 통계 미설치 DB 는 `skipping lp_stat_ingest`. 에러가 나면 파일 전체가 취소되어(트랜잭션) 반쯤 적용된 상태는 없다.
+
+**바뀌는 것 (사용자 눈에)**
+- 메시지 **삭제(5분 이내 전체 삭제)와 방장의 강퇴·타인 메시지 삭제**가 처음으로 실제로 동작한다. 지금까지는 `created_by` 컬럼 오타와 "본문 또는 첨부 필수" 제약 때문에 항상 실패했다.
+- 정지된 계정은 친구에게도 DM 을 못 보낸다(그룹 채팅은 원래 막혀 있었다).
+- 메시지 시각은 서버 시각, 새 메시지는 항상 안 읽음. 첨부는 이 프로젝트의 `chat-attachments` 안 **내 폴더**의 png·jpeg·gif·webp·heic 만(그 밖은 `invalid_attachment_url` / `invalid_attachment_type`).
+- DM·그룹 메시지는 분당 40개, 반응은 분당 60개, 그룹 방 생성은 하루 10개까지(`rate_limited`).
+- 프로필 사진은 Google·Kakao·Naver CDN 과 이 프로젝트 스토리지 주소만 저장된다. 그 밖의 값은 오류 없이 **비워진다**(기본 아바타). 이미 저장된 값은 그대로다(바뀔 때만 검사).
+- 프로필 이메일은 로그인 계정 이메일로 고정된다(차단 도메인 검사가 진짜 주소를 본다). 카카오처럼 계정 이메일이 없으면 입력값이 남는다.
+- 직접 `profiles` 에 INSERT/UPDATE 해서 `profile_complete=true` 를 만들 수 없다. 완료는 설정 화면(`finish_player_setup`)만 준다.
+- 계정 삭제 감사 기록(`self_delete`)에 이메일이 더는 남지 않는다. 이미 쌓인 옛 행은 그대로(필요하면 `update public.admin_audit_log set metadata = metadata - 'email' where action = 'self_delete';`).
+- 빙고 v1 방(영숫자 코드)의 우승자 기록만 DB 를 쓴다. v2 방 코드(`v2-…`)는 쓰기·읽기 모두 막혀 목록으로 새지 않는다.
+- 첨부 경로는 `<내 uid>/` 뒤에 URL 안전 문자만 허용 — `..`·`.`·빈 구간·`%2e %2f %5c %00 %25` 는 `invalid_attachment_url`(다른 사람 폴더 파일을 내 메시지에 거는 것 차단). 정상 업로드(`<uid>/<uuid>-<이름>.png`)는 그대로 통과.
+- 정지·채팅정지 중에는 `delete_dm` / `delete_group_msg` 로 **자기** 메시지를 못 지운다(`not_allowed`). 방장이 남의 메시지를 지우는 것은 그대로.
+- `chat-attachments` 스토리지: 넓은 SELECT 정책("누구나 전체 이미지 목록")을 지우고 **올린 사람 · DM 상대 · 그룹방 멤버만** API 로 목록·조회하게 좁힌다. 이미 올라간 이미지는 공개 URL 이라 **그대로 보인다**(채팅 화면 변화 없음). 업로드도 그대로(내 폴더 insert 정책은 건드리지 않는다).
+- 삭제한 메시지·삭제한 계정의 첨부 파일 경로가 `public.lp_attachment_purge` 에 쌓인다(앱 역할은 접근 불가). 파일 자체는 남으니 가끔 서비스 키로 비운다 — `docs/SECURITY.md` 5절.
+
+**바뀌는 것 — 차단 (`2026-12-06-friend-blocks.sql`)**
+- 차단하면 서로의 친구 목록·대화 목록(받은편지함·안 읽은 수)에서 사라지고, 서로 친구 요청·게임 초대·DM 을 보낼 수 없다. 차단 순간 보류 중인 게임 초대는 자동 취소된다. **같이 들어 있는 그룹 채팅은 그대로**다(그룹 멤버십은 건드리지 않는다).
+- 차단당한 쪽은 알림도 표시도 받지 않는다. 차단 행은 차단한 사람에게만 보인다(RLS). 차단당한 쪽의 친구 요청은 "찾을 수 없음", DM 은 "친구가 아님" 과 같은 실패로 끝난다(예전에는 `blocked` 가 그대로 보였다). 차단한 본인에게는 기존 문구("추가할 수 없는 상대예요")가 나간다.
+- 차단 해제 = 행 삭제. 관계는 없음으로 돌아가고 **친구는 자동 복구되지 않는다**. 해제는 차단한 사람만 할 수 있다(차단당한 쪽의 해제·직접 DELETE/UPDATE 는 아무 일도 없다).
+- 이미 상대가 나를 차단한 쌍에서 내가 `block_user` 를 불러도 행은 바뀌지 않고 `ok:true` 만 돌아온다(차단당한 쪽이 응답으로 차단 사실을 알아내지 못하게). 한 쌍에 행이 하나라서 **서로 차단하면 먼저 건 쪽 하나만** 목록에 보인다. 차단은 한 사람당 200명까지.
+- 새 RPC `block_user(p_target)` · `unblock_user(p_target)` · `list_my_blocks()` — 로그인 사용자 전용(anon 은 `42501`).
+
+**방문 통계 수집 열쇠 (선택, 권장 · Pages Function 수정이 먼저)**
+공개 키로 `lp_stat_ingest` 를 직접 부르면 통계를 위조·범람시킬 수 있다. 파일은 열쇠가 **없으면 예전처럼 열려 있고**(예산만 적용: 전체 분당 1500·방문자 하루 400·세션 시간당 200·페이지뷰당 이벤트 100), **열쇠를 넣으면 body 의 `k` 가 맞는 호출만** 저장한다.
+1. Cloudflare Pages → 환경변수(암호화) `LP_STAT_KEY` = 긴 무작위 문자열. `functions/api/p.js` 가 Supabase 로 보내는 body 에 `k: env.LP_STAT_KEY` 를 넣도록 배포한다(클라이언트가 보낸 값이 아니라 Function 이 직접 채운다).
+2. 그 배포가 라이브가 된 **뒤에** SQL Editor 에서(문자열은 1번과 같은 값, 파일·저장소에 남기지 말 것):
+```sql
+insert into public.lp_stat_secret(id, key_hash) values (1, encode(sha256(convert_to('여기에_LP_STAT_KEY_값', 'UTF8')), 'hex'))
+on conflict (id) do update set key_hash = excluded.key_hash, set_at = now();
+```
+열쇠를 먼저 넣고 Function 을 늦게 배포하면 그 사이 통계가 안 쌓인다. 해제: `delete from public.lp_stat_secret;`
+`functions/api/p.js` 는 `LP_STAT_KEY` 환경변수가 있으면 `k` 를 이미 채운다(이번 변경에 포함). **열쇠를 넣기 전에는** 전체 분당 1500 상한을 아무나(공개 키로 직접 호출) 채워 진짜 방문을 떨어뜨릴 수 있다 — 열쇠를 넣은 뒤에는 열쇠 있는 호출에 전체 상한이 걸리지 않으므로 그럴 수 없다(방문자·세션별 상한은 계속).
+
+**설치 확인 (한 줄, 한 행)** — `true` = 설치됨. 두 파일을 다 적용했으면 열 16개가 전부 `true`. 앞 11개는 security-hardening, 뒤 5개(`차단_*`)는 friend-blocks 이다. `통계수집_열쇠_예산` 은 통계 테이블이 없는 DB 에서는 해당 없음이라 `true` 로 나온다(그때는 ops-stats 적용 후 다시 확인). `채팅이미지_목록_차단` 은 스토리지 스키마가 없으면 `true`.
+```sql
+select (not has_column_privilege('authenticated','public.direct_messages','body','update')
+        and not has_column_privilege('authenticated','public.direct_messages','from_id','update')
+        and has_column_privilege('authenticated','public.direct_messages','read_at','update')) as "DM_수신자_수정불가",
+       not exists (select 1 from pg_policies where schemaname='public' and tablename='direct_messages' and policyname='dm_insert_from') as "정지계정_DM차단",
+       (select count(*) = 2 from pg_trigger where tgname in ('aa_dm_insert_normalize','aa_chat_insert_normalize') and not tgisinternal) as "시각_첨부_가드",
+       (select count(*) = 4 from pg_trigger where tgname = 'ab_flood_guard' and not tgisinternal) as "연타_제한",
+       (select count(*) = 2 from pg_trigger where tgname in ('aa_profile_email_derive','aa_profile_avatar_guard') and not tgisinternal) as "프로필_이메일_아바타_가드",
+       coalesce((select with_check like '%A-Za-z0-9%' from pg_policies where schemaname='public' and tablename='bingo_winners' and policyname='bingo_winners_insert_all'), false) as "빙고_v2_쓰기차단",
+       coalesce((select prosrc not like '%created_by%' from pg_proc where proname='kick_group_chat_member' and pronamespace='public'::regnamespace), false) as "강퇴RPC_수정",
+       coalesce((select prosrc like '%interval ''1 day''%' and prosrc like '%lp_stat_secret%' and prosrc like '%v_keyed%' from pg_proc where proname='lp_stat_ingest' and pronamespace='public'::regnamespace), true) as "통계수집_열쇠_예산",
+       coalesce((select prosrc like '%[.]{1,2}%' from pg_proc where proname='msg_insert_normalize' and pronamespace='public'::regnamespace), false) as "첨부_경로_엄격",
+       (select count(*) = 2 from pg_proc where proname in ('delete_dm','delete_group_msg') and pronamespace='public'::regnamespace and prosrc like '%not_allowed%') as "정지중_삭제_차단",
+       (to_regclass('storage.objects') is null
+        or not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects' and cmd='SELECT'
+                        and qual ilike '%chat-attachments%' and qual !~* '(auth[.]uid|foldername|owner)')) as "채팅이미지_목록_차단",
+       exists (select 1 from pg_policies where schemaname='public' and tablename='friendships' and policyname='friendships_select_own'
+                 and qual like '%blocked_by%') as "차단_상대에게_안보임",
+       (select count(*) = 3 from pg_proc where pronamespace='public'::regnamespace and proname in ('block_user','unblock_user','list_my_blocks')
+           and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) as "차단_RPC_3종",
+       coalesce((select prosrc like '%blocked_by is not distinct from%' from pg_proc where proname='send_friend_request' and pronamespace='public'::regnamespace), false) as "차단_친구요청_비노출",
+       coalesce((select prosrc like '%f.status = ''blocked''%' from pg_proc where proname='dm_inbox' and pronamespace='public'::regnamespace), false) as "차단_대화목록_제외",
+       (select count(*) = 1 from pg_trigger where tgname='zz_friendship_block_effects' and not tgisinternal) as "차단_초대_자동취소";
+```
+
+**롤백**
+- 클라이언트가 막히면(예상 밖): `grant update on public.direct_messages, public.chat_messages, public.chat_members, public.chat_rooms to authenticated;` 와 `grant delete on public.direct_messages, public.chat_messages to authenticated;` — **받은 메시지 위조 구멍이 다시 열린다.** 원인을 찾은 뒤 다시 잠글 것.
+- 개별 가드만 끄기: `drop trigger aa_dm_insert_normalize on public.direct_messages;` / `drop trigger aa_chat_insert_normalize on public.chat_messages;` / `drop trigger ab_flood_guard on public.direct_messages;`(chat_messages·message_reactions·chat_rooms 도 같은 이름) / `drop trigger aa_profile_avatar_guard on public.profiles;` / `drop trigger aa_profile_email_derive on public.profiles;` / `drop trigger bingo_winners_guard on public.bingo_winners;`
+- 정지 계정 DM 차단만 되돌리기는 권장하지 않는다(`dm_insert_from` 재생성 = 정지 우회).
+
+**이번에 일부러 안 고친 것 / 운영자 판단**
+- **계정 삭제 재인증(A11):** 서버에서 "최근 로그인"을 믿을 수 있는 값이 없다(JWT `iat` 는 토큰 갱신마다 새로 찍힌다). 클라이언트가 삭제 전에 비밀번호·OAuth 재로그인을 요구하고 확인 문구를 받는 방식으로 막아야 한다(`public/me/index.html`).
+- **공개 프로필 열거(DB-08):** 닉네임·배틀태그·소개는 친구 찾기와 공개 프로필(`/u/`)이 익명으로 읽는 의도된 공개 정보다. 막으려면 `/u/`·리더보드를 RPC 로 옮겨야 한다.
+- **리더보드 점수 신뢰(DB-10):** 클라이언트가 점수를 계산하는 게임이라 서버가 진위를 알 수 없다. 게임별 최대치(스네이크 판 크기 등)를 확정해 `record_*_attempt` 상한을 낮추는 것이 다음 단계.
+- **기본 권한(DB-13):** `alter default privileges ... revoke` 는 앞으로 만드는 모든 테이블의 grant 를 따로 써야 해서 이번에는 하지 않았다. 대신 새 테이블 마이그레이션에 RLS 와 `revoke all ... from anon, authenticated` 를 명시하고, 필요한 컬럼만 `grant` 할 것.
+- **`burger_rank_info`:** `burger_records` 테이블이 `schema.sql` 에 없다. 운영 DB 에서 `select to_regclass('public.burger_records');` 가 null 이면 이 함수는 항상 실패한다(보안 영향 없음, 기능 확인 필요).
+- **스토리지 정책:** `chat-attachments` 버킷의 정책은 `schema.sql` 에 주석뿐이라 라이브 상태를 확인하지 못했다. 파일의 §9b 는 "버킷을 언급하고 `auth.uid`·`foldername`·`owner` 가 없는 SELECT 정책"을 전부 지우므로, 대시보드(Storage → Policies)에서 적용 뒤 `chat_attach_read_scoped` 하나만 SELECT 로 남았는지, 버킷이 public·이미지 MIME 제한이고 `insert/update/delete` 가 폴더 = `auth.uid()` 로 걸려 있는지 확인할 것.
+- **이미지 URL 은 아직 공개:** 버킷이 공개인 동안 *정확한 URL 을 아는 사람* 은 파일을 받는다(목록만 막았다). 비공개 버킷 + 서명 URL 로 가려면 클라이언트(`lpSocial.js` · `/messages/` · `lpMessengerBar.js`) 변경이 필요하다 — 계획은 `docs/SECURITY.md` 5절.
+- **파일 삭제는 수동:** 메시지·계정 삭제 시 스토리지 파일은 안 지워진다(SQL 로는 안전하게 못 지움). `lp_attachment_purge` 큐를 서비스 키로 비우는 절차: `docs/SECURITY.md` 5절.
+
+**롤백 — 차단 (`friend-blocks`)** (DB 만 되돌려도 클라이언트는 예전 경로로 동작한다)
+```sql
+drop trigger if exists zz_friendship_block_effects on public.friendships;
+drop function if exists public.friendship_block_effects();
+drop function if exists public.block_user(uuid);
+drop function if exists public.unblock_user(uuid);
+drop function if exists public.list_my_blocks();
+drop policy if exists "friendships_select_own" on public.friendships;
+create policy "friendships_select_own" on public.friendships for select using (auth.uid() in (user_a, user_b));
+```
+`send_friend_request`·`dm_inbox` 의 차단 분기는 두어도 무해하다(되돌리려면 저장소 `git show HEAD:supabase/schema.sql` 의 옛 본문을 다시 실행). 이미 걸린 차단 행은 그대로 남는다.
+
+**롤백(2차)** — 아래를 쓰면 해당 방어가 사라진다.
+- 스토리지 목록 되돌리기(권장 안 함): `drop policy "chat_attach_read_scoped" on storage.objects;` 후 필요하면 예전 정책 재생성.
+- 정지 중 삭제 차단만 해제: §6 파일의 `delete_dm`/`delete_group_msg` 정의에서 `not_allowed` 줄을 빼고 다시 실행.
+
+**차단에서 일부러 안 고친 것 / 한계**
+- 차단당한 쪽이 `friendships` 에 직접 INSERT 하면 기본키 충돌(`23505`)로 "행이 있다" 는 것까지는 추정할 수 있다(친구 요청 RPC 는 숨긴다). API 를 직접 두드리는 사람 한정이다.
+- 같은 그룹 채팅·방·리더보드 안에서는 서로 보인다(차단은 1:1 접점만 끊는다).
+- `/u/` 프로필 페이지·`lpRoom.js` 에 남은 `blocked-by-them`/`blocked` 처리 분기는 서버가 더는 보내지 않아 죽은 코드다(무해).

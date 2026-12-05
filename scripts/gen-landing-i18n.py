@@ -112,7 +112,7 @@ TEMPLATE = """<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+KR:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{{page_location:location.href.split('#')[0].replace(/([?&]r=)[^&#]*/,'$1_').replace(/\\/r\\/[^\\/?#]+/,'/r/_')}});</script>
 <style>
   :root{{--primary:#FF6B35;--secondary:#00D9FF;--accent:#FFE66D;--dark:#0A0A1A;--surface:#12122a;--border:rgba(255,255,255,.1);--text:#e8ecf4;--dim:#9aa6be}}
   *{{box-sizing:border-box;margin:0;padding:0}}

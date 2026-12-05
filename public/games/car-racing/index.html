@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796420173">
+<meta name="lp-build" content="1796434150">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796420173";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796434150";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -149,7 +149,7 @@ peek: function () { return { why: why, ctx: ctxs.map(function (c) { return [c.st
     <meta name="twitter:image" content="https://luckyplz.com/og/games/car-racing.png?v=felt1">
     <!-- Google Analytics (replace G-NZDPE3H3DQ with your actual ID) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
-    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ');}</script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{page_location:location.href.split('#')[0].replace(/([?&]r=)[^&#]*/,'$1_').replace(/\/r\/[^\/?#]+/,'/r/_')});}</script>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0A0A1A">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -936,15 +936,15 @@ body.cr-ingame #soundToggle,body.cr-ingame .lang-bar{display:none!important}
     sync();
 })();
 </script>
-<script src="/js/topNav.js?v=1796420173"></script>
-<script src="/js/langBar.js?v=1796420173"></script>
-<script src="/js/participantPresets.js?v=1796420173"></script>
-<script src="/js/nextGames.js?v=1796420173"></script>
+<script src="/js/topNav.js?v=1796434150"></script>
+<script src="/js/langBar.js?v=1796434150"></script>
+<script src="/js/participantPresets.js?v=1796434150"></script>
+<script src="/js/nextGames.js?v=1796434150"></script>
 <!-- Supabase: needed so siteFooter.js dynamically loads lpRoom.js
      for Watch-Together. Without window.supabase the room-create /
      room-join flow silently no-ops. -->
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796420173"></script>
+<script src="/js/supabase-config.js?v=1796434150"></script>
 <script>
 /* ===== I18N INTERNATIONALIZATION ===== */
 let currentLang='en';
@@ -5878,7 +5878,7 @@ function updateLeaderboard(){
         const rank=index+1;
         const topClass=rank<=3&&!car.finished?' top3':'';const finClass=car.finished?' finished':'';
         const check=car.finished?'<span class="rank-check">✓</span>':'';
-        return `<div class="ranking-item${topClass}${finClass}" style="border-left:3px solid ${car.color}"><span class="rank-number">${T('rankFmt',{n:rank})}</span>${check}<span class="rank-name">${car.name}</span></div>`;
+        return `<div class="ranking-item${topClass}${finClass}" style="border-left:3px solid ${car.color}"><span class="rank-number">${T('rankFmt',{n:rank})}</span>${check}<span class="rank-name">${lpEscL(car.name)}</span></div>`;
     }).join('');
     /* 순위가 그대로면 다시 쓰지 않는다 — 0.8초마다 통째로 갈아 끼우면 블러 패널을 다시 그리고,
        완주 행의 lpFinishPop 애니메이션도 매번 다시 튀었다 */
@@ -7072,10 +7072,12 @@ function confirmSave(){
     lists.push({name,players:names,date:new Date().toLocaleDateString()});
     saveLists(lists);closeSaveModal();showSaveIndicator();
 }
+/* 보안(CI-05): 저장 목록 이름은 localStorage 값 — HTML 로 넣기 전에 이스케이프 */
+function lpEscL(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function renderSavedLists(){
     const container=document.getElementById('savedListsContainer');const lists=getLists();
     if(lists.length===0){container.innerHTML=`<div class="no-lists">${T('noSavedLists')}</div>`;return}
-    container.innerHTML=lists.map((list,i)=>`<div class="list-item"><span class="list-item-name">${list.name}</span><span class="list-item-count">${T('playerCountUnit',{n:list.players.length})}</span><div class="list-item-buttons"><button class="list-item-btn load" data-action="load" data-index="${i}">${T('listLoad')}</button><button class="list-item-btn delete" data-action="delete" data-index="${i}">${T('listDelete')}</button></div></div>`).join('');
+    container.innerHTML=lists.map((list,i)=>`<div class="list-item"><span class="list-item-name">${lpEscL(list.name)}</span><span class="list-item-count">${T('playerCountUnit',{n:list.players.length})}</span><div class="list-item-buttons"><button class="list-item-btn load" data-action="load" data-index="${i}">${T('listLoad')}</button><button class="list-item-btn delete" data-action="delete" data-index="${i}">${T('listDelete')}</button></div></div>`).join('');
 }
 function loadList(index){
     const lists=getLists();if(index>=lists.length)return;
@@ -7513,7 +7515,7 @@ function lpPodiumHtml(items){
         const p=items[i];if(!p)return '';
         return `<div class="lp-podium-slot s${i+1}"><div class="lp-podium-medal">${medal[i]}</div>`
              + `<span class="lp-podium-color" style="background:${p.color}"></span>`
-             + `<div class="lp-podium-name">${p.name}</div>`
+             + `<div class="lp-podium-name">${lpEscL(p.name)}</div>`
              + (p.sub?`<div class="lp-podium-sub">${p.sub}</div>`:'')
              + `<div class="lp-podium-block">${i+1}</div></div>`;
     };
@@ -7572,7 +7574,7 @@ function showResults(){
         const time=car.finished?T('resultFinished',{t:car.finishTime.toFixed(2)}):T('resultDNF');
         const rw=rewardText(index);
         const rewardHtml=rw?`<span class="player-reward">${rw}</span>`:'';
-        return `<div class="final-rank"><span class="final-rank-number">${T('rankFmt',{n:rank})}</span><span class="player-color" style="background:${car.color}"></span><span class="player-name">${car.name}</span><span class="player-time">${time}</span>${rewardHtml}</div>`;
+        return `<div class="final-rank"><span class="final-rank-number">${T('rankFmt',{n:rank})}</span><span class="player-color" style="background:${car.color}"></span><span class="player-name">${lpEscL(car.name)}</span><span class="player-time">${time}</span>${rewardHtml}</div>`;
     }).join('');
     lpPodiumReveal(finalRankings);
     buildShareButtons();
@@ -9055,7 +9057,7 @@ window.__crv2=(function(){
         };
         const go=()=>LpFair.cert.decode(m[1]).then(a=>verifyAtt(a).then(v=>show(v.ok,v.ok?v.fo:(a.params&&a.params.fo)))).catch(()=>show(false,[]));
         if(window.LpFair)go();
-        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796420173';s.onload=go;document.head.appendChild(s);}
+        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796434150';s.onload=go;document.head.appendChild(s);}
     }
     setTimeout(certMode,300);
     return V;
@@ -9066,7 +9068,7 @@ window.__crv2=(function(){
    no one hits /sw.js anymore. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796420173" defer></script>
+<script src="/js/siteFooter.js?v=1796434150" defer></script>
 <!-- lp-game-guide:start -->
 <style>
 .lp-game-guide{max-width:740px;width:calc(100% - 32px);margin:36px auto 24px;padding:22px 22px 18px;border-radius:14px;background:linear-gradient(180deg,rgba(93,193,255,.05) 0%,rgba(167,139,250,.03) 100%);border:1px solid rgba(93,193,255,.2);box-sizing:border-box;position:relative;z-index:1}
