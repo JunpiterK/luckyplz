@@ -24,7 +24,9 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{rollPickupKind,render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,'
+    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,canCollectDrop,airJetMist,airliftWash,'
+    'render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -245,6 +247,93 @@ def support_items(p):
  }""")
  print('Pickup magnet range, capacity, expiration and spring-jack takeoff, trap clearance and landing passed.',flush=True)
 
+def check_airlift_jets(p):
+ frames="""()=>{const {G,CAM:cam,proj,test:t}=__offroad;
+   const road={...G.track,surfaceH:()=>0,waterPools:[]},ctx=document.querySelector('#cv').getContext('2d');
+   const width=280,height=225,cx=width/2,groundY=154,old={scale:cam.scale,mode:cam.mode};
+   function truckFrame(c,scale,hoverAge,surface){
+     const now=t.raceClock(),[x,y]=proj(c.x,c.y,0);
+     c.hit=hoverAge==null?{}:{airliftAt:now-hoverAge};
+     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+     ctx.translate(cx-scale*x,groundY-scale*y);ctx.scale(scale,scale);
+     t.drawTruck3D(c,surface,1.4);ctx.restore();
+     return ctx.getImageData(0,0,width,height).data;
+   }
+   function probe({scale=.42,angle=0,speed=70,remote=false,age=1000,bank=0}={}){
+     cam.scale=scale;cam.mode=scale<.6?'whole':'close';
+     const c=Object.assign(t.makeCar(0,{isMe:!remote,isRemote:remote,vIdx:0}),
+       {x:810,y:540,z:29,spIdx:0,ang:angle,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle)});
+     const surface=bank?{...road,surfaceH:x=>(x-c.x)*bank}:road;
+     const plain=truckFrame(c,scale,null,surface),hover=truckFrame(c,scale,age,surface);
+     const bodyY=groundY+(proj(c.x,c.y,c.z)[1]-proj(c.x,c.y,0)[1])*scale;
+     let pixels=0,left=0,right=0,below=0,spread=0,pattern=0,groundX=0,groundPixels=0,leftBottom=0,rightBottom=0;
+     for(let i=0;i<plain.length;i+=4){
+       // The local position ring dims under thrust. Measure only added light.
+       const delta=hover[i]-plain[i]+hover[i+1]-plain[i+1]+hover[i+2]-plain[i+2];
+       if(delta<36)continue;
+       const x=(i/4)%width,y=Math.floor(i/4/width);
+       pixels++;pattern=(Math.imul(pattern,31)+i+delta)>>>0;
+       if(y>bodyY+2*scale)below++;
+       if(x<cx-5*scale)leftBottom=Math.max(leftBottom,y);
+       if(x>cx+5*scale)rightBottom=Math.max(rightBottom,y);
+       if(Math.abs(y-groundY)<=8*scale+1){
+         if(x<cx-2)left++;
+         if(x>cx+2)right++;
+         spread=Math.max(spread,Math.abs(x-cx));
+         groundX+=x-cx;groundPixels++;
+       }
+     }
+     return {pixels,left,right,below,spread,pattern,groundX:groundX/(groundPixels||1),leftBottom,rightBottom};
+   }
+   try{
+     return {whole:probe(),close:probe({scale:1.1}),rival:probe({remote:true}),
+       turned:probe({angle:Math.PI/2}),later:probe({age:1240}),expired:probe({age:5000}),
+       forward:probe({scale:1.1,speed:240}),reverse:probe({scale:1.1,speed:-240}),banked:probe({scale:1.1,bank:.5})};
+   }finally{Object.assign(cam,old);}
+ }"""
+ for motion in ('no-preference','reduce'):
+  p.emulate_media(reduced_motion=motion)
+  report=p.evaluate(frames)
+  whole,near,rival,turned=(report[k] for k in ('whole','close','rival','turned'))
+  for frame in (whole,near,rival,turned):
+   assert frame['pixels']>50 and frame['below']>frame['pixels']*.6,report
+   assert min(frame['left'],frame['right'])>4 and frame['spread']>8,report
+  assert whole['pixels']>=185 and whole['spread']>=15,report
+  assert near['pixels']>whole['pixels']*2 and near['spread']>whole['spread'],report
+  assert whole['pattern']!=turned['pattern'] and report['expired']['pixels']==0,report
+  assert (whole['pattern']!=report['later']['pattern'])==(motion=='no-preference'),report
+  assert report['reverse']['groundX']-report['forward']['groundX']>3,report
+  banked=report['banked']
+  assert banked['leftBottom']>near['leftBottom']+2 and banked['rightBottom']<near['rightBottom']-2,report
+  print('Air hover jets',motion,'overview, close and remote pixels',
+        whole['pixels'],near['pixels'],rival['pixels'],'ground spread',whole['spread'],
+        'wake displacement',round(report['forward']['groundX'],1),round(report['reverse']['groundX'],1),flush=True)
+ restored=p.evaluate("""async()=>{
+   const {airJetMist,airliftWash}=__offroad.test,tiles=[airJetMist,...Object.values(airliftWash)];
+   const read=tile=>tile.getContext('2d').getImageData(0,0,tile.width,tile.height).data;
+   const visible=pixels=>pixels.some((value,i)=>i%4===3&&value>0);
+   const original=tiles.map(read);
+   if(!original.every(visible))throw Error('Missing air jet or ground wash texture');
+   for(const tile of tiles)tile.width=tile.width;
+   if(tiles.map(read).some(visible))throw Error('The texture test did not clear its canvases');
+   window.dispatchEvent(new Event('pageshow'));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   for(const [index,tile] of tiles.entries()){
+     const before=original[index],after=read(tile);
+     let alphaDelta=0,colorDelta=0;
+     for(let i=0;i<before.length;i+=4){
+       const alphaBefore=before[i+3],alphaAfter=after[i+3];
+       alphaDelta=Math.max(alphaDelta,Math.abs(alphaBefore-alphaAfter));
+       // Canvas promotion can round RGB differently. Compare the visible premultiplied color.
+       for(let ch=0;ch<3;ch++)colorDelta=Math.max(colorDelta,Math.abs(before[i+ch]*alphaBefore-after[i+ch]*alphaAfter)/255);
+     }
+     if(alphaDelta>1||colorDelta>3)throw Error('Foreground changed airlift texture '+index+': '+[alphaDelta,colorDelta]);
+   }
+   return tiles.length;
+ }""")
+ print('Air hover textures restored after foreground return:',restored,flush=True)
+
+
 def airlift_item(b):
  ctx,p=visit(b)
  try:
@@ -296,10 +385,22 @@ def airlift_item(b):
       check(t.impact(car,'stun',t.raceClock()),'EMP can reach a hovering car');
       tap(1);tick(5520);
       check(car.z===0&&car.inWater&&car.bag.join()==='jumpjack','emergency repair recovers from EMP without restarting the jets');
+      const remote=Object.assign(t.makeCar(1,{id:'remote-hover',isRemote:true}),{x:s.x,y:s.y,spIdx:20,bag:['airlift','airlift']});
+      g.cars.push(remote);
+      const pose=(seq,z,flags=0)=>t.applyNetPacket([1,seq,s.x*10,s.y*10,0,0,0,z*10,0,flags,1,0,6,20,0,0,1,0],
+        performance.now(),'remote-hover');
+      pose(1,14);
+      check(!t.useGear(remote,0,'airlift',-1),'host still refuses an airborne support request');
+      remote.z=14;pose(2,0);
+      check(t.useGear(remote,0,'airlift',-1)&&remote.hit.airliftAt===t.raceClock()&&remote.bag.length===1,
+        'a fresh grounded packet enables a guest hover even while its render pose is elevated');
+      elapsed+=5000;pose(3,22,64);
+      check(t.useGear(remote,0,'airlift',-1)&&!remote.bag.length,'previous hover traffic does not block a second use after the deadline');
       return {distance:Math.round(distance),durationMs:5000};
     }finally{delete performance.now;}
   }""")
   print('Air hover across a flooded straight and both armed ground traps:',result,flush=True)
+  check_airlift_jets(p)
  finally:ctx.close()
 
 def check_puddle_spray(p):
@@ -384,9 +485,12 @@ def gold_pickups(p):
     const ok=(value,message)=>{if(!value)throw Error(message)};
     const kinds=[['flip','goldFlip'],['stun','goldStun']];
     for(const [base,gold] of kinds){
-      ok(t.rollPickupKind([base],[],()=>.24999)===gold,'gold just below 25%');
-      ok(t.rollPickupKind([base],[],()=>.25)===base,'ordinary from 25% onward');
-      for(const [,occupied] of kinds)ok(t.rollPickupKind([base],[{kind:occupied}],()=>0)===base,'one shared gold box limit');
+      ok(t.rollPickupKind([base],[],()=>.44999)===gold,'gold just below 45%');
+      ok(t.rollPickupKind([base],[],()=>.45)===base,'ordinary from 45% onward');
+      for(const [,occupied] of kinds){
+        ok(t.rollPickupKind([base],[{kind:occupied},{kind:gold,catchupSlot:0}],()=>0)===gold,'second public box independent of private supply');
+        ok(t.rollPickupKind([base],[{kind:occupied},{kind:gold}],()=>0)===base,'two public gold boxes maximum');
+      }
     }
     ok(t.rollPickupKind(['spin'],[],()=>0)==='spin','other supplies retain their normal variant');
     const cars=g.cars,drops=g.pickups,shotCount=t.shots.length;
@@ -417,6 +521,56 @@ def gold_pickups(p):
     }finally{t.shots.splice(shotCount);g.cars=cars;g.pickups=drops;t.syncBag();}
   }""")
   print('Gold boxes: spawn odds and cap, full inventory, leader and second place, teams, finish and exactly-once collection.',flush=True)
+
+
+def catchup_supply(p):
+  p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;
+    const saved={cars:g.cars,pickups:g.pickups,supply:g.supply,nextPickupId:g.nextPickupId,rule:g.rule};
+    const ok=(v,msg)=>{if(!v)throw Error(msg)};
+    const car=(slot,f)=>{
+      const c=t.makeCar(slot,{id:'catchup-'+slot}),k=Math.floor(f*tr.N);
+      return Object.assign(c,{x:tr.sp[k].x,y:tr.sp[k].y,spIdx:k,cp:Math.floor(f*8),lap:1,progress:f});
+    };
+    try{
+      const [fast,second,third]=g.cars=[car(0,.52),car(1,.46),car(2,.42)];
+      const now=t.raceClock();
+      g.supply={publicAt:now,lastSlot:null,catchupAt:null};g.pickups=[];
+      const site={id:10,gate:0,kind:'spin',x:fast.x,y:fast.y,k:fast.spIdx,alive:true},stock=[site];
+      ok(!t.restockPublicGold(stock,now+6001,()=>0),'a station under a driver stays stable');
+      site.x+=2000;
+      ok(!t.restockPublicGold(stock,now+5999,()=>0),'restock has a cooldown');
+      ok(t.restockPublicGold(stock,now+6001,()=>0)&&stock[0].kind==='goldFlip'&&stock[0].id!==site.id,'public gold returns on an existing station');
+      g.pickups=stock;
+      const shots=t.shots.length;
+      ok(t.grantPickup(fast,stock[0])&&stock[0].kind==='spin','gold collection restores original water cannon for other drivers');
+      t.shots.splice(shots);g.pickups=[];
+      ok(!t.spawnCatchupGold(g.pickups,now),'no private bonus for a close pack');
+      fast.progress=.57;
+      ok(t.spawnCatchupGold(g.pickups,now),'clear leader triggers a private prize');
+      const first=g.pickups[0],ahead=(first.k-second.spIdx+tr.N)%tr.N;
+      ok(first.catchupSlot===1&&ahead>0&&ahead<tr.N/6&&first.catchupUntil>now,'first prize on runner-up route');
+      ok(!t.grantPickup(fast,first)&&!t.grantPickup(third,first),'other racers cannot steal prize');
+      ok(!t.spawnCatchupGold(g.pickups,now+9500),'only one live private prize');
+      ok(!t.grantPickup(second,{...first,catchupUntil:now-1}),'expired claim cannot fire');
+      second.progress=.58;
+      ok(!t.grantPickup(second,first),'new leader cannot turn a private prize on second place');
+      second.progress=.46;g.pickups=[];
+      ok(!t.spawnCatchupGold(g.pickups,now+8999),'ordinary runaway interval');
+      ok(t.spawnCatchupGold(g.pickups,now+9000)&&g.pickups[0].catchupSlot===2,'next chaser gets the next prize');
+      g.pickups=[];fast.progress=.8;fast.team=second.team='red';third.team='blue';
+      ok(!t.spawnCatchupGold(g.pickups,now+14999),'large runaway interval');
+      ok(t.spawnCatchupGold(g.pickups,now+15000)&&g.pickups[0].catchupSlot===2,'only trailing opponents eligible in team race');
+      const expired=g.pickups[0];expired.catchupUntil=now-1;
+      const atLine=car(2,1-1/tr.N);
+      atLine.lap=g.lapsTotal;
+      ok(t.catchupSite(atLine,[])===null,'no private prize past final finish');
+      third.retired=true;t.spawnPickup(false);
+      ok(!g.pickups.some(p=>p.id===expired.id||p.catchupSlot!=null),'maintenance removes expired prize and skips retired rivals');
+      g.pickups=[];g.rule='clean';third.retired=false;t.spawnPickup(false);
+      ok(!g.pickups.length,'clean race never spawns supplies');
+    }finally{Object.assign(g,saved);}
+  }""")
+  print('Catch-up supply: close and runaway races, personal ownership, expiry, rotation, teams and clean mode.',flush=True)
 
 
 def water_puddle(b):
@@ -697,6 +851,7 @@ def local(b):
     c.repair=0;c.bag=[];c.rallyUntil=c.useAt=c.guardUntil=0;c.hit={};t.syncBag();
     return 'kit, HUD, input cooldown, immunity, boost duration and stock';}"""))
   gold_pickups(p)
+  catchup_supply(p)
   support_items(p)
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
@@ -770,6 +925,70 @@ def local(b):
   }""")
   p.evaluate("""()=>{const {G:g,test:t}=__offroad;t.checkLeases(t.raceClock()+20002);if(!g.cars[0].retired)throw Error('idle');}""")
  finally:ctx.close()
+def personal_pickups(b):
+ ctx,p=visit(b)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  p.evaluate("""()=>{const {G:g,test:t}=__offroad;
+    const ok=(value,message)=>{if(!value)throw Error(message)};
+    const drop=g.pickups.find(p=>p.alive&&t.isPersonalPickup(p));
+    ok(drop,'ordinary supply available from the starting grid');
+    const {x,y,k,gate,kind}=drop,previousSeq=Math.max(0,...t.pickupEffects.map(e=>e.seq));
+    const lead=t.makeCar(0,{isMe:true}),follower=t.makeCar(1,{isBot:true}),peer=t.makeCar(2,{id:'peer',isRemote:true});
+    const place=(c,offset=0)=>Object.assign(c,{x:x+offset,y,z:0,spIdx:k,vx:0,vy:0});
+    g.cars=[place(lead),place(follower,200),place(peer,200)];g.mySlot=0;g.pickups=[drop];
+    t.checkPickups();
+    ok(drop.alive&&lead.bag.join()===kind&&lead.pickupLaps[gate]===1,'leader gets a private award and the crate stays on the course');
+    ok(!t.pickupVisibleFor(drop,lead)&&t.pickupVisibleFor(drop,follower)&&t.canCollectDrop(follower,drop),'the AI still sees and seeks the same gate');
+    lead.bag=[];place(follower);t.checkPickups();t.checkPickups();
+    ok(!lead.bag.length&&follower.bag.join()===kind&&drop.alive,'follower can collect once while the leader cannot claim again');
+    const replacement={...drop,id:g.nextPickupId++};
+    g.pickups=[replacement];t.checkPickups();
+    ok(!lead.bag.length&&follower.bag.length===1,'the lap limit belongs to the location, independent of the object ID');
+    lead.lap=2;ok(t.pickupVisibleFor(replacement,lead),'the player sees the gate again on the next lap');
+    t.checkPickups();ok(lead.bag.join()===kind&&lead.pickupLaps[gate]===2&&follower.bag.length===1,'the next lap is independently eligible');
+    const effects=t.pickupEffects.filter(e=>e.id===drop.id&&e.lap===1&&e.seq>previousSeq);
+    ok(effects.length===1&&effects[0].slot===lead.slot,'other racers do not break your visible crate');
+
+    g.pickups=[replacement];place(lead,200);place(follower,200);
+    peer.pickupLaps[gate]=1;
+    const packet=(seq,lap,dx)=>t.applyNetPacket([2,seq,(x+dx)*10,y*10,0,0,0,0,0,0,lap,1,0,k,0,0,1],performance.now(),'peer');
+    packet(1,1,0);
+    t.queueGuestPickup(peer,replacement.id,2);
+    ok(peer.pickupClaims.size===1&&!peer.bag.length,'a signed next-lap claim can wait for the positional packet');
+    packet(2,2,120);t.settleGuestPickups(peer);
+    ok(!peer.bag.length,'a previous lap position cannot satisfy the pending next-lap claim');
+    packet(3,2,0);t.settleGuestPickups(peer);
+    ok(replacement.alive&&peer.bag.join()===kind&&peer.pickupLaps[gate]===2,'matching guest pose awards the private crate');
+    peer.bag=[];
+    for(const lap of [1,2,1,2])t.queueGuestPickup(peer,replacement.id,lap);
+    ok(!peer.bag.length&&!peer.pickupClaims.size,'stale requests and duplicates leave the inventory intact');
+    const newGate={...replacement,gate:gate+1,id:g.nextPickupId++};
+    g.pickups=[replacement,newGate];t.queueGuestPickup(peer,newGate.id);
+    t.queueGuestPickup(peer,newGate.id,2);
+    ok(peer.bag.join()===kind,'a client without a lap field gets one award at a different gate from its confirmed pose');
+    const schedule={publicAt:t.raceClock(),catchupAt:t.raceClock()-3000,lastSlot:0};
+    const gear={rev:7100,cars:g.cars.map(c=>[c.bag,c.hit,c.shield,0,0,0,0,c.pickupLaps]),traps:[],drops:g.pickups,next:g.nextPickupId,supply:schedule};
+    const snapshot={gear:JSON.parse(JSON.stringify(gear))};
+    peer.pickupLaps={};t.restoreGear(snapshot,true);
+    ok(!t.pickupVisibleFor(g.pickups[0],peer)&&peer.pickupLaps[gate+1]===2&&g.pickups.every(p=>p.alive),'rejoining restores the personal ledger and shared physical crates');
+    ok(g.supply.catchupAt===schedule.catchupAt&&g.supply.publicAt===schedule.publicAt&&g.supply.lastSlot===0,'restoring a race preserves the next supply time and rotation');
+
+    const sharedGold={...drop,kind:'goldFlip',gate:gate+2,id:g.nextPickupId++};
+    g.pickups=[sharedGold];place(lead);place(follower,300);
+    lead.bag=[];follower.bag=[];peer.retired=true;
+    t.checkPickups();
+    const ordinary=g.pickups[0];
+    ok(!sharedGold.alive&&ordinary.alive&&ordinary.id!==sharedGold.id&&ordinary.kind==='flip'&&ordinary.gate===sharedGold.gate&&
+      ordinary.x===sharedGold.x&&ordinary.y===sharedGold.y,'shared gold is replaced immediately by a new ordinary box');
+    ok(lead.pickupLaps[ordinary.gate]===lead.lap&&!t.pickupVisibleFor(ordinary,lead),'gold uses the winner’s personal turn at that gate');
+    place(follower);t.checkPickups();
+    ok(ordinary.alive&&follower.bag.join()==='flip'&&lead.bag.length===0,'rivals inherit the normal supply after the gold is won');
+  }""")
+  print('Personal supply gates stay open for each racer, restore correctly, reject stale laps and replace shared gold.',flush=True)
+ finally:ctx.close()
+
 def missile_pressure(b):
  ctx,p=visit(b)
  try:
@@ -1001,7 +1220,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);missile_pressure(b);airlift_item(b);water_puddle(b);camera_rules(b)
+   solo_opponents(b);local(b);personal_pickups(b);missile_pressure(b);airlift_item(b);water_puddle(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)

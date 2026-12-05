@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView,GOLD_UPGRADE_CHANCE};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView,GOLD_UPGRADE_CHANCE,MAX_PUBLIC_GOLD,pickupVisibleFor,drawPickup,raceClock};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -25,10 +25,10 @@ try:
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
         gold_guide={
-            'en':('Golden missile','Golden EMP','second place','team race'),
-            'ja':('金のミサイル','金のEMP弾','2位','チーム戦'),
-            'zh':('黄金导弹','黄金 EMP 弹','第二名','团队赛'),
-            'ko':('황금 미사일','황금 EMP탄','2위','팀전'),
+            'en':('Golden missile','Golden EMP','second place','team race','once per lap','up to {}','starred'),
+            'ja':('金のミサイル','金のEMP弾','2位','チーム戦','1周につき1回','最大{}個','星付き'),
+            'zh':('黄金导弹','黄金 EMP 弹','第二名','团队赛','每圈','最多 {} 个','星标'),
+            'ko':('황금 미사일','황금 EMP탄','2위','팀전','랩당 한 번','최대 {}개','별표'),
         }
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
@@ -44,8 +44,9 @@ try:
             page.click('#guideDone')
             page.click('#openItemGuide')
             guide=page.locator('#itemGuide:modal')
+            missile,emp,second,team,per_lap,limit,star=gold_guide[lang]
+            assert per_lap in guide.locator('#itemGuideHint').inner_text()
             guide.locator('[data-guide-group="attack"]').click()
-            missile,emp,second,team=gold_guide[lang]
             for usual,gold,name in [('flip','goldFlip',missile),('stun','goldStun',emp)]:
                 card=guide.locator(f'[data-guide-item="{gold}"]')
                 assert card.locator('h3').inner_text()==name
@@ -53,8 +54,9 @@ try:
                 assert second in description and team in description
                 original=guide.locator(f'[data-guide-item="{usual}"] svg image')
                 assert card.locator('svg image').get_attribute('href')==original.get_attribute('href')
-            chance=page.evaluate('Math.round(driveTest.GOLD_UPGRADE_CHANCE*1000)/10')
-            assert f'{chance:g}%' in guide.locator('#itemGuideHint').inner_text()
+            chance,cap=page.evaluate('[Math.round(driveTest.GOLD_UPGRADE_CHANCE*1000)/10,driveTest.MAX_PUBLIC_GOLD]')
+            hint=guide.locator('#itemGuideHint').inner_text()
+            assert all(part in hint for part in (f'{chance:g}%',limit.format(cap),star))
             page.keyboard.press('Escape')
         page.click('#openItemGuide')
         guide=page.locator('#itemGuide:modal')
@@ -74,6 +76,39 @@ try:
         page.select_option('#soloRule','items')
         page.locator('#btnSoloStart').click()
         page.wait_for_function("__offroad.G.screen==='race' && __offroad.G.cars[0].inGas && Math.hypot(__offroad.G.cars[0].vx,__offroad.G.cars[0].vy)>8")
+        print('Visible catch-up star pixels at overview scale:',page.evaluate("""()=>{
+          const {G,CAM,proj}=__offroad,t=driveTest,road={surfaceH:()=>0};
+          const shared={kind:'goldFlip',alive:true,id:91,x:810,y:560,k:0};
+          const now=t.raceClock(),privateCrate={...shared,catchupSlot:0,catchupUntil:now+5000};
+          const owner=t.makeCar(0,{isMe:true}),other=t.makeCar(1,{}),cars=G.cars;
+          owner.progress=.15;other.progress=.30;
+          const ctx=document.querySelector('#cv').getContext('2d'),scale=CAM.scale,overview=.42;
+          function frame(p,time){
+            const [x,y]=proj(p.x,p.y,0);
+            ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,140,112);
+            ctx.translate(70-x*overview,80-y*overview);ctx.scale(overview,overview);
+            t.drawPickup(p,road,time);ctx.restore();
+            return ctx.getImageData(0,0,140,112).data;
+          }
+          try{
+            G.cars=[owner,other];
+            if(!t.pickupVisibleFor(privateCrate,owner)||t.pickupVisibleFor(privateCrate,other)||
+              t.pickupVisibleFor(privateCrate,null)||t.pickupVisibleFor({...privateCrate,catchupUntil:now-1},owner)||
+              !t.pickupVisibleFor(shared,other)){
+              throw Error('Incorrect visibility for personal or shared gold at slot zero');
+            }
+            CAM.scale=overview;
+            const plain=frame(shared,1),marked=frame(privateCrate,1),later=frame(privateCrate,2);
+            let changed=0;
+            for(let i=0;i<plain.length;i+=4){
+              const distance=Math.abs(plain[i]-marked[i])+Math.abs(plain[i+1]-marked[i+1])+Math.abs(plain[i+2]-marked[i+2]);
+              if(distance>45)changed++;
+              if(marked[i]!==later[i]||marked[i+1]!==later[i+1]||marked[i+2]!==later[i+2])throw Error('Reduced-motion marker moved');
+            }
+            if(changed<30)throw Error('Catch-up marker not visible at overview scale: '+changed);
+            return changed;
+          }finally{CAM.scale=scale;G.cars=cars;}
+        }"""),flush=True)
         print('Dry dirt sample speeds from 200 world units/s:',page.evaluate("""()=>{
           const {G:g}=__offroad,{makeCar,stepCarPhysics,drivePedal:p,createBrakePedal}=driveTest;
           const q=createBrakePedal();q.reset(0);q.set(true,3);q.set(false,13);

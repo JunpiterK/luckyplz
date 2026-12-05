@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796456455">
+<meta name="lp-build" content="1796460912">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796456455";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796460912";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -3236,7 +3236,7 @@ const G = {
   resTab: 'race', lastRaceRows: [], lastOverallRows: [], lastGpFinal: false,
   raceStartAt: 0, raceElapsed: 0, countVal: 4,
   cars: [], mySlot: 0,
-  pickups: [], nextPickupId: 1, pickupTimer: 2.2,
+  pickups: [], nextPickupId: 1, pickupTimer: 2.2, supply:{publicAt:0,catchupAt:null,lastSlot:null},
   parts: [], floats: [], shake: 0,
   shopDl: 0, shopReady: {},
   myCash: 0, myUpg: { eng:1, spd:1, tir:1, spr:1 }, myNitroStock: 10, seed: 12345
@@ -3269,7 +3269,7 @@ function makeCar(slot, opts){
   return {
     slot, id: opts.id || ('car_'+slot), name: opts.name || ('P'+(slot+1)),
     isMe: !!opts.isMe, isBot: !!opts.isBot, isRemote: !!opts.isRemote, team:opts.team || null,
-    col, vIdx, veh, bag:[], hit:{}, shield:{}, rallyUntil:0, flood:0, repair:0, fordSafe:false, retired:false, aiTime:0,
+    col, vIdx, veh, bag:[], pickupLaps:{}, hit:{}, shield:{}, rallyUntil:0, flood:0, repair:0, fordSafe:false, retired:false, aiTime:0,
     x: 0, y: 0, vx: 0, vy: 0, ang: 0, z: 0, vz: 0, pitch: 0,
     nitro: (opts.nitro != null ? opts.nitro : 10) + (opts.applyVehBonus ? (veh.bonusNitro || 0) : 0),
     nitroT:0, nextPuff:0, draftOn:false, draftCharge:0, draftGrace:0, draftChimeAt:-5000,
@@ -3801,22 +3801,28 @@ function pickupLayout(tr){
   }
   tr.pickupLayout=layout;return layout;
 }
+function pickupSiteOccupied(x,y){
+  return G.cars.some(c=>{
+    if(c.retired||c.finished)return false;
+    if(Math.hypot(c.x-x,c.y-y)<115)return true;
+    const latest=c.isRemote&&c.netBuf.at(-1);
+    return latest&&performance.now()-latest.t<400&&Math.hypot(latest.x-x,latest.y-y)<115;
+  });
+}
 function spawnPickup(initial){
   const tr=G.track;if(!tr||G.rule!=='items')return;
-  const layout=pickupLayout(tr),live=G.pickups.filter(p=>p.alive),busy=new Set(live.map(p=>p.gate));
+  const now=raceClock();
+  const active=G.pickups.filter(p=>p.alive);
+  const live=active.filter(p=>p.catchupSlot==null||
+    (p.catchupUntil>now&&catchupEligibleAtPickup(G.cars[p.catchupSlot])));
+  const layout=pickupLayout(tr),busy=new Set(live.map(p=>p.gate));
   const order=Array.from(layout.keys());
   if(!initial){const rotate=Math.floor(rng()*order.length);order.push(...order.splice(0,rotate));}
   let added=0;
   for(const gate of order){
     if(busy.has(gate)||!layout[gate])continue;
     const {k,x,y}=layout[gate];
-    const occupied=G.cars.some(c=>{
-      if(c.retired)return false;
-      if(Math.hypot(c.x-x,c.y-y)<115)return true;
-      const latest=c.isRemote&&c.netBuf.at(-1);
-      return latest&&performance.now()-latest.t<400&&Math.hypot(latest.x-x,latest.y-y)<115;
-    });
-    if(occupied)continue;
+    if(pickupSiteOccupied(x,y))continue;
     const pool=(gate+Math.floor(gate/2))%2?SUPPORT_DROPS:ATTACK_DROPS;
     // A repair kit is always on the support lane at the first and fifth stations.
     let kind;
@@ -3828,18 +3834,90 @@ function spawnPickup(initial){
     live.push({id:G.nextPickupId++,gate,kind,k,x,y,val:1,alive:true});
     if(++added>=(initial?layout.length:2))break;
   }
-  G.pickups=live;if(added&&G.online&&isMpHost())gearSave();
+  let changed=active.length!==live.length||added>0;
+  if(!initial&&G.screen==='race'){
+    if(restockPublicGold(live,now))changed=true;
+    if(spawnCatchupGold(live,now))changed=true;
+  }
+  G.pickups=live;if(changed&&G.online&&isMpHost())gearSave();
 }
 const ITEM_CAPACITY=4;
-const GOLD_UPGRADE_CHANCE=.25;
+const GOLD_UPGRADE_CHANCE=.45,MAX_PUBLIC_GOLD=2;
+const CATCHUP_GAP=.08,BIG_CATCHUP_GAP=.16;
+function publicGoldCount(live){return live.filter(p=>p.alive!==false&&p.catchupSlot==null&&GOLD_ITEM_BASE[p.kind]).length;}
 function rollPickupKind(pool,live,random=rng){
   const kind=pool[Math.floor(random()*pool.length)];
-  if((kind==='flip'||kind==='stun')&&!live.some(p=>GOLD_ITEM_BASE[p.kind])&&random()<GOLD_UPGRADE_CHANCE){
+  if((kind==='flip'||kind==='stun')&&publicGoldCount(live)<MAX_PUBLIC_GOLD&&random()<GOLD_UPGRADE_CHANCE){
     return kind==='flip'?'goldFlip':'goldStun';
   }
   return kind;
 }
-function canCollectDrop(c,p){return c.bag.length<ITEM_CAPACITY||!!GOLD_ITEM_BASE[p.kind];}
+function restockPublicGold(live,now,random=rng){
+  if(now-Math.max(G.supply.publicAt,G.raceStartAt)<6000||publicGoldCount(live)>=MAX_PUBLIC_GOLD)return false;
+  // Personal stations stay on the track. Re-roll a clear attack station so gold still circulates on later laps.
+  const sites=live.filter(p=>isPersonalPickup(p)&&ATTACK_DROPS.includes(p.kind)&&!pickupSiteOccupied(p.x,p.y));
+  if(!sites.length)return false;
+  const site=sites[Math.floor(random()*sites.length)];
+  const kind=rollPickupKind(site.kind==='flip'||site.kind==='stun'?[site.kind]:['flip','stun'],live,random);
+  if(!GOLD_ITEM_BASE[kind])return false;
+  live[live.indexOf(site)]={...site,id:G.nextPickupId++,kind,regularKind:site.kind};
+  G.supply.publicAt=now;
+  return true;
+}
+function catchupEligibleAtPickup(c){
+  if(!c||c.retired||c.finished)return false;
+  let first=c;
+  for(const v of G.cars){
+    if(!v.retired&&!v.finished&&(v.progress>first.progress||v.progress===first.progress&&v.slot<first.slot))first=v;
+  }
+  return canTarget(c,'flip',first);
+}
+function catchupSite(c,live){
+  const tr=G.track,here=tr.sp[c.spIdx],step=tr.totalLen/tr.N;
+  const lane=Math.max(-tr.hw*.55,Math.min(tr.hw*.55,(c.x-here.x)*here.nx+(c.y-here.y)*here.ny));
+  const lead=Math.min(230,Math.max(110,Math.hypot(c.vx,c.vy)*.9));
+  for(let distance=lead;distance<=lead+250;distance+=32){
+    const index=c.spIdx+Math.max(1,Math.round(distance/step)),k=index%tr.N,s=tr.sp[k];
+    const lap=c.lap+Math.floor(index/tr.N)-(c.cp===0&&c.spIdx>tr.N*.75?1:0);
+    if(lap>G.lapsTotal)return null;
+    if(tr.junction&&Math.hypot(s.x-tr.junction[0],s.y-tr.junction[1])<tr.hw*2.5)continue;
+    for(const offset of [lane,0]){
+      const x=s.x+s.nx*offset,y=s.y+s.ny*offset;
+      if(sampleWaterDepth(tr.waterPools,x,y)>.015||live.some(p=>Math.hypot(x-p.x,y-p.y)<36))continue;
+      return {x,y,k};
+    }
+  }
+  return null;
+}
+function spawnCatchupGold(live,now){
+  if(live.some(p=>p.catchupSlot!=null))return false;
+  const [leader,...field]=G.cars.filter(c=>!c.finished&&!c.retired).sort(byRacePosition);
+  const chasers=field.filter(c=>canTarget(c,'flip',leader));
+  if(!chasers.length)return false;
+  const gap=leader.progress-chasers[0].progress;
+  if(gap<CATCHUP_GAP)return false;
+  const {catchupAt,lastSlot}=G.supply;
+  if(catchupAt!=null&&now-catchupAt<(gap>=BIG_CATCHUP_GAP?6000:9000))return false;
+  const start=(chasers.findIndex(c=>c.slot===lastSlot)+1)%chasers.length;
+  for(let i=0;i<chasers.length;i++){
+    const c=chasers[(start+i)%chasers.length],site=catchupSite(c,live);
+    if(!site)continue;
+    const kind=rng()<.5?'goldFlip':'goldStun';
+    live.push({...site,id:G.nextPickupId++,kind,catchupSlot:c.slot,catchupUntil:now+8500,val:1,alive:true});
+    G.supply.catchupAt=now;G.supply.lastSlot=c.slot;
+    return true;
+  }
+  return false;
+}
+function isSupplyGate(p){return Number.isInteger(p.gate)&&p.gate>=0&&!Number.isInteger(p.catchupSlot);}
+function isPersonalPickup(p){return isSupplyGate(p)&&!p.shared&&!!ITEMS[p.kind]&&!GOLD_ITEM_BASE[p.kind];}
+function pickupVisibleFor(p,c,lap=c?.lap){
+  if(Number.isInteger(p.catchupSlot))return c?.slot===p.catchupSlot&&p.catchupUntil>raceClock()&&catchupEligibleAtPickup(c);
+  return !c||!isPersonalPickup(p)||(c.pickupLaps?.[p.gate]||0)<lap;
+}
+function canCollectDrop(c,p,lap=c.lap){
+  return pickupVisibleFor(p,c,lap)&&(c.bag.length<ITEM_CAPACITY||!!GOLD_ITEM_BASE[p.kind]);
+}
 function magnetActive(c,now){return c.hit.magnetAt!=null&&now<c.hit.magnetAt+ITEMS.magnet[4];}
 function canReachPickup(c,p,pose,now){
   if(pose.z>22||airliftActive(c,now))return false;
@@ -3851,8 +3929,8 @@ function canReachPickup(c,p,pose,now){
   const delta=Math.abs(k-p.k);
   return Math.min(delta,tr.N-delta)*tr.totalLen/tr.N<210;
 }
-function guestReachedPickup(c,p,now){
-  if(lockedUntil(c)>now)return canReachPickup(c,p,c,now)?c:null;
+function guestReachedPickup(c,p,now,lap){
+  if(lockedUntil(c)>now)return (!lap||c.lap===lap)&&canReachPickup(c,p,c,now)?c:null;
   const received=performance.now();
   // The signed claim and position stream can arrive in either order.
   // Match a recent reported position or its short extrapolation using the driver's actual reach.
@@ -3860,31 +3938,47 @@ function guestReachedPickup(c,p,now){
   if(!latest||received-latest.t>400)return null;
   for(let i=c.netBuf.length-1;i>=0;i--){
     const s=c.netBuf[i];
-    if(received-s.t<=200&&canReachPickup(c,p,s,now))return s;
+    if((!lap||s.lap===lap)&&received-s.t<=200&&canReachPickup(c,p,s,now))return s;
   }
+  if(lap&&latest.lap!==lap)return null;
   const ahead=Math.min(.1,Math.max(0,(received-latest.t)/1000));
   const z=Math.max(0,latest.z+latest.vz*ahead-270*ahead*ahead);
-  const pose={x:latest.x+latest.vx*ahead,y:latest.y+latest.vy*ahead,z};
+  const pose={x:latest.x+latest.vx*ahead,y:latest.y+latest.vy*ahead,z,ang:latest.ang,k:latest.k,lap:latest.lap};
   return canReachPickup(c,p,pose,now)?pose:null;
+}
+function queueGuestPickup(c,id,lap){
+  const drop=G.pickups.find(p=>p.id===id&&p.alive);
+  if(!drop)return;
+  // The claim can arrive before the first position packet after crossing the line.
+  if(isPersonalPickup(drop)){
+    // Older clients only send the box ID. Bind their claim to their latest reported lap.
+    if(lap===undefined)lap=c.netBuf.at(-1)?.lap;
+    if(!Number.isInteger(lap)||lap<1||lap<c.lap||lap>c.lap+1||lap>G.lapsTotal)return;
+  }else lap=0;
+  if(!canCollectDrop(c,drop,lap))return;
+  const key=id+':'+lap,received=performance.now(),claims=(c.pickupClaims??=new Map());
+  if(!(claims.get(key)?.deadline>received))claims.set(key,{id,lap,deadline:received+240});
+  settleGuestPickups(c);
 }
 function settleGuestPickups(c){
   const now=raceClock(),received=performance.now();
   let changed=false;
-  for(const [id,deadline] of c.pickupClaims){
+  for(const [key,{id,lap,deadline}] of c.pickupClaims){
     const drop=G.pickups.find(p=>p.id===id&&p.alive);
-    if(!drop||received>deadline||c.finished||c.retired||!canCollectDrop(c,drop))c.pickupClaims.delete(id);
-    else{
-      const contact=guestReachedPickup(c,drop,now);
+    if(!drop||received>deadline||c.finished||c.retired||(lap&&lap<c.lap)||!canCollectDrop(c,drop,lap))c.pickupClaims.delete(key);
+    else if(!lap||lap===c.lap){
+      const contact=guestReachedPickup(c,drop,now,lap);
       if(contact){
-        c.pickupClaims.delete(id);
-        if(grantPickup(c,drop,contact)){drop.alive=false;changed=true;}
+        c.pickupClaims.delete(key);
+        if(grantPickup(c,drop,contact,lap))changed=true;
       }
     }
   }
   if(changed)gearSave();
 }
 function checkPickups(){
-  const now=raceClock();
+  const now=raceClock(),requestsOnly=G.online&&!isMpHost();
+  let changed=false;
   for(const p of G.pickups){
     if(!p.alive) continue;
     for(const c of G.cars){
@@ -3892,17 +3986,25 @@ function checkPickups(){
       if(G.online && c.isRemote) continue;
 
       if(canReachPickup(c,p,c,now)){
-        if(G.online && !isMpHost()){if((p.retry||0)<performance.now()){mpClaimPickup(p.id,c.slot);p.retry=performance.now()+600;}break;}
+        if(requestsOnly){
+          const lap=isPersonalPickup(p)?c.lap:0,stamp=performance.now();
+          if(p.retryLap!==lap||!(p.retry>stamp)){
+            mpClaimPickup(p.id,c.slot,lap);p.retryLap=lap;p.retry=stamp+600;
+          }
+          break;
+        }
         if(!grantPickup(c,p))continue;
-        p.alive=false;if(G.online)mpConfirmPickup(p.id,c.slot);
-        break;
+        changed=true;
+        if(!p.alive)break;
       }
     }
   }
+  if(changed&&G.online)mpConfirmPickup();
 }
-function grantPickup(c,p,contact=c){
+function grantPickup(c,p,contact=c,lap=c.lap){
+  if(p.alive===false)return false;
   if(ITEMS[p.kind]){
-    if(!canCollectDrop(c,p))return false;
+    if(!canCollectDrop(c,p,lap))return false;
     const now=raceClock(),weapon=GOLD_ITEM_BASE[p.kind];
     const rack=weapon?-1:c.bag.length;
     let target;
@@ -3911,9 +4013,23 @@ function grantPickup(c,p,contact=c){
       target=G.cars.filter(other=>canTarget(c,weapon,other)).sort(byRacePosition)[0];
       if(!target||!launchItemShot(c,weapon,target,now,contact,true))return false;
     }else c.bag.push(p.kind);
+    const personal=isPersonalPickup(p);
+    if(personal)(c.pickupLaps??={})[p.gate]=lap;
+    else p.alive=false;
+    if(weapon&&isSupplyGate(p)){
+      const index=G.pickups.indexOf(p);
+      if(index>=0){
+        // The shared prize uses this driver's turn. Keep the normal supply open to everyone else.
+        const laps=(c.pickupLaps??={}),claimLap=contact.lap??c.lap;
+        laps[p.gate]=Math.max(laps[p.gate]||0,claimLap);
+        G.pickups[index]={id:G.nextPickupId++,gate:p.gate,kind:p.regularKind||weapon,k:p.k,x:p.x,y:p.y,val:p.val,alive:true};
+      }
+    }
     const e={seq:++pickupSeq,id:p.id,at:now,x:p.x,y:p.y,sp:p.k,heading:contact.ang??c.ang,kind:p.kind,slot:c.slot,rack,
       magnetic:magnetActive(c,now)&&Math.hypot(contact.x-p.x,contact.y-p.y)>=30};
     if(target)e.targetSlot=target.slot;
+    if(personal)e.lap=lap;
+    if(Number.isInteger(p.catchupSlot))e.catchupSlot=p.catchupSlot;
     if(G.online){
       pickupReceipts.push(e);
       pickupReceipts=pickupReceipts.filter(v=>now-v.at<PICKUP_RECEIPT_MS).slice(-MAX_PICKUP_RECEIPTS);
@@ -3930,6 +4046,7 @@ function grantPickup(c,p,contact=c){
     c.cash += p.val;
     if(c.isMe){ G.myCash = c.cash; SND.pickup(false); addFloat(p.x, p.y, 18, '+$5,000', '#79ff9e',p.k); }
   }
+  p.alive=false;
   return true;
 }
 
@@ -4183,6 +4300,17 @@ function drawPickup(p, tr, nowSec){
     }
     const face=pickupCrateSprite(p.kind,44*s*CAM.scale*CAM.dpr);
     ctx.drawImage(face,-22,-47-bob,44,48);
+    if(gold&&p.catchupSlot!=null){
+      const r=Math.max(6,Math.min(11,6/Math.max(.1,s*CAM.scale)));
+      ctx.translate(14,-36-bob);
+      ctx.fillStyle='#332218';ctx.strokeStyle='#fff0ac';ctx.lineWidth=r*.15;
+      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      const arm=r*.62,waist=r*.18;
+      ctx.fillStyle='#fff0ac';ctx.beginPath();ctx.moveTo(0,-arm);
+      ctx.lineTo(waist,-waist);ctx.lineTo(arm,0);ctx.lineTo(waist,waist);
+      ctx.lineTo(0,arm);ctx.lineTo(-waist,waist);ctx.lineTo(-arm,0);ctx.lineTo(-waist,-waist);
+      ctx.closePath();ctx.fill();
+    }
     ctx.restore();return;
   }
   const bob = Math.sin(nowSec * 6 + p.id) * 3.5;
@@ -5172,64 +5300,122 @@ function clipScenery(tr,depth,left,top,right,bottom){
 }
 // Feathered, translucent air with a tightly collimated white core at the outlet.
 // Bake the density once; each nozzle stretches the same mist to the surface below it.
+const repaintAirliftTextures=[];
+function keepAirliftTexture(g,pixels){
+  const paint=()=>{if(!g.isContextLost?.())g.putImageData(pixels,0,0);};
+  paint();g.canvas.addEventListener('contextrestored',paint);
+  repaintAirliftTextures.push(paint);
+  return g.canvas;
+}
 const airJetMist=(()=>{
   const cv=document.createElement('canvas');cv.width=40;cv.height=80;
   const g=cv.getContext('2d'),im=g.createImageData(cv.width,cv.height);
   for(let y=0;y<cv.height;y++){
-    const t=y/(cv.height-1),radius=2.4+16*Math.pow(t,1.22);
+    const t=y/(cv.height-1),radius=3.9+14.6*Math.pow(t,1.14)*(.92+.09*Math.sin(18*t));
     for(let x=0;x<cv.width;x++){
-      const u=(x-19.5-Math.sin(t*15)*t*t*2)/radius,r=Math.abs(u);
+      const u=(x-19.5-Math.sin(t*15)*t*t*2.6)/radius,r=Math.abs(u);
       if(r>=1)continue;
       const core=Math.exp(-u*u*(11-5*t)),edge=1-r*r;
-      const streak=.82+.18*Math.sin(23*u+5*t+2*Math.sin(t*13+u*3));
-      const fog=core*(.95-.65*t)+.57*edge*edge*streak;
+      const streak=.70+.30*Math.sin(23*u+5*t+2*Math.sin(t*13+u*3));
+      const fog=core*(.99-.73*t)+.60*edge*edge*streak;
       const i=(y*cv.width+x)*4;
-      im.data[i]=212+43*core;im.data[i+1]=231+24*core;im.data[i+2]=242+13*core;
-      im.data[i+3]=255*Math.min(1,fog)*Math.min(1,(1-t)*8);
+      im.data[i]=132+123*core;im.data[i+1]=160+95*core;im.data[i+2]=177+78*core;
+      im.data[i+3]=255*Math.min(1,fog*1.2)*(.58+.42*Math.min(1,(1-t)*8));
     }
   }
-  g.putImageData(im,0,0);return cv;
+  return keepAirliftTexture(g,im);
 })();
-function drawAirliftJets(c,tr,q,angle,s,lean,pitchScale,now){
+// One patch of rolling mist on the surface, painted once in its own tangent plane.
+function makeAirliftWash(low,high){
+  const tile=document.createElement('canvas');tile.width=96;tile.height=64;
+  const g=tile.getContext('2d'),im=g.createImageData(96,64);
+  for(let y=0;y<64;y++)for(let x=0;x<96;x++){
+    const u=(x-15)/78,v=(y-31.5)/31.5;
+    const radius=Math.hypot((u-.34)/.69,v/(.55+.33*u));
+    const curl=.06*Math.sin(12*u+v*3)+.045*Math.sin(13*v-5*u);
+    const edge=Math.max(0,Math.min(1,(1-radius+curl)*4));
+    if(!edge)continue;
+    const fold=Math.max(0,1-Math.abs(radius-.72-curl)*4);
+    const core=Math.exp(-15*(u*u+.9*v*v)),light=.23+.68*core+.31*fold;
+    const i=(y*96+x)*4;
+    for(let j=0;j<3;j++)im.data[i+j]=low[j]+(high[j]-low[j])*light;
+    im.data[i+3]=edge*(52+118*core+48*fold)*(1-Math.max(0,u)*.62);
+  }
+  return keepAirliftTexture(g,im);
+}
+const airliftWash={
+  dirt:makeAirliftWash([133,111,87],[249,240,220]),sand:makeAirliftWash([151,119,76],[255,242,213]),
+  snow:makeAirliftWash([114,143,158],[251,254,255]),water:makeAirliftWash([87,136,154],[237,252,255])
+};
+function airliftJetFootprints(c,tr,q,angle,s,lean,pitchScale,now){
   const rig=PICKUP_RIGS[c.vIdx],age=(now-c.hit.airliftAt)/1000;
   const still=reduceMotion.matches,ca=Math.cos(angle),sa=Math.sin(angle);
-  const forwardX=Math.cos(c.ang),forwardY=Math.sin(c.ang),cl=Math.cos(lean),sl=Math.sin(lean);
-  // Use the same model projection and chassis lean as the truck sprite at the nozzle end.
-  // At the ground end, sample each footprint independently on banks and water crossings.
-  ctx.save();
+  const fx=Math.cos(c.ang),fy=Math.sin(c.ang),cl=Math.cos(lean),sl=Math.sin(lean),jets=[];
+  const speed=Math.min(1,Math.hypot(c.vx,c.vy)/250),height=c.z||0;
+  const ground=(x,y)=>proj(x,y,tr.surfaceH(x,y,c.spIdx)+.5);
+  // Match the outlet to the tilted chassis, but let the impact and its fan follow the actual bank.
   for(const fore of [rig.rear*.84,rig.front*.84])for(const side of [-1,1]){
-    const across=side*rig.half*.91;
+    const across=side*rig.half;
     const x0=(ca*fore-sa*across)*s;
-    const y0=((sa*fore+ca*across)*Math.sin(RACE_ELEVATION)-(rig.sill-1)*Math.cos(RACE_ELEVATION))*s*pitchScale;
+    const depth=sa*fore+ca*across;
+    const y0=(depth*Math.sin(RACE_ELEVATION)-(rig.sill-1.4)*Math.cos(RACE_ELEVATION))*s*pitchScale;
     const sx=q[0]+cl*x0-sl*y0,sy=q[1]+sl*x0+cl*y0;
-    const along=fore*TRUCK_DRAW_SCALE*1.20-across*.48,lateral=across*TRUCK_DRAW_SCALE*1.38+fore*.22;
-    const wx=c.x+forwardX*along-forwardY*lateral-c.vx*.022,wy=c.y+forwardY*along+forwardX*lateral-c.vy*.022;
-    const surface=proj(wx,wy,tr.surfaceH(wx,wy,c.spIdx)+.5),dx=surface[0]-sx,dy=surface[1]-sy;
-    const length=Math.hypot(dx,dy),phase=still?.42:(age*2.8+(side+1)*.17+(fore>0?.63:0)+c.slot*.21)%1;
-    const wet=sampleWaterDepth(tr.waterPools,wx,wy)>.02;
-    ctx.save();ctx.translate(surface[0],surface[1]);
-    const spread=(4.8+phase*6)*s;
-    if(wet){
-      ctx.globalAlpha=(1-phase)*.76;ctx.strokeStyle='#e1faff';ctx.lineWidth=1.25*s;
-      ctx.beginPath();ctx.ellipse(0,0,spread,spread*.33,0,.24,Math.PI*1.91);ctx.stroke();
-    }
-    ctx.globalAlpha=wet?.25:.36;
-    ctx.drawImage(exhaustCloud,-spread*1.3,-spread*.47,spread*2.6,spread*.87);
-    ctx.restore();
-    ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
-    const width=(13+phase*1.8)*s;
-    ctx.drawImage(airJetMist,-width/2,0,width,length);
-    // Condensation breaks up toward the end of each stream before fanning out.
+    const along=fore*TRUCK_DRAW_SCALE+Math.sign(fore)*(2+height*.12),lateral=across*TRUCK_DRAW_SCALE+side*(3+height*.22);
+    const wx=c.x+fx*along-fy*lateral-c.vx*.026,wy=c.y+fy*along+fx*lateral-c.vy*.026;
+    const [gx,gy]=ground(wx,wy);
+    // Close to the ground the jet turns sideways. At speed the wall jet trails the truck.
+    let ox=fx*Math.sign(fore)*.52-fy*side-c.vx*.005,oy=fy*Math.sign(fore)*.52+fx*side-c.vy*.005;
+    const mag=Math.hypot(ox,oy)||1;ox/=mag;oy/=mag;
+    const reach=23+9*speed+Math.max(0,1-height/29)*5,half=14+speed*2;
+    const end=ground(wx+ox*reach,wy+oy*reach),edge=ground(wx-oy*half,wy+ox*half);
+    const wet=sampleWaterDepth(tr.waterPools,wx,wy)>.02||sampleWaterDepth(puddles,wx,wy,now,true)>.015;
+    const phase=still?.43:(age*1.65+(side+1)*.17+(fore>0?.63:0)+c.slot*.21)%1;
+    jets.push({sx,sy,gx,gy,ux:end[0]-gx,uy:end[1]-gy,vx:edge[0]-gx,vy:edge[1]-gy,
+      phase,wet,near:depth>=0,material:wet?'water':tr.biome==='desert'?'sand':tr.biome==='snow'?'snow':'dirt'});
+  }
+  return jets;
+}
+function drawAirliftGround(jets,s,still){
+  for(const j of jets){
+    ctx.save();ctx.transform(j.ux,j.uy,j.vx,j.vy,j.gx,j.gy);
+    const roll=still?1:1+.06*Math.sin(j.phase*2*Math.PI);
+    ctx.drawImage(airliftWash[j.material],-.19,-roll,1.23,2*roll);
     for(let i=0;i<2;i++){
-      const drift=(phase+i*.5)%1,reach=.48+drift*.5,r=(1.8+drift*2.9)*s;
-      ctx.globalAlpha=.30*Math.sin(drift*Math.PI);
-      ctx.drawImage(exhaustCloud,r*(Math.sin((drift+i)*6)*.30-1),reach*length-r,r*2,r*2.1);
+      const t=(j.phase+i*.5)%1,r=.18+t*.77;
+      ctx.globalAlpha=(j.wet?.68:.32)*Math.sin(Math.PI*t);
+      ctx.strokeStyle=j.wet?'#e6faff':'#fff5e2';ctx.lineWidth=j.wet?.048:.068;
+      ctx.beginPath();ctx.ellipse(r*.15,0,r,r*(1.02-t*.22),0,-1.15+i*.24,1.14+i*.20);ctx.stroke();
     }
-    ctx.globalAlpha=1;
-    ctx.fillStyle='#b9cccf';ctx.beginPath();ctx.ellipse(0,0,2.1*s,1.15*s,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,.35*s,1.35*s,.74*s,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    // Roll the edge of the sheet up into short-lived wisps; the footprint stays planted.
+    ctx.save();
+    for(let i=0;i<(still?1:2);i++){
+      const t=(j.phase+i*.5)%1,r=(3.2+5.1*t)*s,side=(i?-.19:.24)*t;
+      const x=j.gx+j.ux*(.08+.9*t)+j.vx*side,y=j.gy+j.uy*(.08+.9*t)+j.vy*side;
+      ctx.globalAlpha=(j.wet?.52:.42)*Math.sin(t*Math.PI);
+      ctx.drawImage(exhaustCloud,x-r*1.45,y-r*(.56+.50*t),2.9*r,1.18*r);
+    }
     ctx.restore();
   }
+}
+function drawAirliftStream(j,s,still){
+  const dx=j.gx-j.sx,dy=j.gy-j.sy,len=Math.max(.1,Math.hypot(dx,dy));
+  const width=Math.max(18*s,Math.min(23*s,6/CAM.scale));
+  ctx.save();ctx.translate(j.sx,j.sy);ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
+  ctx.drawImage(airJetMist,-width*.5,0,width,len);
+  const core=ctx.createLinearGradient(0,0,0,len);
+  core.addColorStop(0,'rgba(252,255,255,.88)');core.addColorStop(.36,'rgba(234,249,255,.47)');core.addColorStop(1,'rgba(222,243,250,0)');
+  ctx.fillStyle=core;ctx.beginPath();ctx.moveTo(-1.2*s,0);
+  ctx.quadraticCurveTo(-1.1*s,len*.42,-width*.22,len);
+  ctx.lineTo(width*.17,len);ctx.quadraticCurveTo(1.25*s,len*.4,1.2*s,0);ctx.fill();
+  if(!still){
+    for(let i=0;i<2;i++){
+      const t=(j.phase*2+i*.5)%1,r=(1.3+2.7*t)*s;
+      ctx.globalAlpha=.36*Math.sin(t*Math.PI);
+      ctx.drawImage(exhaustCloud,-r+Math.sin(t*8+i)*r*.30,t*len-r*.5,2*r,2.4*r);
+    }
+  }
+  ctx.globalAlpha=.93;ctx.fillStyle='#e4f4f6';ctx.beginPath();ctx.ellipse(0,.4*s,1.9*s,1.1*s,0,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 function forWetPuddleTires(c,now,visit){
@@ -5315,6 +5501,7 @@ function drawTruck3D(c,tr,nowSec){
   const wx=c.x-travel*Math.cos(c.ang),wy=c.y-travel*Math.sin(c.ang);
   const a=cameraAngle(c.ang,viewDepth(wx,wy)),ground=tr.surfaceH(wx,wy,c.spIdx),p=proj(wx,wy,ground),s=p[2]*TRUCK_DRAW_SCALE;
   const itemNow=raceClock(),age=(itemNow-(c.hit?.flipAt??-1e9))/1000;
+  const hovering=airliftActive(c,itemNow);
   const flipped=c.hit?.flip>itemNow,stability=flipped?itemStability(c):0;
   const rollTime=Math.min(1,Math.max(0,age/(1.32+.26*(1-stability))));
   const lift=flipped&&!reduceMotion.matches?Math.sin(Math.PI*rollTime)*(13+10*(1-stability)):0;
@@ -5324,14 +5511,19 @@ function drawTruck3D(c,tr,nowSec){
   ctx.drawImage(softShadow,p[0]-24*s+3+air*.22,p[1]-12*s+3+air*.15,48*s,25*s);
   ctx.restore();
   if(c.isMe){
-    ctx.strokeStyle='rgba(255,241,169,.9)';ctx.lineWidth=1.8;
+    ctx.strokeStyle=hovering?'rgba(255,241,169,.24)':'rgba(255,241,169,.9)';ctx.lineWidth=1.8;
     ctx.beginPath();ctx.ellipse(p[0],p[1]+1,24*s,15*s,0,.13,Math.PI-.13);ctx.stroke();
   }
   const rig=PICKUP_RIGS[c.vIdx];
   const tireLean=c.hit?.spike>itemNow?(.025+.025*(1-itemStability(c)))*Math.sin(nowSec*21+c.slot):0;
   const lean=tireLean-Math.sin(c.pitch||0)*Math.cos(a)*.57+Math.sin(c.roll||0)*Math.sin(a)*.42;
   const pitchScale=1+Math.sin(c.pitch||0)*Math.sin(a)*.10;
-  if(airliftActive(c,itemNow))drawAirliftJets(c,tr,q,a,s,lean,pitchScale,itemNow);
+  const still=reduceMotion.matches;
+  const jets=hovering?airliftJetFootprints(c,tr,q,a,s,lean,pitchScale,itemNow):null;
+  if(jets){
+    drawAirliftGround(jets,s,still);
+    for(const jet of jets)if(!jet.near)drawAirliftStream(jet,s,still);
+  }
   if(G.rule==='items')drawTireEffects(c,q,a,s,itemNow);
   if(c.nitroT>0||c.draftOn){
     const fx=Math.cos(c.ang),fy=Math.sin(c.ang),z=ground+air+rig.sill;
@@ -5381,6 +5573,7 @@ function drawTruck3D(c,tr,nowSec){
   }
   if(puddles.length)drawPuddleSpray(c,nowSec,itemNow,a,s,true);
   ctx.restore();
+  if(jets)for(const jet of jets)if(jet.near)drawAirliftStream(jet,s,still);
   if(G.rule==='items')drawCarGear(c,q,itemNow,s);
 }
 
@@ -5635,7 +5828,7 @@ function render(nowMs){
 
   for(const f of tr.flags) items.push({ y: viewDepth(f.x,f.y)+4, k: 1, o: f });
   items.push({ y: viewDepth(tr.tower.x,tr.tower.y)+6, k: 2, o: tr.tower });
-  for(const p of G.pickups) if(p.alive) items.push({ y: viewDepth(p.x,p.y), k: 3, o: p });
+  for(const p of G.pickups) if(p.alive&&pickupVisibleFor(p,me)) items.push({ y: viewDepth(p.x,p.y), k: 3, o: p });
   for(const c of G.cars) if(!c.retired){
     const travel=gridTravel(c.slot),x=c.x-travel*Math.cos(c.ang),y=c.y-travel*Math.sin(c.ang);
     items.push({y:viewDepth(x,y)+2,k:4,o:c,x,y});
@@ -5647,7 +5840,8 @@ function render(nowMs){
     const x=it.x??o.x,y=it.y??o.y;
     const pt=proj(x,y,o.h??tr.surfaceH(x,y,o.spIdx??o.sp??o.k));
     const air=(o.z||0)+(truck && o.hit?.flip>raceClock()?24:0);
-    const radius=it.k===6?84*pickupCrateScale(pt[2]):particle?Math.ceil((o.r||5)*2.2+4):truck?(o.nitroT>0||o.draftOn||puddles.length?84:50):34;
+    const radius=it.k===6?84*pickupCrateScale(pt[2]):particle?Math.ceil((o.r||5)*2.2+4):
+      truck?(airliftActive(o,itemNow)?96:o.nitroT>0||o.draftOn||puddles.length?84:50):34;
     const top=pt[1]-air*VIEW.z-(it.k===2?75:it.k===3?49*pickupCrateScale(pt[2]):radius);
     const clipped=clipScenery(tr,viewDepth(x,y)+1,pt[0]-radius,top,
       pt[0]+radius+air*.22,pt[1]+radius+air*.15);
@@ -6425,7 +6619,7 @@ function isMpHost(){ return !!(K && K.room && K.isHost); }
 function mpOnFastMsg(m,from){ if(!m||m.r!==mpRound)return; const rx=performance.now(),host=K?.S()?.roster?.find(p=>p.r==='host')?.p, sender=from||host;
   if(m.k==='s'&&Array.isArray(m.d)&&G.cars[m.d[0]]?.id===sender)applyNetPacket(m.d,rx,sender);
   if(m.k==='b'&&sender===host&&Array.isArray(m.a))m.a.slice(0,12).forEach(a=>{if(Array.isArray(a)&&G.cars[a[0]]?.isBot)applyNetPacket(a,rx,sender);}); }
-function mpClaimPickup(pkId, slot){ try{ K.room.x('cl', { r:mpRound,id:pkId, s:slot }); }catch(_){} }
+function mpClaimPickup(pkId,slot,lap){try{K.room.x('cl',{r:mpRound,id:pkId,s:slot,lap});}catch(_){}}
 function mpConfirmPickup(){gearSave();}
 function mpSendFinish(ms){ if(!K||!K.room) return; if(isMpHost()) mpHostRecordFinish(K.me.pid, ms); else try{ K.room.x('fin', { r: mpRound, ms }); }catch(_){} }
 function mpSendUpg(){ if(!K||!K.room) return; if(isMpHost()) mpPeerUpg[K.me.pid]={upg:Object.assign({},G.myUpg),nitro:G.myNitroStock,cash:G.myCash}; else try{ K.room.x('up',{u:G.myUpg,n:G.myNitroStock,c:G.myCash}); }catch(_){} }
@@ -6571,7 +6765,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796456455';
+      script.src = '/js/lpRoomsTurn.js?v=1796460912';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -6807,6 +7001,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   if(!document.hidden && (checkRaceGraphics||G.track?.graphicsLost) && !ctx.isContextLost?.()){
     checkRaceGraphics=false;resize();CAM.ready=false;lastTs=ts;
+    for(const paint of repaintAirliftTextures)paint();
     const tr=G.track;
     // The baked course has an opaque background. Check it once on return, including
     // browsers that silently clear offscreen pixels without delivering contextlost.
@@ -7470,7 +7665,7 @@ const words={
  itemGuideTitle:['아이템 도감','Item guide','アイテム図鑑','道具手册'],
  phoneHelp:['전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.','Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.','着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。','来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'],
  supportItems:['주행·지원','Driving aids','走行・サポート','驾驶辅助'],attackItems:['공격·함정','Attacks & traps','攻撃・トラップ','攻击与陷阱'],defenseItems:['방어','Defense','防御','防御装备'],
- supportTip:['상자에 그려진 물건을 보고 주행 라인을 고르세요. 상자를 먹으면 왼쪽 위 슬롯에 담깁니다. 슬롯을 누르거나 숫자 1~4로 사용하세요.','Choose your line by the item pictured on each crate. Drive through it to collect. Tap a slot at the top left or press 1–4 to use it.','箱に描かれたアイテムを見て走るラインを選びましょう。箱を取ったら、左上の枠をタップするか数字の1〜4で使えます。','看箱子上的图案选择行车路线。撞开箱子即可拾取道具，点击左上角的道具栏或按数字键 1–4 使用。'],
+ supportTip:['일반 보급은 차량마다 같은 지점에서 랩당 한 번씩 받습니다. 슬롯이나 숫자 1~4로 사용하세요.','Each truck can collect a regular crate at each station once per lap. Tap a slot or press 1–4 to use it.','通常の補給は各車両が同じ地点で1周につき1回受け取れます。枠をタップするか数字の1〜4で使えます。','每辆车每圈可在同一补给点领取一次普通道具。点击道具栏或按数字键 1–4 使用。'],
   attackTip:['조준 무기는 상대 차의 원을 눌러 발사합니다. 잠시 뒤 같은 슬롯을 다시 누르면 조준이 풀립니다.','Tap the ring around a rival to fire. To cancel, wait a moment and tap the same slot again.','相手の車のリングをタップして発射します。少し待ってから同じ枠をタップすると照準を解除できます。','点击对手车上的圆圈发射。稍等片刻后再点同一道具栏可取消瞄准。'],
  defenseTip:['예방용으로 쓰면 제한 시간 안에 들어오는 해당 공격을 한 번 막습니다.','Use a counter in advance to block one matching hit before its timer runs out.','先に使うと、効果時間中に受けた対応する攻撃を1回防ぎます。','提前使用后，可在有效时间内抵挡一次对应的攻击。'],
  flipGuide:['상대의 예상 경로에 떨어집니다. 직격하면 {s}초간 전복되고, 주변 상대 차량은 폭발에 가까울수록 더 밀려납니다.','Lands in the target’s path. A direct hit overturns the truck for {s} s. Nearby rivals are pushed away. Rivals closer to the blast are pushed farther.','相手の進路を先読みして着弾。直撃すると{s}秒間転倒し、周囲の相手車両は爆心に近いほど大きく押し出されます。','在对手预计经过的位置落下。直接命中会使车辆翻覆 {s} 秒。周围的对手车辆离爆心越近，被推得越远。'],
@@ -7480,7 +7675,7 @@ const words={
   goldFlipGuide:['획득 즉시 미사일을 발사합니다. 명중하면 {s}초간 전복됩니다.','Fires a missile as soon as you collect it. A hit overturns the truck for {s} s.','拾った瞬間にミサイルを発射します。命中すると{s}秒間転倒させます。','拾取后立即发射导弹，命中可使对方翻车 {s} 秒。'],
   goldStunGuide:['획득 즉시 EMP를 발사합니다. 직격은 {s}초, 폭발 범위 안에서는 아군과 나도 {splash}초 멈춥니다.','Fires an EMP as soon as you collect it. A direct hit stops the target for {s} s. The blast stops nearby trucks for {splash} s, including allies and yours.','拾った瞬間にEMPを発射します。直撃で{s}秒、爆風で{splash}秒停止します。味方と自分も爆風に巻き込まれます。','拾取后立即发射 EMP。直接命中可使目标停驶 {s} 秒，爆炸范围内的车辆会停驶 {splash} 秒，包括队友和自己。'],
   goldTargetGuide:['선두를 조준합니다. 내가 1위면 2위, 팀전에서는 가장 앞선 상대팀 차량을 조준합니다.','It targets the leader, or second place if you’re leading. In a team race it targets the highest-placed rival.','先頭を狙います。自分が1位なら2位、チーム戦では相手チームで最も前の車を狙います。','自动瞄准第一名。自己领先时瞄准第二名，团队赛中瞄准对方队伍排名最高的车。'],
-  goldCrateTip:['미사일과 EMP 상자는 황금 상자가 없을 때 {chance}% 확률로 황금 상자가 됩니다.','Missile and EMP crates have a {chance}% chance of turning gold when there is no gold crate on the track.','コースに金の箱がなければ、ミサイルとEMPの箱は{chance}%の確率で金になります。','赛道上没有黄金宝箱时，导弹和 EMP 宝箱有 {chance}% 的概率变成黄金宝箱。'],
+  goldCrateTip:['미사일·EMP 상자는 {chance}% 확률로 공용 황금 상자가 됩니다. 공용은 최대 {limit}개입니다. 선두와 멀어지면 별표가 달린 내 전용 황금 상자가 나타납니다.','Missile and EMP crates have a {chance}% chance to turn gold, with up to {limit} shared gold crates on the track. If you fall behind, look for your starred gold crate.','ミサイル・EMPの箱は{chance}%の確率で金になります。共用は最大{limit}個で、先頭から離れると星付きの自分専用の箱が出ます。','导弹和 EMP 宝箱有 {chance}% 的概率变为公用黄金宝箱，赛道上最多 {limit} 个。落后时，带星标的黄金宝箱归你专用。'],
  oilGuide:['뒤에 기름을 뿌립니다. 밟은 상대는 최대 두 대까지 {s}초간 미끄러집니다.','Leave an oil slick behind you. Up to two rivals can skid on it for {s} s each.','後方にオイルをまきます。最大2台の相手がそれぞれ{s}秒間滑りやすくなります。','在车后洒下机油，可使最多两辆对手的车各打滑 {s} 秒。'],
  cageGuide:['미사일 착탄 전에 켜세요. {s}초 안에 맞는 전복 공격을 한 번 막습니다.','Arm it before a missile lands. Blocks one rollover hit within {s} s.','ミサイルの着弾前に使用。{s}秒以内の転倒攻撃を1回防ぎます。','在导弹落下前使用，可在 {s} 秒内挡住一次翻车攻击。'],
  baffleGuide:['물대포의 회전과 감속 효과를 즉시 해제합니다. 미리 쓰면 {s}초 안에 물대포를 한 번 막습니다.','Clear the water cannon’s spin and slowdown, or arm the shield to block one water jet within {s} s.','放水によるスピンと減速を解除。先に使えば{s}秒以内の放水を1回防ぎます。','立即解除水炮造成的打转和减速。提前使用可在 {s} 秒内挡住一次水炮。'],
@@ -7957,6 +8152,7 @@ let pickupSeq=0,pickupReceipts=[],pickupEffects=[];
 function presentCratePickup(e){
   const car=G.cars[e.slot];
   if(!car||!ITEMS[e.kind]||document.hidden||G.screen!=='race')return;
+  if((e.lap!=null||Number.isInteger(e.catchupSlot))&&!car.isMe)return;
   const now=raceClock();
   pickupEffects.push({...e,shownAt:now});
   pickupEffects=pickupEffects.filter(v=>now-v.shownAt<PICKUP_EFFECT_MS).slice(-MAX_PICKUP_RECEIPTS);
@@ -8007,7 +8203,8 @@ function renderItemGuide(group){
    if(GOLD_ITEM_BASE[k])description.append(' '+L('goldTargetGuide'));
    copy.append(name,description);card.append(art,copy);return card;
  }));
- const extra=group==='attack'?' '+L('goldCrateTip').replace('{chance}',Math.round(GOLD_UPGRADE_CHANCE*1000)/10):'';
+ const extra=group==='attack'?' '+L('goldCrateTip')
+   .replace('{chance}',Math.round(GOLD_UPGRADE_CHANCE*1000)/10).replace('{limit}',MAX_PUBLIC_GOLD):'';
  list.scrollTop=0;$('itemGuideHint').textContent=L(group+'Tip')+extra;
 }
 function setupRules(){
@@ -8065,12 +8262,22 @@ function setupRules(){
  for(const id of ['brakeL','brakeR'])$(id).setAttribute('aria-label',T('brake'));
  $('browseRooms').onclick=()=>mpReady().then(()=>{if($('menuOv').dataset.entry==='multi')openRoomMenu(false);}).catch(()=>toast(L('network'),2200));
 }
+function isGroundGear(k){return k==='jumpjack'||k==='airlift';}
+function groundedForGear(c,now){
+ const latest=c.isRemote&&c.netBuf.at(-1);
+ if(!latest||performance.now()-latest.t>450)return c.z<=0||c.airliftFlying;
+ // The newest driving packet can already show contact while the rendered truck
+ // is still finishing its airborne interpolation.
+ if((latest.fl&64)&&Number.isFinite(c.hit.airliftAt)&&now>=c.hit.airliftAt+AIRLIFT_MS)return true;
+ if(c.hit.jumpjackAt>(c.netJumpAt??-1)&&c.z>0)return false;
+ return latest.z<=0;
+}
 function gearReady(c,k,now){
  if(soloPausedAt||!ITEMS[k]||!c||c.retired||c.finished||G.rule!=='items'||G.screen!=='race')return false;
  if(lockedUntil(c)>now)return k==='medkit';
  if((c.useAt||0)>now)return false;
  if(k==='magnet')return !magnetActive(c,now);
- if(k==='jumpjack'||k==='airlift')return (c.z<=0||c.airliftFlying)&&c.repair<=0&&!airliftActive(c,now);
+ if(isGroundGear(k))return c.repair<=0&&!airliftActive(c,now)&&groundedForGear(c,now);
  return k!=='rally'||(c.repair<=0&&c.rallyUntil<=now);
 }
 function syncBag(){
@@ -8086,10 +8293,13 @@ function syncBag(){
  if(it&&k!=='stun'){const tag=document.createElement('i');tag.textContent=name;b.append(tag);}});
 }
 function resetRoundRules(){bursts=[];setAim();G.roundView=null;missiles=[];gearRev=0;gearSeen=-1;traps=[];trapSeq=0;botUseAt=0;bagKey='';leases=new Map();heardMissiles.clear();lastPulse=lastUI=0;
- pickupSeq=0;pickupReceipts=[];pickupEffects=[];puddles=[];
+ pickupSeq=0;pickupReceipts=[];pickupEffects=[];puddles=[];G.supply={publicAt:0,catchupAt:null,lastSlot:null};
  const now=G.online?(K?.S()?.game?.startAt||raceClock()):raceClock()+2600;
  localAct=now;localCount=0;localAway=document.hidden?now:0;leaseRound=G.online?K.room.code+'/'+mpRound:'solo';
- for(const c of G.cars)if(!c.isBot)leases.set(c.id,{act:now,seen:now,away:0,seq:0});
+ for(const c of G.cars){
+   c.pickupLaps={};c.pickupClaims?.clear();
+   if(!c.isBot)leases.set(c.id,{act:now,seen:now,away:0,seq:0});
+ }
  $('raceNotice').textContent='';syncBag();}
 function tickRepair(c,dt,now){
  if(c.repair<=0)return;
@@ -8124,10 +8334,10 @@ function gearSave(){
  const state={
    rev:++gearRev,bursts:bursts.map(b=>({...b})),shots:missiles.map(m=>({...m})),
    pickupSeq,receipts:pickupReceipts.filter(e=>raceClock()-e.at<PICKUP_RECEIPT_MS),
-   cars:G.cars.map(c=>[c.bag.slice(),{...c.hit},{...c.shield},c.guardUntil||0,c.useAt||0,c.rallyUntil,c.bagUseRev||0]),
+   cars:G.cars.map(c=>[c.bag.slice(),{...c.hit},{...c.shield},c.guardUntil||0,c.useAt||0,c.rallyUntil,c.bagUseRev||0,{...c.pickupLaps}]),
    traps:traps.map(t=>({...t,victims:[...(t.victims||[])]})),
    puddles:puddles.slice(),
-   drops:G.pickups.filter(p=>p.alive).map(p=>({...p})),next:G.nextPickupId
+   drops:G.pickups.filter(p=>p.alive).map(p=>({...p})),next:G.nextPickupId,supply:{...G.supply}
  };
  K.commit(x=>{if(x.r===mpRound)x.gear=state;return x;});
 }
@@ -8136,13 +8346,13 @@ function restoreGear(g,openingRound=false){
  gearSeen=a.rev;gearRev=Math.max(gearRev,a.rev);
  if(isMpHost()&&!G._restoreGear)return;
  G._restoreGear=false;bursts=(a.bursts||[]).slice();missiles=(a.shots||[]).map(m=>({...m}));
- a.cars.forEach(([bag,hit,shield,guardUntil,useAt,rallyUntil,bagUseRev],i)=>{
+ a.cars.forEach(([bag,hit,shield,guardUntil,useAt,rallyUntil,bagUseRev,pickupLaps],i)=>{
    const c=G.cars[i];if(!c)return;
    const previousJump=c.hit.jumpjackAt;
    c.bag=bag.slice(0,ITEM_CAPACITY);c.hit={...hit};c.shield={...shield};
    c.guardUntil=guardUntil||0;c.useAt=useAt||0;c.rallyUntil=rallyUntil||0;
    // Older snapshots lack a per-car revision. Their full inventory is current at a.rev.
-   c.bagUseRev=bagUseRev??a.rev;
+   c.bagUseRev=bagUseRev??a.rev;c.pickupLaps={...pickupLaps};
    applyAirliftPose(c,raceClock());
    if(c.hit.jumpjackAt!=null&&c.hit.jumpjackAt!==previousJump&&(!c.isRemote||c.hit.jumpjackAt>(c.netJumpAt??-1))){
      applyJackPose(c,raceClock());
@@ -8151,6 +8361,7 @@ function restoreGear(g,openingRound=false){
  traps=a.traps.map(t=>({...t}));trapSeq=Math.max(trapSeq,...traps.map(t=>t.id));
  puddles=(a.puddles||[]).slice();
  G.pickups=a.drops.map(p=>({...p}));G.nextPickupId=a.next;
+ G.supply={publicAt:0,catchupAt:null,lastSlot:null,...a.supply};
  syncBag();
  // Each snapshot carries recent confirmations so a skipped revision still delivers its awards.
  // The sequence survives host migration and a join starts at the current inventory.
@@ -8346,7 +8557,16 @@ function useGear(c,i,k,dst){
  if(G.online)c.bagUseRev=gearRev+1;
  gearSave();return true;
 }
-function requestGear(i,dst){const c=G.cars[G.mySlot],k=c?.bag[i];if(!k||(dst>=0&&k!==targetKey))return;markControl();if(G.online&&!isMpHost()){K.room.x('gearUse',{r:mpRound,i,k,dst,rev:gearSeen});setAim();syncBag();}else useGear(c,i,k,dst);}
+function requestGear(i,dst){
+ const c=G.cars[G.mySlot],k=c?.bag[i];
+ if(!k||(dst>=0&&k!==targetKey))return;
+ markControl();
+ if(G.online&&!isMpHost()){
+   const request={r:mpRound,i,k,dst,rev:gearSeen};
+   if(isGroundGear(k))request.pose=packCar(c);
+   K.room.x('gearUse',request);setAim();syncBag();
+ }else useGear(c,i,k,dst);
+}
 function chooseItem(i){
  const c=G.cars[G.mySlot],k=c?.bag[i],now=raceClock();
  if(!gearReady(c,k,now))return;
@@ -8936,7 +9156,7 @@ function useBotGear(c,now){
  for(const [i,k] of c.bag.entries()){
    if(!gearReady(c,k,now))continue;
    if(k==='medkit'&&lockedUntil(c)<=now){spareKit=i;continue;}
-   if(k==='magnet'&&c.bag.length<ITEM_CAPACITY&&!G.pickups.some(p=>p.alive&&Math.hypot(c.x-p.x,c.y-p.y)<350))continue;
+   if(k==='magnet'&&c.bag.length<ITEM_CAPACITY&&!G.pickups.some(p=>p.alive&&canCollectDrop(c,p)&&Math.hypot(c.x-p.x,c.y-p.y)<350))continue;
    if((k==='jumpjack'||k==='airlift')&&c.bag.length<ITEM_CAPACITY){
      const dodge=traps.some(t=>t.owner!==c.id&&(!t.team||t.team!==c.team)&&t.end>now&&
        Math.hypot(t.x-c.x-c.vx*.30,t.y-c.y-c.vy*.30)<50);
@@ -9008,12 +9228,11 @@ function rulesMsg(k,d,from){if(!['pk','gt','cl','gearUse','driverPulse','retire'
  if(k==='driverPulse'&&p){checkLeases(t);if(c.retired)return true;if(p.away&&!d.away)p.act=t;p.seen=t;if(Number.isSafeInteger(d.seq)&&p.seq!==d.seq&&!d.away){p.act=t;p.seq=d.seq;}p.away=d.away?(p.away||t):0;return true;}
  if(k==='retire'){retire(c,d.why==='away'?'away':'idle');return true;}
  if(G.rule!=='items'||G.screen!=='race')return true;
- if(k==='gearUse'&&Number.isSafeInteger(d.rev)&&d.rev>=(c.bagUseRev||0)&&d.rev<=gearRev)useGear(c,d.i,d.k,d.dst);
- if(k==='cl'&&G.pickups.some(p=>p.id===d.id&&p.alive&&canCollectDrop(c,p))){
-   // A fast guest can pass the station before its position packet reaches the host.
-   (c.pickupClaims??=new Map()).set(d.id,performance.now()+240);
-   settleGuestPickups(c);
+ if(k==='gearUse'&&Number.isSafeInteger(d.rev)&&d.rev>=(c.bagUseRev||0)&&d.rev<=gearRev){
+   if(isGroundGear(d.k)&&c.bag[d.i]===d.k&&d.pose?.[0]===c.slot)applyNetPacket(d.pose,performance.now(),from);
+   useGear(c,d.i,d.k,d.dst);
  }
+ if(k==='cl')queueGuestPickup(c,d.id,d.lap);
  return true;}
 
 // Only waiting rooms publish a short-lived signed card. The private channel
@@ -9170,9 +9389,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796456455"></script>
+<script src="/js/supabase-config.js?v=1796460912"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796456455" defer></script>
+<script src="/js/siteFooter.js?v=1796460912" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
