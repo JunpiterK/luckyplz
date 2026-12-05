@@ -14,7 +14,7 @@
      v1: boolean;              // 기존(v1) 멀티 구현이 있는가 — 롤백 가능 여부
      adapter: string;          // 'draw' | 'draw-tick' | 'draw-session' | 'turn' | 'realtime' | 'szx' | 'qlive' | 'race' | 'lobby'
      seats: [number, number] | null;   // [최소, 최대] 좌석, null = 좌석 없음
-     max: number;              // 방 정원(관전 포함) ≤ 12
+     max: number;              // 방장과 관전자를 포함한 게임별 정원
      lateJoin: 'anytime' | 'nextRound' | 'takeBot' | 'spectate';
      migr: boolean;            // 플레이 중 방장 자동 승계 허용(숨은 정보 없음). 대기실·결과는 항상 허용
      hidden: boolean;          // 숨은 정보(손패·체인 비밀)
@@ -107,7 +107,7 @@
     /* mp 약식 생성기 — 기본값: 좌석 없음·정원 12·늦참 언제든·승계 가능·숨은 정보 없음·신뢰 A */
     function mp(kind, v, o) {
         o = o || {};
-        return { kind: kind, v: v, v1: !!o.v1, adapter: o.adapter || kind, seats: o.seats || null, max: Math.min(12, o.max || 12),
+        return { kind: kind, v: v, v1: !!o.v1, adapter: o.adapter || kind, seats: o.seats || null, max: o.max || 12,
             lateJoin: o.late || 'anytime', migr: o.migr !== false, hidden: !!o.hidden, trust: 'A',
             choices: o.choices || undefined, later: !!o.later, follow: o.follow || null };
     }
@@ -156,7 +156,7 @@
         g('team', 'random', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
         g('balloon', 'random', mp('turn', 'v2', { seats: [2, 8], late: 'nextRound', migr: false, hidden: true, follow: FOLLOW.round })),
         g('lots', 'random', mp('draw', 'v2', { follow: FOLLOW.draw })),
-        g('bingo', 'draw', mp('draw', 'v2', { v1: true, adapter: 'draw-session', migr: false, follow: FOLLOW.bingo })),
+        g('bingo', 'draw', mp('draw', 'v2', { v1: true, max: 100, adapter: 'draw-session', migr: false, follow: FOLLOW.bingo })),
         g('lotto', 'draw', mp('draw', 'v2', { v1: true, follow: FOLLOW.draw })),
         /* 아케이드 — race(같은 시드 대결) · realtime */
         g('lucky-merge', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),

@@ -82,7 +82,7 @@ const rooms = readFileSync(new URL('../../public/js/lpRoomsUI.js', import.meta.u
 function roomFlow(name, bindings) {
     const start = rooms.indexOf('    function ' + name + '(');
     return vm.runInNewContext('(' + rooms.slice(start, rooms.indexOf('\n    }', start) + 6) + ')',
-        { setTimeout: fn => fn(), t: s => s, ...bindings });
+        { setTimeout: fn => fn(), t: s => s, mpBlocked: () => '', hostPage: () => null, pageGid: () => null, ...bindings });
 }
 test('a signed link only probes the identified v2 host, including its one retry', async () => {
     const seen = [];
@@ -94,6 +94,19 @@ test('a signed link only probes the identified v2 host, including its one retry'
     await flow(short, {}, ui);
     assert.deepEqual(seen, [[short, true], [short, true]]);
 });
+for (const signed of [false, true]) {
+    test('Bingo ' + (signed ? 'invite' : 'room code') + ' uses a single admission handshake', async () => {
+        const code = 'K7M2QX', inv = signed ? { fp: 'fingerprint', tok: 'token' } : undefined;
+        const ui = { busy() {}, msg() {} }, seen = [];
+        const flow = roomFlow('route', {
+            hostPage: () => 'bingo', invFor: () => null, saveInv() {},
+            G: { LpRooms: { parseInvite: () => ({ code, inv, hint: signed ? 'v2' : undefined }), util: { normCode: v => v } } },
+            joinHere(c, o, view) { seen.push(c); assert.equal(o.inv, inv); assert.equal(o.manualCode, !signed); assert.equal(view, ui); },
+        });
+        await flow(signed ? short : code, {}, ui);
+        assert.deepEqual(seen, [code]);
+    });
+}
 for (const [reason, open, expected] of [['not_found', true, 2], ['network', true, 2],
     ['not_found', false, 1], ['locked', true, 1], ['full', true, 1], ['bad_fp', true, 1]]) {
     test('join ' + reason + (open ? '' : ' after dismissal') + ' makes ' + expected + ' attempt(s)', async () => {

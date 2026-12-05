@@ -53,7 +53,7 @@
    interface AdapterSpec {
      gameId: string; kind: Kind;
      seats?: [number, number] | null;   // [최소, 최대] 좌석. null = 좌석 없음(전원 참가자)
-     max?: number;                      // 방 정원(관전 포함, 기본 12, 상한 12)
+     max?: number;                      // 방 정원(관전 포함, 빙고 100, 그 외 12)
      lateJoin?: LateJoin;               // 기본 'anytime'
      picks?: {key:string, options:string[], unique?:boolean, botYield?:boolean}[];
      options?: {key:string, values:any[], def:any}[];
@@ -157,6 +157,12 @@
     var VER = '2.0.0';
     var PFX = 'lpr-';
     var MAXJ = 32768, ROOM_MAX = 12;
+    var BINGO_MAX = 100, BINGO_LANES = 32, BINGO_FRAME = 512 * 1024;
+    function capacity(gid, requested) {
+        var limit = gid === 'bingo' ? BINGO_MAX : ROOM_MAX;
+        return Math.max(1, Math.min(limit, Math.floor(Number(requested)) || limit));
+    }
+    function bingoLane(pid) { return 'abcdefghijklmnopqrstuvwxyz234567'.indexOf(pid.slice(-1)) % BINGO_LANES; }
     var TM = {
         hostHb: 5000, hostHbAlone: 15000, gLobby: 20000, gPlay: 8000, gHidden: 30000,
         wd1: 12000, wd2: 20000, wd3: 30000, wdEnd: 300000,
@@ -360,9 +366,13 @@
                     else {
                         var nk = await genPair(false);
                         nk.t = now();
-                        await idbPut('dev', nk);
-                        var back = await idbGet('dev');   /* 두 탭이 동시에 만들면 먼저 저장된 쪽을 따른다 */
-                        k = (back && back.sig && back.sig.priv) ? back : nk;
+                        // add() is atomic across tabs. A competing first visit must
+                        // use the winning key instead of overwriting a seated device.
+                        try { await idbOp('readwrite', function (store) { return store.add(nk, 'dev'); }); k = nk; }
+                        catch (e) {
+                            k = await idbGet('dev');
+                            if (!k || !k.sig || !k.sig.priv || !k.dh || !k.dh.priv) throw e;
+                        }
                     }
                 } catch (err) { dbg('idb fallback', err); k = null; }
             }
@@ -561,7 +571,40 @@
         var m = this._member(this.me.pid);
         if (m) { this.me.role = m.r; this.me.seat = m.seat == null ? null : m.seat; }
     };
-    Room.prototype._rawSend = function (ev, env) { if (this._T && !this._left) this._T.send(ev, env); };
+    // Keep per-person requests off the audience's downlink. Each guest joins one
+    // of 32 lanes on its existing socket. The host listens on all lanes.
+    Room.prototype._openBingoLanes = async function () {
+        if (this._lanes) return;
+        var self = this, lanes = this._lanes = {};
+        var nums = this.isHost ? Array.from({ length: BINGO_LANES }, function (_, i) { return i; }) : [bingoLane(this.me.pid)];
+        await Promise.all(nums.map(async function (i) {
+            if (self.isHost) await sleep(Math.floor(i / 4) * 125);
+            if (self._left || self._lanes !== lanes) return;
+            var lane = await openTopic(PFX + self.code + '-b' + i);
+            if (self._left || self._lanes !== lanes) { lane.close(); return; }
+            lanes[i] = lane;
+            if (self.isHost) lane.onG(function (env) { self._rxG(env); });
+            else lane.onH(function (env) {
+                if (!env || env.to !== self.me.pid || !okH(env, MAXJ) || (env.e !== 'welcome' && env.e !== 'deny')) return;
+                if (self._state === 'joining' && self._joinW) self._joinW(env);
+                else if (self._state === 'member') self._bingoReply(env);
+            });
+            await lane.ready;
+        }));
+    };
+    Room.prototype._closeBingoLanes = function () {
+        var lanes = this._lanes;
+        this._useLane = false; this._lanes = null;
+        if (lanes) Object.keys(lanes).forEach(function (i) { lanes[i].close(); });
+    };
+    Room.prototype._rawSend = function (ev, env, side) {
+        if (!this._T || this._left || (this._leaving && env.e !== 'bye')) return;
+        var lane;
+        if (side) lane = this._lanes && this._lanes[bingoLane(env.to)];
+        else if (ev === 'g' && this._useLane && !/^(x|react|takeover|state_offer)$/.test(env.e))
+            lane = this._lanes[bingoLane(this.me.pid)];
+        if (!lane || !lane.send(ev, env)) this._T.send(ev, env);
+    };
     Room.prototype.hb = function (k, v, o) {
         this._hbX[k] = v;
         if (o && o.soon) { var t = now() + 1200 + Math.floor(Math.random() * 400); if (!this._hbSoon || this._hbSoon > t) this._hbSoon = t; }
@@ -581,6 +624,7 @@
     };
     Room.prototype._migratable = function () {
         var S = this._S; if (!S) return false;
+        if (S.gameId === 'bingo') return false; // Only the original host has the next draw's private preimage.
         if (S.phase === 'lobby' || S.phase === 'result') return true;
         if (_adapter && _adapter.gameId === S.gameId && _adapter.migratable !== undefined) {
             try { return typeof _adapter.migratable === 'function' ? !!_adapter.migratable(S) : !!_adapter.migratable; } catch (_) { return false; }
@@ -617,11 +661,12 @@
         if (!this._H) return Promise.resolve(null);
         var useT = !!T_EV[e];
         var env = { v: 2, e: e, ep: this.ep };
-        if (useT) env.t = ++this._H.t; else env.s = ++this._H.s;
+        if (o.side) env.s = this._H.s;
+        else if (useT) env.t = ++this._H.t; else env.s = ++this._H.s;
         if (o.to) env.to = Array.isArray(o.to) ? o.to.slice().sort() : o.to;
         if (o.reliable) env.id = rid(3);
         var j = JSON.stringify(d === undefined ? null : d);
-        if (j.length > MAXJ) dbg('WARN payload > 32KB', e, j.length);
+        if (j.length > (this.gameId === 'bingo' ? BINGO_FRAME : MAXJ)) dbg('WARN oversized payload', e, j.length);
         var sealIt = this.sealed && !PLAIN_H[e] && !o.plain;
         var p = this._hq = this._hq.then(async function () {
             if (self._left || !self._H) return null;
@@ -630,8 +675,8 @@
             else { env.j = j; body = j; }
             var tos = env.to ? (Array.isArray(env.to) ? env.to.join(',') : env.to) : '';
             env.z = await signStr(self._H.sk, ['lpr2', 'h', self.code, env.ep, useT ? 't' + env.t : String(env.s), e, tos, body].join('|'));
-            self._rawSend('h', env);
-            if (o.reliable) TM.resend.forEach(function (ms) { setTimeout(function () { if (!self._left) self._rawSend('h', env); }, ms); });
+            self._rawSend('h', env, o.side);
+            if (o.reliable) TM.resend.forEach(function (ms) { setTimeout(function () { if (!self._left) self._rawSend('h', env, o.side); }, ms); });
             return env;
         }).catch(function (err) { dbg('hsend', e, err); return null; });
         return p;
@@ -641,6 +686,7 @@
         var self = this; o = o || {};
         var c = ++this._cseq; ssSet('lpr_c_' + this.code, String(c));
         var env = { v: 2, e: e, p: this.me.pid, c: c };
+        if (e === 'join') this._awaitJoinC = c;
         var j = JSON.stringify(d === undefined ? null : d);
         var sealIt = this.sealed && !o.plain && e !== 'join' && e !== 'hello_req' && this._mk[this._kv];
         return (this._gq = this._gq.then(async function () {
@@ -673,9 +719,9 @@
     function rxOf(env) { var v = RXT && env && typeof env === 'object' ? RXT.get(env) : undefined; return typeof v === 'number' ? v : now(); }
     /* 서명 모양(값싼 사전 거름): P-256 P1363 서명 = 64바이트 = base64url 86자. 모양이 다르면 검증(WebCrypto)까지 가지 않는다 */
     var SIG_RE = /^[A-Za-z0-9_-]{86}$/;
-    function okH(env) {
+    function okH(env, limit) {
         return env && typeof env === 'object' && env.v === 2 && typeof env.e === 'string' && HOST_EV[env.e] && typeof env.z === 'string' && SIG_RE.test(env.z) && typeof env.ep === 'number'
-            && (typeof env.s === 'number' || typeof env.t === 'number') && (typeof env.j === 'string' || (env.c && typeof env.c.ct === 'string' && typeof env.c.iv === 'string')) && envSize(env) <= MAXJ;
+            && (typeof env.s === 'number' || typeof env.t === 'number') && (typeof env.j === 'string' || (env.c && typeof env.c.ct === 'string' && typeof env.c.iv === 'string')) && envSize(env) <= (limit || MAXJ);
     }
     function okG(env) {
         return env && typeof env === 'object' && env.v === 2 && typeof env.e === 'string' && env.e.length < 16 && typeof env.p === 'string' && PID_RE.test(env.p)
@@ -705,7 +751,11 @@
             }
         });
     };
-    Room.prototype._nudge = function () { if (this._T && this._T.nudge) this._T.nudge(); };
+    Room.prototype._nudge = function () {
+        if (this._T && this._T.nudge) this._T.nudge();
+        var lanes = this._lanes;
+        if (lanes) Object.keys(lanes).forEach(function (i) { if (!lanes[i].ok()) lanes[i].nudge(); });
+    };
     /* ── 검증 대기열 한도 (S6, 2026-09-30 실전 보강) ────────────────────────
        처리량 한도(토큰 버킷)는 **서명 검증 뒤에** 차감한다. 예전엔 검증 전에 "봉투가 주장하는 pid" 의 버킷을 깎아서,
        외부인이 남의 pid 를 적은 위조 봉투를 퍼부으면 그 사람의 진짜 메시지가 버려졌다(서명은 틀려도 허용량은 소진).
@@ -729,7 +779,8 @@
     Room.prototype._rxH = function (env) {
         rxMark(env);
         if (this._left) return;
-        if (!okH(env)) { STATS.bad++; return; }
+        if (!okH(env, this.gameId === 'bingo' ? BINGO_FRAME : MAXJ)) { STATS.bad++; return; }
+        if (this._useLane && this._state === 'member' && env.e === 'welcome' && env.to === this.me.pid) { this._bingoReply(env); return; }
         if (vqFull(this, '#h', VQ.h)) { shed(); return; }
         var self = this;
         vqEnter(this, '#h');
@@ -743,7 +794,7 @@
         var key = env.p, cap = VQ.pid;
         if (this.isHost) {
             var H = this._H;
-            if (env.e === 'join') { key = '#join'; cap = VQ.join; }
+            if (env.e === 'join') { key = '#join'; cap = this.gameId === 'bingo' ? BINGO_MAX + 20 : VQ.join; }
             else {
                 var mb = H.members[env.p];
                 if (!mb) {
@@ -1012,6 +1063,13 @@
     /* ── 멤버 루프: 하트비트 + 방장 감시 (§6.0.3·§6.0.5) ───────── */
     Room.prototype._guestLoops = function () {
         var self = this;
+        // Welcome already synchronized the Bingo clock. Stagger the first
+        // periodic heartbeat so a hall full of phones does not tick in unison.
+        if (this._useLane) {
+            this._lastGHb = now() - Math.random() * TM.gLobby;
+            this._timer(function () { self._guestTick(); }, 500, true);
+            return;
+        }
         this._lastGHb = 0;
         this._timer(function () { self._guestTick(); }, 500, true);
         this._timer(function () { self._sendGHb(); }, 600);
@@ -1083,7 +1141,7 @@
             if (this._migratable()) this._tryTakeover();
             else if (this._wd < 3) { this._wd = 3; this.emit('hostlost', { level: 3 }); }
         }
-        if (dt >= TM.wdEnd && !this._migratable()) this._closedBy('host_gone');
+        if (dt >= TM.wdEnd && this.gameId !== 'bingo' && !this._migratable()) this._closedBy('host_gone');
     };
     Room.prototype._peerWin = function () { var S = this._S; return S && S.phase === 'playing' ? 25000 : 50000; };
     Room.prototype._peerAlive = function (p) {
@@ -1203,6 +1261,8 @@
         var url = urlFor(gid, this.code);
         if (!url) return;
         this.gameId = gid; if (this._S) this._S.gameId = gid;
+        if (gid !== 'bingo') this._closeBingoLanes();
+        else if (this.isHost) this._openBingoLanes().catch(function (e) { dbg('bingo channels', e); });
         setActive({ code: this.code, role: this.isHost ? 'host' : 'guest', gameId: gid, want: this._want, inv: this._inv });
         this.emit('switch', { gameId: gid, url: url });
         if (_cfg.autoNav !== false) {
@@ -1218,9 +1278,24 @@
         if (this._left) return;
         if (this.isHost) { this.close(); return; }
         if(this._leaving)return;this._leaving=true;
-        this._gsend('bye', {});
         var self = this;
-        setTimeout(function () { self.emit('closed', { reason: 'left' }); self._teardown('left', true); }, 60);
+        function finish() {
+            if (self._left) return;
+            self.emit('closed', { reason: 'left' }); self._teardown('left', true);
+        }
+        if (this.gameId === 'bingo') {
+            // A deliberate exit frees a reservation. Give the signed exit
+            // time to leave the socket before navigation closes the page.
+            this._gsend('bye', { leave: true }).then(function (env) {
+                if (!env || self._left) return;
+                setTimeout(function () { self._rawSend('g', env); }, 120);
+                setTimeout(finish, 200);
+            });
+            setTimeout(finish, 800);
+        } else {
+            this._gsend('bye', {});
+            setTimeout(finish, 60);
+        }
     };
     Room.prototype._teardown = function (why, clearActive) {
         if (this._left) return;
@@ -1230,6 +1305,7 @@
         var self = this;
         Object.keys(this._pend).forEach(function (c) { self._resolveIntent(c, { ok: false, reason: 'left' }); });
         try { if (this._T) this._T.close(); } catch (_) {}
+        this._closeBingoLanes();
         if (this._seatRel) { try { this._seatRel(); } catch (_) {} }
         if (this._hostRel) { try { this._hostRel(); } catch (_) {} }
         if (clearActive) {
@@ -1246,9 +1322,9 @@
        ================================================================ */
     function newH(o) {
         return {
-            sk: o.sk, dk: o.dk, s: o.s || 0, t: o.t || 0, tok: o.tok, pin: o.pin || null, pinReq: !!o.pinReq, max: Math.min(ROOM_MAX, o.max || ROOM_MAX),
+            sk: o.sk, dk: o.dk, s: o.s || 0, t: o.t || 0, tok: o.tok, pin: o.pin || null, pinReq: !!o.pinReq, max: capacity(o.gameId, o.max),
             members: {}, known: o.known || {}, bans: o.bans || {}, banNicks: o.banNicks || {}, banInfo: o.banInfo || {}, pending: {}, bad: [], cool: 0,
-            apprAuto: o.apprAuto || 0, helloN: [], helloT: 0, helloAt: 0, joinB: new Bucket(20, 20), rosterT: 0, flushQ: false,
+            apprAuto: o.apprAuto || 0, helloN: [], helloT: 0, helloAt: 0, joinB: new Bucket(20, o.gameId === 'bingo' ? BINGO_MAX + 10 : 20), rosterT: 0, flushQ: false,
             ackQ: [], snapT: 0, snapPer: {}, lastB: null, nB: 0, privH: {}, lastHb: 0, mem: {}, fs: o.fs || {}, saveT: 0, dirty: false,
             intentCb: null, tickAt: 0, curI: null, stateDirty: false
         };
@@ -1287,6 +1363,7 @@
         var t = now(); H.helloReqs = (H.helloReqs || []).filter(function (x) { return t - x < 10000; }); H.helloReqs.push(t);
         var gap = H.helloReqs.length > 10 ? 800 : TM.helloGap;   /* 보안(RT-03): 늘려도 800ms — 코드만 아는 참가자의 충돌 감지 창(1200ms)이 늘어난 간격을 덮는다 */
         var self = this, wait = Math.max(0, H.helloAt + gap - now());
+        if (this.gameId === 'bingo') wait = Math.max(300, wait);
         if (H.helloT) return;
         H.helloT = setTimeout(function () { H.helloT = 0; self._sendHello(); }, wait);
     };
@@ -1294,7 +1371,9 @@
         var S = this._S, H = this._H, fm = this._followMode();   /* friendOpen(불리언)은 옛 클라이언트용 — 새 클라이언트는 fo(모드)를 읽는다 */
         return { v: 2, code: this.code, ep: this.ep, rpk: this._rpk, hk: { sig: this._hostPk, dh: this._hostDh }, chain: this._chain && this._chain.length ? this._chain : undefined,
             gameId: S.gameId, kind: kindFor(S.gameId), phase: S.phase, lock: !!S.lock, appr: !!(S.appr || now() < H.apprAuto), pinReq: !!H.pinReq,
-            count: this._humans().length, max: H.max, friendOpen: fm === 'play', fo: fm || undefined, succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
+            count: this._humans().length, max: H.max, bl: this.gameId === 'bingo' && this._lanes ? 1 : undefined,
+            wave: this.gameId === 'bingo' && H.helloReqs && H.helloReqs.length >= 5 ? 1 : undefined,
+            friendOpen: fm === 'play', fo: fm || undefined, succ: S.succ, sz: S.succz, se: S.succe, n: H.helloN.splice(0) };
     };
     Room.prototype._sendHello = function () { if (!this._H || this._left) return; this._H.helloAt = now(); this._hsend('hello', this._helloData()); };
     Room.prototype._humans = function () { return this._S.roster.filter(function (m) { return m.r !== 'bot'; }); };
@@ -1368,6 +1447,11 @@
                 break;
             case 'bye':
                 mb.bye = true;
+                if (this.gameId === 'bingo' && d && d.leave === true) {
+                    this._S.roster = this._S.roster.filter(function (entry) { return entry.p !== env.p; });
+                    delete H.members[env.p]; delete H.known[env.p];
+                    this._rosterDirty(); break;
+                }
                 if (m && m.c !== 'off') { m.c = 'off'; mb.offAt = now(); this._rosterDirty(); }
                 break;
             case 'intent': if (d && typeof d.a === 'string') await this._hostIntent(env.p, env.c, d); break;
@@ -1387,6 +1471,7 @@
         var H = this._H, t = now(), self = this;
         if (H.snapPer[p] && t - H.snapPer[p] < TM.snapPer) return;
         H.snapPer[p] = t;
+        if (this.gameId === 'bingo') { this._rosterDirty(); return; }
         if (H.snapT) return;
         H.snapT = setTimeout(function () { H.snapT = 0; self._flushState(true); }, TM.snapWait);   /* 250ms 안 요청 전부 = 전체 state 1통 */
     };
@@ -1415,7 +1500,7 @@
             jl[env.p].t = now();
             if (jl[env.p].deny) { var dn = jl[env.p].deny; return this._deny(env.p, dn.r, dn.extra); }   /* 캐시된 거절 — PIN 오답 재계수 없음 */
             if (!this._member(env.p) && !H.pending[env.p]) return;
-        } else jl[env.p] = { c: env.c, t: now() };
+        } else jl[env.p] = { c: env.c, t: now(), lane: !!(this._lanes && d.bl === 1) };
         var x = {};
         try { if (d.x) x = await eciesDec(H.dk, this.code, 'join', d.x) || {}; } catch (_) { return this._deny(env.p, 'bad_proof'); }
         var p = env.p;
@@ -1431,7 +1516,7 @@
         if (d.want === 'friend' && !retransmit && (d.g !== S.gameId || !fmNow ||
             (fmNow !== 'play' && fmNow !== (FOLLOW_MODES.indexOf(d.fm) >= 0 ? d.fm : 'play')) ||
             (inRoster && this._member(p).r === 'spec'))) return this._deny(p, 'denied');
-        if (known) return this._admit(p, d, x, env);                                         /* 4 알려진 pid → 복귀 */
+        if (known && (inRoster || this.gameId !== 'bingo')) return this._admit(p, d, x, env); /* existing reservation */
         if (S.lock) return this._deny(p, 'locked');                                          /* 5 잠금·정원 */
         if (this._humans().length >= H.max) return this._deny(p, 'full');
         if (typeof d.g === 'string' && d.g && d.g !== S.gameId && S.gameId !== 'lobby') return this._deny(p, 'wrong_game', { gameId: S.gameId });
@@ -1449,7 +1534,7 @@
         }
         /* 보안(RT-06): 처음 보는 pid 가 5초에 5명 넘게 몰리면 2분간 승인제로 — 한 사람이 가짜 좌석으로 방을 채우는 걸 막는다 */
         var tn = now(); H.newJ = (H.newJ || []).filter(function (q) { return tn - q < 5000; }); H.newJ.push(tn);
-        if (H.newJ.length >= 5) H.apprAuto = Math.max(H.apprAuto || 0, tn + 120000);
+        if (this.gameId !== 'bingo' && H.newJ.length >= 5) H.apprAuto = Math.max(H.apprAuto || 0, tn + 120000);
         var needAppr = S.appr || now() < H.apprAuto || (H.pinReq && !H.pin && !tokOk);
         if (needAppr) {
             var nk = nickKey(cleanNick(x.nick));
@@ -1457,7 +1542,7 @@
             if (!H.pending[p]) {
                 var npend = Object.keys(H.pending).length, big = false;
                 try { big = JSON.stringify(env).length > 8192; } catch (_) { big = true; }
-                if (big || npend >= 20) return this._deny(p, 'rate');
+                if (big || npend >= (this.gameId === 'bingo' ? H.max : 20)) return this._deny(p, 'rate');
             }
             H.pending[p] = { env: env, d: d, x: x, t: now(), flag: H.banNicks[nk] ? 'banned_nick' : undefined };
             this.emit('pending', this.pending());
@@ -1468,11 +1553,12 @@
     Room.prototype._deny = function (p, r, extra) {
         /* 증폭 방지: 거절도 방송이다 — 초당 5건(버스트 10). 같은 join 재전송엔 캐시된 거절을 다시 보낸다(재평가·재계수 없음) */
         var H = this._H;
-        if (!H.denyB) H.denyB = new Bucket(5, 10);
+        if (!H.denyB) H.denyB = new Bucket(5, this.gameId === 'bingo' ? BINGO_MAX + 10 : 10);
         var js = H.joinSeen && H.joinSeen[p]; if (js) js.deny = { r: r, extra: extra };
         if (!H.denyB.take()) return Promise.resolve(null);
-        var d = { r: r }; if (extra) for (var k in extra) d[k] = extra[k];
-        return this._hsend('deny', d, { to: p });
+        var side = !!(js && js.lane && r !== 'rejoin');
+        var d = { r: r, jc: side ? js.c : undefined }; if (extra) for (var k in extra) d[k] = extra[k];
+        return this._hsend('deny', d, { to: p, side: side });
     };
     Room.prototype._freeSeat = function (gid) {
         var sp = seatsFor(gid); if (!sp) return null;
@@ -1484,13 +1570,16 @@
     Room.prototype._uniqNick = function (n, p) {
         var base = n || 'Guest', name = base, k = 2, S = this._S;
         function taken(x) { return S.roster.some(function (m) { return m.p !== p && m.r !== 'bot' && nickKey(m.n) === nickKey(x); }); }
-        while (taken(name) && k < 100) name = base + k++;
+        while (taken(name)) name = base + k++;
         return name;
     };
     Room.prototype._admit = async function (p, d, x, env) {
         var H = this._H, S = this._S, t = now(), rx = env ? rxOf(env) : t;
         delete H.pending[p];
         var m = this._member(p), back = !!m, wasOff = m && m.c === 'off';
+        // Approval can arrive after other participants have taken the last slot.
+        if (this.gameId === 'bingo' && !m && this._humans().length >= H.max) return this._deny(p, 'full');
+        if (H.joinSeen && H.joinSeen[p]) delete H.joinSeen[p].deny;
         var requestedNick = cleanNick(x.nick) || (m && (m.alias || m.n)) || 'Guest';
         var nick = this._uniqNick(requestedNick, p);
         if (!m) {
@@ -1515,12 +1604,14 @@
         if (typeof d.t0 === 'number') { mb.t0 = null; }
         H.known[p] = 1;
         this._recalcSucc();
-        var st = this._pubState();
-        var stj = JSON.stringify(st);
+        var side = !!(this._lanes && d.bl === 1);
+        var st = side ? undefined : this._pubState();
+        if (st && JSON.stringify(st).length > MAXJ) st = undefined;
         var inner = { ok: true, role: m.r, seat: m.seat, nick: m.n, mk: this.sealed ? b64u(H.mkRaw[this._kv]) : undefined, kv: this._kv,
-            st: stj.length <= MAXJ ? st : undefined, ec: typeof d.t0 === 'number' ? [d.t0, rx] : undefined, t2: now() };
+            st: st, jc: side ? env.c : undefined, ec: typeof d.t0 === 'number' ? [d.t0, rx] : undefined, t2: now() };
         var blob = await eciesEnc(d.dpk.dh, this.code, 'welcome', inner);
-        this._hsend('welcome', { x: blob }, { to: p, reliable: true });
+        if (side) this._save();
+        this._hsend('welcome', { x: blob }, { to: p, side: side, reliable: !side });
         this._rosterDirty();
         this._dirty();
         if (!back) this.emit('join', m);
@@ -1605,9 +1696,11 @@
     };
     Room.prototype._flushState = function (full) {
         var H = this._H; if (!H || this._left) return;
+        if (this.gameId === 'bingo' && H.rosterT) full = true;
         H.stateDirty = false; H.forceFull = false;
         var prevLocal = this._lastLocal || null;
         var st = this._pubState();
+        if (this.gameId === 'bingo') this._save(); // Preserve each announced draw, even if the host tab is killed.
         var acks = H.ackQ.splice(0);
         var useDelta = !full && _adapter && _adapter.gameId === this._S.gameId && _adapter.delta && H.lastB && (++H.nB % 10) !== 0;
         if (useDelta) {
@@ -1646,6 +1739,12 @@
         var self = this, H = this._H; if (!H) return;
         this._recalcSucc();
         if (H.rosterT) return;
+        if (this.gameId === 'bingo') {
+            // A single snapshot answers all admissions, roster changes and gap
+            // repairs in this window, including the initial state for new guests.
+            H.rosterT = setTimeout(function () { self._flushState(true); }, 1000);
+            return;
+        }
         H.rosterT = setTimeout(function () {
             H.rosterT = 0; if (self._left || !self._H) return;
             Promise.resolve(self._succP).then(function () {
@@ -1842,7 +1941,7 @@
             if (m.r === 'bot' || m.p === self.me.pid) return;
             var mb = H.members[m.p]; if (!mb) return;
             var silent = t - mb.seen, hidden = mb.vis === 'hidden';
-            if (m.r === 'spec') {
+            if (m.r === 'spec' && S.gameId !== 'bingo') {
                 if (silent > TM.offSpec) rm.push(m.p);
                 else if (silent > TM.offLobby && m.c !== 'off') { m.c = 'off'; mb.offAt = t; ch = true; }
                 return;
@@ -1853,7 +1952,7 @@
             var offAfter = inPlay && m.seat != null ? (hidden ? TM.awayPlay : TM.offPlay) : (hidden ? TM.offLobbyHidden : TM.offLobby);
             var awayLong = inPlay && m.seat != null && hidden && mb.hidAt && t - mb.hidAt > TM.awayPlay;
             if (m.c !== 'off' && (silent > offAfter || mb.bye || awayLong)) { m.c = 'off'; mb.offAt = mb.offAt || t; if (awayLong && !mb.bye) mb.awayOff = 1; ch = true; }
-            if (m.c === 'off' && !inPlay && t - Math.max(mb.offAt, mb.seen) > TM.rmLobby) rm.push(m.p);
+            if (S.gameId !== 'bingo' && m.c === 'off' && !inPlay && t - Math.max(mb.offAt, mb.seen) > TM.rmLobby) rm.push(m.p);
         });
         if (rm.length) {
             S.roster = S.roster.filter(function (m) { return rm.indexOf(m.p) < 0; });
@@ -1875,7 +1974,7 @@
                 var k = G.localStorage.key(i);
                 if (k && k.indexOf('lpr_host_bak_') === 0) {
                     var b = jparse(lsGet(k), null);
-                    if (!b || !b.saved || t - b.saved > 2 * 3600e3) rm.push(k);
+                    if (!b || !b.saved || t - b.saved > recoveryTTL(b.S && b.S.gameId)) rm.push(k);
                 }
             }
             rm.forEach(function (k) { lsSet(k, null); });
@@ -1888,6 +1987,7 @@
         Object.keys(H.members).forEach(function (p) { mem[p] = { k: H.members[p].k, lastC: H.members[p].lastC }; });
         var mk = {}; Object.keys(H.mkRaw).forEach(function (k) { mk[k] = b64u(H.mkRaw[k]); });
         var blob = { v: 2, code: this.code, ep: this.ep, s: H.s, t: H.t, S: this._S, mk: mk, kv: this._kv, tok: H.tok, pin: H.pin, pinReq: H.pinReq,
+            bingoCapacity: this.gameId === 'bingo' ? 1 : undefined,
             max: H.max, sealed: this.sealed, members: mem, known: H.known, bans: H.bans, banNicks: H.banNicks, banInfo: H.banInfo || {}, apprAuto: H.apprAuto, fs: H.fs,
             lobbyLease: offLobby(this._S)&&H.lobbyLease?{act:H.lobbyLease.act,away:H.lobbyLease.away,waiting:H.lobbyLease.waiting}:null,
             rpk: this._rpk, chain: this._chain, devHost: !!H.devHost, prevPk: this._prevHostPk || null, saved: now() };
@@ -1952,6 +2052,11 @@
         hostOnly(this);
         if (!regOk(gid)) return false;
         var S = this._S;
+        if (this.gameId === 'bingo' && gid !== 'bingo' && this._humans().length > ROOM_MAX) return false;
+        if (gid !== this.gameId && (gid === 'bingo' || this.gameId === 'bingo')) {
+            this._H.max = S.roomMax = capacity(gid);
+            this._H.joinB = new Bucket(20, gid === 'bingo' ? BINGO_MAX + 10 : 20);
+        }
         S.gameId = gid; this.gameId = gid; S.phase = 'lobby'; S.startAt = null; S.lock = false; S.game = null;
         S.roster.forEach(function (m) { if (m.r === 'player') m.rd = false; var mm = S.mem && S.mem[gid] && S.mem[gid][m.p]; m.pick = mm && mm.pick ? mm.pick : {}; });
         this.setState(null, { full: true });
@@ -2100,7 +2205,7 @@
         this._chain = (this._chain || []).concat([link]);
         var tk = { ep2: ep2, fromSeq: fromSeq, sh: hex(await sha256(canon(S))).slice(0, 16), link: link };
         /* 방장 모드로 전환 — 같은 Room 객체 */
-        var H = this._H = newH({ sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {}, banInfo: clone(S.banInfo || {}) });
+        var H = this._H = newH({ gameId: S.gameId, max: S.roomMax, sk: dev.sig.priv, dk: dev.dh.priv, tok: S.inv || rid(16), pinReq: !!S.pinReq, pin: null, fs: this._fst || {}, bans: {}, banNicks: {}, banInfo: clone(S.banInfo || {}) });
         // A successor never receives the old host's private PIN. Rotate it for
         // named rooms (every game) so new arrivals still have to prove a PIN.
         if(S.opts && S.opts.access==='named'){H.pinReq=true;this.pin=H.pin=pin4();}
@@ -2147,6 +2252,7 @@
         }
     };
     Room.prototype._onTakeover = async function (p, d) {
+        if (this.gameId === 'bingo') return;
         if (!d || !d.link || !d.link.npk || typeof d.ep2 !== 'number') return;
         var S = this._S, L = d.link;
         if ((await pidOf(L.npk.sig)) !== p) return;
@@ -2265,7 +2371,7 @@
         }
     };
     Room.prototype._rejoin = async function () {
-        if (this.isHost || this._left) return;
+        if (this.isHost || this._left || this._leaving) return;
         var self = this, t = now();
         if (this._rejoinAt && t - this._rejoinAt < 1200) return;
         this._rejoinAt = t;
@@ -2289,13 +2395,24 @@
         if (o.tok) x.tok = o.tok;
         if (o.pin) x.pin = String(o.pin);
         var hdh = this._hostDh;
-        return { v: 2, dpk: { sig: this._dev.sig.pub, dh: this._dev.dh.pub }, g: o.g || undefined, fm: o.fm || undefined, want: o.want || this._want || 'play', t0: now(), x: hdh ? await eciesEnc(hdh, this.code, 'join', x) : undefined };
+        return { v: 2, bl: this._useLane ? 1 : undefined, dpk: { sig: this._dev.sig.pub, dh: this._dev.dh.pub }, g: o.g || undefined, fm: o.fm || undefined, want: o.want || this._want || 'play', t0: now(), x: hdh ? await eciesEnc(hdh, this.code, 'join', x) : undefined };
     };
 
+    Room.prototype._bingoReply = async function (env) {
+        if (!this._awaitJoinC || this._left || env.e !== 'welcome' || env.ep < this.ep) return;
+        try {
+            if (!(await verifyStr(this._hostPk, hSigStr(this.code, env), env.z))) return;
+            var inner = await eciesDec(this._dev.dh.priv, this.code, 'welcome', JSON.parse(env.j).x);
+            if (inner.jc !== this._awaitJoinC || this._left) return;
+            await this._onWelcome(env, inner);
+        } catch (_) { STATS.bad++; }
+    };
     /* 멤버: welcome 적용 (최초 참가·재참가 공용) */
     Room.prototype._onWelcome = async function (env, inner) {
+        this._awaitJoinC = 0;
         clearTimeout(this._rejoinT); this._rejoinT = 0; this._rejoinGen = (this._rejoinGen || 0) + 1;
-        this.ep = env.ep; this._lastS = env.s; this._buf = {}; this._gaps = [];
+        this._lastS = inner.jc && this.ep === env.ep ? Math.max(this._lastS || 0, env.s) : env.s;
+        this.ep = env.ep; this._buf = {}; this._gaps = [];
         if (inner.mk) {
             var raw = ub64u(inner.mk), kv = inner.kv | 0;
             this._mkRawG = this._mkRawG || {}; this._mkRawG[kv] = raw;
@@ -2396,10 +2513,11 @@
 
     /* ── 세션 저장 키 (§8.5) + 비상 크래시·탭 종료 복구(localStorage 미러) ─── */
     var REC_TTL = 2 * 3600e3;
+    function recoveryTTL(gid) { return gid === 'bingo' ? 24 * 3600e3 : REC_TTL; }
     function getActive() { return jparse(ssGet('lpr_active'), null); }
     function getRecovery() {
         var r = jparse(lsGet('lpr_recovery'), null);
-        if (!r || !r.code || now() - (r.t || 0) > REC_TTL) return null;
+        if (!r || !r.code || now() - (r.t || 0) > recoveryTTL(r.gameId)) return null;
         return r;
     }
     function setActive(a) {
@@ -2465,7 +2583,7 @@
     function sameLineage(a, b) { return a.rpk.sig === b.rpk.sig && a.rpk.dh === b.rpk.dh; }
 
     /* 참가 전 탐색: hello_req → hello(서명·지문) → 400ms 이중 응답 감지 (§2.6·§3.3) */
-    function probeHello(T, code, inv, total, fresh) {
+    function probeHello(T, code, inv, total, fresh, lane) {
         return new Promise(function (res) {
             var best = null, conflict = false, badFp = false, fin = false, timers = [];
             function end(v) { if (fin) return; fin = true; timers.forEach(clearTimeout); res(v); }
@@ -2488,8 +2606,14 @@
                 }).catch(function () {});
             });
             var n = rid(6);
-            function ask() { if (!fin) T.send('g', { v: 2, e: 'hello_req', n: n }); }
-            ask();
+            var asked = false;
+            function ask() {
+                if (fin) return;
+                var dest = !asked && lane && lane.ok() ? lane : T;
+                dest.send('g', { v: 2, e: 'hello_req', n: n }); asked = true;
+            }
+            if (lane) timers.push(setTimeout(ask, 100 + Math.floor(Math.random() * 1100)));
+            else ask();
             (total > 4000 ? TM.joinRetry : [1500]).forEach(function (ms) { timers.push(setTimeout(ask, ms)); });
             timers.push(setTimeout(function () { end(best ? best : { none: true, badFp: badFp }); }, total));
         });
@@ -2547,23 +2671,25 @@
         room.ep = now();
         room._hostRel = hl.release; room._seatRel = sl.release;
         var pinReq = !!(o.pinReq || o.pin);
-        var H = room._H = newH({ sk: keys.sig.priv, dk: keys.dh.priv, tok: rid(16), pinReq: pinReq, pin: pinReq ? (/^\d{4}$/.test(String(o.pin || '')) ? String(o.pin) : pin4()) : null, max: o.max });
+        var H = room._H = newH({ gameId: gid, sk: keys.sig.priv, dk: keys.dh.priv, tok: rid(16), pinReq: pinReq, pin: pinReq ? (/^\d{4}$/.test(String(o.pin || '')) ? String(o.pin) : pin4()) : null, max: o.max });
         H.mkRaw = { 1: rand(32) }; room._mk[1] = await aesKey(H.mkRaw[1]); room._kv = 1;
         room.pin = H.pin || undefined;
         var prof = profile.get();
         var sp = seatsFor(gid);
         room._S = {
-            v: 2, seq: 0, phase: 'lobby', gameId: gid, opts: clone(o.opts) || {}, startAt: null,
+            v: 2, seq: 0, phase: 'lobby', gameId: gid, roomMax: H.max, opts: clone(o.opts) || {}, startAt: null,
             roster: [{ p: dev.pid, n: prof.nick || 'Host', av: prof.av, r: 'host', seat: sp ? 0 : null, pick: {}, rd: true, c: 'on', j: now(), au: null, k: { sig: dev.sig.pub, dh: dev.dh.pub } }],
             succ: [], succz: null, succe: room.ep, lock: false, appr: !!o.appr, pinReq: pinReq, turn: null, fair: null, log: [], game: null, mem: {}
         };
         if (_adapter && _adapter.gameId === gid && typeof _adapter.initGame === 'function') { try { room._S.game = _adapter.initGame(room._S); } catch (e) { dbg('initGame', e); } }
         room._state = 'member';
         room._attach(await openTopic(PFX + code));
+        if (gid === 'bingo') await room._openBingoLanes();
         P.close();
         room._recalcSucc(); await room._succP;
         try { await idbPut('room:' + code, { sig: keys.sig, dh: keys.dh, rpk: rpk, t: now() }); } catch (_) {}
-        hl.lost = null; sl.lost = function () { room._detach(); };
+        hl.lost = gid === 'bingo' ? function () { room._detach(); } : null;
+        sl.lost = function () { room._detach(); };
         room._hostLoops();
         room._syncMe();   /* 방장 me.role/seat = 명단 값('host', 좌석) — 예전엔 첫 roster 방송 전까지 'player' 로 남았다 */
         room._lastRoster = clone(room._S.roster);
@@ -2608,10 +2734,13 @@
         seat.lost = function () { room._detach(); };
         try {
             st('probing');
+            if (_adapter && _adapter.gameId === 'bingo') await sleep(Math.floor(Math.random() * 1500));
             var T = await openTopic(PFX + code);
             room._attach(T); room._state = 'joining';
             if (!(await T.ready)) throw err('network');
-            var pr = await probeHello(T, code, inv, TM.joinTimeout, friendRoute);
+            if (_adapter && _adapter.gameId === 'bingo') await room._openBingoLanes();
+            var lane = room._lanes && room._lanes[bingoLane(dev.pid)];
+            var pr = await probeHello(T, code, inv, TM.joinTimeout, friendRoute, lane);
             if (pr.conflict) throw err('host_conflict');
             if (pr.none) throw err(pr.badFp ? 'bad_fp' : 'not_found');
             var h = pr.h;
@@ -2620,6 +2749,11 @@
             if (friendRoute && (!fm || h.gameId !== intent.game || (fm !== 'play' && fm !== (intent.mode || 'play')))) throw err('denied');
             room._rpk = h.rpk; room._hostPk = h.hk.sig; room._hostDh = h.hk.dh; room._chain = h.chain || null;
             room.fp = fpOfF(pr.F); room.seal = sealOfF(pr.F); room.gameId = h.gameId; room.ep = h.ep;
+            if (h.gameId === 'bingo' && h.bl === 1) {
+                await room._openBingoLanes();
+                room._useLane = room._lanes[bingoLane(dev.pid)].ok();
+                if (h.wave === 1 && room._useLane) await sleep(Math.floor(Math.random() * 4600));
+            }
             if (_adapter && _adapter.gameId && h.gameId !== _adapter.gameId && h.gameId !== 'lobby' && !o.anyGame) throw err('wrong_game', { gameId: h.gameId, url: urlFor(h.gameId, code) });
             /* PIN 켠 방이라도 일단 시도 — 알려진 pid(재접속)는 PIN 없이 통과, 아니면 방장이 pin_required 로 답한다 */
             st('joining', { hello: h });
@@ -2629,6 +2763,16 @@
             room._state = 'member';
             var buf = room._jbuf || []; room._jbuf = null;
             buf.forEach(function (e) { room._rxH(e); });
+            if (!room._S) {
+                // Large rooms send one shared snapshot for a batch of admissions.
+                // Keep the join pending until this client's own reservation is visible.
+                var stop = now() + TM.joinTimeout, retryAt = now() + 1800;
+                while (!room._left && !room._member(dev.pid) && now() < stop) {
+                    if (now() >= retryAt) { room._snapReq(false); retryAt = now() + TM.snapPer; }
+                    await sleep(100);
+                }
+                if (!room._member(dev.pid)) throw err('network');
+            }
             room._guestLoops();
             st('member');
         } catch (e) {
@@ -2667,13 +2811,29 @@
                     if (!ok || fin) return;
                     var d = jparse(e.j, null); if (!d) return;
                     if (e.e === 'deny') {
+                        if (self._useLane && d.jc !== env.c) return;
                         if (d.r === 'pending') {
-                            if (!pending) { pending = true; timers.forEach(clearTimeout); st('pending'); timers.push(setTimeout(function () { end(rej, err('denied')); }, TM.pendingMax)); }
+                            if (!pending) {
+                                pending = true; timers.forEach(clearTimeout); st('pending');
+                                timers.push(setTimeout(function () { end(rej, err('denied')); }, TM.pendingMax));
+                                if (self._useLane) {
+                                    // Recover a lost approval/welcome with the same signed request.
+                                    var retryPending = function () {
+                                        if (fin) return;
+                                        self._rawSend('g', env);
+                                        timers.push(setTimeout(retryPending, 6000 + Math.random() * 3000));
+                                    };
+                                    timers.push(setTimeout(retryPending, 6000 + Math.random() * 3000));
+                                }
+                            }
                             return;
                         }
                         return end(rej, err(String(d.r || 'denied'), d.gameId ? { gameId: d.gameId, url: urlFor(d.gameId, self.code) } : null));
                     }
-                    try { var inner = await eciesDec(self._dev.dh.priv, self.code, 'welcome', d.x); end(res, { env: e, inner: inner }); }
+                    try {
+                        var inner = await eciesDec(self._dev.dh.priv, self.code, 'welcome', d.x);
+                        if (!self._useLane || inner.jc === env.c) end(res, { env: e, inner: inner });
+                    }
                     catch (_) { STATS.bad++; }
                 });
             };
@@ -2696,32 +2856,32 @@
             if (a) fromRec = true;
         }
         if (!a || !a.code || inAppEscaping()) return null;
-        if (now() - (a.t || 0) > (fromRec ? REC_TTL : 24 * 3600e3)) { setActive(null); return null; }
+        if (now() - (a.t || 0) > (fromRec ? recoveryTTL(a.gameId) : 24 * 3600e3)) { setActive(null); return null; }
         var q = urlRoomCode(); if (q && q !== a.code) return null;
         if (_current && _current.code === a.code && !_current._left) return _current;
         if (a.role === 'host') {
             try {
-                var r = await resumeHost(a);
-                if (r) return r;
+                var r = await resumeHost(a, o);
+                if (r || a.gameId === 'bingo') return r;
             } catch (e) {
                 dbg('resumeHost', e);
-                if (e && e.reason === 'network') return null; /* 일시 네트워크 끊김 시 복구 정보 유지 */
+                if (a.gameId === 'bingo' || (e && e.reason === 'network')) return null;
             }
         }
         try { return await join({ code: a.code, inv: a.inv || invFromSession(a.code), want: a.want, anyGame: true, steal: !!o.steal }); }
         catch (e) {
             if (e && /^(closed|banned|denied|bad_fp|host_conflict)$/.test(e.reason)) setActive(null);
-            else if (e && e.reason === 'not_found' && !(G.navigator && G.navigator.onLine === false)) setActive(null);
+            else if (a.gameId !== 'bingo' && e && e.reason === 'not_found' && !(G.navigator && G.navigator.onLine === false)) setActive(null);
             dbg('resume join failed', e && e.reason);
             return null;
         }
     }
-    async function resumeHost(a) {
+    async function resumeHost(a, options) {
         var code = a.code;
         var blob = jparse(ssGet('lpr_host_' + code), null);
         if (!blob || blob.v !== 2 || !blob.S) {
             var bak = jparse(lsGet('lpr_host_bak_' + code), null);
-            if (bak && bak.v === 2 && bak.S && (!bak.saved || now() - bak.saved <= REC_TTL)) blob = bak;
+            if (bak && bak.v === 2 && bak.S && (!bak.saved || now() - bak.saved <= recoveryTTL(bak.S.gameId))) blob = bak;
         }
         if (!blob || blob.v !== 2 || !blob.S) return null;
         var q=blob.lobbyLease;
@@ -2730,7 +2890,7 @@
         var dev = await loadDevice(), keys = null;
         if (blob.devHost) keys = { sig: dev.sig, dh: dev.dh };
         else { var rec = null; try { rec = await idbGet('room:' + code); } catch (_) {} if (!rec || !rec.sig || !rec.sig.priv) return null; keys = rec; }
-        var hl = await acquireLock('lpr-host-' + code, false);
+        var hl = await acquireLock('lpr-host-' + code, !!(a.gameId === 'bingo' && options && options.steal));
         if (!hl.ok) return null;
         var rpk = blob.rpk, F = await roomF(rpk);
         var P = await openTopic(PFX + code);
@@ -2739,13 +2899,21 @@
         var pr = await probeHello(P, code, null, 1200);
         if (pr && pr.h && pr.h.hk && pr.h.hk.sig !== keys.sig.pub) { P.close(); hl.release(); dbg('resume: another host is live'); return null; }
         var sl = await acquireLock('lpr-seat-' + code, true);
+        // A second tab may have an older sessionStorage snapshot than the active
+        // host. Once its seat is ours, restore the latest acknowledged draw.
+        if (a.gameId === 'bingo') {
+            var latest = jparse(lsGet('lpr_host_bak_' + code), null);
+            if (latest && latest.v === 2 && latest.S && latest.saved >= blob.saved) blob = latest;
+        }
         var room = new Room(code, dev);
         room.isHost = true; room.sealed = blob.sealed !== false;
         room._rpk = rpk; room._chain = blob.chain || null; room._hostPk = keys.sig.pub; room._hostDh = keys.dh.pub;
         room.fp = fpOfF(F); room.seal = sealOfF(F); room.ep = Math.max(now(), (blob.ep || 0) + 1);
         room._prevHostPk = blob.prevPk || null;
         room._hostRel = hl.release; room._seatRel = sl.release; sl.lost = function () { room._detach(); };
-        var H = room._H = newH({ sk: keys.sig.priv, dk: keys.dh.priv, s: blob.s, t: blob.t, tok: blob.tok, pin: blob.pin, pinReq: blob.pinReq, max: blob.max,
+        if (a.gameId === 'bingo') hl.lost = function () { room._detach(); };
+        var max = blob.S.gameId === 'bingo' && !blob.bingoCapacity && blob.max === ROOM_MAX ? BINGO_MAX : blob.max;
+        var H = room._H = newH({ gameId: blob.S.gameId, sk: keys.sig.priv, dk: keys.dh.priv, s: blob.s, t: blob.t, tok: blob.tok, pin: blob.pin, pinReq: blob.pinReq, max: max,
             known: blob.known, bans: blob.bans, banNicks: blob.banNicks, banInfo: blob.banInfo || {}, apprAuto: blob.apprAuto, fs: blob.fs });
         H.devHost = !!blob.devHost; H.mkRaw = {};
         if(offLobby(blob.S)&&q){H.lobbyLease={act:q.away&&!G.document.hidden?now():q.act,waiting:q.waiting||0,away:G.document.hidden?(q.away||now()):0};}
@@ -2753,11 +2921,12 @@
         for (var i = 0; i < ks.length; i++) { H.mkRaw[ks[i]] = ub64u(blob.mk[ks[i]]); room._mk[ks[i]] = await aesKey(H.mkRaw[ks[i]]); }
         room._kv = blob.kv | 0;
         Object.keys(blob.members || {}).forEach(function (p) { H.members[p] = memRec(blob.members[p].k, blob.members[p].lastC); });
-        room._S = blob.S; room.gameId = blob.S.gameId; room.pin = H.pin || undefined;
+        room._S = blob.S; room._S.roomMax = H.max; room.gameId = blob.S.gameId; room.pin = H.pin || undefined;
         room._S.bans = Object.keys(H.bans); room._S.banInfo = clone(H.banInfo || {});
         room._S.roster.forEach(function (m) { if (m.p === dev.pid) { m.c = 'on'; } });
         room._state = 'member';
         room._attach(await openTopic(PFX + code));
+        if (room.gameId === 'bingo') await room._openBingoLanes();
         P.close();
         room._syncMe();
         room._hostLoops();
@@ -2799,7 +2968,7 @@
             if (vis && hidMs > TM.wakeGap) r._wakeAt = now();      /* [+] 오래 숨었다 돌아옴 = 깨어남(감시 시계 다시) */
             if (vis) r._nudge();
             if (r.isHost) { r._lobbyVisibility(!vis); r._sendHostHb(); r._save(); }
-            else if (vis) r._resync(hidMs);   /* 복귀 = 시계 다시 맞추기(§6.0.3) */
+            else if (vis) { r._resync(hidMs); if (r.gameId === 'bingo') r._snapReq(true); }
             else r._sendGHb();
         });
         G.addEventListener('online', function () {

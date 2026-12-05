@@ -283,6 +283,11 @@
     async function collect(room, round, C, ph, params, win, kind, exclude) {
         var io = room._io, me = room.me.pid, X = (exclude || []).slice().sort();
         var want = room.roster().filter(function (m) { return isMember(m, me) && X.indexOf(m.p) < 0; }).map(function (m) { return m.p; });
+        // Keep all entrants eligible to contribute, including in a full event room.
+        // Spread their signed replies across the collection window on both legs.
+        var spread = room.gameId === 'bingo' && want.length >= 16 ? Math.min(2400, want.length * 25) : 0;
+        if (spread) win = Math.max(win, spread + 1500);
+        var revealWindow = spread + 1500;
         var st = io.store(); st.pend = st.pend || {};
         var commits = {}, reveals = {}, ecC = {}, ecR = {};
         var off = io.on('fair', function (from, d, rx) {
@@ -301,7 +306,7 @@
         });
         function ecOf(src, L) { var o = {}, any = false; L.forEach(function (p) { if (src[p]) { o[p] = src[p]; any = true; } }); return any ? o : undefined; }
         try {
-            await io.sendH('fair', { k: kind || 'commit', round: round, C: C, ph: ph, params: params, win: win, X: X.length ? X : undefined }, { reliable: true });
+            await io.sendH('fair', { k: kind || 'commit', round: round, C: C, ph: ph, params: params, win: win, spread: spread || undefined, X: X.length ? X : undefined }, { reliable: true });
             io.emit('fair', { k: 'commit', round: round, params: params, C: C, X: X.length ? X : undefined });
             if (!want.length) return { L: [], N: {}, Hh: {}, S: {}, K: {}, missing: [], X: X };
             var t0 = Date.now();
@@ -313,7 +318,7 @@
             await io.sendH('fair', { k: 'lock', round: round, L: L, ec: ecL, t: ecL ? Date.now() : undefined }, {});
             io.emit('fair', { k: 'lock', round: round, L: L });
             var t1 = Date.now();
-            while (Date.now() - t1 < 1500 && Object.keys(reveals).length < L.length) await sleep(40);
+            while (Date.now() - t1 < revealWindow && Object.keys(reveals).length < L.length) await sleep(40);
             var N = {}, Hh = {}, S = {}, K = {}, missing = [];
             L.forEach(function (p) { if (reveals[p]) { N[p] = reveals[p]; Hh[p] = commits[p].h; S[p] = commits[p].zs; K[p] = commits[p].pk; } else missing.push(p); });
             return { L: L, N: N, Hh: Hh, S: S, K: K, missing: missing.filter(function (p) { return X.indexOf(p) < 0; }), X: X, ec: ecOf(ecR, L) };
@@ -416,6 +421,7 @@
         if (d.k === 'commit' || d.k === 'deal0') {
             if (R.commit) return;
             R.commit = d; R.t = Date.now();
+            R.spread = room.gameId === 'bingo' ? Math.max(0, Math.min(2400, d.spread | 0)) : 0;
             if (typeof d.C !== 'string' || phOf(d.params) !== d.ph) { R.bad = 'params'; }
             var mem = room.roster().filter(function (m) { return m.p === me; })[0];
             var excluded = Array.isArray(d.X) && d.X.indexOf(me) >= 0;   /* 앞 시도에서 공개를 안 해 이번 추첨에서 빠짐 */
@@ -423,11 +429,12 @@
                 var n = hex(rand(16)), h = nHash(d.round, me, n);
                 R.n = n; R.h = h;
                 var zs = await io.sign(gcMsg(room.code, d.round, h));
+                if (R.spread) await sleep(Math.random() * R.spread);
                 io.sendG('fair', { k: 'c', round: d.round, h: h, zs: zs, t0: Date.now() });
             }
             io.emit('fair', { k: 'commit', round: d.round, params: d.params, C: d.C, X: Array.isArray(d.X) ? d.X : undefined, excluded: excluded || undefined });
             /* 방장이 공개를 보류하면(결과 보고 버리기) — 모든 화면에 취소 표시 */
-            var lim = (d.win || 1500) + 1500 + 3000;
+            var lim = (d.win || 1500) + R.spread + 1500 + 3000;
             R.timer = setTimeout(function () {
                 if (R.done) return; R.done = true; fs.aborts++;
                 io.emit('fair', { k: 'abort', round: d.round, by: 'host', reason: 'no_reveal' });
@@ -436,7 +443,10 @@
             if (!Array.isArray(d.L)) return;
             R.L = d.L;
             clockEcho(io, me, d, rx);
-            if (R.n && d.L.indexOf(me) >= 0) io.sendG('fair', { k: 'r', round: d.round, n: R.n, t0: Date.now() });
+            if (R.n && d.L.indexOf(me) >= 0) {
+                if (R.spread) await sleep(Math.random() * R.spread);
+                io.sendG('fair', { k: 'r', round: d.round, n: R.n, t0: Date.now() });
+            }
             io.emit('fair', { k: 'lock', round: d.round, L: d.L });
         } else if (d.k === 'abort') {
             if (R.done) return; R.done = true; clearTimeout(R.timer);

@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796469873">
+<meta name="lp-build" content="1796505807">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796469873";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796505807";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -141,7 +141,7 @@ peek: function () { return { why: why, ctx: ctxs.map(function (c) { return [c.st
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NZDPE3H3DQ"></script>
     <!-- Matter.js physics — same drum engine as Lotto for consistent
          ball chaos + gold-rimmed globe + Venus extraction tube. -->
-    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+    <script src="/vendor/matter-0.20.0.min.js"></script>
     <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}if(/(^|\.)luckyplz\.com$/.test(location.hostname)){gtag('js',new Date());gtag('config','G-NZDPE3H3DQ',{page_location:location.href.split('#')[0].replace(/([?&]r=)[^&#]*/,'$1_').replace(/\/r\/[^\/?#]+/,'/r/_')});}</script>
     <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -159,6 +159,10 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--dark);min-height:100
 #setupWrap .subtitle{font-size:.9em;color:rgba(255,255,255,.5);margin-bottom:26px;letter-spacing:.02em}
 #setupWrap .setup-card{width:100%;max-width:480px;background:linear-gradient(165deg,rgba(22,22,42,.72),rgba(12,12,28,.88));border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .setup-section{margin-bottom:20px}
+.bingo-room-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+.bingo-room-actions[hidden]{display:none}
+.bingo-room-actions a{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 8px;border-radius:12px;color:#fff;border:1px solid #746784;font-weight:700;text-decoration:none;text-align:center}
+.bingo-room-actions a:first-child{color:#251804;background:#ffd879;border-color:#ffcf62}
 .setup-section:last-child{margin-bottom:0}
 .setup-section > label{display:block;font-size:.72em;color:rgba(255,255,255,.55);letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:10px}
 .variant-row{display:flex;flex-wrap:wrap;gap:6px}
@@ -530,6 +534,10 @@ canvas:focus-visible,button:focus-visible,[role=button]:focus-visible{outline:3p
     <div class="subtitle" id="setupSubtitle">Host a room, friends join on their phones.</div>
 
     <div class="setup-card">
+        <div class="bingo-room-actions" id="bingoRoomActions">
+            <a id="bingoJoinCode" href="?lpr=join">Join by code</a>
+            <a id="bingoCreateRoom" href="?lpr=new">Create room</a>
+        </div>
         <!-- Variant -->
         <div class="setup-section">
             <label id="lblVariant">Grid size</label>
@@ -664,7 +672,7 @@ canvas:focus-visible,button:focus-visible,[role=button]:focus-visible{outline:3p
 <canvas id="confettiCanvas"></canvas>
 
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796469873"></script>
+<script src="/js/supabase-config.js?v=1796505807"></script>
 <script>
 /* ===== I18N ===== */
 const I18N={
@@ -783,12 +791,8 @@ function liveRoomCount(){
 function getStepperSpec(key){
     const specs={
         winLines:{get:()=>winLines,set:v=>winLines=v,min:()=>1,max:()=>totalLinesFor(variant.size),valueId:'winLinesValue'},
-        /* Max 100 — matches the DB-backed winner-claim architecture
-           ceiling. 100 concurrent players fit comfortably within
-           Supabase Pro (500 connection pool) + Realtime Broadcast
-           fan-out budget; beyond that the fan-out latency widens
-           enough that drum draws start to de-sync across clients. */
-        totalPart:{get:()=>totalParticipants,set:v=>{totalParticipants=v;if(targetWinnerCount>v)targetWinnerCount=v},min:()=>Math.max(1,liveRoomCount()),max:()=>100,valueId:'totalPartValue'},
+        /* The room limit includes the host. */
+        totalPart:{get:()=>totalParticipants,set:v=>{totalParticipants=v;if(targetWinnerCount>v)targetWinnerCount=v},min:()=>Math.max(1,liveRoomCount()),max:()=>window.__bv2?.room?.state()?.roomMax||100,valueId:'totalPartValue'},
         winnerCount:{get:()=>targetWinnerCount,set:v=>targetWinnerCount=v,min:()=>1,max:()=>totalParticipants,valueId:'winnerCountValue'}
     };
     return specs[key];
@@ -1184,6 +1188,7 @@ function captureBall(ball){
     CG.rev={b:ball,t:0,phase:'drop',called:false};
     setTimeout(()=>SFX.pop(),300);
     setTimeout(()=>{
+        if(!gameActive||!balls.includes(ball))return;
         balls=balls.filter(b=>b!==ball);
         gateOpen=false;
         if(CG.rev&&CG.rev.b===ball)CG.rev.called=true;
@@ -1471,6 +1476,7 @@ function performDraw(numberOverride){
    Splits the draw logic from the physics so suction can take as long
    as it needs without blocking state updates. */
 function _completeDraw(n){
+    if(!gameActive||drawn.includes(n))return;
     drawn.push(n);
     renderCallout(n);
     SFX.callout();
@@ -1691,7 +1697,7 @@ function bingoBlast(){
     clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),3200);
     try{launchConfetti(160)}catch(e){}
 }
-function checkBingo(){
+function checkBingo(quiet=false){
     if(!myCard||iAlreadyWon)return;
     markNearMiss();
     const size=variant.size;
@@ -1718,9 +1724,9 @@ function checkBingo(){
         drawStrikes(lines);
         if(lines.length>=winLines){
             iAlreadyWon=true;
-            bingoBlast();
+            if(!quiet)bingoBlast();
             const cardEl=document.getElementById('bingoCard');if(cardEl){cardEl.classList.remove('won');void cardEl.offsetWidth;cardEl.classList.add('won')}
-            claimWin(lines.length);
+            if(!quiet)claimWin(lines.length);
         }
     }
 }
@@ -1827,7 +1833,7 @@ function _cardStoreKey(){
 }
 function _persistCard(){
     try{
-        if(!myCard)return;
+        if(!myCard||window.__bv2?.room)return;
         localStorage.setItem(_cardStoreKey(),JSON.stringify({
             grid:myCard.grid,marks:myCard.marks,serial:myCardSerial,
             max:variant.max,savedAt:Date.now()
@@ -1853,7 +1859,7 @@ function _clearCardStore(){
 /* Silently replay a list of drawn numbers on the local card without
    firing suction/pop/callout/mark sounds or animations. Used when a
    rejoining guest catches up. */
-function silentReplayDraws(list){
+function silentReplayDraws(list,quiet=false){
     if(!Array.isArray(list))return;
     for(const n of list){
         if(typeof n!=='number'||drawn.includes(n))continue;
@@ -1894,12 +1900,13 @@ function silentReplayDraws(list){
     renderHistory();
     if(myCard)_persistCard();
     /* Re-run win detection in case the catch-up just completed a line. */
-    if(myCard)checkBingo();
+    if(myCard)checkBingo(quiet);
 }
 
 function claimWin(linesCount){
-    /* v2: DB 없음 — 서명된 의도로 방장에게 클레임, 방장이 카드·호출 기록으로 검증 */
-    if(window.__bv2&&__bv2.room){SFX.bingoShout();__bv2.claim(linesCount);return;}
+    // V2 scores every reserved card on the host, including disconnected
+    // players. Simultaneous automatic wins need no per-player round trip.
+    if(window.__bv2?.room){SFX.bingoShout();return;}
     const myNick=_effectiveNick();
     const payload={nickname:myNick,atDraw:drawn.length,atMs:Date.now(),lines:linesCount};
     SFX.bingoShout();
@@ -1923,7 +1930,7 @@ function claimWin(linesCount){
     }
 }
 
-function registerWinner(w){
+function registerWinner(w,quiet=false){
     if(gameEnded)return;
     /* One entry per nickname — dedupes echoed DB events + repeat
        line claims on the same card. */
@@ -1931,10 +1938,10 @@ function registerWinner(w){
     const myNick=_effectiveNick();
     const isOther=w.nickname!==myNick;
     winners.push(w);
-    showWinnerBanner(w.nickname);
+    if(!quiet)showWinnerBanner(w.nickname);
     /* Others winning → soft 2-note chime. Self already played the
        full fanfare in claimWin, so skip here to avoid stacking. */
-    if(isOther)SFX.winBanner();
+    if(isOther&&!quiet)SFX.winBanner();
     /* Auto-end: every client independently hits the threshold at
        the same time because they all receive the same DB events
        in order. No host-authoritative broadcast needed. */
@@ -2278,6 +2285,7 @@ document.getElementById('bingoShout').addEventListener('click',()=>{
     checkBingo();
 });
 document.getElementById('replayBtn').addEventListener('click',()=>{
+    if(window.__bv2?.room?.isHost)__bv2.hostBack();
     document.getElementById('resultScreen').classList.remove('active');
     document.getElementById('gameScreen').classList.remove('active');
     document.getElementById('setupWrap').style.display='flex';
@@ -2316,7 +2324,12 @@ document.getElementById('leaveBtn').addEventListener('click',e=>{
     try{if(_winnersChannel&&window.getSupabase){window.getSupabase().removeChannel(_winnersChannel);_winnersChannel=null;}}catch(_){}
     try{if(window._lpGuest&&window._lpGuest.close)window._lpGuest.close();}catch(_){}
     window._lpGuest=null;
-    try{if(window.__bv2&&__bv2.room)__bv2.room.leave();}catch(_){}
+    if(window.__bv2?.room){
+        const r=__bv2.room;
+        r.on('closed',()=>{location.href='/';});
+        r.leave();
+        return;
+    }
     location.href='/';
 });
 
@@ -2566,7 +2579,7 @@ window.__bv2=(function(){
     const tx=k=>{const l=String(typeof lang==='string'?lang:'en').slice(0,2);return ((TX[l]||TX.en)[k])||TX.en[k]};
     const HEXS=/^[0-9a-f]{64}$/;
     const up=s=>LpFair.hex(LpFair.H(LpFair.unhex(s)));
-    let room=null,UI=null,offs=[],run=null,q=[],cfgT=0,appliedCfg='',busy=false,lastView='';
+    let room=null,UI=null,offs=[],run=null,cfgT=0,appliedCfg='',busy=false,lastView='';
     const me=()=>room?room.me.pid:null;
     const S_=()=>room&&room.state();
     const R_=()=>{const S=S_();return S&&S.game&&S.game.run||null};
@@ -2603,11 +2616,24 @@ window.__bv2=(function(){
         return n+(d1?1:0)+(d2?1:0);
     }
     /* 승자 = 호출 순서대로 처음 wl 줄을 채운 사람들(같은 호출이면 공동), tw 명 차면 그 호출에서 끝 */
+    function scoreCards(p,Gk){
+        return p.pl.map(x=>({player:x,card:cardOf(Gk,x.p,p.size,p.max)}));
+    }
+    function newWinners(p,cards,called,at,won){
+        if(won.size>=p.tw)return [];
+        const next=[];
+        for(const {player,card} of cards){
+            if(won.has(player.p))continue;
+            const l=linesOf(card,called,p.size);
+            if(l>=p.wl)next.push({p:player.p,n:player.n,at,l});
+        }
+        return next;
+    }
     function winnersOf(p,Gk,calls){
-        const cards=p.pl.map(x=>cardOf(Gk,x.p,p.size,p.max)),set=new Set(),w=[];
+        const cards=scoreCards(p,Gk),set=new Set(),won=new Set(),w=[];
         for(let i=0;i<calls.length&&w.length<p.tw;i++){
             set.add(calls[i]);
-            p.pl.forEach((x,j)=>{if(w.some(y=>y.p===x.p))return;const l=linesOf(cards[j],set,p.size);if(l>=p.wl)w.push({p:x.p,n:x.n,at:i+1,l});});
+            for(const winner of newWinners(p,cards,set,i+1,won)){won.add(winner.p);w.push(winner);}
         }
         return w;
     }
@@ -2647,7 +2673,12 @@ window.__bv2=(function(){
     function pushCfg(){
         if(!room||!room.isHost)return;
         clearTimeout(cfgT);
-        cfgT=setTimeout(()=>room.setState(S=>{S.game=S.game||{b:1};S.game.cfg=readCfg();}),150);
+        cfgT=setTimeout(()=>{
+            if(!room?.isHost||S_()?.game?.view==='game')return;
+            const cfg=readCfg();
+            if(JSON.stringify(cfg)===JSON.stringify(S_()?.game?.cfg))return;
+            room.setState(S=>{S.game=S.game||{b:1};S.game.cfg=cfg;});
+        },150);
     }
     function lockGuest(on){
         const sb=document.getElementById('startBtn');if(!sb)return;
@@ -2657,43 +2688,50 @@ window.__bv2=(function(){
 
     /* ── 방장 ── */
     async function hostStart(){
-        if(!room||!room.isHost||busy)return;
+        if(!room||!room.isHost||busy||gameActive||R_()&&!R_().end)return;
+        const host=room;
         busy=true;
         const sb=document.getElementById('startBtn'),old=sb.textContent;sb.textContent=tx('mix');sb.disabled=true;
         try{
             const ros=room.roster();
             const off=drawMode==='offline';
-            const pl=off?[]:ros.filter(m=>(m.r==='player'||(m.r==='host'&&hostPlays))&&m.c!=='off').map(m=>({p:m.p,n:m.n}));
-            const c=await LpFair.chain.create(room,variant.max);
-            const params={g:'bingo',s0:c.s0,size:variant.size,max:variant.max,pl,wl:winLines,tw:Math.max(1,Math.min(targetWinnerCount,pl.length||1)),mode:drawMode,iv:autoIntervalSec};
-            const r=await LpFair.draw(room,{params});
-            room.setState(S=>{S.game=S.game||{b:1};S.game.cfg=readCfg();S.game.run={id:r.round,cert:r.cert,cs:[],w:[],end:0,ab:0};S.game.view='game';});
-        }catch(e){console.warn('[bingo v2] start',e);}
+            // A confirmed player's reserved place survives a disconnect before the first call.
+            const pl=off?[]:ros.filter(m=>m.r==='player'||(m.r==='host'&&hostPlays)).map(m=>({p:m.p,n:m.n}));
+            const cfg=readCfg();
+            const c=await LpFair.chain.create(host,cfg.max);
+            const params={g:'bingo',s0:c.s0,size:cfg.size,max:cfg.max,pl,wl:cfg.winLines,tw:Math.max(1,Math.min(cfg.targetWinnerCount,pl.length||1)),mode:cfg.drawMode,iv:cfg.autoIntervalSec};
+            const r=await LpFair.draw(host,{params});
+            if(room!==host)return;
+            host.setState(S=>{S.phase='playing';S.game=S.game||{b:1};S.game.cfg=cfg;S.game.run={id:r.round,cert:r.cert,cs:[],w:[],end:0,ab:0};S.game.view='game';});
+        }catch(e){console.warn('[bingo v2] start',e);UI?.toast?.(lang==='ko'?'방 연결을 확인하고 시작을 다시 눌러 주세요.':'Check the connection and press Start again.');}
         finally{busy=false;sb.textContent=old;sb.disabled=false;}
     }
     function hostCall(){
         const R=R_();if(!R||R.end||!run||!run.ready||run.id!==R.id||run.bad)return;
-        const i=R.cs.length+1;if(i>run.p.max)return;
+        const i=R.cs.length+1;if(i>run.p.max||R.cs.length!==run.calls.length)return;
         const sI=LpFair.chain.reveal(i);
-        const calls=callsOf(run.p,run.Gk,R.cs.concat([sI])),w=winnersOf(run.p,run.Gk,calls);
-        room.setState(S=>{const X=S.game.run;X.cs.push(sI);X.w=w;if(w.length>=run.p.tw||i>=run.p.max)X.end=1;});
+        const n=callOf(sI,run.Gk,run.set,run.p.max);
+        const called=new Set(run.set);called.add(n);
+        const w=R.w.concat(newWinners(run.p,run.cards,called,i,run.won));
+        room.setState(S=>{const X=S.game.run;X.cs.push(sI);X.w=w;if(w.length>=run.p.tw||i>=run.p.max){X.end=1;S.phase='result';}});
     }
     function hostBack(){
         const R=R_();
-        room.setState(S=>{S.game.view='setup';if(S.game.run&&!S.game.run.end){S.game.run.end=1;S.game.run.ab=1;}});
+        if(!R)return;
+        room.setState(S=>{S.phase='lobby';S.game.view='setup';if(!S.game.run.end){S.game.run.end=1;S.game.run.ab=1;}});
         if(R)run=null;
     }
 
     /* ── 모든 기기 ── */
     async function beginRun(R){
-        const id=R.id;run={id,ready:false};
+        const id=R.id,pending={id,ready:false};run=pending;
         const v=await LpFair.cert.verify(R.cert,(p,r)=>outcome(p,r));
-        if(!run||run.id!==id)return;
+        if(run!==pending)return;
         const p=R.cert.params;
-        run={id,ready:true,p,Gk:v.ok?v.res:null,bad:!v.ok,calls:[],set:new Set(),prev:p.s0,ok:v.ok,shown:0,reg:{},ended:false,cert:R.cert};
+        run={id,ready:true,p,Gk:v.res,bad:!v.ok,calls:[],set:new Set(),prev:p.s0,ok:v.ok,shown:0,reg:{},ended:false,cert:R.cert,won:new Map()};
         if(!v.ok){badge({kind:'mismatch',n:1});return;}
+        run.cards=scoreCards(p,v.res);
         variant={size:p.size,max:p.max};drawMode=p.mode;autoIntervalSec=p.iv;winLines=p.wl;targetWinnerCount=p.tw;
-        q=[];
         stopGame();
         startGame(true);
         const mine=p.pl.some(x=>x.p===me());
@@ -2702,44 +2740,54 @@ window.__bv2=(function(){
     }
     function ingest(R,first){
         if(!run||!run.ready||run.bad||!R||R.id!==run.id)return;
-        const fresh=[];
+        const before=run.calls.length;
         for(let i=run.calls.length;i<R.cs.length;i++){
             const sI=R.cs[i];
             if(!HEXS.test(sI)||up(sI)!==run.prev){run.ok=false;badge({kind:'mismatch',n:1});return;}
-            const n=callOf(sI,run.Gk,run.set,run.p.max);run.set.add(n);run.calls.push(n);run.prev=sI;fresh.push(n);
+            const n=callOf(sI,run.Gk,run.set,run.p.max);
+            run.set.add(n);run.calls.push(n);run.prev=sI;
+            for(const winner of newWinners(run.p,run.cards,run.set,i+1,run.won))run.won.set(winner.p,winner);
         }
-        if(!fresh.length){flushWinners(R);maybeEnd(R);return;}
-        /* 늦참·복귀로 밀린 호출은 조용히, 마지막 한 개만 연출 */
-        const silent=first?fresh.slice(0,fresh.length-(R.end?0:1)):fresh.slice(0,-1);
-        const anim=fresh.slice(silent.length);
-        if(silent.length){silentReplayDraws(silent);run.shown+=silent.length;}
-        anim.forEach(n=>q.push(n));
-        pump();
-        flushWinners(R);maybeEnd(R);
+        // A new live call gets the drum animation. A backlog (including an
+        // unfinished animation) is restored in authoritative draw order.
+        const missing=run.calls.length-drawn.length;
+        const catchUp=missing>0&&(first||document.hidden||missing>1);
+        if(catchUp){
+            gateOpen=false;suctionActive=false;waitingForCapture=false;targetN=null;CG.rev=null;
+            silentReplayDraws(run.calls.slice(drawn.length),true);
+            run.shown=drawn.length;
+            if(room.isHost){
+                document.getElementById('drawLever').disabled=false;
+                if(!R.end&&drawMode==='auto')scheduleAuto();
+            }
+        }else if(missing===1&&run.calls.length>before){
+            performDraw(run.calls[before]);
+        }
+        flushWinners(R,catchUp);maybeEnd(R);
     }
-    function pump(){if(!q.length||waitingForCapture||!gameActive)return;performDraw(q.shift());}
     function afterDraw(){
         if(!run||!run.ready)return;
-        run.shown++;
+        run.shown=drawn.length;
         const R=R_();flushWinners(R);maybeEnd(R);
-        setTimeout(pump,250);
     }
-    function flushWinners(R){
+    function flushWinners(R,quiet=false){
         if(!R||!run||!run.ready||run.bad)return;
-        const mine=winnersOf(run.p,run.Gk,run.calls);
-        (R.w||[]).forEach((w,i)=>{
-            if(run.reg[w.p]||w.at>run.shown)return;
-            const ok=mine.some(y=>y.p===w.p&&y.at===w.at);
+        const newlyShown=(R.w||[]).filter(w=>!run.reg[w.p]&&w.at<=run.shown);
+        newlyShown.forEach((w,i)=>{
+            const expected=run.won.get(w.p);
+            const ok=expected&&expected.at===w.at&&expected.n===w.n&&expected.l===w.l;
             if(!ok){run.ok=false;badge({kind:'mismatch',n:1});}
             run.reg[w.p]=1;
-            registerWinner({nickname:w.n+(ok?'':' ✗'),atDraw:w.at,atMs:i,lines:w.l});
+            registerWinner({nickname:w.n+(ok?'':' ✗'),atDraw:w.at,atMs:winners.length,lines:w.l},quiet||i<newlyShown.length-1);
         });
     }
     function maybeEnd(R){
         if(!R||!run||!run.ready||run.ended||!R.end)return;
         if(run.shown<Math.min(R.cs.length,run.calls.length))return;
         run.ended=true;
-        setTimeout(()=>{if(!gameEnded)endGame();},900);
+        const finished=run;
+        if((R.w||[]).length!==run.won.size)run.ok=false;
+        setTimeout(()=>{if(run===finished&&!gameEnded)endGame();},900);
     }
     function onResult(){
         if(!room||!run||!run.ready)return;
@@ -2761,11 +2809,11 @@ window.__bv2=(function(){
     function render(S){
         if(!room||!S||!S.game)return;
         const g=S.game;
-        if(!room.isHost&&g.cfg&&!gameActive)applyCfg(g.cfg);
+        if(g.cfg&&!gameActive&&(!room.isHost||!appliedCfg))applyCfg(g.cfg);
         const R=g.run;
         if(g.view==='setup'&&lastView!=='setup'&&!room.isHost){
             lastView='setup';
-            if(gameActive||document.getElementById('gameScreen').classList.contains('active')){stopGame();q=[];}
+            if(gameActive||document.getElementById('gameScreen').classList.contains('active'))stopGame();
             document.getElementById('gameScreen').classList.remove('active');
             if(!document.getElementById('resultScreen').classList.contains('active'))document.getElementById('setupWrap').style.display='flex';
             run=null;
@@ -2780,6 +2828,9 @@ window.__bv2=(function(){
         let note=document.getElementById('lpV2Note');
         if(!note){note=document.createElement('div');note.id='lpV2Note';note.className='lp-v2-note';note.hidden=true;const cb=document.querySelector('.card-box');if(cb&&cb.parentNode)cb.parentNode.insertBefore(note,cb);}
         offs.push(r.on('state',S=>render(S)));
+        offs.push(r.on('roster',()=>{
+            if(!gameActive){refreshSteppers();if(r.isHost)pushCfg();}
+        }));
         offs.push(r.on('fair',ev=>{
             if(!ev)return;
             if(ev.k==='witness'&&run&&ev.round===run.id&&run.ok&&!run.bad)badge({kind:ev.bad?'mismatch':'verified',n:ev.bad?ev.bad:ev.ok,round:ev.round,cert:run.cert});
@@ -2797,27 +2848,35 @@ window.__bv2=(function(){
                 if(!(R.w||[]).some(y=>y.p===from.p))return {reject:'not_first'};   /* 이미 끝난 판·목표 인원 밖 */
             });
             const setup=document.getElementById('setupWrap');
-            const on=()=>pushCfg();
-            setup.addEventListener('input',on);setup.addEventListener('click',()=>setTimeout(on,0));
-            offs.push(()=>{setup.removeEventListener('input',on);});
+            const on=e=>{if(e.target.closest('.variant-chip,.mode-chip,.step-btn,[data-hostplay],#autoInterval'))pushCfg();};
+            setup.addEventListener('input',on);setup.addEventListener('click',on);
+            offs.push(()=>{setup.removeEventListener('input',on);setup.removeEventListener('click',on);});
             pushCfg();
         }
         render(r.state());
     }
-    function unbind(){offs.forEach(f=>{try{f()}catch(_){}});offs=[];room=null;V.room=null;run=null;q=[];lockGuest(false);appliedCfg='';lastView='';}
+    function unbind(){clearTimeout(cfgT);if(room)stopGame();offs.forEach(f=>{try{f()}catch(_){}});offs=[];room=null;V.room=null;run=null;lockGuest(false);appliedCfg='';lastView='';}
     const V={room:null,lastCert:null,outcome,cardOf,callOf,linesOf,winnersOf,verifyCert,hostStart,hostCall,hostBack,afterDraw,onResult,
+        catchUp(){ingest(R_(),true);},
         myCard(){if(!run||!run.ready||run.bad)return null;return run.p.pl.some(x=>x.p===me())?cardOf(run.Gk,me(),run.p.size,run.p.max):null;},
         serial(){return run&&run.Gk?String(100+parseInt(LpFair.hex(LpFair.H(run.Gk+'|'+me())).slice(0,6),16)%900):'100';},
         claim(lines){if(!room||room.isHost||!run||!run.ready)return;room.intent('claim',{at:drawn.length,l:lines});},
-        dbg(){const R=R_();return {run:run&&{id:run.id,ready:run.ready,ok:run.ok,bad:run.bad,calls:run.calls&&run.calls.join(','),shown:run.shown,ended:run.ended},cs:R&&R.cs.length,w:R&&R.w,end:R&&R.end,drawn:drawn.join(','),active:gameActive,ended:gameEnded,q:q.length};}
+        dbg(){const R=R_();return {run:run&&{id:run.id,ready:run.ready,ok:run.ok,bad:run.bad,calls:run.calls&&run.calls.join(','),shown:run.shown,ended:run.ended},cs:R&&R.cs.length,w:R&&R.w,end:R&&R.end,drawn:drawn.join(','),active:gameActive,ended:gameEnded};}
     };
     window.LpRoomsQ=window.LpRoomsQ||[];
     window.LpRoomsQ.push(function(LR,ui){
         UI=ui;
-        LR.adapter({gameId:'bingo',kind:'draw',seats:null,lateJoin:'anytime',migratable:false});
+        LR.adapter({gameId:'bingo',kind:'draw',max:100,seats:null,delta:true,lateJoin:'anytime',migratable:false});
         ui.config({lobby:'strip',stripEl:()=>document.querySelector('#setupWrap .setup-card'),replay:c=>certShow(c)});
-        ui.on('room',bind);
-        ui.on('left',()=>unbind());
+        const actions=document.getElementById('bingoRoomActions');
+        const join=document.getElementById('bingoJoinCode'),create=document.getElementById('bingoCreateRoom');
+        join.textContent=ui.t('joinCode');
+        create.textContent=ui.t('create');
+        if (['ko','en','gb','ja','zh','es','pt'].includes(lang)) document.getElementById('setupSubtitle').textContent=ui.t('bingoJoinHint');
+        join.onclick=e=>{if(document.querySelector('.lpr-recbar'))return;e.preventDefault();ui.openJoin({gameId:'bingo',sheet:true});};
+        create.onclick=e=>{if(document.querySelector('.lpr-recbar'))return;e.preventDefault();ui.openCreate({gameId:'bingo'});};
+        ui.on('room',r=>{actions.hidden=true;bind(r);});
+        ui.on('left',()=>{actions.hidden=false;unbind();});
     });
     /* ── #cert= 자가검증: 카드·호출·승자를 이 기기에서 전부 다시 계산 ── */
     function certShow(c){
@@ -2833,7 +2892,7 @@ window.__bv2=(function(){
         const m=/#cert=([^&]+)/.exec(location.hash||'');if(!m)return;
         const go=()=>LpFair.cert.decode(m[1]).then(certShow).catch(()=>{V.certView='bad';document.getElementById('setupWrap').style.display='none';showResult();const el=badgeEl();el.hidden=false;el.className='lp-v2-badge bad';el.textContent=tx('bad');});
         if(window.LpFair)go();
-        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796469873';s.onload=go;document.head.appendChild(s);}
+        else{const s=document.createElement('script');s.src='/js/lpFair.js?v=1796505807';s.onload=go;document.head.appendChild(s);}
     }
     setTimeout(certMode,200);
     return V;
@@ -2863,6 +2922,7 @@ function _onVisibilityRestore(){
        plays instead of silent-dropping on iOS. */
     try{SFX.resume&&SFX.resume()}catch(_){}
     if(!gameActive)return;
+    if(window.__bv2?.room)__bv2.catchUp();
     const code=_currentRoomCode();
     /* Host auto-mode resume: the setTimeout chain driving
        scheduleAuto was broken while the tab was hidden. Restart
@@ -2881,7 +2941,7 @@ function _onVisibilityRestore(){
     /* Winner re-fetch — covers bingo_winners INSERTs we missed
        while the realtime socket was dropped. registerWinner
        dedupes by nickname so duplicates are no-ops. */
-    if(code&&window.getSupabase){
+    if(code&&!window.__bv2?.room&&window.getSupabase){
         try{
             window.getSupabase().from('bingo_winners')
                 .select('nickname,at_draw,lines,claimed_at')
@@ -2904,7 +2964,7 @@ function _onVisibilityRestore(){
             pulled to the mouth → lever permanently locked
        Fire ~400ms after restore so real in-flight draws finish
        normally — only intervene on genuinely stuck state. */
-    if(!window._lpGuest&&(waitingForCapture||balls.some(b=>b.extracting))){
+    if(!window._lpGuest&&!window.__bv2?.room&&(waitingForCapture||balls.some(b=>b.extracting))){
         setTimeout(()=>{
             const stuck=balls.find(b=>b.extracting&&performance.now()-b.extractStart>2500);
             if(stuck){
@@ -2935,8 +2995,8 @@ window.addEventListener('pageshow',_onVisibilityRestore);
 <script>/* Nuke any legacy service worker + caches. */
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}</script>
-<script src="/js/topNav.js?v=1796469873"></script>
-<script src="/js/siteFooter.js?v=1796469873" defer></script>
+<script src="/js/topNav.js?v=1796505807"></script>
+<script src="/js/siteFooter.js?v=1796505807" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===
@@ -3039,7 +3099,7 @@ if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).cat
 <ol>
 <li><strong>판 크기 선택</strong> — 3×3(1–30)·4×4(1–40)·5×5(미국식 1–75)·6×6(1–90) 네 가지. 홀수 판(3×3·5×5)은 가운데가 FREE 칸입니다.</li>
 <li><strong>뽑기 방식</strong> — 레버를 직접 당기는 수동, 1~30초 간격으로 저절로 뽑는 자동, 그리고 종이 빙고판을 쓰는 자리를 위한 📋 오프라인(카드 없이 번호 호출만) 중에서 고릅니다.</li>
-<li><strong>방 만들기</strong> — [방 만들기]로 초대 링크를 보내면 친구들이 로그인 없이 닉네임만으로 들어와 자기 폰에서 카드를 받습니다(방 정원 12명). 방장은 같이 참가하거나 진행만 맡을 수 있고, 시작 뒤에 들어온 사람은 그 판을 관전하다 다음 판부터 카드를 받습니다.</li>
+<li><strong>방 만들기</strong> — 방을 만들 때 방장을 포함한 정원을 30명, 50명, 100명 중에서 고릅니다. 참가자는 로그인 없이 초대 링크를 열거나, 방장 화면의 QR을 스캔하거나, [코드로 참가]에서 방 코드 6자리를 입력하면 됩니다. 연결이 끊기면 같은 기기의 같은 브라우저에서 방을 다시 여세요. 시작 뒤 처음 참가한 사람은 다음 판부터 카드를 받습니다.</li>
 <li><strong>승리 조건</strong> — 성공 줄 수(5×5 기준 최대 12줄)와 당첨자 수를 정합니다. 호명된 번호는 카드에 자동으로 표시되고, 한 칸만 남은 줄은 금색 점선으로 알려 주며, 줄이 완성되면 자동으로 빙고가 선언됩니다.</li>
 </ol>
       </div>
@@ -3100,7 +3160,7 @@ if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).cat
       <div class="lp-fold-body">
       <dl class="lp-faq">
         <dt>Q. 몇 명까지 함께할 수 있나요?</dt>
-        <dd>폰으로 카드를 받는 온라인 방은 방장을 포함해 12명까지입니다. 그보다 많은 인원이라면 종이 빙고판을 나눠 주고 📋 오프라인 모드로 번호만 호출하면 인원 제한 없이 진행할 수 있습니다.</dd>
+        <dd>온라인 행사에는 방장 포함 50명을 권장합니다. 방을 만들 때 최대 100명까지 선택할 수 있습니다. 종이 빙고판을 쓰는 오프라인 모드는 인원 제한이 없습니다.</dd>
         <dt>Q. 판 크기는 어떻게 고르나요?</dt>
         <dd>시간이 짧으면 3×3(1–30)이나 4×4(1–40), 행사에서 정식으로 하려면 미국식 5×5(1–75), 길게 끌고 싶으면 6×6(1–90)이 적당합니다.</dd>
         <dt>Q. 숫자 말고 다른 걸 넣어도 되나요?</dt>
@@ -3117,7 +3177,7 @@ if('caches' in window){caches.keys().then(k=>k.forEach(n=>caches.delete(n))).cat
     <footer class="lp-about-footer">한 명만 빠르게 뽑을 거라면 <a href="/games/roulette/">룰렛</a>, 순서를 정할 거라면 <a href="/games/ladder/">사다리타기</a>가 더 간단합니다.</footer>
   </div>
 </section>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"몇 명까지 함께할 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"폰으로 카드를 받는 온라인 방은 방장을 포함해 12명까지입니다. 그보다 많은 인원이라면 종이 빙고판을 나눠 주고 📋 오프라인 모드로 번호만 호출하면 인원 제한 없이 진행할 수 있습니다."}},{"@type":"Question","name":"판 크기는 어떻게 고르나요?","acceptedAnswer":{"@type":"Answer","text":"시간이 짧으면 3×3(1–30)이나 4×4(1–40), 행사에서 정식으로 하려면 미국식 5×5(1–75), 길게 끌고 싶으면 6×6(1–90)이 적당합니다."}},{"@type":"Question","name":"숫자 말고 다른 걸 넣어도 되나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 이 빙고는 숫자 전용이며 카드는 열마다 정해진 번호대에서 자동으로 만들어집니다. 이름이나 단어 중 하나를 뽑고 싶다면 룰렛이나 사다리타기가 더 맞습니다."}},{"@type":"Question","name":"이미 뽑힌 번호가 또 나오나요?","acceptedAnswer":{"@type":"Answer","text":"나오지 않습니다. 뽑힌 공은 케이지에서 빠지고 호출판에 표시되므로 중복을 따로 관리할 필요가 없습니다."}},{"@type":"Question","name":"방장이 번호를 마음대로 고를 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"온라인 방에서는 고를 수 없습니다. 방장이 시작 전에 호출 순서의 열쇠를 봉인해 두고 참가자들의 난수가 섞인 뒤에야 순서가 정해지며, 매 호출이 공개될 때마다 모두의 기기가 즉시 검증합니다. 끝나면 결과 링크로 누구나 다시 계산해 볼 수 있습니다."}},{"@type":"Question","name":"여러 명이 동시에 빙고가 되면 어떻게 하나요?","acceptedAnswer":{"@type":"Answer","text":"당첨자 수를 미리 정해 두면 그 인원이 찰 때까지 게임이 이어지고, 순위와 몇 번째 뽑기에서 달성했는지가 기록됩니다. 1명으로 두었다면 공동 우승으로 할지 다음 줄로 가릴지 시작 전에 합의해 두세요."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"몇 명까지 함께할 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"온라인 행사에는 방장 포함 50명을 권장합니다. 방을 만들 때 최대 100명까지 선택할 수 있습니다. 종이 빙고판을 쓰는 오프라인 모드는 인원 제한이 없습니다."}},{"@type":"Question","name":"판 크기는 어떻게 고르나요?","acceptedAnswer":{"@type":"Answer","text":"시간이 짧으면 3×3(1–30)이나 4×4(1–40), 행사에서 정식으로 하려면 미국식 5×5(1–75), 길게 끌고 싶으면 6×6(1–90)이 적당합니다."}},{"@type":"Question","name":"숫자 말고 다른 걸 넣어도 되나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 이 빙고는 숫자 전용이며 카드는 열마다 정해진 번호대에서 자동으로 만들어집니다. 이름이나 단어 중 하나를 뽑고 싶다면 룰렛이나 사다리타기가 더 맞습니다."}},{"@type":"Question","name":"이미 뽑힌 번호가 또 나오나요?","acceptedAnswer":{"@type":"Answer","text":"나오지 않습니다. 뽑힌 공은 케이지에서 빠지고 호출판에 표시되므로 중복을 따로 관리할 필요가 없습니다."}},{"@type":"Question","name":"방장이 번호를 마음대로 고를 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"온라인 방에서는 고를 수 없습니다. 방장이 시작 전에 호출 순서의 열쇠를 봉인해 두고 참가자들의 난수가 섞인 뒤에야 순서가 정해지며, 매 호출이 공개될 때마다 모두의 기기가 즉시 검증합니다. 끝나면 결과 링크로 누구나 다시 계산해 볼 수 있습니다."}},{"@type":"Question","name":"여러 명이 동시에 빙고가 되면 어떻게 하나요?","acceptedAnswer":{"@type":"Answer","text":"당첨자 수를 미리 정해 두면 그 인원이 찰 때까지 게임이 이어지고, 순위와 몇 번째 뽑기에서 달성했는지가 기록됩니다. 1명으로 두었다면 공동 우승으로 할지 다음 줄로 가릴지 시작 전에 합의해 두세요."}}]}</script>
 <script>
 /* 이 섹션이 게임 화면과 겹치지 않도록 시작 위치를 잰다.
    CSS 만으로는 못 한다 — 게임마다 흐름 높이가 0~734px 로 제각각이라

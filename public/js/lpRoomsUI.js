@@ -315,6 +315,9 @@
 
     /* [+] 2026-12-03 배틀넷 일반화 문구 — 키(언어). ko/en/ja/zh/es/pt, 나머지 언어는 en */
     var I3 = {
+        bingoCapacity: {ko:'방 정원 (방장 포함)',en:'Room capacity (including host)',ja:'ルーム定員（ホスト含む）',zh:'房间人数（含房主）',es:'Capacidad (incluye al anfitrión)',pt:'Lotação (inclui o anfitrião)'},
+        bingoEventSize: {ko:'50명 · 행사 권장',en:'50 · recommended for events',ja:'50人 · イベント推奨',zh:'50人 · 活动推荐',es:'50 · recomendado para eventos',pt:'50 · recomendado para eventos'},
+        bingoJoinHint: { ko: '초대 링크를 열거나 QR을 스캔하세요. 방 코드 6자리로도 참가할 수 있어요.', en: 'Open your invite link, scan the QR code, or enter your six-character room code.', ja: '招待リンク、QRコード、または6文字のルームコードで参加できます。', zh: '打开邀请链接、扫码或输入六位房间码即可加入。', es: 'Abre la invitación, escanea el QR o introduce el código de seis caracteres.', pt: 'Abra o convite, escaneie o QR ou digite o código de seis caracteres.' },
         friends: { ko: '친구 목록', en: 'Friends', ja: 'フレンド一覧', zh: '好友列表', es: 'Amigos', pt: 'Amigos' },
         addFriend: { ko: '친구 추가', en: 'Add friend', ja: 'フレンド申請', zh: '添加好友', es: 'Añadir amigo', pt: 'Adicionar amigo' },
         acceptFriend: { ko: '친구 요청 수락', en: 'Accept friend request', ja: 'フレンド申請を承認', zh: '接受好友请求', es: 'Aceptar solicitud', pt: 'Aceitar pedido' },
@@ -576,6 +579,7 @@
         '.lpf-badge.lpf-solo{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:rgba(255,255,255,.8)}' +
         '.lpf-badge.lpf-mismatch{border-color:rgba(255,190,60,.6);background:rgba(255,190,60,.14);color:#ffe2a8}' +
         '.lpr-qr{display:flex;justify-content:center;margin:6px 0}.lpr-qr svg,.lpr-qr img{width:132px;height:132px;background:#fff;border-radius:10px;padding:6px}' +
+        '.lpr-bingo-invite .lpr-qr svg{width:min(58vw,26vh,250px);height:auto;border-radius:4px}.lpr-bingo-invite .lpr-code-label{text-align:center;margin-bottom:-6px}' +
         '.lpr-bigcode{font:900 30px "Orbitron",ui-monospace,monospace;letter-spacing:.08em;color:#00D9FF;text-align:center;margin:2px 0}' +
         '.lpr-link{display:flex;gap:6px}.lpr-link .lpr-in{font-size:13px;font-weight:400;min-height:44px}' +
         '.lpr-pause{position:fixed;inset:0;z-index:9150;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(3,3,12,.66);font-weight:900;font-size:22px}' +
@@ -842,11 +846,16 @@
         return new Promise(function(resolve){
         function retry(){
             if(gate!==ui.waitGate||cur||(ui.isOpen&&!ui.isOpen())){resolve(null);return;}
-            if(Date.now()-start>=300000){ui.busy(false);ui.msg(t('notFound'),true);resolve(null);return;}
+            if(Date.now()-start>=300000){
+                ui.busy(false);ui.msg(t('notFound'),true);
+                if(ui.action)ui.action(t('retry'),function(){joinHere(code,Object.assign({},o,{inv:inv,waitStart:0,waitStep:0,retried:false}),ui);});
+                resolve(null);return;
+            }
             if(D.hidden||navigator.onLine===false){setTimeout(retry,12000);return;}
             resolve(joinHere(code,Object.assign({},o,{inv:inv,retried:true,waitStart:start,waitStep:step+1}),ui));
         }
-        setTimeout(retry,[5000,10000,18000,25000][Math.min(step,3)]);
+        var spread=hostPage()==='bingo'?Math.floor(Math.random()*2500):0;
+        setTimeout(retry,[5000,10000,18000,25000][Math.min(step,3)]+spread);
         });
     }
     var waitForOffroad = waitForHost;     /* 별칭(하위 호환) */
@@ -877,7 +886,7 @@
             var r = e && e.reason || 'error';
             /* Joining immediately after switching browsers can miss the host's
                first reply. Retry once with this same invite and player identity. */
-            if ((inv || o.manualOffroad) && !o.retried && (r === 'network' || r === 'not_found')) {
+            if ((inv || o.manualCode) && !o.retried && (r === 'network' || r === 'not_found')) {
                 return new Promise(function (resolve) { setTimeout(resolve, 650); }).then(function () {
                     if (ui.isOpen && !ui.isOpen()) return null;
                     return joinHere(code, Object.assign({}, o, { inv: inv, retried: true }), ui);
@@ -885,8 +894,8 @@
             }
             if(hostPage()&&((inv&&inv.fp)||o.waitStart)&&(r==='network'||r==='not_found')){var waiting=waitForHost(code,o,ui,inv);if(waiting)return waiting;}
             ui.busy(false);
-            if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)); return null; }
-            if(o.manualOffroad&&!o.waitStart&&(r==='not_found'||r==='network')){
+            if (r === 'wrong_game' && e.url) { ui.msg(t('moving')); location.replace(stripHash(e.url)+(inv&&inv.fp?'#k='+inv.fp+(inv.tok?'.'+inv.tok:''):'')); return null; }
+            if(o.manualCode&&!o.waitStart&&(r==='not_found'||r==='network')){
                 ui.msg(t(REASON[r]||'network'),true);
                 if(ui.action)ui.action(t('waitHostBtn'),function(){waitForHost(code,o,ui,inv);});
                 return null;
@@ -914,7 +923,7 @@
     }
     /* 시트 없이 참가할 때(저장된 닉 + 링크) — 작은 가운데 카드 */
     function statusCard() {
-        var c = null, msgEl = null, act = null;
+        var c = null, msgEl = null, act = null, actionBtn = null;
         function ensure() {
             if (c) return;
             c = card('👥', '', [B('', t('home'), goHome)]);
@@ -926,7 +935,7 @@
             busy: function () {},
             isOpen: function () { return !!(c && c.el.isConnected); },
             done: function () { if (c) c.close(); },
-            action: function (label, fn) { ensure(); var b = B('pri', label, function () { fn(); }); act.appendChild(b); },
+            action: function (label, fn) { ensure(); if(actionBtn)actionBtn.remove(); actionBtn=B('pri', label, fn); act.appendChild(actionBtn); },
             pin: function (bad) { if (c) c.close(); c = null; return askPin(bad); }
         };
     }
@@ -969,10 +978,13 @@
         /* A signed invite identifies one Rooms v2 host. A legacy room with the
            same short code must never win the lookup. */
         var signed = p && p.hint === 'v2' && p.inv && p.inv.fp;
+        if (hostPage()==='bingo' && p && (!p.hint || p.hint==='v2') && G.LpRooms.util.normCode(p.code) && /[A-Z]/.test(p.code)) {
+            return joinHere(p.code, {inv:p.inv,manualCode:!signed}, ui);
+        }
         if(signed && pageGid()==='lobby' && /^\/r\//.test(location.pathname)){
             // ?g=<gameId> is only a routing hint (registered games only). join() still checks the fingerprint, proof and PIN.
             var gq=new URL(location.href).searchParams.get('g');
-            if(gq&&gq!=='lobby'&&G.LpGames&&G.LpGames.isId(gq)){var gu=G.LpGames.url(gq,p.code);if(gu){location.replace(gu);return Promise.resolve(null);}}
+            if(gq&&gq!=='lobby'&&G.LpGames&&G.LpGames.isId(gq)){var gu=G.LpGames.url(gq,p.code);if(gu){if(gq==='bingo')gu+='#k='+p.inv.fp+(p.inv.tok?'.'+p.inv.tok:'');location.replace(gu);return Promise.resolve(null);}}
         }
         var lookup = signed ? { v2Only: true, ms: 4000 } : undefined;
         return G.LpRooms.resolve(input, lookup).then(function (r) {
@@ -1034,6 +1046,7 @@
             onEnter: submit
         });
         if (o.code) ci.set(o.code);
+        if (pageGid()==='bingo') body.appendChild(E('div','lpr-mut',t('codePh')));
         body.appendChild(ci.el);
         if (prof) {
             body.appendChild(prof.el);
@@ -1054,7 +1067,7 @@
                 row.appendChild(iconEl(x.g));
                 row.appendChild(E('span', 'lpr-mn', gname(x.g) + (x.h ? ' · ' + x.h : '')));
                 var cc = E('span', 'lpr-code', fmtCode(x.code)); cc.style.fontSize = '13px'; row.appendChild(cc);
-                row.appendChild(dot);
+                if (pageGid()!=='bingo') row.appendChild(dot);
                 var rejoin = function () {
                     if (busy) return;
                     if (prof) prof.save();
@@ -1077,7 +1090,8 @@
                     rr._dot.setAttribute('aria-label', t(alive ? 'on' : 'off'));
                 }).catch(function () {}).then(probeNext);
             }
-            setTimeout(function () { probeNext(); probeNext(); }, 180);
+            // Each lookup opens discovery channels. Only probe a bingo room once the attendee selects it.
+            if (pageGid()!=='bingo') setTimeout(function () { probeNext(); probeNext(); }, 180);
         }
         var s = sheet({ cls: 'lpr-join-sheet', title: '🔑 ' + t('joinCode'), body: body });
         ui.isOpen = function () { return s.el.isConnected; };
@@ -1090,7 +1104,7 @@
             if (oc && ci.raw()===oc && o.inv && o.inv.fp && o.gameId===pageGid()) joinHere(oc,{inv:o.inv},ui);
             // A driver already chose Offroad. The join handshake verifies the game,
             // room identity and any PIN without a separate, short discovery probe.
-            else if(hostPage() && (hostPage()==='offroad' || (v2ok(hostPage()) && !v1Has(hostPage()))) && /^[2-9A-HJKMNP-TV-Z]{6}$/.test(ci.raw()) && /[A-Z]/.test(ci.raw())) joinHere(ci.raw(),{manualOffroad:true},ui);
+            else if(hostPage() && (hostPage()==='offroad' || (v2ok(hostPage()) && !v1Has(hostPage()))) && /^[2-9A-HJKMNP-TV-Z]{6}$/.test(ci.raw()) && /[A-Z]/.test(ci.raw())) joinHere(ci.raw(),{manualCode:true},ui);
             else route(ci.raw(), {}, ui);
         }
         return Promise.resolve();
@@ -1103,7 +1117,7 @@
         /* [+] CFG.createOpts() → {opts?, max?} — 이 페이지 게임으로 만들 때 게임 옵션(턴 시간 등 기억값)을 방에 싣는다 */
         var co = {};
         if (typeof CFG.createOpts === 'function' && gid === (CFG.gameId || pageGid())) { try { co = CFG.createOpts() || {}; } catch (_) { co = {}; } }
-        return G.LpRooms.create({ gameId: gid, pinReq: !!o.pinReq, pin:o.pin, opts: Object.assign({},co.opts||{},o.roomSetup||{}), max: co.max }).then(function (room) {
+        return G.LpRooms.create({ gameId: gid, pinReq: !!o.pinReq, pin:o.pin, opts: Object.assign({},co.opts||{},o.roomSetup||{}), max: o.max || co.max }).then(function (room) {
             bind(room);
             if (ui && ui.done) ui.done();
             return room;
@@ -1132,6 +1146,7 @@
             var body = E('div', 'lpr-col'), prof = profEditor(), msg = E('div', 'lpr-msg');
             var custom = o.roomSetup || null, pinOn = custom ? custom.access === 'named' : false;
             var gen = !custom && gid !== 'lobby' && gid !== 'offroad';
+            var capacitySelect = null;
             var acc = 'hidden', titleIn = null, pinCi = null, titleRow = null, pinRow = null, segs = {};
             var accKey = kindOf(gid) === 'draw' ? 'lpr_access_draw' : 'lpr_access';
             if (gen) { var sv = lsGet(accKey); acc = (sv === 'hidden' || sv === 'public' || sv === 'named' || sv === 'friends') ? sv : (kindOf(gid) === 'draw' ? 'hidden' : 'public'); }
@@ -1151,11 +1166,22 @@
                     }
                     lsSet(accKey, acc);
                 }
-                doCreate(gid, { pinReq: pinReq, pin: pin, roomSetup: setup, ui: ui }).then(function (r) { if (r) res(r); });
+                doCreate(gid, { pinReq: pinReq, pin: pin, roomSetup: setup, max: capacitySelect ? Number(capacitySelect.value) : undefined, ui: ui }).then(function (r) { if (r) res(r); });
             });
             go.setAttribute('data-focus', '');
             var ui = sheetUI(msg, go, null);
             body.appendChild(prof.el);
+            if (gen && gid === 'bingo') {
+                var capacityLabel = E('label', 'lpr-col', t('bingoCapacity'));
+                capacitySelect = E('select', 'lpr-in');
+                [30, 50, 100].forEach(function (n) {
+                    var choice = E('option', null, n === 50 ? t('bingoEventSize') : String(n));
+                    choice.value = String(n); choice.selected = n === 50;
+                    capacitySelect.appendChild(choice);
+                });
+                capacityLabel.appendChild(capacitySelect);
+                body.appendChild(capacityLabel);
+            }
             if (gen) {
                 var seg = E('div', 'lpr-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', t('access'));
                 [['hidden', '🔒', 'accInvite'], ['friends', '👥', 'accFriends'], ['public', '🌐', 'accPublic'], ['named', '🔑', 'accNamed']].forEach(function (x) {
@@ -1311,7 +1337,7 @@
         if (!db || !db.auth || !db.auth.onAuthStateChange || !db.rpc) return null;
         var viewer = null, ownCard = '', issuedAt = 0, seen = new Map();
         var epoch = 0, queryId = 0, lastQuery = '', lastRead = 0, stopped = false;
-        var issueInFlight = null, activeQuery = null;
+        var issueInFlight = null, activeQuery = null, rosterReadTimer = 0;
 
         function member(m) {
             var row = seen.get(m.p);
@@ -1322,6 +1348,12 @@
             var roster = room.roster().filter(function (m) { return m.r !== 'bot' && cardFormat.test(m.card); });
             var key = roster.map(function (m) { return m.p + '/' + m.card; }).sort().join(',');
             if (!force && key === lastQuery && Date.now() - lastRead < 60000) return activeQuery || Promise.resolve();
+            // Batch incoming account cards while a crowd enters. Anonymous participants never make this request.
+            var wait = 5000 - (Date.now() - lastRead);
+            if (room.gameId==='bingo' && !force && wait>0) {
+                if (!rosterReadTimer) rosterReadTimer=setTimeout(function(){rosterReadTimer=0;rosterCards();},wait);
+                return activeQuery || Promise.resolve();
+            }
             lastRead = Date.now(); lastQuery = key;
             var id = ++queryId, byPid = new Map(roster.map(function (m) { return [m.p, m.card]; }));
             var cards = Array.from(new Set(byPid.values()));
@@ -1378,7 +1410,7 @@
         }, 60000);
         return {
             member: member, refresh: rosterCards, viewer: function () { return viewer; },
-            stop: function () { stopped = true; clearInterval(timer); if (sub && sub.data && sub.data.subscription) sub.data.subscription.unsubscribe(); }
+            stop: function () { stopped = true; clearInterval(timer); clearTimeout(rosterReadTimer); if (sub && sub.data && sub.data.subscription) sub.data.subscription.unsubscribe(); }
         };
     }
 
@@ -1942,7 +1974,8 @@
                     : (CFG.addMe ? function () { try { CFG.addMe(room); } catch (_) {} } : null);
                 if (entry) { var eb = B('', '✋', entry, t('addMe')); eb.setAttribute('data-k', 'entry'); w.appendChild(eb); }
             }
-            w.appendChild(B('pri', '💬', function () { openInvite(room); }, t('invite')));
+            var inviteLabel = room.gameId==='bingo' ? t('invite')+' · QR' : t('invite');
+            w.appendChild(B('pri', room.gameId==='bingo' ? inviteLabel : '💬', function () { openInvite(room); }, inviteLabel));
         }
         render();
         if (host) host.insertBefore(w, host.firstChild); else D.body.appendChild(w);
@@ -1982,7 +2015,8 @@
     function openInvite(room, o) {
         room = room || cur; if (!room) return;
         o = o || {};
-        var url = room.inviteUrl(), body = E('div', 'lpr-col');
+        var url = room.inviteUrl(), body = E('div', 'lpr-col'), isBingo = room.gameId==='bingo';
+        if (isBingo) body.appendChild(E('div','lpr-mut lpr-code-label',t('code')));
         var big = E('div', 'lpr-bigcode', fmtCode(room.code)); body.appendChild(big);
         var seal = E('div', 'lpr-mut', room.seal || ''); seal.style.textAlign = 'center'; seal.style.fontSize = '18px'; body.appendChild(seal);
         // Keep the QR unobstructed, including immediately after sharing or copying.
@@ -2011,12 +2045,16 @@
         li.addEventListener('focus', function () { li.select(); });
         lr.appendChild(li); lr.appendChild(B('', t('copy'), function () { copyText(li.value).then(copied); }));
         body.appendChild(lr);
-        var qr = E('div', 'lpr-qr'); body.appendChild(qr);
+        var qr = E('div', 'lpr-qr');
+        if (isBingo) body.insertBefore(qr,seal); else body.appendChild(qr);
         function paintQr(u) {
             qr.innerHTML = '';
             loadQr().then(function (q) {
-                if (!q) return;
-                try { var c = q(0, 'M'); c.addData(u); c.make(); qr.innerHTML = c.createSvgTag({ cellSize: 3, margin: 12, scalable: true }); var sv = qr.querySelector('svg'); if (sv) sv.setAttribute('aria-label', 'QR'); } catch (_) {}
+                if (u!==url) return;
+                if (q) {
+                    try { var c = q(0, 'M'); c.addData(u); c.make(); qr.innerHTML = c.createSvgTag({ cellSize: 3, margin: 12, scalable: true }); var sv = qr.querySelector('svg'); if (sv) {sv.setAttribute('aria-label', 'QR'); return;} } catch (_) {}
+                }
+                qr.appendChild(B('', 'QR · '+t('retry'), function () { paintQr(url); }));
             });
         }
         paintQr(url);
@@ -2028,7 +2066,7 @@
             rr.appendChild(B('ghost', '🔄 ' + t('newLink'), function () { url = room.rotateLink() || room.inviteUrl(); li.value = url; paintQr(url); inviteNotice(t('linkNew')); }));
             body.appendChild(rr);
         }
-        var s = sheet({ cls: 'lpr-invite-sheet', title: '💬 ' + t('invite'), body: body });
+        var s = sheet({ cls: 'lpr-invite-sheet'+(isBingo?' lpr-bingo-invite':''), title: '💬 ' + t('invite'), body: body });
         if (o.qr) setTimeout(function () { try { qr.scrollIntoView({ block: 'center' }); } catch (_) {} }, 60);
         return s;
     }
@@ -2083,7 +2121,8 @@
         var r = cur, S = r && !r._left && r.state && r.state(), o = S && S.opts, gid = r && r.gameId;
         if (!S || !r.isHost || pageGid() === 'offroad' || gid === 'offroad' || gid === 'lobby' || !o || (o.access !== 'public' && o.access !== 'named') ||
             S.phase !== 'lobby' || S.lock || typeof r.listing !== 'function') { if (DP.room) dirUnhost(); return; }
-        var max = S.max || 12, seats = (S.roster || []).filter(function (m) { return m.r !== 'bot' && m.r !== 'spec'; }).length;
+        var max = S.roomMax || S.max || 12;
+        var seats = (S.roster || []).filter(function (m) { return m.r !== 'bot' && (gid==='bingo' || m.r !== 'spec'); }).length;
         var title = dirTidy(o.title) || (o.access === 'public' ? dirTidy(gname(gid)) : '');
         if (seats >= max || seats < 1 || !title) { if (DP.room) dirUnhost(); return; }
         if (DP.busy) return;
@@ -2099,6 +2138,7 @@
                 return;
             }
             if (!DP.ready) return;
+            if (gid==='bingo' && DP.key && Date.now()-DP.at<5000) return;
             var card = { topic: topic, g: gid, code: r.code, title: title, seats: seats, max: max };
             var key = JSON.stringify(card);
             if (key === DP.key && Date.now() - DP.at < 24000) return;
@@ -2155,7 +2195,7 @@
                         var e = entries[i], a = e && e.card;
                         if (!u || !a || typeof a !== 'object' || Object.keys(a).length > 8 || a.topic !== topic || a.g !== gid || typeof a.title !== 'string' || a.title.length > 32 ||
                             typeof a.code !== 'string' || a.code.length !== 6 || !Number.isFinite(a.at) || Math.abs(a.at - now) > 65000 || seen[a.code] ||
-                            !Number.isInteger(a.seats) || !Number.isInteger(a.max) || a.max < 2 || a.max > 64 || a.seats < 1 || a.seats >= a.max ||
+                            !Number.isInteger(a.seats) || !Number.isInteger(a.max) || a.max < 2 || a.max > (gid==='bingo'?100:64) || a.seats < 1 || a.seats >= a.max ||
                             !e.pk || typeof e.pk.sig !== 'string' || e.pk.sig.length > 95 || typeof e.pk.dh !== 'string' || e.pk.dh.length > 95) continue;
                         tried++;
                         try {
@@ -2352,15 +2392,20 @@
         b.appendChild(B('', t('retry'), function () { if (cur && cur._nudge) cur._nudge(); }));
         D.body.appendChild(b); H.netBand = b;
     }
-    function hideRecBar() { if (H.recBar) { H.recBar.remove(); H.recBar = null; } }
-    function showRecBar(rec) {
+    var stopRecoveryRetry = null;
+    function hideRecBar() {
+        if (stopRecoveryRetry) { stopRecoveryRetry(); stopRecoveryRetry=null; }
+        if (H.recBar) { H.recBar.remove(); H.recBar = null; }
+    }
+    function showRecBar(rec, auto) {
         hideRecBar();
         if (!rec || !rec.code || cur) return;
         injectCss();
         var b = shield(E('div', 'lpr-root lpr-recbar')); b.setAttribute('role', 'region'); b.setAttribute('aria-label', t('rejoinBanner'));
-        b.appendChild(E('span', null, '⚡ ' + (rec.gameId ? gname(rec.gameId) : t('rejoinBanner'))));
+        b.appendChild(E('span', null, auto ? t('netLost') : '⚡ ' + (rec.gameId ? gname(rec.gameId) : t('rejoinBanner'))));
         b.appendChild(E('span', 'rc', fmtCode(rec.code)));
-        b.appendChild(B('pri', t('rejoin'), function () {
+        var retryButton = B('pri', t('rejoin'), function () {
+            if (auto) { recover(true); return; }
             hideRecBar();
             if (rec.inv && rec.inv.fp) saveInv({ code: rec.code, inv: rec.inv });
             var pg0 = pageGid();
@@ -2371,9 +2416,32 @@
             } else {
                 route(rec.code, { inv: rec.inv }, statusCard());
             }
-        }));
-        b.appendChild(B('ghost', '✕', function () { hideRecBar(); if (G.LpRooms && G.LpRooms.clearRecovery) G.LpRooms.clearRecovery(); }, t('cancel')));
+        });
+        b.appendChild(retryButton);
+        b.appendChild(B('ghost', '✕', function () { hideRecBar(); if (!auto && G.LpRooms && G.LpRooms.clearRecovery) G.LpRooms.clearRecovery(); }, t('cancel')));
         D.body.appendChild(b); H.recBar = b;
+        if (!auto) return;
+        var timer, attempt=0, running=false;
+        function schedule(delay) {
+            clearTimeout(timer);
+            if (b.isConnected && !D.hidden && navigator.onLine!==false) timer=setTimeout(function(){recover(false);},delay+Math.random()*1500);
+        }
+        function wake() { if (!running) schedule(200); }
+        async function recover(manual) {
+            if (!b.isConnected || cur || running) return;
+            clearTimeout(timer);
+            if (!manual && (D.hidden || navigator.onLine===false || sheets.length)) { schedule(5000); return; }
+            var saved=jparse(ssGet('lpr_active'),null) || G.LpRooms.recovery();
+            if (!saved || saved.code!==rec.code) { hideRecBar(); return; }
+            running=true; retryButton.disabled=true;
+            try { var r=await G.LpRooms.resume({steal:manual}); if (r) { bind(r); return; } }
+            catch (_) {}
+            finally { running=false; retryButton.disabled=false; }
+            schedule(Math.min(45000,3000*Math.pow(2,Math.min(attempt++,4))));
+        }
+        G.addEventListener('online',wake); D.addEventListener('visibilitychange',wake);
+        stopRecoveryRetry=function(){clearTimeout(timer);G.removeEventListener('online',wake);D.removeEventListener('visibilitychange',wake);};
+        schedule(2500);
     }
     function pauseOverlay(on) {
         if (H.pause) { H.pause.remove(); H.pause = null; }
@@ -2646,25 +2714,34 @@
                 var rq = null; try { rq = G.LpRooms.util.normCode(new URLSearchParams(location.search).get('r') || ''); } catch (_) {}
                 if (!rq || rq !== act.code) skipResume = true;
             }
-            if (!skipResume) { try { room = await G.LpRooms.resume(); } catch (_) {} }
+            var q = new URLSearchParams(location.search), code = G.LpRooms.util.normCode(q.get('r') || '');
+            var explicitBingoAction = pg==='bingo' && !code && ['join','new'].indexOf(q.get('lpr'))>=0;
+            if (!skipResume && !explicitBingoAction && !(pg==='bingo' && navigator.onLine===false)) { try { room = await G.LpRooms.resume(); } catch (_) {} }
             if (room) { bind(room); return room; }
             /* 자동 복귀하지 못한 진행 중 방(다른 게임 방이거나 일시 오프라인)이 남아 있으면 1탭 복귀 바 표시 */
-            var remRec = G.LpRooms.recovery && G.LpRooms.recovery();
-            if (remRec && remRec.code && !/[?&]r=/.test(location.search)) setTimeout(function () { if (!cur) showRecBar(remRec); }, 400);
-            var q = null; try { q = new URLSearchParams(location.search); } catch (_) {}
-            var code = q && G.LpRooms.util.normCode(q.get('r') || '');
+            var remRec = jparse(ssGet('lpr_active'),null) || (G.LpRooms.recovery && G.LpRooms.recovery());
+            if (pg==='bingo' && !explicitBingoAction && remRec && remRec.gameId==='bingo' && (!code || code===remRec.code)) {
+                showRecBar(remRec,true); return null;
+            }
+            if (!explicitBingoAction && remRec && remRec.code && !/[?&]r=/.test(location.search)) setTimeout(function () { if (!cur) showRecBar(remRec); }, 400);
+            if (pg==='bingo' && !code && q && q.get('lpr')==='join') {
+                q.delete('lpr');
+                try { history.replaceState(history.state,'',location.pathname+(q.toString()?'?'+q:'')); } catch (_) {}
+                openJoin({gameId:pg,sheet:true}); return null;
+            }
             if (q && q.get('lpr') === 'new') {
                 try { q.delete('lpr'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (_) {}
                 if (!code) { setTimeout(function () { openCreate({ gameId: CFG.gameId || pg }); }, 0); return null; }
             }
             if (code) {
-                if (G.LpRooms.profile.get().nick) return joinHere(code, {});
+                var joinOptions = {inv:p && p.code===code ? p.inv : undefined};
+                if (G.LpRooms.profile.get().nick) return joinHere(code, joinOptions);
                 return new Promise(function (res) {
                     var body = E('div', 'lpr-col'), prof = profEditor(), msg = E('div', 'lpr-msg'), extra = E('div', 'lpr-row');
                     var big = E('div', 'lpr-bigcode', fmtCode(code)); body.appendChild(big);
                     body.appendChild(prof.el);
-                    var go = B('go wide', t('join'), function () { prof.save(); joinHere(code, {}, ui).then(function (r) { if (r) { s.close(); res(r); } }); });
-                    prof.input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
+                    var go = B('go wide', t('join'), function () { prof.save(); joinHere(code, joinOptions, ui).then(function (r) { if (r) { s.close(); res(r); } }); });
+                    prof.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode!==229) { e.preventDefault(); go.click(); } });
                     body.appendChild(go); body.appendChild(msg); body.appendChild(extra);
                     var ui = sheetUI(msg, go, extra);
                     var s = sheet({ title: gname(pg === 'lobby' ? 'lobby' : pg), icon: iconEl(pg), body: body, dismiss: false, onClose: function () { res(cur); } });
