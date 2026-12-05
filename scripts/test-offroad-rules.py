@@ -24,7 +24,7 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,restoreGear,get pickupEffects(){return pickupEffects},driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -63,27 +63,30 @@ def camera_rules(b):
   p.click('#openSettings');view.select_option('auto');p.click('.settings-done')
   p.reload(wait_until='domcontentloaded');p.click('#chooseSolo');assert view.input_value()=='auto'
   p.select_option('#soloRule','clean');p.click('#btnSoloStart')
-  p.wait_for_function("__offroad.G.screen==='count'&&!__offroad.CAM.follow")
-  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
+  p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.mode==='whole'")
+  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.mode==='follow'")
   zoom=p.locator('#btnZoom')
-  assert zoom.inner_text()=='−' and zoom.get_attribute('title')=='줌아웃'
-  zoom.click();p.wait_for_function('!__offroad.CAM.follow')
-  assert zoom.inner_text()=='+' and not p.locator('#raceOptions').evaluate('d=>d.open')
+  assert zoom.inner_text()=='++' and zoom.get_attribute('title')=='근접 추적'
+  assert zoom.get_attribute('aria-label').endswith('→ 근접 추적')
+  zoom.click();p.wait_for_function("__offroad.CAM.mode==='close'")
+  assert zoom.inner_text()=='−' and not p.locator('#raceOptions').evaluate('d=>d.open')
   nitro=p.evaluate('__offroad.G.cars[0].nitro')
-  zoom.press('Space');p.wait_for_function('__offroad.CAM.follow')
+  zoom.press('Space');p.wait_for_function("__offroad.CAM.mode==='whole'")
+  assert zoom.inner_text()=='+'
+  zoom.press('Space');p.wait_for_function("__offroad.CAM.mode==='follow'")
   assert p.evaluate('__offroad.G.cars[0].nitro')==nitro
   p.click('#raceOptions summary');p.click('#btnMenu');assert view.input_value()=='auto'
   start_view=p.locator('#startView')
-  start_view.select_option('follow')
+  start_view.select_option('close')
   p.reload(wait_until='domcontentloaded');p.click('#chooseSolo')
-  assert start_view.input_value()==view.input_value()=='follow'
+  assert p.evaluate("['startView','menuView','lobbyView','garageView'].every(id=>document.getElementById(id).value==='close')")
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
-  p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.follow")
-  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.follow")
+  p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.mode==='close'")
+  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.mode==='close'")
   p.click('#raceOptions summary');p.click('#btnMenu')
   start_view.select_option('whole')
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
-  p.wait_for_function("__offroad.G.screen==='race'&&!__offroad.CAM.follow")
+  p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.mode==='whole'")
   for w,h in [(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    p.evaluate("""()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
@@ -93,17 +96,23 @@ def camera_rules(b):
     const pose=(c,i)=>Object.assign(c,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,ang:tr.sp[i].ang,z:0,vx:0,vy:0});
     const tap=()=>{const q=t.gearPoint(v,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
       cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));frame();};
+    const zoom=document.querySelector('#btnZoom');
+    const cycle=()=>{zoom.click();frame();};
     pose(me,100);pose(v,104);frame();const whole=cam.scale;
-    arm('stun');ok(cam.scale===whole&&!cam.follow,'full-course player stays put');
+    const shown=(mode,scale)=>cam.mode===mode&&Math.abs(cam.scale-scale)<1e-8;
+    arm('stun');ok(shown('whole',whole),'full-course player stays put');
     const emp=document.querySelector('[data-item="stun"]');
     ok(!emp.textContent && !emp.title && emp.getAttribute('aria-label').includes('EMP탄'),'silent accessible EMP slot');tap();
-    document.querySelector('#btnZoom').click();frame();ok(cam.follow&&cam.scale>whole*1.6,'manual follow');
+    cycle();const follow=cam.scale;
+    ok(cam.mode==='follow'&&zoom.dataset.view==='follow'&&follow>whole*1.6,'manual follow');
+    cycle();const close=cam.scale;
+    ok(cam.mode==='close'&&zoom.dataset.view==='close'&&close>follow*1.5,'manual close framing');
     for(const k of ['flip','stun']){
-      arm(k);ok(!cam.follow&&cam.scale===whole,'aim overview '+k);
-      document.querySelector('[data-slot="0"]').click();frame();ok(cam.follow,'cancel restores follow');
-      arm(k);tap();ok(cam.follow&&!me.bag.length,'fire restores follow');
+      arm(k);ok(shown('whole',whole),'aim overview '+k+' '+[cam.mode,cam.scale,whole]);
+      document.querySelector('[data-slot="0"]').click();frame();ok(shown('close',close),'cancel restores close view');
+      arm(k);tap();ok(cam.mode==='close'&&!me.bag.length,'fire restores close view');
     }
-    arm('oil');ok(cam.follow&&!me.bag.length,'trap stays in follow');
+    arm('oil');ok(cam.mode==='close'&&!me.bag.length,'trap stays in close view');
     // Find two real positions on this course at cannon range, one tappable and one hidden.
     let visible,hidden;
     for(let i=0;i<tr.N&&(!visible||!hidden);i+=8){
@@ -117,19 +126,21 @@ def camera_rules(b):
       }
     }
     ok(visible&&hidden,'on-course, in-range camera fixtures');
-    pose(me,visible[0]);pose(v,visible[1]);frame();arm('spin');ok(cam.follow,'visible water target');
-    pose(me,hidden[0]);pose(v,hidden[1]);frame();ok(!cam.follow,'moving rival goes out of view');
-    pose(me,visible[0]);pose(v,visible[1]);frame();ok(!cam.follow,'aiming stays steady');
-    tap();ok(cam.follow&&!me.bag.length,'water fired from overview');
-    pose(me,hidden[0]);pose(v,hidden[1]);frame();arm('spin');ok(!cam.follow,'hidden target on selection');
-    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(cam.follow,'escape restores view');
-    v.x=me.x+500;frame();arm('spin');ok(cam.follow,'out-of-range rivals do not change view');
-    document.querySelector('[data-slot="0"]').click();frame();
+    pose(me,visible[0]);pose(v,visible[1]);frame();arm('spin');ok(cam.mode==='close','visible water target');
+    pose(me,hidden[0]);pose(v,hidden[1]);frame();ok(cam.mode==='whole','moving rival goes out of view');
+    pose(me,visible[0]);pose(v,visible[1]);frame();ok(cam.mode==='whole','aiming stays steady');
+    tap();ok(cam.mode==='close'&&!me.bag.length&&t.shots.at(-1)?.k==='spin'&&t.shots.at(-1)?.dst===v.slot,'water cannon fires at the tapped rival and restores close view');
+    pose(me,hidden[0]);pose(v,hidden[1]);frame();arm('spin');ok(cam.mode==='whole','hidden target on selection');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(cam.mode==='close','Escape restores close view');
+    v.x=me.x+500;frame();arm('spin');ok(cam.mode==='close','out-of-range rivals do not change view');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();
+    cycle();ok(shown('whole',whole)&&zoom.dataset.view==='whole','close returns to full course');
    }""")
-  print('Automatic rule cameras, saved choices, manual override and targeted item framing passed in portrait and landscape.',flush=True)
+  print('Three zoom levels, saved close view, keyboard controls and aiming passed in portrait and landscape.',flush=True)
   print('EMP discharge',p.evaluate("""()=>{const {G:g,proj,test:t}=__offroad,tr=g.track,s=tr.sp[0];
-    const burst={x:s.x,y:s.y,sp:0,r:110,at:800,struck:[]},p=proj(s.x,s.y,tr.surfaceH(s.x,s.y,0)+1.5);
+    const burst={x:s.x,y:s.y,sp:0,r:110,at:800,struck:[]},h=tr.surfaceH(s.x,s.y,0),p=proj(s.x,s.y,h+1.5);
     const canvas=document.createElement('canvas');canvas.width=canvas.height=400;const ctx=canvas.getContext('2d');
+    const aboveTruck=200+proj(s.x,s.y,h+46)[1]-p[1];
     const upperRim=Math.min(...Array.from({length:48},(_,i)=>{
       const a=i*Math.PI/24,x=s.x+burst.r*Math.cos(a),y=s.y+burst.r*Math.sin(a);
       return 200+proj(x,y,tr.surfaceH(x,y,0)+1.5)[1]-p[1];
@@ -137,20 +148,24 @@ def camera_rules(b):
     function pixels(age,still,dome=false){
       ctx.clearRect(0,0,400,400);ctx.save();ctx.translate(200-p[0],200-p[1]);
       t.art[dome?'empBurst':'empFloor'](ctx,tr,burst,age,still);ctx.restore();
-      const data=ctx.getImageData(0,0,400,400).data;let lit=0,violet=0,core=0,elevated=0;
+      const data=ctx.getImageData(0,0,400,400).data;let lit=0,violet=0,core=0,elevated=0,airCore=0;
       for(let i=0;i<data.length;i+=4){
         if(data[i+3]<50)continue;lit++;
         if(data[i+2]>data[i+1]+35 && data[i]>65)violet++;
-        if(data[i]>200&&data[i+1]>145&&data[i+2]>225)core++;
-        if(Math.floor(i/1600)<upperRim-6)elevated++;
+        const y=Math.floor(i/1600);
+        if(data[i]>200&&data[i+1]>145&&data[i+2]>225){core++;if(y<aboveTruck)airCore++;}
+        if(y<upperRim-6)elevated++;
       }
-      return [lit,violet,core,elevated];
+      return [lit,violet,core,elevated,airCore];
     }
-    const early=pixels(0,false),full=pixels(.35,false),quiet=pixels(.35,true),done=pixels(1.26,false);
-    if(full[0]<early[0]*2||full[1]<1000||full[2]<140||quiet[1]<800||done[0])throw Error(JSON.stringify([early,full,quiet,done]));
-    const orb=pixels(.02,false,true),dome=pixels(.35,false,true),quietDome=pixels(.35,true,true),expiredDome=pixels(1.26,false,true);
-    if(orb[2]<30||dome[3]<150||quietDome[3]<100||expiredDome[0])throw Error(JSON.stringify([orb,dome,quietDome,expiredDome]));
-    return {early,full,reduced:quiet,expired:done,orb,dome,quietDome,expiredDome};
+    const beforeGround=pixels(.12,false),formingFloor=pixels(.33,false),fullFloor=pixels(.60,false);
+    const quietFloor=pixels(.60,true),expiredFloor=pixels(1.26,false);
+    if(beforeGround[0]||formingFloor[0]<=0||fullFloor[0]<=formingFloor[0]||fullFloor[1]<1000||quietFloor[1]<800||expiredFloor[0]){
+      throw Error('EMP ground timing '+JSON.stringify([beforeGround,formingFloor,fullFloor,quietFloor,expiredFloor]));
+    }
+    const air=pixels(.10,false,true),dome=pixels(.60,false,true),quietDome=pixels(.60,true,true),expiredDome=pixels(1.26,false,true);
+    if(air[4]<30||dome[3]<150||quietDome[3]<100||expiredDome[0])throw Error('EMP plasma volume '+JSON.stringify([air,dome,quietDome,expiredDome]));
+    return {beforeGround,formingFloor,fullFloor,air,dome,quietDome,expiredDome};
   }"""),flush=True)
   for motion in ['reduce','no-preference']:
    p.emulate_media(reduced_motion=motion)
@@ -286,6 +301,66 @@ def airlift_item(b):
   }""")
   print('Air hover across a flooded straight and both armed ground traps:',result,flush=True)
  finally:ctx.close()
+
+def water_puddle(b):
+ ctx,p=visit(b,land=True)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  result=p.evaluate("""()=>{const {G:g,test:t}=__offroad,[me,rival]=g.cars;
+    const ok=(value,msg)=>{if(!value)throw Error(msg);};
+    const line=Array.from({length:g.track.N},(_,i)=>({x:0,y:i*20,ang:Math.PI/2,tx:0,ty:1,nx:-1,ny:0}));
+    const road={...g.track,sp:line,nearbyRails:null,junction:null,biome:'dirt',sampleH:()=>0,surfaceH:()=>0,
+      muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],waterPools:[]};
+    g.track=road;g.cars=[me,rival];g.pickups=[];
+    Object.assign(me,{bag:['spin','spin','flip'],x:0,y:400,spIdx:20,ang:0,vx:0,vy:110,z:18,repair:0,useAt:0,hit:{}});
+    Object.assign(rival,{x:0,y:1000,spIdx:50,vx:0,vy:0,bag:[]});
+    const button=i=>document.querySelector('#itemRack [data-slot="'+i+'"]');
+    const tap=i=>{t.syncBag();button(i).click();};
+    const armed=i=>button(i).getAttribute('aria-pressed')==='true';
+    const escape=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    const start=Math.ceil(performance.now());let elapsed=0;
+    Object.defineProperty(performance,'now',{configurable:true,value:()=>start+elapsed});
+    try{
+      tap(0);ok(armed(0)&&me.bag.length===3&&!t.puddles.length,'first tap aims without spending when no rival is in range');
+      elapsed=701;tap(0);ok(!armed(0)&&me.bag.length===3&&!t.puddles.length,'a later same-slot tap cancels aim');
+      elapsed=800;tap(0);tap(1);
+      ok(armed(1)&&me.bag.length===3&&!t.puddles.length,'another water slot switches aim without dropping');
+      escape();elapsed=850;tap(0);escape();elapsed=900;tap(0);
+      ok(armed(0)&&me.bag.length===3&&!t.puddles.length,'Escape cancels the pending double tap');
+      elapsed=1600;tap(0);
+      ok(me.bag.join()==='spin,flip'&&!armed(0)&&t.puddles.length===1&&!t.shots.length,'quick same-slot double tap spends exactly one water charge');
+      const pool=t.puddles[0];
+      ok(Math.abs(pool.x)<.01&&Math.abs(pool.y-358)<.01&&pool.end-pool.at===6000,'puddle follows travel direction behind the airborne truck for six seconds');
+      elapsed=2200;Object.assign(me,{y:800,spIdx:40,ang:Math.PI/2,vx:0,vy:0,z:0});
+      tap(0);elapsed=2260;tap(0);
+      ok(t.puddles.length===2&&Math.abs(t.puddles[1].y-758)<.01,'stopped truck drops behind its heading');
+
+      const sample=(vIdx,wet,z=0)=>{
+        const y=wet?pool.y:pool.y+140;
+        const car=Object.assign(t.makeCar(3,{vIdx,id:me.id,team:me.team}),
+          {x:0,y,spIdx:Math.round(y/20),ang:Math.PI/2,vx:0,vy:95,z,inGas:true,inR:true});
+        for(let i=0;i<10;i++)t.stepCarPhysics(car,road,.02,t.raceClock());
+        return {speed:Math.hypot(car.vx,car.vy),angle:car.ang,clean:!car.repair&&!car.flood&&Object.keys(car.hit).length===0};
+      };
+      const loss=vIdx=>{
+        const wet=sample(vIdx,true),dry=sample(vIdx,false);
+        ok(wet.clean&&Math.abs(wet.angle-Math.PI/2)>.05,'crossing leaves steering available and causes no direct-hit or flood state');
+        return 1-wet.speed/dry.speed;
+      };
+      const resistant=loss(3),susceptible=loss(4);
+      ok(resistant>0&&susceptible>resistant&&susceptible<.38,'mild speed loss varies with water resistance: '+[resistant,susceptible]);
+      ok(Math.abs(sample(4,true,35).speed-sample(4,false,35).speed)<.001,'airborne trucks ignore the puddle');
+      elapsed=pool.end-start-1;t.raceTick(.02);
+      ok(t.puddles.includes(pool)&&sample(4,true).speed<sample(4,false).speed,'puddle affects handling through its final millisecond');
+      elapsed++;t.raceTick(.02);
+      ok(!t.puddles.includes(pool)&&sample(4,true).speed===sample(4,false).speed,'expired puddle disappears and restores dry handling');
+      return {resistantLoss:resistant,susceptibleLoss:susceptible};
+    }finally{delete performance.now;}
+  }""")
+  print('Water double-tap aiming, behind-truck placement, wet grip and expiry:',result,flush=True)
+ finally:ctx.close()
+
 
 def local(b):
  ctx,p=visit(b)
@@ -745,7 +820,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);airlift_item(b);camera_rules(b)
+   solo_opponents(b);local(b);airlift_item(b);water_puddle(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)

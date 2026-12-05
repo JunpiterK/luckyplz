@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -102,9 +102,9 @@ try:
             assert state()[:2]==[False,True]
             touch('touchEnd',right);assert state()[:2]==[True,False]
             zoom=(2,'btnZoom')
-            for focused in (True,False):
+            for mode in ('follow','close','whole'):
                 touch('touchStart',left,zoom);touch('touchEnd',zoom)
-                page.wait_for_function('f=>__offroad.CAM.follow===f',arg=focused)
+                page.wait_for_function('mode=>__offroad.CAM.mode===mode',arg=mode)
                 assert state()[:2]==[True,False]
             touch('touchCancel');assert state()[:2]==[False,False]
         page.set_viewport_size({'width':844,'height':390})
@@ -159,19 +159,13 @@ try:
         for id in ['btnNitroLeft','btnNitro']:
             n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1
             page.wait_for_function('__offroad.G.cars[0].nitroT<=0.12')
-        # Keep a real rival stationary while a steering thumb and an aiming thumb overlap.
-        aim=page.evaluate("""()=>{
-          const {G:g}=__offroad,t=driveTest,me=g.cars[0],rival=g.cars[1],tr=g.track;
+        page.evaluate("""()=>{
+          const {G:g}=__offroad,t=driveTest,[me,oldRival]=g.cars;
+          const rival=t.makeCar(1,{vIdx:oldRival.vIdx});
+          Object.assign(rival,{x:oldRival.x,y:oldRival.y,spIdx:oldRival.spIdx,ang:oldRival.ang,inBrk:true});
           g.cars=[me,rival];g.pickups=[];g.pickupTimer=60;
-          Object.assign(rival,{isBot:false,inGas:false,inBrk:true,vx:0,vy:0,vz:0,z:0,bag:[]});
+          t.resetRoundRules();
           me.hit={};me.bag=['flip'];me.useAt=0;t.syncBag();
-          for(let i=0;i<tr.N;i+=8){
-            Object.assign(rival,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,finished:false,retired:false});
-            t.render(performance.now());
-            const [x,y]=t.bakeToView(...t.gearPoint(rival,15));
-            if(x>450&&y>95&&document.elementFromPoint(x,y)?.id==='cv')return {x,y};
-          }
-          throw Error('No visible rival on the right');
         }""")
         hold=(1,{'x':240,'y':160})
         slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
@@ -183,14 +177,28 @@ try:
         touch('touchEnd');assert state()[:2]==[False,False]
         assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
         touch('touchStart',hold);assert state()[:2]==[True,False]
-        for point in [{'x':832,'y':199},aim]:
-            second=(2,point)
-            touch('touchStart',hold,second)
-            assert state()[:2]==[True,False]
-            touch('touchEnd',second)
-        assert page.evaluate('!__offroad.G.cars[0].bag.length'),page.evaluate("""()=>{const {G:g}=__offroad,r=g.cars[1];
-          return {bag:g.cars[0].bag,target:driveTest.bakeToView(...driveTest.gearPoint(r,15)),phase:g.screen};
+        second_miss=(2,{'x':832,'y':199})
+        touch('touchStart',hold,second_miss);assert state()[:2]==[True,False]
+        touch('touchEnd',second_miss)
+        # Find the rival's tappable screen point with steering held and the aiming camera active.
+        aim=page.evaluate("""()=>{
+          const {G:g,CAM}=__offroad,t=driveTest,[me,rival]=g.cars,tr=g.track;
+          for(let i=0;i<tr.N;i+=8){
+            const lane=tr.sp[i];
+            if(Math.hypot(me.x-lane.x,me.y-lane.y)<90)continue;
+            Object.assign(rival,{x:lane.x,y:lane.y,spIdx:i,ang:lane.ang,vx:0,vy:0});
+            t.render(performance.now());
+            const [x,y]=t.bakeToView(...t.gearPoint(rival,15));
+            if(CAM.mode==='whole'&&x>450&&y>95&&document.elementFromPoint(x,y)?.id==='cv')return {x,y};
+          }
+          throw Error('No visible rival on the right in the aiming overview');
         }""")
+        second=(2,aim)
+        touch('touchStart',hold,second);assert state()[:2]==[True,False]
+        touch('touchEnd',second)
+        assert page.evaluate('!__offroad.G.cars[0].bag.length'),page.evaluate("""tap=>{const {G:g}=__offroad,r=g.cars[1];
+          return {bag:g.cars[0].bag,tap,target:driveTest.bakeToView(...driveTest.gearPoint(r,15)),phase:g.screen};
+        }""",aim)
         touch('touchEnd');assert state()[:2]==[False,False]
         if preview:
             preview.parent.mkdir(parents=True,exist_ok=True)

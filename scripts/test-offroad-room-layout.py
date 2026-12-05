@@ -117,12 +117,13 @@ def guest_aim_camera(host, guest):
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
       K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
     }""")
-    assert guest.locator('#btnZoom').inner_text()=='+'
-    guest.click('#btnZoom')
-    guest.wait_for_function('__offroad.CAM.follow')
+    assert guest.locator('#btnZoom').get_attribute('data-view')=='whole'
+    for mode in ('follow','close'):
+        guest.click('#btnZoom')
+        guest.wait_for_function('mode=>__offroad.CAM.mode===mode',arg=mode)
     guest.locator('#itemRack button[title="Missile"]').first.click()
-    guest.wait_for_function("!__offroad.CAM.follow && document.querySelector('#itemRack .aim')")
-    assert not host.evaluate('__offroad.CAM.follow')
+    guest.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#itemRack .aim')")
+    assert host.evaluate("__offroad.CAM.mode==='whole'")
     guest.evaluate("""()=>{const {G,CAM,proj}=__offroad,c=G.cars[0],cv=document.getElementById('cv');
       const q=proj(c.x,c.y,G.track.surfaceH(c.x,c.y,c.spIdx)+c.z+15),r=cv.getBoundingClientRect();
       cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+CAM.ox+(q[0]-CAM.cx)*CAM.scale,
@@ -130,9 +131,9 @@ def guest_aim_camera(host, guest):
     }""")
     for p in [host,guest]:
         p.wait_for_function("!__offroad.G.cars[1].bag.includes('flip')")
-    guest.wait_for_function('__offroad.CAM.follow')
-    assert not host.evaluate('__offroad.CAM.follow')
-    print('Guest aimed across the course, fired and returned to follow without changing the host camera.',flush=True)
+    guest.wait_for_function("__offroad.CAM.mode==='close'")
+    assert host.evaluate("__offroad.CAM.mode==='whole'")
+    print('Guest aimed across the course, fired and returned to close view without changing the host camera.',flush=True)
 
 
 def guest_support_items(host, guest):
@@ -213,6 +214,19 @@ def guest_water_cannon(host, guest):
               return !c.hit.spin&&!c.bag.includes('baffle')&&!c.shield.water;
             }""")
         print('Both drivers received the water cannon hit and the guest cleared it with the splash shield.',flush=True)
+        host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
+          c.bag=['spin','spin'];c.useAt=0;
+          K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;g.gear.cars[1][4]=0;return g;});
+        }""")
+        water_slot=guest.locator('#itemRack [data-slot="0"][data-item="spin"]')
+        water_slot.tap()
+        water_slot.tap()
+        for page in (guest,host):
+            page.wait_for_function("""()=>{const {G,K}=__offroad,pools=K.S().game.gear.puddles;
+              return pools?.length===1&&pools[0].end-pools[0].at===6000&&G.cars[1].bag.join()==='spin';
+            }""")
+        assert host.evaluate('__offroad.K.S().game.gear.puddles')==guest.evaluate('__offroad.K.S().game.gear.puddles')
+        print('Guest double-tap consumed one water charge and synchronized the six-second puddle.',flush=True)
     finally:
         host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')
@@ -520,7 +534,7 @@ def run(pw, origin, screens, seven=False):
         g.wait_for_selector('.lpr-settings select:disabled')
         h.wait_for_function("document.querySelectorAll('.lpr-body .lpr-m').length===2")
         h.select_option('#lobbyView','whole')
-        g.select_option('#lobbyView','follow')
+        g.select_option('#lobbyView','close')
         assert g.locator('.lpr-settings select:disabled').count()==5
         assert g.locator('.lpr-field select[data-key="course"]').input_value()=='2'
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
@@ -563,11 +577,11 @@ def run(pw, origin, screens, seven=False):
         h.click('.lpr-ft>.go')
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
         for p in pages: assert p.evaluate('__offroad.G.cars.every(c=>!c.isBot) && __offroad.G.cars.length')==len(pages)
-        h.wait_for_function("!__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='+'")
-        g.wait_for_function("__offroad.CAM.follow && document.querySelector('#btnZoom').textContent==='−'")
+        h.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#btnZoom').textContent==='+'")
+        g.wait_for_function("__offroad.CAM.mode==='close' && document.querySelector('#btnZoom').textContent==='−'")
         visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary','#btnZoom'])
         assert g.locator('.hud-left #roomHudSlot .lpr-hud').count()==1
-        g.click('#btnZoom');g.wait_for_function('!__offroad.CAM.follow')
+        g.click('#btnZoom');g.wait_for_function("__offroad.CAM.mode==='whole'")
         assert h.locator('#btnZoom').inner_text()=='+'
         if origin.startswith('http://127.0.0.1:'):
             if not seven:
