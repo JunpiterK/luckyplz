@@ -18,7 +18,7 @@ HOOK = 'window.__offroad = {'
 INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
              'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
              'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,'
-             'supplyKindForLap,grantPickup,')
+             'supplyKindForLap,grantPickup,pickupLayout,')
 
 class Preview(SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
@@ -70,6 +70,10 @@ def exercise(refresh=False):
                 positions=row.pop('positions')
                 print('Supplies',row,flush=True)
                 return positions
+            if '--ford' in sys.argv:
+                print('Leapin ford',pg.evaluate(FORD_LINES),flush=True)
+                browser.close()
+                return
             if '--pickups' in sys.argv:
                 positions=[check_supplies(i) for i in range(14)]
                 pg.set_viewport_size({'width':844,'height':390})
@@ -83,6 +87,7 @@ def exercise(refresh=False):
             print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
             print('Collision handling and five truck classes',pg.evaluate(COLLISIONS),flush=True)
             print('Slipstream',pg.evaluate(DRAFT),flush=True)
+            print('Leapin ford lines',pg.evaluate(FORD_LINES),flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
             positions=[]
             for i in range(14):
@@ -545,7 +550,7 @@ LAP = """i=>{
 RAVINE_VIEW = """()=>{
  const t=__offroad,g=t.G,C=t.CAM,tr=g.track=t.buildCourse(13),cv=document.querySelector('#cv'),ctx=cv.getContext('2d');
  const car=t.makeCar(0,{vIdx:0}),mask=document.createElement('canvas'),reference=document.createElement('canvas');
- const m=mask.getContext('2d'),ref=reference.getContext('2d',{willReadFrequently:true}),draw=ctx.drawImage;
+ const m=mask.getContext('2d'),ref=reference.getContext('2d',{willReadFrequently:true}),draw=ctx.drawImage,stroke=ctx.stroke;
  reference.width=cv.width;reference.height=cv.height;
  Object.assign(g,{trackIdx:13,cars:[car],screen:'race',rule:'items',mySlot:0,grid:null,parts:[],pickups:[],floats:[],roundView:null,shake:0});
  // Stamp the same opaque body pixels on a clear canvas without the scene clip.
@@ -556,6 +561,12 @@ RAVINE_VIEW = """()=>{
    m.fillStyle='#ff00e9';m.fillRect(0,0,img.width,img.height);
    ref.save();ref.setTransform(this.getTransform());ref.drawImage(mask,...args);ref.restore();
    return draw.call(this,mask,...args);
+ };
+ // This test measures only ridge and guardrail occlusion. The local locator is
+ // painted over both after the depth pass; MARKER tests its actual rendered strokes.
+ ctx.stroke=function(...args){
+   if(this.strokeStyle==='#123a43'||this.strokeStyle==='#82fff0')return;
+   return stroke.apply(this,args);
  };
  let checks=0,minRear=1;
  try{
@@ -584,7 +595,7 @@ RAVINE_VIEW = """()=>{
      }
    }
    return {checks,minRear:+minRear.toFixed(2)};
- }finally{ctx.drawImage=draw;g.screen='menu';}
+ }finally{ctx.drawImage=draw;ctx.stroke=stroke;g.screen='menu';}
 }"""
 
 MARKER = """()=>{
@@ -663,6 +674,59 @@ VIEW = """()=>{
  const s=tr.sp[0],p=t.proj(s.x,s.y,0),up=t.proj(s.x,s.y,35);
  if(Math.abs(up[0]-p[0])>.001||p[1]-up[1]<35)throw Error('height projection');
  return [w,h,fx,fy];}"""
+
+FORD_LINES="""()=>{const {G,COURSES,makeCar,stepCarPhysics,buildCourse,pickupLayout,sampleWaterDepth}=__offroad;
+ const tr=buildCourse(1),f=tr.fordLines,end=f.exit+3,sign=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ const old={cars:G.cars,track:G.track,rule:G.rule};G.track=tr;G.rule='clean';
+ if(COURSES.filter(c=>c.fordLines).map(c=>c.id).join()!=='leapin')throw Error('Pilot escaped its course');
+ const site=tr.rallySupplySite,st=tr.sp[site.k];
+ if(Math.abs((site.x-st.x)*st.nx+(site.y-st.y)*st.ny)>tr.hw-20||sampleWaterDepth(tr.waterPools,site.x,site.y)>.01||
+    pickupLayout(tr).some(p=>p&&Math.hypot(p.x-site.x,p.y-site.y)<120))throw Error('Rally site overlaps the rail, ford or gate');
+ const smooth=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
+ function path(k,lane){
+   const s=tr.sp[k],w=smooth((k-f.entry)/(f.split-f.entry))*smooth((f.exit-k)/(f.exit-f.merge));
+   return {x:s.x+s.nx*lane*w,y:s.y+s.ny*lane*w};
+ }
+ function run(vIdx,lane,entrySpeed,hz){
+   const c=makeCar(0,{vIdx}),a=tr.sp[f.entry],exit=tr.sp[end],dt=1/hz;
+   G.cars=[c];Object.assign(c,{x:a.x,y:a.y,ang:a.ang,vx:a.tx*entrySpeed,vy:a.ty*entrySpeed,spIdx:f.entry});
+   let wet=0,dist=0,error=0,ticks=0;
+   for(let i=0;i<20/dt;i++){
+     const k=c.spIdx,s=tr.sp[k],speed=Math.hypot(c.vx,c.vy),here=path(k,lane);
+     // Pure pursuit along the chosen lane, looking the same physical distance ahead for every truck.
+     let aim=here,remaining=Math.max(26,Math.min(48,speed*.20))+(c.x-here.x)*s.tx+(c.y-here.y)*s.ty;
+     for(let j=k+1;j<=k+8;j++){
+       const next=path(j,lane),len=Math.hypot(next.x-aim.x,next.y-aim.y);
+       if(len>=remaining){const u=Math.max(0,remaining)/len;aim={x:aim.x+(next.x-aim.x)*u,y:aim.y+(next.y-aim.y)*u};break}
+       remaining-=len;aim=next;
+     }
+     const angle=sign(Math.atan2(aim.y-c.y,aim.x-c.x),c.ang);
+     const mid=path(k+2,lane),far=path(k+4,lane);
+     const bend=Math.abs(sign(Math.atan2(far.y-mid.y,far.x-mid.x),Math.atan2(mid.y-here.y,mid.x-here.x)));
+     const radius=(Math.hypot(mid.x-here.x,mid.y-here.y)+Math.hypot(far.x-mid.x,far.y-mid.y))/(2*Math.max(.01,bend));
+     c.inL=angle<-.045;c.inR=angle>.045;c.inBrk=speed>Math.max(110,radius*2.8)||(Math.abs(angle)>.63&&speed>140);c.inGas=!c.inBrk;
+     const x=c.x,y=c.y,z=(x-exit.x)*exit.tx+(y-exit.y)*exit.ty;
+     stepCarPhysics(c,tr,dt,i*dt*1000);
+     dist+=Math.hypot(c.x-x,c.y-y);wet+=Number(c.waterDepth>.1)*dt;
+     if(k>=f.split&&k<=f.merge){error+=Math.abs((x-here.x)*s.nx+(y-here.y)*s.ny);ticks++}
+     const crossed=(c.x-exit.x)*exit.tx+(c.y-exit.y)*exit.ty;
+     if(c.spIdx>=end-1&&z<0&&crossed>=0)
+       return {s:+((i-z/(crossed-z))*dt).toFixed(3),m:Math.round(dist),wet:+wet.toFixed(2),laneError:+(error/ticks).toFixed(1)};
+   }
+   throw Error('Ford driver failed to reach the common exit: '+[vIdx,lane,c.spIdx]);
+ }
+ try{
+   const laps=[];
+   for(const hz of [30,60,120])for(const speed of [130,155,180])for(const [v,id] of ['raptor','arctic','dune','swamp','viper'].entries()){
+     const inner=run(v,f.inner,speed,hz),outer=run(v,f.outer,speed,hz);
+     if(inner.wet<.5||outer.wet!==0||inner.m>=outer.m||inner.laneError>15||outer.laneError>15||
+        (id==='swamp'&&outer.s-inner.s<.07)||(id==='viper'&&inner.s-outer.s<.07))
+       throw Error('Ford line advantage or route lost: '+JSON.stringify({id,speed,hz,inner,outer}));
+     laps.push({id,speed,hz,inner:inner.s,outer:outer.s});
+   }
+   return laps;
+ }finally{Object.assign(G,old)}
+}"""
 
 if __name__=='__main__':
     if '--novice' in sys.argv:

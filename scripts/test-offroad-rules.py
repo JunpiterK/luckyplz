@@ -24,7 +24,7 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{counterOpportunity,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,'
+  src=src.replace('test:{driverVisibility','test:{counterOpportunity,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
     'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,canCollectDrop,canReachPickup,drawPickup,airJetMist,airliftWash,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
@@ -668,6 +668,81 @@ def catchup_supply(p):
     }finally{Object.assign(g,saved);}
   }""")
   print('Catch-up supply: close and runaway races, personal ownership, expiry, rotation, teams and clean mode.',flush=True)
+
+
+def catchup_rally(b):
+ ctx,p=visit(b,land=True)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  p.evaluate("""()=>{const {G:g,test:t,COURSES,buildCourse,sampleWaterDepth}=__offroad,me=g.cars[g.mySlot];
+    const ok=(v,msg)=>{if(!v)throw Error(msg)};
+    const actual=buildCourse(COURSES.findIndex(c=>c.id==='leapin')),site=actual.rallySupplySite;
+    ok(site&&site.k===377&&sampleWaterDepth(actual.waterPools,site.x,site.y)<.015,'pilot crate is on the actual dry outside line');
+    const line=Array.from({length:100},(_,i)=>({x:i*100,y:0,ang:0,tx:1,ty:0,nx:0,ny:1}));
+    const pilot={...actual,id:'leapin',N:100,sp:line,totalLen:10000,rallySupplySite:{x:8700,y:-42,k:87}};
+    g.track=pilot;g.lapsTotal=3;t.resetRoundRules();g.pickups=[];
+    const place=(c,k,progress,vx=110)=>Object.assign(c,{x:k*100,y:-42,spIdx:k,lap:1,cp:4,progress,vx,vy:0,ang:0,
+      hit:{},shield:{},guardUntil:0,rallyUntil:0,z:0,repair:0,finished:false,retired:false});
+    const make=(slot,k,progress,vx)=>place(t.makeCar(slot,{id:'rally-'+slot}),k,progress,vx);
+    const lead=make(1,94,.80),second=make(2,93,.78),stall=make(3,84,.52,0),peer=make(4,82,.57);
+    g.cars=[place(me,82,.58),lead,second,stall,peer];
+    const full=['flip','spin','stun','baffle','medkit','cage'];me.bag=full.slice();peer.bag=full.slice();
+    const base=Math.ceil(performance.now()),step=ms=>{elapsed=ms;return t.updateCatchupRally(t.raceClock())};let elapsed=0;
+    Object.defineProperty(performance,'now',{configurable:true,value:()=>base+elapsed});
+    const owned=c=>g.pickups.filter(p=>p.alive&&p.rallyOwnerSlot===c.slot);
+    try{
+      g.rule='clean';step(0);ok(!g.supply.rally,'clean race is not eligible');
+      g.rule='items';me.team='red';step(200);ok(!g.supply.rally,'teams are not eligible');me.team=null;
+      step(400);me.progress=.655;peer.progress=.644;me.spIdx=peer.spIdx=84;
+      step(8200);ok(!owned(me).length,'eight seconds are required even with forward progress');
+      const gold={...pilot.rallySupplySite,id:750000,kind:'goldFlip',catchupSlot:me.slot,catchupUntil:t.raceClock()+1000,alive:true};
+      g.pickups.push(gold);step(8400);
+      ok(!owned(me).length&&owned(peer).length===1,'own gold at the site delays rally while another driver can see their own pickup');
+      g.pickups=g.pickups.filter(p=>p!==gold);step(8600);
+      const [drop]=owned(me),[remoteDrop]=owned(peer);
+      ok(drop&&remoteDrop&&drop.id!==remoteDrop.id&&drop.rallyLap===1&&remoteDrop.rallyLap===1,'distinct offers even with the first two drivers almost tied');
+      ok(!owned(stall).length&&!owned(second).length&&!t.spawnCatchupGold(g.pickups,t.raceClock()),'standing still, close chasers, and gold keep their own rules');
+      const ahead={...me,spIdx:86,lap:1,y:-42},bare=t.catchupSite(ahead,[]);
+      const otherSite=t.catchupSite(ahead,[{...bare,rallyOwnerSlot:peer.slot}]);
+      const protectedSite=t.catchupSite(ahead,[{...bare,rallyOwnerSlot:me.slot}]);
+      ok(otherSite.x===bare.x&&otherSite.y===bare.y&&Math.hypot(protectedSite.x-bare.x,protectedSite.y-bare.y)>=36,
+        'dynamic gold avoids its own visible rally pickup only');
+      ok(t.pickupVisibleFor(drop,me)&&!t.pickupVisibleFor(drop,peer)&&!t.pickupVisibleFor(drop,null),'personal paint visibility excludes everyone else');
+      ok(t.canCollectDrop(me,drop)&&!t.canCollectDrop(me,{kind:'rally'}),'full support row allows the instant offer but cannot store a regular boost');
+      me.progress=.70;step(8800);ok(owned(me)[0]===drop,'catching up does not erase an offered crate');
+      Object.assign(me,{x:drop.x,y:drop.y+72,spIdx:drop.k,vx:110});me.hit.magnetAt=t.raceClock();
+      t.checkPickups();ok(drop.alive&&!me.rallyUntil,'a magnet cannot collect an outside-line reward');
+      me.y=drop.y;me.vx=0;t.checkPickups();ok(drop.alive&&!me.rallyUntil,'parked trucks cannot collect the boost');
+      me.vx=110;me.rallyUntil=t.raceClock()+70;t.checkPickups();ok(drop.alive,'an active rally cannot be extended by the crate');
+      step(9000);t.checkPickups();
+      ok(!drop.alive&&me.rallyUntil-t.raceClock()===2500&&me.bag.join()===full.join()&&t.pickupEffects.at(-1).rallyOwnerSlot===me.slot,
+        'physical contact grants the existing boost immediately without touching stock');
+      const stamped=me.hit.rallyAt;t.checkPickups();ok(me.hit.rallyAt===stamped,'the claim cannot be consumed twice');
+
+      peer.isRemote=true;peer.pickupClaims=new Map();
+      t.queueGuestPickup(peer,remoteDrop.id,2);ok(!peer.pickupClaims.size,'wrong lap is discarded');
+      t.queueGuestPickup(peer,remoteDrop.id,1);ok(peer.pickupClaims.size===1&&remoteDrop.alive,'valid claim waits for position');
+      const packet=[peer.slot,1,remoteDrop.x*10,remoteDrop.y*10,1100,0,0,0,0,0,1,4,10,remoteDrop.k,0,0,1,0];
+      t.applyNetPacket(packet,performance.now(),peer.id);t.settleGuestPickups(peer);
+      ok(!remoteDrop.alive&&peer.rallyUntil-t.raceClock()===2500&&peer.bag.join()===full.join(),'guest requires its signed driving position and receives the same boost');
+      t.queueGuestPickup(peer,remoteDrop.id,1);ok(!peer.pickupClaims.size,'an old guest request cannot grant another boost');
+
+      const saved=JSON.parse(JSON.stringify(g.supply));g.supply={};
+      t.restoreGear({gear:{rev:123,cars:[],bursts:[],shots:[],traps:[],puddles:[],drops:[],next:g.nextPickupId,supply:saved}});
+      me.progress=.60;me.spIdx=84;step(11400);me.progress=.67;step(19400);
+      ok(g.supply.rally[me.slot].offeredLap===1&&!owned(me).length,'authoritative snapshot prevents reissuance after host recovery');
+      me.lap=2;lead.lap=second.lap=2;lead.progress=1.81;second.progress=1.79;me.progress=1.62;
+      step(19600);ok(owned(me)[0]?.rallyLap===2,'next lap allows one new offer');
+      const passed=owned(me)[0];me.spIdx=89;step(19800);me.spIdx=84;step(20000);
+      ok(!passed.alive&&!owned(me).length,'driving back after passing the crate cannot regenerate it');
+      me.lap=3;lead.lap=second.lap=3;lead.progress=2.89;second.progress=2.87;me.progress=2.60;
+      step(20200);ok(!owned(me).length,'the final ten percent cannot issue the late-lap crate');
+      t.resetRoundRules();ok(!g.supply.rally,'new round clears old eligibility and offers');
+    }finally{delete performance.now;}
+  }""")
+  print('Leapin rally supply: personal qualification, motion and contact, full rack, guest replay, host recovery, per-lap and final-stretch limits.',flush=True)
+ finally: ctx.close()
 
 
 def automatic_attack(b):
@@ -1521,7 +1596,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);personal_pickups(b);missile_pressure(b);airlift_item(b);water_puddle(b);automatic_attack(b);camera_rules(b)
+   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);airlift_item(b);water_puddle(b);automatic_attack(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
