@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796442484">
+<meta name="lp-build" content="1796443652">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796442484";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796443652";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -2395,11 +2395,12 @@ function courseDesc(c){ return (c.desc && (c.desc[LANG] || c.desc.en)) || ''; }
 function waterEdgeWobble(pool,angle){
   return Math.sin(angle*3+pool.x*.03)*.095+Math.cos(angle*5+pool.y*.02)*.032;
 }
-function sampleWaterDepth(pools, wx, wy, now){
+function puddleOpacity(progress){return Math.max(0,Math.min(1,.42+progress*18,(1-progress)*5));}
+function sampleWaterDepth(pools, wx, wy, now, drying=false){
   if(!pools || !pools.length) return 0;
   let maxD = 0;
   for(const wp of pools){
-    if(now!=null&&wp.end<=now)continue;
+    if(now!=null&&(wp.at>now||wp.end<=now))continue;
     const reach=Math.max(wp.rx,wp.ry)*1.20;
     if(Math.abs(wx-wp.x)>reach||Math.abs(wy-wp.y)>reach)continue;
     const c0=wp.ca??Math.cos(wp.ang),s0=-(wp.sa??Math.sin(wp.ang));
@@ -2412,7 +2413,8 @@ function sampleWaterDepth(pools, wx, wy, now){
       let onRock = false;
       for(const rk of (wp.rocks || [])){ if(Math.hypot(wx - rk[0], wy - rk[1]) < rk[2]){ onRock = true; break; } }
       if(!onRock){
-        const d = Math.pow(Math.max(0, 1 - wn*wn), 0.80) * (wp.maxDepth || 1.0);
+        const wetness=drying?puddleOpacity((now-wp.at)/(wp.end-wp.at)):1;
+        const d = Math.pow(Math.max(0, 1 - wn*wn), 0.80) * (wp.maxDepth || 1.0)*wetness;
         if(d > maxD) maxD = d;
       }
     }
@@ -5196,6 +5198,84 @@ function drawAirliftJets(c,tr,q,angle,s,lean,pitchScale,now){
   }
   ctx.restore();
 }
+function forWetPuddleTires(c,now,visit){
+  if(!puddles.length||G.rule!=='items'||G.screen!=='race'||c.z>0||c.finished||c.retired||
+     c.hit?.flip>now||airliftActive(c,now))return;
+  const speed=Math.hypot(c.vx,c.vy);
+  if(speed<6)return;
+  const rig=PICKUP_RIGS[c.vIdx],fx=Math.cos(c.ang),fy=Math.sin(c.ang);
+  for(const axle of [rig.axF,rig.axR])for(const side of [-1,1]){
+    const across=side*rig.track;
+    const x=c.x+(axle*fx-across*fy)*TRUCK_DRAW_SCALE,y=c.y+(axle*fy+across*fx)*TRUCK_DRAW_SCALE;
+    const depth=sampleWaterDepth(puddles,x,y,now,true);
+    if(depth>.015)visit(axle,side,depth,speed,x,y);
+  }
+}
+
+// The moving water sheet stays attached to the tread. Detached drops use world physics.
+function drawPuddleSpray(c,nowSec,now,angle,s,nearLayer){
+  const rig=PICKUP_RIGS[c.vIdx],still=reduceMotion.matches;
+  const sn=Math.sin(angle),cs=Math.cos(angle),down=Math.sin(RACE_ELEVATION);
+  const wake=cameraAngle(Math.atan2(-c.vy,-c.vx),viewDepth(c.x,c.y));
+  const wakeX=Math.cos(wake),wakeY=Math.sin(wake)*down;
+  forWetPuddleTires(c,now,(axle,side,depth,speed)=>{
+    // Let the near tires throw water in front of the tread and the far tires behind the body.
+    if(nearLayer!==undefined&&(axle*sn+side*rig.track*cs>0)!==nearLayer)return;
+    const across=side*(rig.track+rig.tw*.30);
+    const rootX=(axle*cs-across*sn)*s,rootY=(axle*sn+across*cs)*down*s;
+    const pace=Math.min(1,speed/260),load=Math.sqrt(depth)*Math.min(1,(speed-5)/15);
+    const leading=axle*(c.vx*Math.cos(c.ang)+c.vy*Math.sin(c.ang))>=0;
+    const size=(.32+.68*load)*(leading?1:.77)*(still?.66:1);
+    const spread=(5+25*pace)*size,trail=(4+34*pace)*size,height=(2+13*pace)*size;
+    const phase=still?.6:nowSec*(8+5*pace)+c.slot*1.7+axle+side*2;
+    const crest=1+.12*Math.sin(phase);
+    const outX=-sn*side*spread,outY=cs*side*down*spread;
+    const backX=wakeX*trail,backY=wakeY*trail;
+    const pt=(out,back,up)=>[outX*out+backX*back,outY*out+backY*back-height*up];
+
+    ctx.save();ctx.translate(rootX,rootY);ctx.scale(s,s);
+    ctx.globalAlpha=load;ctx.lineCap='round';
+    const rim=pt(.78,.43,crest);
+    const water=ctx.createLinearGradient(0,0,rim[0]||.01,rim[1]);
+    water.addColorStop(0,'#337e9a46');water.addColorStop(.45,'#73cbe197');
+    water.addColorStop(.78,'#bfedf86e');water.addColorStop(1,'#defbff18');
+    ctx.fillStyle=water;ctx.beginPath();ctx.moveTo(0,0);
+    ctx.bezierCurveTo(...pt(.14,.00,.23),...pt(.49,.01,.81*crest),...pt(.75,.12,.76*crest));
+    ctx.quadraticCurveTo(...pt(.88,.17,.74),...pt(.92,.29,.43));
+    ctx.quadraticCurveTo(...pt(.82,.25,.55),...pt(.73,.33,.49));
+    ctx.bezierCurveTo(...pt(.91,.41,.79*crest),...pt(.99,.50,.67),...pt(1.02,.62,.30));
+    ctx.quadraticCurveTo(...pt(.84,.53,.46),...pt(.71,.61,.32));
+    ctx.quadraticCurveTo(...pt(.69,.83,.32),...pt(.49,.94,.07));
+    ctx.quadraticCurveTo(...pt(.20,.67,.12),0,0);ctx.fill();
+    ctx.strokeStyle='rgba(220,249,255,.64)';ctx.lineWidth=.45+pace*.58;
+    ctx.beginPath();ctx.moveTo(...pt(.08,.06,.04));
+    ctx.quadraticCurveTo(...pt(.48,.04,.89*crest),...pt(.74,.13,.74*crest));
+    ctx.moveTo(...pt(.25,.29,.17));ctx.quadraticCurveTo(...pt(.79,.43,.87*crest),...pt(.9,.54,.52));
+    ctx.stroke();
+    if(!still){
+      ctx.fillStyle='#dcfaff';
+      for(let i=0;i<4;i++){
+        const t=(nowSec*(2.7+.4*pace)+i*.27+c.slot*.13+(axle>0?.4:0)+(side+1)*.18)%1;
+        const [dx,dy]=pt(.46+t*(.62+i*.06),.12+i*.15+t*.26,.45*(1-t)+(.57+.08*i)*4*t*(1-t));
+        const r=(.5+.42*pace)*(1-.26*t)*(i%2?.8:1.13);
+        ctx.globalAlpha=load*Math.sin(Math.PI*t)*.93;ctx.beginPath();
+        ctx.ellipse(dx,dy,r,r*(1.1+.45*t),0,0,Math.PI*2);ctx.fill();
+      }
+    }
+    ctx.restore();
+  });
+}
+function emitPuddleDrops(c,now){
+  if(!puddles.length||reduceMotion.matches||now<(c.nextPuddleDrop||0))return;
+  c.nextPuddleDrop=now+75;
+  forWetPuddleTires(c,now,(axle,side,depth,speed,x,y)=>{
+    const pace=Math.min(1,speed/260),out=(16+68*pace)*Math.sqrt(depth)*(.75+Math.random()*.45);
+    const r=(.7+1.6*pace)*Math.sqrt(depth);
+    addPart({kind:'spray',k:c.spIdx,x,y,z:1.1,life:0,max:.13+.22*pace,
+      vx:c.vx*.16-Math.sin(c.ang)*side*out,vy:c.vy*.16+Math.cos(c.ang)*side*out,
+      vz:(15+48*pace)*Math.sqrt(depth),r,col:axle>0?'#e6fbff':'#9eddeb'});
+  });
+}
 function drawTruck3D(c,tr,nowSec){
   const travel=gridTravel(c.slot);
   const wx=c.x-travel*Math.cos(c.ang),wy=c.y-travel*Math.sin(c.ang);
@@ -5240,6 +5320,7 @@ function drawTruck3D(c,tr,nowSec){
     ctx.rotate(roll+.22*rollTime);ctx.scale(1,.72+.28*Math.abs(Math.cos(roll)));
   }
   ctx.rotate(lean);ctx.scale(1,pitchScale);
+  if(puddles.length)drawPuddleSpray(c,nowSec,itemNow,a,s,false);
   const close=(G.screen==='count'||(CAM.mode==='close'&&c.isMe))&&CAM.scale*CAM.dpr>1.65;
   drawTruckPicture(ctx,c.vIdx,PALETTE.indexOf(c.col),a,close,-size/2,-size*(.5+8.5/56),size,size);
   if(!air && c.wheelspin>.17){
@@ -5264,6 +5345,7 @@ function drawTruck3D(c,tr,nowSec){
       ctx.beginPath();ctx.ellipse(x*s,(y*.71-5.5)*s,1.3*s,.85*s,0,0,Math.PI*2);ctx.fill();
     }
   }
+  if(puddles.length)drawPuddleSpray(c,nowSec,itemNow,a,s,true);
   ctx.restore();
   if(G.rule==='items')drawCarGear(c,q,itemNow,s);
 }
@@ -5529,7 +5611,7 @@ function render(nowMs){
     const x=it.x??o.x,y=it.y??o.y;
     const pt=proj(x,y,o.h??tr.surfaceH(x,y,o.spIdx??o.sp??o.k));
     const air=(o.z||0)+(truck && o.hit?.flip>raceClock()?24:0);
-    const radius=it.k===6?84*pickupCrateScale(pt[2]):particle?Math.ceil((o.r||5)*2.2+4):truck?(o.nitroT>0||o.draftOn?84:50):34;
+    const radius=it.k===6?84*pickupCrateScale(pt[2]):particle?Math.ceil((o.r||5)*2.2+4):truck?(o.nitroT>0||o.draftOn||puddles.length?84:50):34;
     const top=pt[1]-air*VIEW.z-(it.k===2?75:it.k===3?49*pickupCrateScale(pt[2]):radius);
     const clipped=clipScenery(tr,viewDepth(x,y)+1,pt[0]-radius,top,
       pt[0]+radius+air*.22,pt[1]+radius+air*.15);
@@ -6453,7 +6535,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796442484';
+      script.src = '/js/lpRoomsTurn.js?v=1796443652';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -6737,6 +6819,7 @@ function loop(ts){
       }
     }
     resolveCollisions(); checkPickups();
+    if(puddles.length)for(const c of G.cars)emitPuddleDrops(c,clkNow);
     updateHoverAudio(clkNow);
     if(!G.online || isMpHost()){ G.pickupTimer -= dt; if(G.pickupTimer <= 0){ spawnPickup(false); G.pickupTimer = 2.4 + rng() * 1.4; } }
     if(!G.online){ const me = G.cars[G.mySlot]; if(me && (me.finished||me.retired)) finishSoloRace(); }
@@ -8313,7 +8396,7 @@ function drawWaterPuddle(tr,t,u){
    art={track:tr,surface,highlights,waves,cx,top,bottom};puddleArt.set(t,art);
  }
  const {surface,highlights,waves,cx,top,bottom}=art;
- const alpha=Math.min(1,.42+u*18,(1-u)*5),still=reduceMotion.matches;
+ const alpha=puddleOpacity(u),still=reduceMotion.matches;
  const line=Math.max(1,.64/Math.max(.1,CAM.scale));
  ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineJoin='round';
  const reflection=ctx.createLinearGradient(cx-7,top,cx+7,bottom);
@@ -8905,9 +8988,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796442484"></script>
+<script src="/js/supabase-config.js?v=1796443652"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796442484" defer></script>
+<script src="/js/siteFooter.js?v=1796443652" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

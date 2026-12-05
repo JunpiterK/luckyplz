@@ -24,7 +24,7 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -302,6 +302,82 @@ def airlift_item(b):
   print('Air hover across a flooded straight and both armed ground traps:',result,flush=True)
  finally:ctx.close()
 
+def check_puddle_spray(p):
+ frames="""()=>{const {G:g,CAM:cam,proj,test:t}=__offroad,road={...g.track,surfaceH:()=>0};
+   const x=810,y=540,sp=27,now=t.raceClock(),width=300,height=220;
+   const pool={x,y,sp,ang:Math.PI/2,ca:0,sa:1,rx:33,ry:20,at:now-1000,end:now+5000};
+   const ctx=document.querySelector('#cv').getContext('2d'),old=t.puddles.splice(0),scale=cam.scale,parts=g.parts;
+   const car=({speed=215,offset=0,z=0,hover=false,remote=false}={})=>
+     Object.assign(t.makeCar(0,{vIdx:0,isMe:!remote,isRemote:remote}),
+       {x:x+offset,y,spIdx:sp,ang:Math.PI/2,vx:0,vy:speed,z,hit:hover?{airliftAt:now}:{}});
+   const paint=(c,draw,localSpace=false)=>{
+     const [cx,cy]=localSpace?[0,0]:proj(c.x,c.y,0);
+     ctx.save();ctx.setTransform(1,0,0,1,0,0);
+     ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+     ctx.translate(width/2-cx,height/2-cy);
+     draw();
+     ctx.restore();
+     return ctx.getImageData(0,0,width,height).data;
+   };
+   const coverage=(pixels,baseline)=>{
+     let left=0,right=0,reach=0,lit=0,pattern=0;
+     for(let i=0;i<pixels.length;i+=4){
+       if(pixels[i]+pixels[i+1]+pixels[i+2]<24)continue;
+       if(baseline&&baseline[i]+baseline[i+1]+baseline[i+2]>=24)continue;
+       const horizontal=(i/4)%width-width/2;
+       lit++;
+       if(horizontal<-4)left++;
+       if(horizontal>4)right++;
+       reach=Math.max(reach,Math.abs(horizontal));
+       pattern=(Math.imul(pattern,31)+i+pixels[i+2])>>>0;
+     }
+     return {left,right,reach,lit,pattern};
+   };
+   const frame=(options={})=>{
+     const c=car(options),time=options.expired?pool.end:now;
+     const angle=t.cameraAngle(c.ang,t.viewDepth(c.x,c.y)),spriteScale=proj(c.x,c.y,0)[2]*t.TRUCK_DRAW_SCALE;
+     const pixels=paint(c,()=>t.drawPuddleSpray(c,1.4+(options.phase||0),time,angle,spriteScale),true);
+     t.emitPuddleDrops(c,time);t.emitPuddleDrops(c,time);
+     const drops=g.parts.splice(0);
+     const outward=drops.every(d=>d.kind==='spray'&&d.vz>0&&d.vx*(d.x-c.x)>0);
+     return {...coverage(pixels),drops:drops.length,outward};
+   };
+   try{
+     g.parts=[];cam.scale=1;t.puddles.push(pool);
+     const frames={slow:frame({speed:65}),fast:frame(),later:frame({phase:.23}),
+       oneLeft:frame({offset:22}),oneRight:frame({offset:-22}),remote:frame({remote:true}),
+       dry:frame({offset:90}),stopped:frame({speed:0}),airborne:frame({z:18}),
+       hovering:frame({hover:true}),expired:frame({expired:true})};
+     const c=Object.assign(car({remote:true}),{pitch:.2,roll:.15}),drawTruck=()=>t.drawTruck3D(c,road,1.4);
+     const wetTruck=paint(c,drawTruck);
+     t.puddles.pop();
+     const dryTruck=paint(c,drawTruck);
+     return {frames,truck:coverage(wetTruck,dryTruck)};
+   }finally{g.parts=parts;cam.scale=scale;t.puddles.splice(0,t.puddles.length,...old);}
+ }"""
+ for motion in ('no-preference','reduce'):
+  p.emulate_media(reduced_motion=motion)
+  sample=p.evaluate(frames)
+  result,truck=sample['frames'],sample['truck']
+  assert min(truck['left'],truck['right'])>0,sample
+  slow,fast,remote=(result[key] for key in ('slow','fast','remote'))
+  assert min(fast['left'],fast['right'],remote['left'],remote['right'])>0,result
+  assert slow['lit']>0,result
+  animated=fast['pattern']!=result['later']['pattern']
+  if motion=='no-preference':
+   assert animated and fast['lit']>slow['lit'] and fast['reach']>slow['reach'],result
+   assert all(frame['outward'] for frame in result.values()),result
+   assert [result[key]['drops'] for key in ('slow','fast','remote','oneLeft','oneRight')]==[4,4,4,2,2],result
+   normal_reach=fast['reach']
+  else:
+   assert not animated and fast['reach']<normal_reach and not any(frame['drops'] for frame in result.values()),result
+  left,right=result['oneLeft'],result['oneRight']
+  assert left['left']>0 and left['right']==0 and right['left']==0 and right['right']>0,result
+  assert all(not result[key]['lit'] and not result[key]['drops'] for key in ('dry','stopped','airborne','hovering','expired')),result
+  print('Puddle spray',motion,'slow and fast width',slow['reach'],fast['reach'],
+        'fast pixels and drops',fast['lit'],fast['drops'],'truck left and right',truck['left'],truck['right'],flush=True)
+
+
 def water_puddle(b):
  ctx,p=visit(b,land=True)
  try:
@@ -359,6 +435,7 @@ def water_puddle(b):
     }finally{delete performance.now;}
   }""")
   print('Water double-tap aiming, behind-truck placement, wet grip and expiry:',result,flush=True)
+  check_puddle_spray(p)
  finally:ctx.close()
 
 
