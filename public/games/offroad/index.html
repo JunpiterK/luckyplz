@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796434150">
+<meta name="lp-build" content="1796440037">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796434150";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796440037";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -1342,6 +1342,7 @@ function vehTag(v){ return (v.tag && (v.tag[LANG] || v.tag.en)) || ''; }
 
 /* ════════════ 3. TRUCK POWERTRAINS AND RACE AUDIO ════════════ */
 let engineMix=1;try{const u=localStorage.getItem('offroad.engine');if(u!==null)engineMix=Math.max(0,Math.min(2,Number(u)||0));}catch(_){}
+const AIRLIFT_MS=5000;
 const SND = (function(){
   let ctx = null, muted = false, bgSuspended = false;
   let master = null, comp = null, noiseBuf = null, driveCurve = null;
@@ -1641,14 +1642,14 @@ const SND = (function(){
   // A valve opens in two quick puffs, stays open, then vents the remaining air.
   // Synthesize one reusable take; a late network update can seek into the same recording.
   function makeHoverSample(c){
-    const rate=32000,buffer=c.createBuffer(1,3*rate,rate),samples=buffer.getChannelData(0);
+    const duration=AIRLIFT_MS/1000,rate=32000,buffer=c.createBuffer(1,duration*rate,rate),samples=buffer.getChannelData(0);
     // Time, flow and hiss brightness. The final vent finishes at touchdown.
     const stages=[[0,0,.20],[.009,1,.25],[.070,.83,.75],[.118,.36,.70],
       [.164,.93,1],[.245,.59,.88],[.30,.40,.67],[.36,.64,.82],[.52,.49,.74],
-      [1.40,.48,.71],[2.52,.43,.64],[2.73,.34,.56],[2.77,.16,.50],
-      [2.807,.60,.94],[2.888,.27,.70],[2.98,.025,.22],[3,0,.12]];
+      [1.40,.48,.71],[duration-.48,.43,.64],[duration-.27,.34,.56],[duration-.23,.16,.50],
+      [duration-.193,.60,.94],[duration-.112,.27,.70],[duration-.02,.025,.22],[duration,0,.12]];
     let seed=93791,stage=1,air=0,pipe=0,body=0,bass=0,buffet=0,ripple=0;
-    const valveClose=Math.round(2.775*rate);
+    const valveClose=Math.round((duration-.225)*rate);
     let chamber=0,resonance=0,valve=0,strike=0;
     for(let i=0;i<samples.length;i++){
       const t=i/rate;
@@ -1684,7 +1685,7 @@ const SND = (function(){
   function stopAirJets(){for(const slot of hoverVoices.keys())stopAirJet(slot,true);}
   function airJet(slot,at,age,level,pan){
     let voice=hoverVoices.get(slot);
-    if(at==null||age>=3||age<0||muted||bgSuspended||document.hidden||ctx?.state!=='running'){
+    if(at==null||age>=AIRLIFT_MS/1000||age<0||muted||bgSuspended||document.hidden||ctx?.state!=='running'){
       if(voice)stopAirJet(slot);
       return;
     }
@@ -3636,6 +3637,10 @@ function stepCarPhysics(c, tr, dt, simNowMs, inputNow){
 
   }
 
+  if(fxState.spinDrag){
+    const momentum=Math.exp(-fxState.spinDrag*dt);
+    fwd*=momentum;lat*=momentum;
+  }
   const nfx = Math.cos(c.ang), nfy = Math.sin(c.ang), nrx = -nfy, nry = nfx;
   c.vx = nfx * fwd + nrx * lat;
   c.vy = nfy * fwd + nry * lat;
@@ -6426,7 +6431,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796434150';
+      script.src = '/js/lpRoomsTurn.js?v=1796440037';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -7325,12 +7330,12 @@ const words={
  attackTip:['조준 무기는 상대 차의 원을 눌러 발사합니다. 같은 슬롯을 다시 누르면 조준이 풀립니다.','For aimed weapons, tap the ring around a rival to fire. Tap the same slot again to cancel.','照準武器は相手の車のリングをタップして発射。同じアイテム枠をもう一度タップすると解除できます。','瞄准类武器要点对手车上的圆圈才能发射。再点同一道具栏可取消瞄准。'],
  defenseTip:['예방용으로 쓰면 제한 시간 안에 들어오는 해당 공격을 한 번 막습니다.','Use a counter in advance to block one matching hit before its timer runs out.','先に使うと、効果時間中に受けた対応する攻撃を1回防ぎます。','提前使用后，可在有效时间内抵挡一次对应的攻击。'],
  flipGuide:['상대의 예상 경로에 떨어집니다. 명중하면 {s}초간 전복됩니다.','Lands in the target’s path. A hit overturns the truck for {s} s.','相手の進路を先読みして着弾。命中すると{s}秒間転倒させます。','在对手预计驶达的位置落下，命中可使其翻车 {s} 秒。'],
- spinGuide:['가까운 상대에게 물줄기를 쏩니다. 차체가 돌아가고 {s}초간 속도가 떨어집니다.','Spray a nearby rival to spin their truck and slow it for {s} s.','近くの相手に放水。車体をスピンさせ、{s}秒間減速させます。','向附近对手喷水，使车身打转并减速 {s} 秒。'],
+ spinGuide:['가까운 상대에게 물줄기를 쏩니다. 맞은 차는 회전하는 동안 조향이 막히고, 총 {s}초간 크게 감속하며 조향이 둔해집니다.','Spray a nearby rival to spin their truck and disable steering during the spin. Speed and steering stay impaired for {s} s in total.','近くの相手に放水。命中した車はスピン中にハンドルが効かず、合計{s}秒間、速度と操舵性能が大きく落ちます。','向附近的对手喷水。命中后，赛车打转时无法转向，速度和转向性能共受影响 {s} 秒。'],
  stunGuide:['직격하면 {s}초, 폭발에 휩쓸리면 {splash}초 멈춥니다. 아군과 내 차도 범위에 듭니다.','A direct hit stops the target for {s} s. The blast stops nearby trucks for {splash} s, including allies and yours.','直撃で{s}秒、爆風で{splash}秒停止。味方も自分も爆風に巻き込まれます。','直接命中可使目标停驶 {s} 秒。爆炸范围内的车辆会停驶 {splash} 秒，包括队友和自己。'],
  spikeGuide:['뒤에 가시를 떨어뜨립니다. 밟은 상대 한 대의 타이어가 펑크 나 {s}초간 느려집니다.','Drop spikes behind you. The first rival to run over them gets a puncture and slows for {s} s.','後方にスパイクを設置。最初に踏んだ相手のタイヤがパンクし、{s}秒間減速します。','在车后布下路钉，最先轧到的对手会爆胎并减速 {s} 秒。'],
  oilGuide:['뒤에 기름을 뿌립니다. 밟은 상대는 최대 두 대까지 {s}초간 미끄러집니다.','Leave an oil slick behind you. Up to two rivals can skid on it for {s} s each.','後方にオイルをまきます。最大2台の相手がそれぞれ{s}秒間滑りやすくなります。','在车后洒下机油，可使最多两辆对手的车各打滑 {s} 秒。'],
  cageGuide:['미사일 착탄 전에 켜세요. {s}초 안에 맞는 전복 공격을 한 번 막습니다.','Arm it before a missile lands. Blocks one rollover hit within {s} s.','ミサイルの着弾前に使用。{s}秒以内の転倒攻撃を1回防ぎます。','在导弹落下前使用，可在 {s} 秒内挡住一次翻车攻击。'],
- baffleGuide:['물대포로 회전 중이면 차체를 바로잡습니다. 미리 쓰면 {s}초 안에 물대포를 한 번 막습니다.','End a water-cannon spin, or arm it to block one water jet within {s} s.','放水によるスピンを解除。先に使えば{s}秒以内の放水を1回防ぎます。','立即解除水炮造成的打转效果。提前使用可在 {s} 秒内挡住一次水炮。'],
+ baffleGuide:['물대포의 회전과 감속 효과를 즉시 해제합니다. 미리 쓰면 {s}초 안에 물대포를 한 번 막습니다.','Clear the water cannon’s spin and slowdown, or arm the shield to block one water jet within {s} s.','放水によるスピンと減速を解除。先に使えば{s}秒以内の放水を1回防ぎます。','立即解除水炮造成的打转和减速。提前使用可在 {s} 秒内挡住一次水炮。'],
  groundGuide:['EMP 착탄 전에 켜세요. {s}초 안에 직격이나 주변 폭발을 한 번 막습니다.','Arm it before an EMP lands. Blocks one direct hit or blast within {s} s.','EMPの着弾前に使用。{s}秒以内に受ける直撃か爆風を1回防ぎます。','在 EMP 落下前使用，可在 {s} 秒内挡住一次直接命中或范围冲击。'],
  sealGuide:['펑크 난 타이어를 고칩니다. 미리 쓰면 {s}초 안에 밟는 가시를 한 번 막습니다.','Fix a puncture, or use it early to block one set of road spikes within {s} s.','タイヤのパンクを修理。先に使えば{s}秒以内に踏んだスパイクを1回防ぎます。','修复被扎破的轮胎。提前使用可在 {s} 秒内抵挡一次路钉。'],
  treadGuide:['기름 때문에 미끄러질 때 접지력을 되찾습니다. 미리 쓰면 {s}초 안에 기름을 한 번 막습니다.','Recover your grip after an oil slick, or block the next slick within {s} s.','オイルで失ったグリップを回復。先に使えば{s}秒以内のオイルを1回防ぎます。','消除油污导致的打滑。提前使用可在 {s} 秒内抵挡一次油污。'],
@@ -7368,7 +7373,7 @@ leaveRace:['방장을 넘기고 경기를 나갈까요?','Pass hosting and leave
 rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 싱글플레이는 화면을 벗어나면 멈춥니다. 돌아와서 RESUME을 누르면 이어집니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo play pauses when you leave. Press RESUME when you return.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロでは画面を離れると一時停止します。戻ったらRESUMEを押して再開します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式切换到后台时会暂停，回来后按 RESUME 继续。']};
 const L=k=>(words[k]||[k,k])[({ko:0,ja:2,zh:3})[LANG]??1]||k;
 const ItemArt=(()=>{
- const TAU=Math.PI*2,cl=x=>Math.max(0,Math.min(1,x)),dischargeLength=1.25;
+ const TAU=Math.PI*2,cl=x=>Math.max(0,Math.min(1,x)),dischargeLength=1.25,empBallHeight=39;
 function coil3(start,length,radius,depth){
  return Array.from({length:73},(_,i)=>{const f=i/72,angle=f*3*TAU;return [start+length*f+depth*(Math.cos(angle)-1),radius*Math.sin(angle)];});
 }
@@ -7410,8 +7415,37 @@ function empStroke(c,paths,w,alpha,tint=false){
  if(alpha<=.005||!paths.length)return;
  c.save();c.lineJoin='round';c.lineCap='round';
  const path=new Path2D();for(const line of paths){path.moveTo(...line[0]);for(let k=1;k<line.length;k++)path.lineTo(...line[k]);}
- for(const [m,col,opacity] of [[5.5,'#7f2bcc',.26],[2.7,'#a34dff',.80],[1,tint?'#dd93ff':'#f5d6ff',1]]){
+ for(const [m,col,opacity] of [[5.5,'#7131ed',.30],[2.7,tint?'#ca62ff':'#766dff',.82],[1,tint?'#ffd0fc':'#e8faff',1]]){
  c.globalAlpha=alpha*opacity;c.strokeStyle=col;c.lineWidth=w*m;c.stroke(path);}c.restore();
+}
+function empBall(c,x,y,r,seed,time,alpha){
+ if(alpha<=.005||r<=0)return;
+ c.save();c.translate(x,y);c.globalAlpha=alpha;
+ const corona=c.createRadialGradient(0,0,r*.54,0,0,r*2.15);
+ corona.addColorStop(0,'#b475ffad');corona.addColorStop(.26,'#9562ff7a');corona.addColorStop(1,'#7131ed00');
+ c.fillStyle=corona;c.fillRect(-r*2.15,-r*2.15,r*4.3,r*4.3);
+ c.beginPath();c.arc(0,0,r,0,TAU);
+ const glass=c.createRadialGradient(-r*.18,-r*.24,0,0,0,r);
+ glass.addColorStop(0,'#ac66ff');glass.addColorStop(.48,'#4e258e');glass.addColorStop(.82,'#312176');glass.addColorStop(1,'#877bff');
+ c.fillStyle=glass;c.fill();c.save();c.clip();
+ const coreX=Math.cos(seed+time*8)*r*.08,coreY=Math.sin(seed+time*11)*r*.10;
+ const channels=[],forks=[];
+ for(let i=0;i<8;i++){
+   const a=i*TAU/8+seed+Math.sin(time*11+i*2.1)*.36;
+   const tipX=Math.cos(a)*r,tipY=Math.sin(a)*r;
+   const path=empArc(coreX,coreY,tipX,tipY,seed+i,time,1.55);
+   channels.push(path);
+   const root=path[Math.floor(path.length*.6)],turn=a+(i%2?-.36:.38);
+   forks.push(empArc(...root,Math.cos(turn)*r*.94,Math.sin(turn)*r*.94,seed-i,time,1.1));
+ }
+ empStroke(c,forks,r*.047,alpha*.76,true);empStroke(c,channels,r*.064,alpha);
+ const hot=c.createRadialGradient(coreX,coreY,0,coreX,coreY,r*.43);
+ hot.addColorStop(0,'#fff');hot.addColorStop(.25,'#f9e2ff');hot.addColorStop(.55,'#ce8cffb7');hot.addColorStop(1,'#ba74ff00');
+ c.fillStyle=hot;c.fillRect(-r,-r,2*r,2*r);c.restore();
+ c.beginPath();c.arc(0,0,r*.97,0,TAU);c.strokeStyle='#c9b9ff';c.lineWidth=r*.065;c.stroke();
+ c.beginPath();c.arc(0,0,r*.94,-2.7+time*.3,-1.54+time*.3);
+ c.strokeStyle='#f1fcff';c.lineWidth=r*.095;c.lineCap='round';c.stroke();
+ c.restore();
 }
 const empFields=new WeakMap();
 function empField(tr,b){
@@ -7449,7 +7483,7 @@ function empFloor(c,tr,b,u,still){
  glow.addColorStop(0,'#ffdfff');glow.addColorStop(.17,'#dd6dff');glow.addColorStop(.6,'#9033ff99');glow.addColorStop(1,'#7426ff00');
  c.globalAlpha=fade*(still?.48:.78-.32*cl(u/.65));c.fillStyle=glow;c.fill(ring);c.globalAlpha=1;
  c.save();c.clip(ring);
- empStroke(c,forks,1.9,fade*.78,true);empStroke(c,spokes,3.1,fade);
+ empStroke(c,forks,1.35,fade*.61,true);empStroke(c,spokes,2.3,fade*.87);
  if(!still){
    const progress=cl((u-.12)/.66);
    c.fillStyle='#ffedff';c.globalAlpha=fade*(1-progress);
@@ -7464,15 +7498,125 @@ function empFloor(c,tr,b,u,still){
  if(!still && u>.08 && u<.63){c.globalAlpha=1-cl((u-.08)/.55);c.stroke(rings[Math.round(24*cl((u-.08)/.55))]);}
  c.restore();
 }
-function empTransfers(c,E,sel,still){
- const {cx,cy,u,actors}=E;if(u<0||u>=dischargeLength)return;
- const real=actors[sel],time=still?.34:u,alpha=Math.min(1,(dischargeLength-u)/.57),paths=[],forks=[];
- for(const [j,a] of actors.entries()){if(!a.hit||a===real)continue;
- const f=still?1:Math.min(1,.16+u/.12),tx=cx+(a.xx-cx)*f,ty=cy-13+(a.y-cy)*f;
- const path=empArc(cx,cy-13,tx,ty,13+j,time,1.45);paths.push(path);
- const p=path[Math.floor(path.length*.5)],dx=tx-p[0],dy=ty-p[1];forks.push(empArc(...p,p[0]+dx*.71,p[1]+dy*.6-7.5,20+j,time,1));
+function empDome(tr,b){
+ const field=empField(tr,b);
+ if(field.dome)return field.dome;
+ const {center}=field,h=tr.surfaceH(b.x,b.y,b.sp)+1.5,samples=48;
+ // The rim follows the marked ground, including changes in the bank and fords.
+ const rimHeights=Array.from({length:samples},(_,i)=>{
+   const a=i*TAU/samples;
+   return tr.surfaceH(b.x+b.r*Math.cos(a),b.y+b.r*Math.sin(a),b.sp)+1.5;
+ });
+ const surface=(angle,elevation)=>{
+   const index=((angle/TAU%1+1)%1)*samples,j=Math.floor(index);
+   const edge=rimHeights[j%samples]+(rimHeights[(j+1)%samples]-rimHeights[j%samples])*(index-j);
+   const reach=Math.cos(elevation),r=b.r*reach;
+   // Counter the game's exaggerated elevation so the projected shell reads as a broad dome.
+   const rise=b.r*.64*Math.sin(elevation);
+   const point=proj(b.x+r*Math.cos(angle),b.y+r*Math.sin(angle),h+(edge-h)*reach+rise);
+   return [point[0]-center[0],point[1]-center[1]];
+ };
+ const points=[];
+ for(let i=0;i<=9;i++)for(let j=0;j<samples;j++)points.push(surface(j*TAU/samples,i*Math.PI/18));
+ points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const halfHull=list=>{
+   const out=[];
+   for(const p of list){
+     while(out.length>=2){
+       const a=out[out.length-2],b=out[out.length-1];
+       if((b[0]-a[0])*(p[1]-b[1])>(b[1]-a[1])*(p[0]-b[0]))break;
+       out.pop();
+     }
+     out.push(p);
+   }
+   out.pop();return out;
+ };
+ const hull=[...halfHull(points),...halfHull(points.reverse())],shell=new Path2D();
+ shell.moveTo(...hull[0]);for(let i=1;i<hull.length;i++)shell.lineTo(...hull[i]);shell.closePath();
+ const apex=surface(0,Math.PI/2),orb=proj(b.x,b.y,h+empBallHeight);
+ field.dome={center,h,orb,surface,shell,apex};return field.dome;
+}
+function empCrawl(start,end,seed,phase,segments){
+ const strand=[];
+ for(let j=0;j<=segments;j++){
+   const f=j/segments,envelope=Math.sin(Math.PI*f);
+   const jitter=Math.sin(seed+j*8.9)*.56+Math.sin(seed+j*4.4+phase*13)*.44;
+   strand.push([
+     start[0]+(end[0]-start[0])*f+jitter*.28*envelope,
+     Math.max(0,start[1]+(end[1]-start[1])*f-jitter*.14*envelope)
+   ]);
  }
- empStroke(c,forks,1,alpha*.85,true);empStroke(c,paths,1.75,alpha);
+ return strand;
+}
+function empBurst(c,tr,b,u,still,targets=[]){
+ if(u<0||u>=dischargeLength||!(b.r>0))return;
+ const {center,h,orb,surface,shell,apex}=empDome(tr,b);
+ const fade=cl((dischargeLength-u)/.78),phase=still?.18:u,seed=b.at%997;
+ const reach=still?1:1-(1-cl(.16+u/.33))**2;
+ const strokeScale=Math.max(.88,.58/Math.max(.1,CAM.scale)),alpha=fade*(still?.68:1);
+ c.save();c.translate(...center);c.scale(reach,reach);
+ const skin=c.createRadialGradient(apex[0]*.78,apex[1]*.78,0,0,apex[1]*.36,b.r*1.27);
+ skin.addColorStop(0,'#c9baff65');skin.addColorStop(.43,'#783dff43');skin.addColorStop(.8,'#7a39ff16');skin.addColorStop(1,'#7756ff79');
+ c.globalAlpha=alpha;c.fillStyle=skin;c.fill(shell);
+ c.lineJoin='round';c.strokeStyle='#8660fc';c.lineWidth=5.5*strokeScale;c.globalAlpha=alpha*.18;c.stroke(shell);
+ c.strokeStyle='#b7aaff';c.lineWidth=1.45*strokeScale;c.globalAlpha=alpha*.72;c.stroke(shell);
+ const near=[],far=[],forks=[];
+ for(let i=0;i<10;i++){
+   const angle=i*TAU/10+seed+Math.sin(phase*7.7+i*2.6)*.19;
+   const start=[angle+.28*Math.sin(i*8.4),1.42-(i%3)*.1],end=[angle,.02+(i%4)*.045];
+   const strand=empCrawl(start,end,seed+i,phase,15);
+   const front=(VIEW.portrait?Math.cos(angle):Math.sin(angle))>0;
+   (front?near:far).push(strand.map(([a,e])=>surface(a,e)));
+   const root=strand[6+i%4],turn=i%2?-.58:.56;
+   const secondary=empCrawl(root,[end[0]+turn,end[1]+.02],seed-i,phase,10);
+   forks.push(secondary.map(([a,e])=>surface(a,e)));
+   const split=secondary[4];
+   forks.push(empCrawl(split,[split[0]+turn*.8,split[1]*.51],seed+i*4,phase,6).map(([a,e])=>surface(a,e)));
+ }
+ empStroke(c,far,1.65*strokeScale,alpha*.39);empStroke(c,forks,1.15*strokeScale,alpha*.68,true);
+ empStroke(c,near,2.35*strokeScale,alpha);
+ if(!still){
+   for(const [i,line] of [...near,...far].entries()){
+     const head=(u*2.15+i*.139)%1*(line.length-1),j=Math.min(line.length-2,Math.floor(head));
+     const [x,y]=line[j],[tx,ty]=line[j+1];
+     c.globalAlpha=fade*(1-u*.62);c.fillStyle=i%3?'#e8fcff':'#ffd2ff';
+     c.beginPath();c.arc(x+(tx-x)*(head-j),y+(ty-y)*(head-j),2.45*strokeScale,0,TAU);c.fill();
+   }
+ }
+ c.restore();
+
+ const hot=cl(1-u/.46),radius=19*Math.max(orb[2],strokeScale);
+ if(u<.19){
+   const burst=cl(u/.19),r=radius*(still?1:1+burst*.43);
+   empBall(c,orb[0],orb[1],r,seed,phase,(1-burst)*.95);
+ }
+ if(hot>0){
+   c.save();c.globalAlpha=hot*(still?.50:.98);c.globalCompositeOperation='screen';
+   const light=c.createRadialGradient(orb[0],orb[1],0,orb[0],orb[1],radius*(2.3+u*4.8));
+   light.addColorStop(0,'#fff');light.addColorStop(.12,'#ffeffffa');light.addColorStop(.34,'#c984ffad');
+   light.addColorStop(.65,'#8f63ff53');light.addColorStop(1,'#884eff00');
+   c.fillStyle=light;c.fillRect(orb[0]-radius*5,orb[1]-radius*5,radius*10,radius*10);c.restore();
+ }
+ const transfers=targets.map(([x,y],i)=>empArc(orb[0],orb[1],x,y,seed+i,phase,1.85));
+ empStroke(c,transfers,2.5*strokeScale,alpha*cl(1-u/.72));
+ if(!still&&u<.30){
+   const f=cl(u/.30),ring=[];
+   for(let i=0;i<=28;i++){
+     const a=TAU*i/28,r=radius*(.81+2.05*f+.09*Math.cos(a*9+seed)+.11*Math.sin(a*13-f*8));
+     ring.push([orb[0]+r*Math.cos(a),orb[1]+r*Math.sin(a)]);
+   }
+   empStroke(c,[ring],(1.5-.6*f)*strokeScale,(1-f)**1.65,true);
+ }
+ if(!still&&u<.72){
+   const sparks=[],age=cl(u/.72),f=1-(1-age)**3;
+   for(let i=0;i<18;i++){
+     const angle=seed+i*2.4,speed=b.r*(.42+i%5*.11),lift=b.r*(.39+i%4*.15);
+     const point=age=>proj(b.x+Math.cos(angle)*speed*age,b.y+Math.sin(angle)*speed*age,
+       h+Math.max(1,empBallHeight+age*lift-age*age*b.r*.92)).slice(0,2);
+     sparks.push([point(Math.max(0,f-.12)),point(f)]);
+   }
+   empStroke(c,sparks,1.8*strokeScale,(1-age)**1.8,true);
+ }
 }
 function empChassis(c,E,a,idx,primary,still){if(a.left<=0)return;
  const u=E.u,phase=still?.31:u,burst=cl(1-(u-.30)/.90),endFade=Math.min(1,a.left/.30),fs=a.car===3?1.09:a.car===4?.94:1;
@@ -7529,11 +7673,11 @@ function waterMount(c,sx,sy,scale=1,T=0){
    sprites[key]=img;
    badges[key]='<svg viewBox="0 0 104 104" aria-hidden="true" focusable="false"><image width="104" height="104" href="'+img.src+'"/></svg>';
  }
- return {badges,sprites,EMPgraphic,waterMount,empFloor,empStroke,empArc,empChassis};
+ return {badges,sprites,EMPgraphic,waterMount,empFloor,empBall,empBallHeight,empBurst,empChassis};
 })();
 const ITEMS={
  flip:['🚀','#ff9971','active','roll',3600,'미사일','Missile','ミサイル','导弹'],
- spin:['💦','#79e6f3','active','water',2800,'물대포','Water cannon','放水砲','水炮'],
+ spin:['💦','#79e6f3','active','water',3600,'물대포','Water cannon','放水砲','水炮'],
  stun:['EMP','#d79bff','active','pulse',3000,'EMP탄','EMP','EMP弾','EMP弹'],
  spike:['⚙','#f1d38e','trap','tread',4200,'로드 스파이크','Road spikes','ロードスパイク','路钉'],
  oil:['🛢','#d0bcf2','trap','grip',3600,'기름통','Oil drum','オイル缶','油桶'],
@@ -7546,8 +7690,9 @@ const ITEMS={
  rally:['»','#74f5c8','boost','rally',2500,'랠리 부스터','Rally boost','ラリーブースト','拉力助推器'],
  magnet:['🧲','#83dfed','support','magnet',4000,'픽업 자석','Pickup magnet','ピックアップ磁石','拾取磁铁'],
  jumpjack:['↥','#ffc16d','support','jumpjack',0,'점프 잭','Spring jack','ジャンプジャッキ','弹簧千斤顶'],
- airlift:['⇈','#b7ecff','support','airlift',3000,'에어 호버','Air hover','エアホバー','气动悬浮']};
+ airlift:['⇈','#b7ecff','support','airlift',AIRLIFT_MS,'에어 호버','Air hover','エアホバー','气动悬浮']};
 const EMP_SPLASH_MS=1800, RECOVERY_GUARD_MS=1800;
+const WATER_SPIN_SECONDS=1.2;
 const ATTACK_DROPS=['flip','spin','spin','stun','spike','oil'];
 const SUPPORT_DROPS=['cage','baffle','ground','seal','tread','medkit','rally','rally','magnet','jumpjack','airlift'];
 // Level thrust uses the normal steering, throttle and brake model without road drag or terrain forces.
@@ -7722,10 +7867,22 @@ function raceEffects(c,dt){
  tickRepair(c,dt,t);
  if(lockedUntil(c)>t||c.repair>0)return {locked:true};
  const a=itemStability(c),spin=h.spin>t,oil=h.oil>t,flat=h.spike>t;
- const sec=(t-(h.spinAt??t))/1000,twirl=spin&&sec<.85?(.83-.43*a)*Math.PI/.85*(1+Math.cos(Math.PI*sec/.85)):0;
+ const spinProgress=spin ? Math.max(0,t-(h.spinAt??h.spin-ITEMS.spin[4]))/(1000*WATER_SPIN_SECONDS) : 1;
+ const spinning=spinProgress<1;
+ const spinDirection=c.slot%2 ? -1 : 1;
+ const twirl=spinning ? spinDirection*(.96-.28*a)*2*Math.PI/WATER_SPIN_SECONDS*(1+Math.cos(Math.PI*spinProgress)) : 0;
  const skid=oil?Math.sin((t-h.oilAt)*.0026+c.slot)*(.85+2.2*(1-a)):0;
- return {drive:Math.min(flat?.66+.20*a:1,spin?.64+.18*a:1),speed:Math.min(flat?.62+.18*a:1,spin?.66+.15*a:1),grip:oil?.24+.24*a:1,steer:oil?.50+.23*a:1,yaw:twirl+skid};
-
+ const waterDrive=spinning ? .10+.08*a : .31+.14*a;
+ const waterSpeed=spinning ? .23+.09*a : .37+.14*a;
+ const waterSteer=spinning ? 0 : .27+.14*a;
+ return {
+   drive:Math.min(flat ? .66+.20*a : 1,spin ? waterDrive : 1),
+   speed:Math.min(flat ? .62+.18*a : 1,spin ? waterSpeed : 1),
+   grip:Math.min(oil ? .24+.24*a : 1,spin ? .25+.19*a : 1),
+   steer:Math.min(oil ? .50+.23*a : 1,spin ? waterSteer : 1),
+   spinDrag:spin ? (spinning ? 4.5 : .9) : 0,
+   yaw:twirl+skid
+ };
 }
 function gearSave(){
  if(!G.online||!isMpHost())return;
@@ -8208,32 +8365,31 @@ function drawItemFlight(tr,now){
      ItemArt.waterMount(ctx,15,15,1,(now-m.at)/1000);ctx.restore();
      const mx=-8.6*mirror*z,my=-8*z,px=hood[0]+mx*Math.cos(rot)-my*Math.sin(rot),py=hood[1]+mx*Math.sin(rot)+my*Math.cos(rot);
      drawWaterJet(px,py,q,t,(now-m.at)/1000);
-   }else if(!m.done){
-     const x=s0[0]+(q[0]-s0[0])*t,y=s0[1]+(q[1]-s0[1])*t-22*sc*Math.sin(Math.PI*t),angle=Math.atan2(q[1]-s0[1]-Math.PI*22*sc*Math.cos(Math.PI*t),q[0]-s0[0]);
-     if(m.k==='stun')ItemArt.EMPgraphic(ctx,x,y,angle,.85*sc,(now-m.at)/1000);
-     else if(m.k==='flip')drawMissile(m,s0,q,t,now);
-   }
+   }else if(!m.done&&m.k==='stun'){
+     const roof=m.tx==null?gearPoint(v,ItemArt.empBallHeight):[q[0],q[1]-VIEW.z*sc*(ItemArt.empBallHeight+.5)];
+     const dx=roof[0]-s0[0],dy=roof[1]-s0[1],arc=22*sc;
+     const x=s0[0]+dx*t,y=s0[1]+dy*t-arc*Math.sin(Math.PI*t);
+     const charge=Math.max(0,(t-.58)/.42),phase=reduceMotion.matches?.18:(now-m.at)/1000;
+     if(charge<1){
+       ctx.save();ctx.globalAlpha=1-charge;
+       ItemArt.EMPgraphic(ctx,x,y,Math.atan2(dy-Math.PI*arc*Math.cos(Math.PI*t),dx),.85*sc,phase);ctx.restore();
+     }
+     if(charge>0){
+       const radius=19*Math.max(sc,.88,.58/Math.max(.1,CAM.scale));
+       ItemArt.empBall(ctx,x,y,radius*(.46+.54*charge),m.end%997,phase,charge);
+     }
+   }else if(!m.done&&m.k==='flip')drawMissile(m,s0,q,t,now);
  }
  for(const b of bursts){
    const u=(now-b.at)/1000;if(u<0||u>1.25)continue;
    const h=tr.surfaceH(b.x,b.y,b.sp),p=proj(b.x,b.y,h+10);
    if(b.k==='stun'){
-     const still=reduceMotion.matches,phase=still?.3:u,scale=p[2],seed=b.at%997;
-     const origin=proj(b.x,b.y,h+2),fade=Math.max(0,1-u/1.25);
-     // A bolt descends onto the marked ground even when every driver evades it.
-     if(u<.52){
-       const lift=(still?42:74)*scale,tip=[origin[0]+lift*.22,origin[1]-lift];
-       const bolt=ItemArt.empArc(...tip,origin[0],origin[1],seed,phase,2.1);
-       const fork=ItemArt.empArc(tip[0]-lift*.4,tip[1]+lift*.14,...bolt[Math.floor(bolt.length*.55)],seed+3,phase,1.8);
-       ItemArt.empStroke(ctx,[fork],2.2*scale,(1-u/.52)*.85,true);
-       ItemArt.empStroke(ctx,[bolt],3.8*scale,1-u/.52);
-     }
-     const paths=[];
+     const targets=[];
      for(const slot of b.struck||[]){
        const c=G.cars[slot];if(!c||!(c.hit.stun>now))continue;
-       const q=gearPoint(c,16);paths.push(ItemArt.empArc(origin[0],origin[1],q[0],q[1],11+slot,phase,1.8));
+       targets.push(gearPoint(c,16));
      }
-     ItemArt.empStroke(ctx,paths,2.5*scale,fade);continue;
+     ItemArt.empBurst(ctx,tr,b,u,reduceMotion.matches,targets);continue;
    }
    if(b.k==='spin'){if(u<=.86)drawWaterSplash(G.cars[b.dst]?gearPoint(G.cars[b.dst],9):p,u,!b.struck.length);continue;}
    if(b.k==='flip')drawMissileBlast(ctx,tr,b,u);
@@ -8578,9 +8734,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796434150"></script>
+<script src="/js/supabase-config.js?v=1796440037"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796434150" defer></script>
+<script src="/js/siteFooter.js?v=1796440037" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

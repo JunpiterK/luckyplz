@@ -161,24 +161,60 @@ def guest_support_items(host, guest):
         guest.locator('#itemRack [data-item="jumpjack"]').click()
         for page in (host,guest):
             page.wait_for_function("testJump.landed&&__offroad.G.cars[1].bag.join()==='airlift,seal'",timeout=6500)
-            page.evaluate("""()=>{const {SND,G}=__offroad,original=SND.airJet;
-              const trace=window.hoverTrace={at:null,peak:0,ended:false};
+            page.evaluate("""()=>{const {SND,G,K}=__offroad,original=SND.airJet;
+              const trace=window.hoverTrace={at:null,peak:0,endedAfter:null};
               SND.airJet=(slot,at,age,level,pan)=>{
                 original(slot,at,age,level,pan);
                 if(slot!==1)return;
                 if(at!=null){
                   if(trace.at!=null&&at!==trace.at)throw Error('Duplicate hover activation');
                   trace.at=at;trace.peak=Math.max(trace.peak,G.cars[1].z);
-                }else if(trace.at!=null){trace.ended=true;SND.airJet=original;}
+                }else if(trace.at!=null){trace.endedAfter=K.room.clock()-trace.at;SND.airJet=original;}
               };
             }""")
         guest.locator('#itemRack [data-item="airlift"]').click()
         for page in (host,guest):
-            page.wait_for_function("""()=>hoverTrace.ended&&hoverTrace.peak>16&&__offroad.G.cars[1].z<1&&
+            page.wait_for_function("""()=>hoverTrace.endedAfter!==null&&hoverTrace.peak>16&&__offroad.G.cars[1].z<1&&
               !__offroad.G.cars[1].bag.includes('airlift')""",timeout=8500)
+            duration=page.evaluate('hoverTrace.endedAfter')
+            assert 5000<=duration<5750,duration
         assert host.evaluate('hoverTrace.at')==guest.evaluate('hoverTrace.at')
-        print('Magnet pickup, spring jack and three-second air hover synchronized on both drivers, including jet audio and landing.',flush=True)
+        print('Magnet pickup, spring jack and five-second air hover synchronized on both drivers, including jet audio and landing.',flush=True)
     finally:
+        guest.keyboard.up('ArrowDown')
+
+
+def guest_water_cannon(host, guest):
+    host.keyboard.down('ArrowDown')
+    guest.keyboard.down('ArrowDown')
+    try:
+        host.evaluate("""()=>{const {G,K}=__offroad,[shooter,target]=G.cars;
+          Object.assign(shooter,{x:target.x-70,y:target.y,spIdx:target.spIdx,vx:0,vy:0,bag:['spin'],hit:{},useAt:0});
+          Object.assign(target,{bag:['baffle'],hit:{},shield:{},useAt:0,guardUntil:0});
+          K.commit(g=>{g.gear.rev++;
+            g.gear.cars[0]=[shooter.bag,shooter.hit,shooter.shield,shooter.guardUntil,0,shooter.rallyUntil];
+            g.gear.cars[1]=[target.bag,target.hit,target.shield,0,0,target.rallyUntil];return g;});
+        }""")
+        host.locator('#itemRack [data-item="spin"]').click()
+        host.evaluate("""()=>{const {G,CAM,proj}=__offroad,target=G.cars[1],cv=document.getElementById('cv');
+          const [x,y]=proj(target.x,target.y,G.track.surfaceH(target.x,target.y,target.spIdx)+target.z+15);
+          const rect=cv.getBoundingClientRect();
+          cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:rect.left+CAM.ox+(x-CAM.cx)*CAM.scale,
+            clientY:rect.top+CAM.oy+(y-CAM.cy)*CAM.scale}));
+        }""")
+        for page in (guest,host):
+            page.wait_for_function("""()=>{const {G}=__offroad,target=G.cars[1];
+              return target.hit.spin-target.hit.spinAt===3600&&!G.cars[0].bag.includes('spin');
+            }""")
+        assert host.evaluate('__offroad.G.cars[1].hit.spinAt')==guest.evaluate('__offroad.G.cars[1].hit.spinAt')
+        guest.locator('#itemRack [data-item="baffle"]').click()
+        for page in (guest,host):
+            page.wait_for_function("""()=>{const c=__offroad.G.cars[1];
+              return !c.hit.spin&&!c.bag.includes('baffle')&&!c.shield.water;
+            }""")
+        print('Both drivers received the water cannon hit and the guest cleared it with the splash shield.',flush=True)
+    finally:
+        host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')
 
 
@@ -543,6 +579,7 @@ def run(pw, origin, screens, seven=False):
             guest_kit_pickup(h,g)
             guest_support_items(h,g)
             if not seven:
+                guest_water_cannon(h,g)
                 guest_aim_camera(h,g)
         if seven:
             for p in pages:

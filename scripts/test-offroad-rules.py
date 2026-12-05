@@ -130,20 +130,27 @@ def camera_rules(b):
   print('EMP discharge',p.evaluate("""()=>{const {G:g,proj,test:t}=__offroad,tr=g.track,s=tr.sp[0];
     const burst={x:s.x,y:s.y,sp:0,r:110,at:800,struck:[]},p=proj(s.x,s.y,tr.surfaceH(s.x,s.y,0)+1.5);
     const canvas=document.createElement('canvas');canvas.width=canvas.height=400;const ctx=canvas.getContext('2d');
-    function pixels(age,still){
+    const upperRim=Math.min(...Array.from({length:48},(_,i)=>{
+      const a=i*Math.PI/24,x=s.x+burst.r*Math.cos(a),y=s.y+burst.r*Math.sin(a);
+      return 200+proj(x,y,tr.surfaceH(x,y,0)+1.5)[1]-p[1];
+    }));
+    function pixels(age,still,dome=false){
       ctx.clearRect(0,0,400,400);ctx.save();ctx.translate(200-p[0],200-p[1]);
-      t.art.empFloor(ctx,tr,burst,age,still);ctx.restore();
-      const data=ctx.getImageData(0,0,400,400).data;let lit=0,violet=0,core=0;
+      t.art[dome?'empBurst':'empFloor'](ctx,tr,burst,age,still);ctx.restore();
+      const data=ctx.getImageData(0,0,400,400).data;let lit=0,violet=0,core=0,elevated=0;
       for(let i=0;i<data.length;i+=4){
         if(data[i+3]<50)continue;lit++;
         if(data[i+2]>data[i+1]+35 && data[i]>65)violet++;
         if(data[i]>200&&data[i+1]>145&&data[i+2]>225)core++;
+        if(Math.floor(i/1600)<upperRim-6)elevated++;
       }
-      return [lit,violet,core];
+      return [lit,violet,core,elevated];
     }
     const early=pixels(0,false),full=pixels(.35,false),quiet=pixels(.35,true),done=pixels(1.26,false);
     if(full[0]<early[0]*2||full[1]<1000||full[2]<140||quiet[1]<800||done[0])throw Error(JSON.stringify([early,full,quiet,done]));
-    return {early,full,reduced:quiet,expired:done};
+    const orb=pixels(.02,false,true),dome=pixels(.35,false,true),quietDome=pixels(.35,true,true),expiredDome=pixels(1.26,false,true);
+    if(orb[2]<30||dome[3]<150||quietDome[3]<100||expiredDome[0])throw Error(JSON.stringify([orb,dome,quietDome,expiredDome]));
+    return {early,full,reduced:quiet,expired:done,orb,dome,quietDome,expiredDome};
   }"""),flush=True)
   for motion in ['reduce','no-preference']:
    p.emulate_media(reduced_motion=motion)
@@ -264,17 +271,17 @@ def airlift_item(b):
       car.inGas=false;car.vx=car.vy=0;
       for(const trap of traps){trap.x=car.x;trap.y=car.y;}
       // A long frame near the end cannot shorten or extend protection.
-      tick(2999);
-      check(!car.inWater&&!car.repair&&traps.every(v=>!v.victims.length),'still clears oil, spikes and water at 2999 ms');
-      tick(3000,.001);
-      check(car.z===0&&car.inWater&&car.flood>0&&car.hit.spike>t.raceClock()&&car.hit.oil>t.raceClock(),'ground and water contacts resume after three seconds');
+      tick(4999);
+      check(!car.inWater&&!car.repair&&traps.every(v=>!v.victims.length),'still clears oil, spikes and water at 4999 ms');
+      tick(5000,.001);
+      check(car.z===0&&car.inWater&&car.flood>0&&car.hit.spike>t.raceClock()&&car.hit.oil>t.raceClock(),'ground and water contacts resume after five seconds');
       tap(0);
       check(car.bag.join()==='jumpjack,medkit','fresh hover is available after landing');
-      tick(3500);check(car.z>16,'second hover takes off');
+      tick(5500);check(car.z>16,'second hover takes off');
       check(t.impact(car,'stun',t.raceClock()),'EMP can reach a hovering car');
-      tap(1);tick(3520);
+      tap(1);tick(5520);
       check(car.z===0&&car.inWater&&car.bag.join()==='jumpjack','emergency repair recovers from EMP without restarting the jets');
-      return {distance:Math.round(distance),durationMs:3000};
+      return {distance:Math.round(distance),durationMs:5000};
     }finally{delete performance.now;}
   }""")
   print('Air hover across a flooded straight and both armed ground traps:',result,flush=True)
@@ -348,7 +355,7 @@ def local(b):
    ok(!t.useGear(c,0,'spin',1)&&c.bag[0]==='spin','out-of-range water shot keeps its charge');v.x=savedX;
    ok(t.useGear(c,0,'spin',1),'water mount');let w=t.shots.find(m=>m.k==='spin');
    t.drawItemFlight(g.track,w.at+100);w.end=now;t.raceTick(.016);
-   ok(v.hit.spin-v.hit.spinAt===2800&&w.done&&t.shots.includes(w),'water jet persists after hit');
+   ok(v.hit.spin-v.hit.spinAt===3600&&w.done&&t.shots.includes(w),'water jet persists after hit');
    c.useAt=0;c.bag=['oil'];ok(t.useGear(c,0,'oil',-1),'trap');let trap=t.traps[0];trap.arm=0;
    cars.forEach((z,j)=>{reset(z);z.x=trap.x+200+j*70;z.y=trap.y;});
    v.x=trap.x;t.drawTraps(g.track);t.raceTick(.016);const oilEnd=v.hit.oil;
@@ -379,7 +386,7 @@ def local(b):
       ok(k==='stun'?v2.hit.stun>now&&v2.hit.empSplash:!v2.hit.flip,'only EMP has area damage');
     }
    cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
-   for(const [k,duration] of [['spike',4200],['spin',2800],['oil',3600]]){
+   for(const [k,duration] of [['spike',4200],['spin',3600],['oil',3600]]){
      const states=[3,4].map(id=>{const z=t.makeCar(id,{vIdx:id});t.impact(z,k,now);ok(z.hit[k]-z.hit[k+'At']===duration,'fixed timer');return t.raceEffects(z,.01);});
      ok(k==='oil'?states[0].grip>states[1].grip:states[0].speed>states[1].speed,'class resistance '+k);
    }
@@ -402,6 +409,40 @@ def local(b):
       ok(heard.length===2&&heard[0][0]==='launch'&&heard[1][0]==='blast'&&heard.every(a=>a[1]===1&&Number.isFinite(a[2])),'missile flight/impact sound once per event');
     }finally{snd.missileLaunch=launch;snd.missileBlast=blast;}
     return 'four slots, counters, EMP boundary, dodged shots, missile audio, stale and duplicate positions';}"""))
+  print('Water cannon handling',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track;
+    const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+    const line=Array.from({length:tr.N},(_,i)=>({x:i*20,y:0,ang:0,tx:1,ty:0,nx:0,ny:1}));
+    const road={...tr,sp:line,nearbyRails:null,junction:null,biome:'dirt',sampleH:()=>0,surfaceH:()=>0,
+      muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],waterPools:[]};
+    const make=()=>Object.assign(t.makeCar(1,{vIdx:4}),{x:line[20].x,spIdx:20,vx:230,inGas:true,inR:true});
+    const hit=make(),noSteer=make(),clean=make();
+    noSteer.inR=false;clean.inR=false;
+    const base=Math.ceil(performance.now()),speed=c=>Math.hypot(c.vx,c.vy);let elapsed=0;
+    Object.defineProperty(performance,'now',{configurable:true,value:()=>base+elapsed});
+    try{
+      const now=t.raceClock();
+      for(const car of [hit,noSteer])check(t.impact(car,'spin',now),'water cannon hits a moving rival');
+      for(elapsed=20;elapsed<=600;elapsed+=20){
+        for(const car of [hit,noSteer,clean])t.stepCarPhysics(car,road,.02,t.raceClock());
+      }
+      const affected=speed(hit),clear=speed(clean);
+      check(affected<clear*.5,'water cannon sharply cuts actual speed: '+affected+' / '+clear);
+      check(Math.abs(hit.ang)>.4&&Math.abs(hit.ang-noSteer.ang)<.001,'hit spins the car and suppresses steering input');
+      elapsed=1199;
+      check(t.raceEffects(hit,.02).steer===0,'full steering suppression lasts 1200 ms');
+      elapsed=1200;
+      const skid=t.raceEffects(hit,.02);
+      check(skid.steer>0&&Math.max(skid.steer,skid.drive,skid.speed,skid.grip)<.7,'controls stay weak during the skid');
+      hit.bag=['baffle'];
+      check(t.useGear(hit,0,'baffle',-1)&&t.raceEffects(hit,.02).steer===1,'splash shield immediately clears an active skid');
+      elapsed=3599;
+      check(t.raceEffects(noSteer,.02).speed<1,'skid lasts until the final millisecond');
+      elapsed=3600;
+      const recovery=t.raceEffects(noSteer,.02);
+      check([recovery.speed,recovery.drive,recovery.grip,recovery.steer].every(n=>n===1),'full handling returns after 3600 ms');
+      return {hitSpeed:Math.round(affected),normalSpeed:Math.round(clear)};
+    }finally{delete performance.now;}
+  }"""))
   print('Recovery and rally',p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[g.mySlot],clock=t.raceClock;
     const ok=(v,msg)=>{if(!v)throw Error(msg);};
     const rack=()=>Array.from(document.querySelectorAll('#itemRack button'),btn=>btn.dataset.item);

@@ -25,14 +25,14 @@ demo = html[html.index('const ENGINE_DEMO_SECONDS='):html.index('function trigge
 parser=argparse.ArgumentParser()
 parser.add_argument('--samples',type=Path)
 parser.add_argument('--air-hover-preview',type=Path,metavar='FILE.wav',
-                    help='Write the three-second jet discharge from the game audio graph')
+                    help='Write the five-second jet discharge from the game audio graph')
 parser.add_argument('--course-preview',type=Path)
 args=parser.parse_args()
 server = ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base['LocalFiles'],directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin='http://127.0.0.1:'+str(server.server_port)
 harness="""<script>const VEHICLES=IDS.map(id=>({id}));
-const off=new OfflineAudioContext(1,32000*4,32000);let clock=0;
+const off=new OfflineAudioContext(1,32000*(location.search==='?hover' ? 6 : 4),32000);let clock=0;
 window.AudioContext=function(){return new Proxy(off,{get(target,k){
  if(k==='currentTime')return clock;if(k==='state')return 'running';
  const v=Reflect.get(target,k,target);return typeof v==='function'?v.bind(target):v;}});};
@@ -62,8 +62,8 @@ async function renderCue(kind){
 }
 async function renderHover(mode){
  SND.unlock();SND.stopEngine();clock=.12;
- SND.airJet(0,9000,mode==='late'?1:0,.86,0);
- if(mode==='repeat')for(let i=1;i<170;i++){
+ SND.airJet(0,9000,mode==='late'?3.3:0,.86,0);
+ if(mode==='repeat')for(let i=1;i<288;i++){
    clock=.12+i/60;SND.airJet(0,9000,i/60,.86,0);
  }
  if(mode==='cut'){clock=1.12;SND.airJet(0,null);}
@@ -93,7 +93,7 @@ try:
   ctx=b.new_context(viewport={'width':844,'height':390},is_mobile=True,has_touch=True,locale='ko-KR',device_scale_factor=1)
   ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
   g=ctx.new_page()
-  g.route('**/engine-lab',lambda r:r.fulfill(body=harness,content_type='text/html; charset=utf-8'))
+  g.route('**/engine-lab*',lambda r:r.fulfill(body=harness,content_type='text/html; charset=utf-8'))
   def voice(i,mode,level=1):
    g.goto(origin+'/engine-lab')
    return np.frombuffer(base64.b64decode(g.evaluate('([i,m,v])=>renderVoice(i,m,v)',[i,mode,level])),dtype='<f4')
@@ -128,24 +128,25 @@ try:
   assert np.max(np.abs(segment(cues['magnetic'],.50,.90)))<.0001
   print('Action cues rendered, including the supply case latch, body, lid and magnetic catch.',flush=True)
   def hover(mode):
-   g.goto(origin+'/engine-lab')
+   g.goto(origin+'/engine-lab?hover')
    return np.frombuffer(base64.b64decode(g.evaluate('mode=>renderHover(mode)',mode)),dtype='<f4')
   full=hover('full')
   assert np.isfinite(full).all() and np.max(np.abs(full))<.99
-  first,second,steady,vent=[rms(segment(full,start,end)) for start,end in
-                           [(.015,.060),(.162,.207),(1.35,1.45),(2.81,2.85)]]
-  assert min(first,second)>steady*1.35 and steady>.018 and vent>rms(segment(full,2.76,2.78))*1.3
-  assert np.max(np.abs(segment(full,3.05,3.65)))<.0001
+  first,second,steady,late_steady,vent=[rms(segment(full,start,end)) for start,end in
+                                       [(.015,.060),(.162,.207),(1.35,1.45),(3.6,4.1),(4.81,4.85)]]
+  assert min(first,second)>steady*1.35 and min(steady,late_steady)>.018
+  assert vent>rms(segment(full,4.76,4.78))*1.3
+  assert np.max(np.abs(segment(full,5.05,5.65)))<.0001
   assert np.array_equal(full,hover('repeat')),'Repeated snapshots restarted the air discharge'
   late=hover('late')
-  assert np.corrcoef(segment(full,1.3,1.8),segment(late,.3,.8))[0,1]>.99,'Mid-hover resume repeated the opening puff'
-  assert np.max(np.abs(segment(hover('cut'),1.12,2.9)))<.0001,'Interrupted jet kept playing'
+  assert np.corrcoef(segment(full,3.6,4.1),segment(late,.3,.8))[0,1]>.99,'Mid-hover resume repeated the opening puff'
+  assert np.max(np.abs(segment(hover('cut'),1.12,4.9)))<.0001,'Interrupted jet kept playing'
   if args.air_hover_preview:
    args.air_hover_preview.parent.mkdir(parents=True,exist_ok=True)
    with wave.open(str(args.air_hover_preview),'wb') as w:
     w.setparams((1,2,RATE,0,'NONE','not compressed'))
-    w.writeframes((full[:int(3.30*RATE)]*32767).astype('<i2').tobytes())
-  print('Three-second pneumatic jet, opening puffs, sustained airflow, final vent, interruption and late resume passed.',flush=True)
+    w.writeframes((full[:int(5.30*RATE)]*32767).astype('<i2').tobytes())
+  print('Five-second pneumatic jet, opening puffs, sustained airflow, final vent, interruption and late resume passed.',flush=True)
   # Compare each soundtrack at its race entry plus six seconds, at the production race gain.
   gain=float(re.search(r'const VOL = \{ race:([\d.]+)',html)[1])
   songs=[(int(n),float(at)) for n,at in re.findall(r'\{ n:(\d+),\s*at:(\d+)',html.split('const SONGS = {')[1].split('};',1)[0]) if n not in ['5','10']]
