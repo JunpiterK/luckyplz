@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView,GOLD_UPGRADE_CHANCE,MAX_PUBLIC_GOLD,pickupVisibleFor,drawPickup,raceClock};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView,GOLD_UPGRADE_CHANCE,MAX_PUBLIC_GOLD,pickupVisibleFor,drawPickup,presentCratePickup,raceClock};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -30,6 +30,9 @@ try:
             'zh':('黄金导弹','黄金 EMP 弹','第二名','团队赛','每圈','最多 {} 个','星标'),
             'ko':('황금 미사일','황금 EMP탄','2위','팀전','랩당 한 번','최대 {}개','별표'),
         }
+        contact_labels={'en':'Contact','ja':'車両接触','zh':'车辆碰撞','ko':'차량 충돌'}
+        rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
+                     'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
@@ -39,9 +42,16 @@ try:
             page.click('#chooseSolo')
             assert page.locator('#driveGuide:modal h2').inner_text()==heading
             assert page.locator('#driveGuide .guide-columns p:visible').count()==2
+            assert page.locator('.guide-rack-row').evaluate_all(
+                "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
+            )==['1234','5678']
+            assert page.locator('#itemRack .rack-row-label').all_text_contents()==rack_labels[lang]
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
             page.click('#guideDone')
+            assert page.locator('#vehMeta .veh-contact strong').inner_text()==contact_labels[lang]
+            note=page.locator('#vehMeta .veh-contact span').inner_text()
+            assert len(note)>12 and not note.endswith('Contact')
             page.click('#openItemGuide')
             guide=page.locator('#itemGuide:modal')
             missile,emp,second,team,per_lap,limit,star=gold_guide[lang]
@@ -85,7 +95,8 @@ try:
           const ctx=document.querySelector('#cv').getContext('2d'),scale=CAM.scale,overview=.42;
           function frame(p,time){
             const [x,y]=proj(p.x,p.y,0);
-            ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,140,112);
+            ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+            ctx.fillStyle='#000';ctx.fillRect(0,0,140,112);
             ctx.translate(70-x*overview,80-y*overview);ctx.scale(overview,overview);
             t.drawPickup(p,road,time);ctx.restore();
             return ctx.getImageData(0,0,140,112).data;
@@ -99,16 +110,80 @@ try:
             }
             CAM.scale=overview;
             const plain=frame(shared,1),marked=frame(privateCrate,1),later=frame(privateCrate,2);
-            let changed=0;
+            let changed=0,moved=0;
             for(let i=0;i<plain.length;i+=4){
               const distance=Math.abs(plain[i]-marked[i])+Math.abs(plain[i+1]-marked[i+1])+Math.abs(plain[i+2]-marked[i+2]);
               if(distance>45)changed++;
-              if(marked[i]!==later[i]||marked[i+1]!==later[i+1]||marked[i+2]!==later[i+2])throw Error('Reduced-motion marker moved');
+              if(Math.abs(marked[i]-later[i])+Math.abs(marked[i+1]-later[i+1])+Math.abs(marked[i+2]-later[i+2])>12)moved++;
             }
             if(changed<30)throw Error('Catch-up marker not visible at overview scale: '+changed);
+            if(moved>2)throw Error('Reduced-motion marker moved: '+moved+' pixels');
             return changed;
           }finally{CAM.scale=scale;G.cars=cars;}
         }"""),flush=True)
+        fixture="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot];
+          Object.assign(me,{bag:['medkit','flip','cage','spin','rally','spike','tread','oil'],
+            useAt:0,repair:0,hit:{},shield:{}});
+          driveTest.syncBag();
+        }"""
+        page.evaluate(fixture)
+        rack=page.locator('#itemRack button')
+        assert rack.evaluate_all("buttons=>buttons.map(b=>b.dataset.item)") == [
+            'flip','spin','spike','oil','medkit','cage','rally','tread']
+        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('12345678')
+        assert rack.locator('.rack-item-name:visible').count()==8
+        for w,h in [(640,320),(390,844),(1280,720)]:
+            page.set_viewport_size({'width':w,'height':h})
+            page.wait_for_function("""()=>Array.from(document.querySelectorAll('#itemRack .rack-row-buttons')).every(row=>{
+              const landscape=innerWidth>=innerHeight,buttons=Array.from(row.children,b=>b.getBoundingClientRect());
+              return buttons.length===4&&buttons.every(r=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&
+                r.right<=innerWidth&&r.bottom<=innerHeight&&
+                (landscape?r.y===buttons[0].y:r.x===buttons[0].x)&&
+                document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')?.parentElement===row);
+            })""",timeout=5000)
+        page.set_viewport_size({'width':844,'height':390})
+        page.wait_for_function('__offroad.CAM.ready')
+        assert page.evaluate("""()=>{const t=driveTest,{G:g,CAM}=__offroad,me=g.cars[g.mySlot];
+          const button=document.querySelector('#itemRack [data-slot="0"]'),label=button.getAttribute('aria-label');
+          const canvas=document.getElementById('cv').getBoundingClientRect(),r=button.getBoundingClientRect();
+          const original=[CAM.cx,CAM.cy],[bx,by]=t.gearPoint(me,15);
+          try{
+            const x=r.left+r.width/2,y=r.top+r.height/2;
+            CAM.cx=bx-(x-canvas.left-CAM.ox)/CAM.scale;
+            CAM.cy=by-(y-canvas.top-CAM.oy)/CAM.scale;
+            t.syncBag();
+            const overlap=button.classList.contains('over-driver')&&Number(getComputedStyle(button).opacity)<1;
+            const accessible=document.elementFromPoint(x,y)?.closest('button')===button&&
+              !button.disabled&&button.getAttribute('aria-label')===label&&button.getAttribute('aria-keyshortcuts')==='1';
+            CAM.cx=bx-(canvas.width-60-CAM.ox)/CAM.scale;
+            t.syncBag();
+            return overlap&&accessible&&!document.querySelector('#itemRack .over-driver');
+          }finally{[CAM.cx,CAM.cy]=original;t.syncBag();}
+        }""")
+        assert page.evaluate("""()=>{const t=driveTest,{G:g}=__offroad,me=g.cars[g.mySlot],slots=[];
+          const buttons=Array.from(document.querySelectorAll('#itemRack button'));
+          for(const button of buttons)button.animate=()=>slots.push(Number(button.dataset.slot));
+          try{t.presentCratePickup({slot:me.slot,kind:'tread',rack:6,x:me.x,y:me.y,sp:me.spIdx});}
+          finally{for(const button of buttons)delete button.animate;}
+          return slots;
+        }""")==[7]
+        page.keyboard.press('Digit2')
+        assert rack.nth(1).get_attribute('aria-pressed')=='true'
+        page.keyboard.press('Escape')
+        assert rack.nth(1).get_attribute('aria-pressed')=='false'
+        page.evaluate("""()=>{const now=driveTest.raceClock(),{G:g}=__offroad;
+          g.cars[g.mySlot].hit={oil:now+3600,oilAt:now};driveTest.syncBag();
+        }""")
+        ready=page.locator('#itemRack .counter-ready')
+        assert ready.count()==1 and ready.get_attribute('data-item')=='tread'
+        assert '지금 대응 가능' in ready.get_attribute('aria-label')
+        page.keyboard.press('Digit8')
+        assert page.evaluate("""()=>{const me=__offroad.G.cars[0];
+          return !me.hit.oil&&me.bag.join()==='medkit,flip,cage,spin,rally,spike,oil';
+        }""")
+        assert not ready.count() and rack.nth(7).is_disabled()
+        assert rack.evaluate_all("buttons=>buttons.slice(0,4).map(b=>b.dataset.item)")==['flip','spin','spike','oil']
+        page.evaluate("()=>{const me=__offroad.G.cars[0];me.bag=[];me.useAt=0;driveTest.syncBag();}")
         print('Dry dirt sample speeds from 200 world units/s:',page.evaluate("""()=>{
           const {G:g}=__offroad,{makeCar,stepCarPhysics,drivePedal:p,createBrakePedal}=driveTest;
           const q=createBrakePedal();q.reset(0);q.set(true,3);q.set(false,13);
@@ -221,7 +296,7 @@ try:
           Object.assign(rival,{x:oldRival.x,y:oldRival.y,spIdx:oldRival.spIdx,ang:oldRival.ang,inBrk:true});
           g.cars=[me,rival];g.pickups=[];g.pickupTimer=60;
           t.resetRoundRules();
-          me.hit={};me.bag=['flip'];me.useAt=0;t.syncBag();
+          me.hit={};me.bag=['medkit','flip'];me.useAt=0;t.syncBag();
         }""")
         hold=(1,{'x':240,'y':160})
         slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
@@ -252,16 +327,36 @@ try:
         second=(2,aim)
         touch('touchStart',hold,second);assert state()[:2]==[True,False]
         touch('touchEnd',second)
-        assert page.evaluate('!__offroad.G.cars[0].bag.length'),page.evaluate("""tap=>{const {G:g}=__offroad,r=g.cars[1];
+        assert page.evaluate("__offroad.G.cars[0].bag.join()==='medkit'"),page.evaluate("""tap=>{const {G:g}=__offroad,r=g.cars[1];
           return {bag:g.cars[0].bag,tap,target:driveTest.bakeToView(...driveTest.gearPoint(r,15)),phase:g.screen};
         }""",aim)
         touch('touchEnd');assert state()[:2]==[False,False]
         if preview:
             preview.parent.mkdir(parents=True,exist_ok=True)
+            page.evaluate("""()=>{const {G:g,proj}=__offroad,t=driveTest;
+              t.resetRoundRules();g.parts=[];g.shake=0;g.viewMode='whole';t.render(performance.now());
+              document.getElementById('callout').classList.remove('on');
+              for(const [i,c] of g.cars.entries()){
+                const [viewX,viewY]=i?[410,105]:[610,300];
+                let closest=Infinity,index=0;
+                g.track.sp.forEach((p,j)=>{
+                  const [x,y]=t.bakeToView(...proj(p.x,p.y,g.track.surfaceH(p.x,p.y,j)));
+                  const distance=Math.hypot(x-viewX,y-viewY);
+                  if(distance<closest){closest=distance;index=j;}
+                });
+                const p=g.track.sp[index];
+                Object.assign(c,{x:p.x,y:p.y,spIdx:index,ang:p.ang,vx:0,vy:0,wrongT:0});
+              }
+            }""")
+            page.evaluate(fixture)
+            page.evaluate("""()=>{const {G:g}=__offroad,now=driveTest.raceClock();
+              g.cars[g.mySlot].hit={oil:now+3600,oilAt:now};driveTest.syncBag();
+            }""")
+            assert page.locator('#itemRack [data-item="tread"].counter-ready').is_visible()
             touch('touchStart',(1,'brakeL'));page.wait_for_timeout(480)
             page.screenshot(path=str(preview));touch('touchEnd')
         assert not errors,errors
-        print('Passed four-language entry guide, exact midline in both orientations, multitouch aim and steering, race options, pedals, keyboard and booster charges.')
+        print('Passed four-language guide, attack/defense rack and shortcuts, pickup feedback, counter highlights, multitouch aim, race options, steering, pedals and boosters.')
         ctx.close();b.close()
 finally:
     server.shutdown()

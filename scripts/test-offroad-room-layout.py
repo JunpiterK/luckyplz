@@ -41,6 +41,27 @@ def visible_trucks(page):
     return counts
 
 
+def visible_driver_ring(page):
+    result=page.evaluate("""async ()=>{
+      const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stroke=ctx.stroke;
+      let rings=0;
+      ctx.stroke=function(...args){
+        if(this.strokeStyle==='#82fff0')rings++;
+        return stroke.apply(this,args);
+      };
+      try{
+        await new Promise(requestAnimationFrame);
+        const rgba=ctx.getImageData(0,0,cv.width,cv.height).data;
+        let pixels=0;
+        for(let i=0;i<rgba.length;i+=4)
+          if(rgba[i]===130&&rgba[i+1]===255&&rgba[i+2]===240)pixels++;
+        return {rings,pixels};
+      }finally{ctx.stroke=stroke;}
+    }""")
+    assert result['rings']==1 and result['pixels']>=35,result
+    return result['pixels']
+
+
 def guest_recovery(host, guest):
     # Seed a stopped guest on the authority; recover and accelerate through the real HUD.
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],now=K.room.clock();
@@ -77,7 +98,7 @@ def guest_kit_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<8}',arg=position)
         setup=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
-          Object.assign(c,{bag:['medkit','medkit','oil','seal'],hit:{},guardUntil:0,useAt:0});
+          Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','rally','spin','spike'],hit:{},guardUntil:0,useAt:0});
           const drop=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (c.pickupLaps[p.gate]||0)<c.lap&&(G.cars[0].pickupLaps[p.gate]||0)<G.cars[0].lap);
           Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'tread'});
@@ -85,16 +106,18 @@ def guest_kit_pickup(host, guest):
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
           return {id:drop.id,gate:drop.gate,guestLap:c.lap,rev:K.S().game.gear.rev};
         }""")
-        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='medkit,medkit,oil,seal'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
+        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='flip,medkit,medkit,oil,seal,rally,spin,spike'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
+        assert guest.locator('#itemRack button').evaluate_all("buttons=>buttons.map(b=>b.dataset.item)")==[
+            'flip','oil','spin','spike','medkit','medkit','seal','rally']
         guest.evaluate("""()=>{const snd=__offroad.SND,play=snd.cratePickup;
           window.crateSounds=[];
           snd.cratePickup=(...args)=>{window.crateSounds.push(args);play.apply(snd,args);};
           window.restoreCrateSound=()=>{snd.cratePickup=play;};
         }""")
-        guest.locator('#itemRack [data-slot="0"]').click()
+        guest.locator('#itemRack [data-slot="4"]').click()
         for page in (host,guest):
             page.wait_for_function("""({id,gate})=>{const {G,K}=__offroad,c=G.cars[1],receipts=K.S().game.gear.receipts||[];
-              return c.bag.join()==='medkit,oil,seal,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
+              return c.bag.join()==='flip,medkit,oil,seal,rally,spin,spike,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
                 c.pickupLaps[gate]===c.lap&&G.cars[0].pickupLaps[gate]!==G.cars[0].lap&&
                 receipts.filter(e=>e.slot===1&&e.kind==='tread'&&e.id===id).length===1;
             }""",arg=setup)
@@ -103,12 +126,12 @@ def guest_kit_pickup(host, guest):
         guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
         # Deliver an old use request after the replacement kit has moved into the same slot.
         host.evaluate("""rev=>{const {K,G}=__offroad,c=G.cars[1];
-          K.spec.client.x('gearUse',{r:K.S().game.r,rev,i:0,k:'medkit',dst:-1},c.id);
-          if(c.bag.join()!=='medkit,oil,seal,tread')throw Error('Old request consumed the replacement kit');
+          K.spec.client.x('gearUse',{r:K.S().game.r,rev,i:1,k:'medkit',dst:-1},c.id);
+          if(c.bag.join()!=='flip,medkit,oil,seal,rally,spin,spike,tread')throw Error('Old request consumed the replacement kit');
         }""",setup['rev'])
-        guest.keyboard.press('Digit1')
+        guest.keyboard.press('Digit5')
         for page in (host,guest):
-            page.wait_for_function("__offroad.G.cars[1].bag.join()==='oil,seal,tread'")
+            page.wait_for_function("__offroad.G.cars[1].bag.join()==='flip,oil,seal,rally,spin,spike,tread'")
         assert guest.evaluate('window.crateSounds.filter(([level])=>level===1).length')==1,'Guest should hear its crate exactly once across gear updates'
         print('Guest freed a full slot, opened the waiting crate once and used the next kit after a stale request.',flush=True)
         return setup
@@ -274,7 +297,7 @@ def guest_gold_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
         drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive&&p.catchupSlot==null);
-          c.bag=['oil','seal','cage','rally'];c.useAt=K.room.clock()+2000;
+          c.bag=['oil','seal','spin','cage','stun','rally','spike','airlift'];c.useAt=K.room.clock()+2000;
           Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
@@ -284,7 +307,7 @@ def guest_gold_pickup(host, guest):
             page.wait_for_function("""id=>{const {G,K}=__offroad,s=K.S().game.gear;
               const receipt=s.receipts.filter(e=>e.id===id);
               return receipt.length===1&&receipt[0].kind==='goldFlip'&&receipt[0].slot===1&&receipt[0].targetSlot===0&&receipt[0].rack===-1&&
-                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,cage,rally'&&
+                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,cage,stun,rally,spike,airlift'&&
                 [...s.shots,...s.bursts].some(m=>m.gold&&m.k==='flip'&&m.src===1&&m.dst===0);
             }""",arg=drop_id)
         guest.evaluate("""id=>{const {K}=__offroad;K.room.x('cl',{id,r:K.S().game.r})}""",drop_id)
@@ -393,13 +416,19 @@ def garage_layout(page):
 
 
 def garage_selections(page):
+    collision_notes=set()
     for model,bars in enumerate(page.evaluate('__offroad.VEHICLES.map(v=>v.bars)')):
         page.locator(f'#vehGrid [data-veh="{model}"]').click()
         stats=page.locator('#vehMeta [role="meter"]').evaluate_all("""meters=>meters.map(m=>[
             Number(m.getAttribute('aria-valuenow')),m.querySelectorAll('i.on').length])""")
         assert stats==[[value,value] for value in bars],(model,stats)
+        collision_notes.add(page.locator('#vehMeta .veh-contact span').inner_text())
+    assert len(collision_notes)==5 and all(note and 'Contact' not in note for note in collision_notes)
     page.click('#btnCourseToggle')
     page.click('#courseGrid [data-course="1"]')
+    assert page.locator('#soloCourseOrder button').evaluate_all("buttons=>buttons.map(b=>b.dataset.tourCourse)")==['0','1']
+    page.click('#soloCourseOrder [data-tour-course="1"]')
+    assert page.locator('#courseGrid [data-course="1"]').evaluate('e=>e===document.activeElement')
     page.click('#courseGrid [data-course="0"]')
     page.click('#courseDone')
     assert page.locator('#courseSum').inner_text()==page.evaluate('__offroad.COURSES[1].name')
@@ -557,14 +586,29 @@ def run(pw, origin, screens, seven=False):
             resize(h,w,height)
             if w==640: shot(h,'room-small')
             visible(h,['.lpr-code','.lpr-tools button:nth-child(2)',
-                '.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh','#lobbyView']+
-                [f'.lpr-settings select[data-key="{k}"]' for k in ['rule','course']])
-            h.click('.room-advanced summary')
-            for key in ['mode','laps']:
+                '.lpr-tools button:last-child','.lpr-body .lpr-m','.lpr-chat-toggle','.lpr-ft>.wide','#btnMpVeh','#lobbyView','#lobbyItemGuide'])
+            assert h.locator('.lpr-settings .lpr-ch').evaluate("""row=>{
+              const options=[...row.querySelectorAll('select[data-key]')];
+              const items=[...options.map(e=>e.closest('.lpr-field')),row.querySelector('#btnMpTour')];
+              return options.map(e=>e.dataset.key).join()==='rule,teamSize,mode,laps,course'&&
+                items.every(e=>e.offsetTop===items[0].offsetTop)&&row.scrollHeight<=row.clientHeight+1;
+            }""")
+            driver=h.locator('#mpDock').bounding_box()
+            settings=h.locator('.lpr-settings').bounding_box()
+            if w==1280:
+                assert abs(driver['y']-settings['y'])<2 and driver['x']+driver['width']<settings['x']
+                assert h.locator('.lpr-settings .lpr-ch').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+                shot(h,'room-desktop')
+            elif w>height:
+                assert settings['y']>=driver['y']+driver['height']
+            assert h.locator('#mpVehThumb').evaluate("c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)")
+            for key in ['rule','teamSize','mode','laps','course']:
                 field=h.locator(f'.lpr-settings select[data-key="{key}"]')
                 field.scroll_into_view_if_needed()
                 visible(h,[f'.lpr-settings select[data-key="{key}"]'])
-            h.click('.room-advanced summary')
+            h.locator('#btnMpTour').scroll_into_view_if_needed()
+            h.locator('#btnMpTour').focus()
+            visible(h,['#btnMpTour','#mpTourMap img'])
             h.click('.lpr-emotes summary')
             visible(h,['.lpr-emotes button:first-child','.lpr-emotes button:last-child'])
             h.click('.lpr-emotes button:last-child')
@@ -574,22 +618,24 @@ def run(pw, origin, screens, seven=False):
             if w==844: shot(h,'room-invite')
             h.click('.lpr-invite-sheet .lpr-x')
             h.click('#btnMpVeh')
-            visible(h,['#mpVehGrid button','#btnMpCfgDone'])
+            visible(h,['#mpVehGrid button','#mpGarageTruck','#mpVehMeta .veh-contact','[aria-controls="garagePaint"]','#btnMpCfgDone'])
             assert not h.locator('.mp-tour-panel').is_visible()
             if w==844: shot(h,'room-garage')
+            if w==640: shot(h,'room-garage-small')
             h.click('#btnMpCfgDone')
-            h.click('.room-advanced summary')
             h.click('#btnMpTour')
-            visible(h,['#mpPresets button','#mpCourseGrid button','#btnMpCfgDone'])
+            visible(h,['#mpPresets button','#mpCourseOrder button','#mpCourseGrid button','#btnMpCfgDone'])
             if w==844:
                 h.click('#mpPresets [data-preset="rand3"]')
                 h.locator('#mpRandomCount').fill('8')
                 h.locator('#mpRandomCount').press('Enter')
                 assert h.locator('#mpCourseGrid .c-item.on').count()==8
+                assert h.locator('#mpCourseOrder button').count()==8
+                shot(h,'room-courses')
                 h.click('#mpPresets [data-preset="one"]')
+            if w==640: shot(h,'room-courses-small')
             assert h.locator('#mpCourseGrid .c-item').first.evaluate("e=>e.offsetHeight>=100 && e.querySelector('.ci-map').offsetHeight>=60")
             h.click('#btnMpCfgDone')
-            h.click('.room-advanced summary')
         resize(h,844,390)
         h.select_option('.lpr-field select[data-key="course"]',index=2)
         g.click('#btnMpJoin')
@@ -603,6 +649,15 @@ def run(pw, origin, screens, seven=False):
         assert g.locator('.lpr-settings select:disabled').count()==5
         assert g.locator('.lpr-field select[data-key="course"]').input_value()=='2'
         assert '03' in g.locator('.lpr-field select[data-key="course"] option:checked').inner_text()
+        assert g.locator('#mpTourName').inner_text()==g.evaluate('__offroad.COURSES[2].name')
+        g.click('#btnMpTour')
+        assert not g.locator('#mpPresets').is_visible()
+        assert g.locator('#mpCourseOrder button').evaluate_all("buttons=>buttons.map(b=>b.dataset.tourCourse)")==['2']
+        assert g.locator('#mpCourseGrid [aria-disabled="true"]').count()==14
+        g.click('#mpCourseOrder [data-tour-course="2"]')
+        assert g.locator('#mpCourseGrid [data-course="2"]').evaluate('e=>e===document.activeElement')
+        g.click('#btnMpCfgDone')
+        assert g.locator('#btnMpTour').evaluate('e=>e===document.activeElement')
         h.select_option('.lpr-field select[data-key="rule"]',index=1)
         g.wait_for_function("document.querySelector('[data-key=rule]').selectedIndex===1")
         g.click('.lpr-chat-toggle')
@@ -644,6 +699,8 @@ def run(pw, origin, screens, seven=False):
         for p in pages: assert p.evaluate('__offroad.G.cars.every(c=>!c.isBot) && __offroad.G.cars.length')==len(pages)
         h.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#btnZoom').textContent==='+'")
         g.wait_for_function("__offroad.CAM.mode==='close' && document.querySelector('#btnZoom').textContent==='−'")
+        marker_pages=[h,g,pages[-1]] if seven else [h,g]
+        print('Local driver ring pixels:',[visible_driver_ring(p) for p in marker_pages],flush=True)
         visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary','#btnZoom'])
         assert g.locator('.hud-left #roomHudSlot .lpr-hud').count()==1
         g.click('#btnZoom');g.wait_for_function("__offroad.CAM.mode==='whole'")
@@ -699,9 +756,13 @@ def run(pw, origin, screens, seven=False):
             print('Seven independent drivers, host and relay-only positions, and both rematch vehicle choices passed.',flush=True)
         assert not errors,errors
         print('Hidden room, QR, garage, host settings, late join, chat, ready and race start passed.',flush=True)
-    except Exception:
-        print('Host screen:',h.locator('body').inner_text()[-750:],'Browser errors:',errors,flush=True)
-        shot(h,'room-failure')
+    except Exception as error:
+        print('Room test failed:',type(error).__name__,error,'Browser errors:',errors,flush=True)
+        try:
+            print('Host screen:',h.locator('body').inner_text(timeout=2500)[-750:],flush=True)
+            shot(h,'room-failure')
+        except Exception as diagnostic:
+            print('Host diagnostic failed:',diagnostic,flush=True)
         raise
     finally:
         try: h.evaluate('()=>{const r=window.LpRoomsUI?.room();if(r?.isHost)return r.close();}')

@@ -107,7 +107,7 @@ def run(origin,browser,screens,full):
         h.select_option('.lpr-settings [data-key="teamSize"]',label=f'{size}대{size}')
         g.wait_for_function('n=>__offroad.K.opts().teamSize===n',arg=size)
         if size==6:
-            h.click('.room-advanced summary');h.click('#btnMpTour')
+            h.click('#btnMpTour')
             h.click('#mpCourseGrid [data-course="1"]');h.click('#btnMpCfgDone')
         g.wait_for_selector('.lpr-ft>button[aria-pressed="false"]')
         g.click('.lpr-ft>button[aria-pressed="false"]')

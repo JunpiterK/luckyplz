@@ -17,7 +17,8 @@ PREVIOUS=[4974,4295,3970,4684,4239,3922,4686,4910,4423,3967,4634,4490,3786,4456]
 HOOK = 'window.__offroad = {'
 INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
              'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
-             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,')
+             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,'
+             'supplyKindForLap,grantPickup,')
 
 class Preview(SimpleHTTPRequestHandler):
     def copyfile(self, source, outputfile):
@@ -80,6 +81,7 @@ def exercise(refresh=False):
             speed=pg.evaluate(STRAIGHT)
             assert all(abs(v-.88)<.001 for v in speed), speed
             print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
+            print('Collision handling and five truck classes',pg.evaluate(COLLISIONS),flush=True)
             print('Slipstream',pg.evaluate(DRAFT),flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
             positions=[]
@@ -100,7 +102,7 @@ def exercise(refresh=False):
                 assert row['railIntersections']==0 and row['hidden'][0]>0,row
                 pg.evaluate(FRAME,i)
             print('Landscape overview on portrait phone',pg.evaluate(VIEW),flush=True)
-            print('Player marker at a foreground rail',pg.evaluate(MARKER),flush=True)
+            print('Local-only driver ring',pg.evaluate(MARKER),flush=True)
             print('Ravine ridge and ford',pg.evaluate(RAVINE_VIEW),flush=True)
             before=pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
             pg.set_viewport_size({'width':844,'height':390})
@@ -134,6 +136,20 @@ SUPPLIES = """i=>{
    require(supplies.every((p,j)=>p.gate===j),'duplicate station slot');
    for(const [j,kind] of [[1,'medkit'],[2,'airlift'],[5,'magnet'],[9,'medkit'],[13,'jumpjack']])
      require(supplies[j].kind===kind,'guaranteed '+kind);
+   const variants={goldFlip:'flip',goldStun:'stun'};
+   const attacks=[0,3,4,7,8,11,12,15].map(j=>variants[supplies[j].kind]||supplies[j].kind);
+   require(new Set(attacks).size===5&&attacks.every(k=>attacks.filter(v=>v===k).length<=2),'balanced starting attacks');
+   require(supplies[6].kind!==supplies[10].kind&&[6,10].every(j=>['cage','ground','baffle'].includes(supplies[j].kind)),
+     'two distinct projectile counters available from the first lap');
+   const rotation=[2,5,13].flatMap(j=>[1,2,3].map(lap=>t.supplyKindForLap(supplies[j],lap)));
+   require(new Set(rotation).size===9,'all nine support and defense options across three laps');
+   const [first,second]=g.cars;
+   second.lap=2;
+   require(t.grantPickup(second,supplies[2])&&second.bag.at(-1)===t.supplyKindForLap(supplies[2],2)&&
+     t.grantPickup(first,supplies[2])&&first.bag.at(-1)==='airlift'&&!t.grantPickup(second,supplies[2]),
+     'each driver receives the displayed supply for their own lap exactly once');
+   require(t.supplyKindForLap(supplies[1],2)==='medkit'&&t.supplyKindForLap({kind:'tread'},3)==='tread',
+     'repair and older supply records stay fixed');
    const car=g.cars[0];g.cars=[car];
    for(let j=0;j<16;j+=2){
      const a=supplies[j],b=supplies[j+1],s=tr.sp[a.k],v=tr.sp[b.k];
@@ -239,6 +255,115 @@ STRAIGHT = """()=>{
  });
 }"""
 
+COLLISIONS = """()=>{
+ const t=__offroad,g=t.G,saved={track:g.track,cars:g.cars,parts:g.parts,online:g.online,pickups:g.pickups,botLevel:g.botLevel};
+ const N=432,sp=Array.from({length:N},(_,i)=>({x:(i-216)*40,y:0,tx:1,ty:0,nx:0,ny:1,ang:0}));
+ const tr={N,sp,totalLen:N*40,hw:78,gravelZones:[],surfaceH:()=>0,sampleH:()=>0,biome:'dirt',
+   waterPools:[],iceZones:[],sandZones:[],muds:[],washboards:[],mounds:[]};
+ const check=(value,message)=>{if(!value)throw Error(message)};
+ const make=(slot,vIdx,setup)=>Object.assign(t.makeCar(slot,{vIdx}),{x:0,y:0,spIdx:216,...setup});
+ const side=(id,online=false)=>[
+   make(0,id,{vx:107}),
+   make(1,3,{x:20,y:30,vy:-225,ang:-Math.PI/2,isRemote:online})
+ ];
+ const snapshot=c=>[c.x,c.y,c.ang,c.vx,c.vy,c.collisionYaw];
+ const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-6);
+ const solve=(pair,now=100)=>{g.cars=pair;t.resolveCollisions(now);return pair;};
+ const forward=v=>Math.hypot(v.vx,v.vy);
+ try{
+   Object.assign(g,{track:tr,parts:[],online:false,pickups:[],botLevel:7});
+   for(const lane of [0,-20,20]){
+     const parked=make(0,3,{repair:5});
+     const bot=make(1,4,{isBot:true,x:-120,y:lane,spIdx:213,aiLine:lane,ang:0,vx:160});
+     g.cars=[parked,bot];
+     for(let i=0;i<180&&bot.x<30;i++){
+       t.stepAI(bot,tr,1/60);
+       t.stepCarPhysics(bot,tr,1/60,1000+i*1000/60);
+       t.resolveCollisions(1000+i*1000/60);
+       check(Math.abs(bot.y)<tr.hw,'passing truck stays on the road');
+     }
+     check(bot.x>=30,'driver steers around a stopped opponent on an open lane '+lane);
+   }
+   const results=t.VEHICLES.map((v,id)=>{
+     const [a]=solve(side(id));
+     const c=make(0,id,{inGas:true});
+     for(let frame=0;frame<360;frame++){
+       c.x=c.y=0;c.spIdx=216;
+       t.stepCarPhysics(c,tr,1/60,frame*1000/60);
+     }
+     return {id:v.id,kick:a.vy,yaw:Math.abs(a.collisionYaw),speed:forward(c)};
+   });
+   const [raptor,arctic,dune,swamp,viper]=results;
+   check(viper.speed>dune.speed&&dune.speed>raptor.speed&&raptor.speed>arctic.speed&&arctic.speed>swamp.speed,'peak speeds match the five class profiles');
+   check(viper.yaw>dune.yaw&&dune.yaw>raptor.yaw&&raptor.yaw>arctic.yaw&&arctic.yaw>swamp.yaw&&
+     viper.yaw>swamp.yaw*3&&Math.abs(swamp.kick)<Math.abs(viper.kick),'heavy trucks resist the same off-center side impact '+JSON.stringify(results));
+
+   const [light]=solve(side(4));
+   const initial=light.collisionYaw,coasting={...light};
+   light.inR=true;
+   t.stepCarPhysics(light,tr,1/60,116);
+   t.stepCarPhysics(coasting,tr,1/60,116);
+   check(light.ang>coasting.ang+.015&&Math.abs(light.collisionYaw)<Math.abs(initial),'steering works on the first frame of a side impact');
+   light.inR=false;
+   for(let i=2;i<50;i++)t.stepCarPhysics(light,tr,1/60,100+i*1000/60);
+   check(Math.abs(light.collisionYaw)<.04,'spin damps quickly and gives the driver full control');
+   const initialPose=side(4).map(snapshot),continuous=side(4);
+   solve(continuous,400);
+   const first=continuous.map(v=>v.collisionYaw);
+   for(let i=1;i<=14;i++){
+     for(let j=0;j<2;j++){
+       const [x,y,ang,vx,vy]=initialPose[j];
+       Object.assign(continuous[j],{x,y,ang,vx,vy});
+     }
+     solve(continuous,400+i*16);
+   }
+   check(same(first,continuous.map(v=>v.collisionYaw)),'continued contact cannot replay the collision turn');
+   continuous.forEach((c,j)=>Object.assign(c,{x:initialPose[j][0],y:initialPose[j][1],vx:initialPose[j][3],vy:initialPose[j][4],collisionYaw:0}));
+   solve(continuous,900);
+   check(Math.abs(continuous[0].collisionYaw)>.3,'a distinct later impact can rotate the truck again');
+
+   const [front,head]=solve([make(0,4,{vx:125}),make(1,3,{x:44,vx:-100,ang:Math.PI})]);
+   check(Math.abs(front.collisionYaw)<.02&&Math.abs(head.collisionYaw)<.02&&front.vx<125&&head.vx>-100,'centered head-on collision slows both without spinning');
+   const [still,creep]=solve([make(0,4,{}),make(1,3,{x:44.0,vx:-3})]);
+   check(!still.collisionYaw&&!creep.collisionYaw&&forward(still)<4&&forward(creep)<4,'low-speed contact cannot launch a truck');
+   const [passing,finished]=side(4);finished.finished=true;
+   const beforeFinish=snapshot(passing);solve([passing,finished]);
+   check(same(beforeFinish,snapshot(passing)),'a finished driver cannot block the next driver');
+   const [ground,up]=side(4);up.z=25;
+   const beforeAir=snapshot(ground);solve([ground,up]);
+   check(same(beforeAir,snapshot(ground)),'vertically separated trucks do not collide');
+   const [wallside,shove]=side(4);wallside.y=-63;shove.y=-33;
+   solve([wallside,shove]);
+   check(Math.abs(wallside.y)<70&&Math.abs(wallside.collisionYaw)<=4,'the wall keeps a pushed truck within the course');
+
+   const local=side(4),rival=side(4,true),peer=side(4),peerSource=snapshot(peer[0]),remoteSource=snapshot(rival[1]);
+   peer[0].isRemote=true;
+   solve(local);g.online=true;solve(rival);solve(peer);
+   check(same(remoteSource,snapshot(rival[1]))&&same(peerSource,snapshot(peer[0])),'peer poses stay untouched in the local collision solver');
+   check(same(snapshot(local[0]).slice(3),snapshot(rival[0]).slice(3))&&same(snapshot(local[1]).slice(3),snapshot(peer[1]).slice(3)),
+     'each multiplayer driver receives their own collision response exactly once');
+   const stopped=()=>side(4).map(c=>Object.assign(c,{vx:0,vy:0}));
+   const both=stopped(),host=stopped(),guest=stopped();host[1].isRemote=true;guest[0].isRemote=true;
+   solve(both);solve(host);solve(guest);
+   const offlineGap=Math.hypot(both[0].x-both[1].x,both[0].y-both[1].y);
+   const onlineGap=Math.hypot(host[0].x-guest[1].x,host[0].y-guest[1].y);
+   check(same(snapshot(both[0]),snapshot(host[0]))&&same(snapshot(both[1]),snapshot(guest[1])),
+     'the two owners together separate by the same distance as offline '+[offlineGap,onlineGap]);
+   const parked=stopped(),parkedPeer=stopped();
+   parked[1].repair=parkedPeer[1].repair=2;parkedPeer[1].isRemote=true;
+   solve(parked);solve(parkedPeer);
+   check(same(snapshot(parked[0]),snapshot(parkedPeer[0])),'an immobile peer still gives the moving truck the full correction');
+   const wire=t.packCar(rival[0]),observer=make(0,4,{isRemote:true});
+   rival[0].ang+=rival[0].collisionYaw*.05;
+   const turned=t.packCar(rival[0]),stamp=performance.now();
+   g.cars=[observer];t.applyNetPacket(wire,stamp-100,'rival');t.applyNetPacket(turned,stamp-30,'rival');
+   t.stepRemoteInterp(observer,tr,1/60,stamp+85);
+   check(Math.abs(observer.ang-rival[0].ang)<.012&&!observer.collisionYaw,'remote rendering receives the angle and does not apply another spin');
+   const classes=results.map(r=>({...r,kick:+r.kick.toFixed(2),yaw:+r.yaw.toFixed(2),speed:+r.speed.toFixed(1)}));
+   return {classes,offlineGap:+offlineGap.toFixed(2),onlineGap:+onlineGap.toFixed(2)};
+ }finally{Object.assign(g,saved);}
+}"""
+
 # A matched and mismatched tire get the same pedal, heading, upgrade and ground. Use
 # coast/turn and launch separately so rolling resistance cannot masquerade as side slip.
 ADHESION = """()=>{const t=__offroad,tr=t.buildCourse(0),out=[];
@@ -291,7 +416,7 @@ GUARDRAILS = """i=>{
  function pose(c,w,inset,heading){
    const s=tr.sp[w.k];
    Object.assign(c,{x:(w.x1+w.x2)/2-w.nx*inset,y:(w.y1+w.y2)/2-w.ny*inset,ang:s.ang+heading,
-     vx:w.tx*110+w.nx*160,vy:w.ty*110+w.ny*160,spIdx:w.k,steerHold:0,lastSteer:0});
+     vx:w.tx*110+w.nx*160,vy:w.ty*110+w.ny*160,spIdx:w.k,lap:1,cp:0,finished:false,steerHold:0,lastSteer:0});
  }
  const grid=Array.from({length:12},(_,j)=>t.makeCar(j,{}));
  t.placeGrid(tr,grid);
@@ -352,7 +477,7 @@ LAP = """i=>{
  const cars=Array.from({length:12},(_,j)=>t.makeCar(j,{isBot:true}));
  g.cars=cars;t.placeGrid(tr,cars);
  require(cars.every((c,i)=>cars.slice(i+1).every(b=>Math.hypot(c.x-b.x,c.y-b.y)>=30)),'overlapping start slots');
- let largestStep=0,airborne=0;
+ let largestStep=0,airborne=0,peakCollisionYaw=0;
  for(let tick=0;tick<240*60&&!cars.every(c=>c.finished);tick++){
    for(const c of cars){
      if(c.finished)continue;
@@ -360,7 +485,9 @@ LAP = """i=>{
      if(c.z>3)airborne++;
      const delta=Math.abs(c.spIdx-old);largestStep=Math.max(largestStep,Math.min(delta,N-delta));
    }
-   t.resolveCollisions();g.parts.length=0;
+   t.resolveCollisions(tick*1000/60);
+   for(const c of cars)peakCollisionYaw=Math.max(peakCollisionYaw,Math.abs(c.collisionYaw));
+   g.parts.length=0;
  }
  let minRadius=Infinity,clearance=Infinity;const crossings=[];
  const det=(x,y,X,Y)=>x*Y-y*X;
@@ -411,7 +538,7 @@ LAP = """i=>{
    if(x*y<=0 && z*w<=0)railIntersections++;
  }
  const rises=sp.filter(p=>Math.abs(p.camber)>.11).map(p=>{const n=Math.sign(p.camber)*tr.hw*.78;return tr.sampleH(p.x+p.nx*n,p.y+p.ny*n)-tr.sampleH(p.x-p.nx*n,p.y-p.ny*n);}).sort((a,b)=>a-b);
- return {railIntersections,hidden:tr.hiddenRailPixels,outerRise:+rises[Math.floor(rises.length*.5)].toFixed(1),airborne,heightRange:Math.round(Math.max(...heights)-Math.min(...heights)),steep:+Math.max(...grade).toFixed(2),depth:+depth.toFixed(2),cover:+(tr.totalLen*tr.hw*2/(1620*1272)).toFixed(3),id:tr.id,length:Math.round(tr.totalLen),halfWidth:tr.hw,minRadius:Math.round(minRadius),
+ return {railIntersections,hidden:tr.hiddenRailPixels,outerRise:+rises[Math.floor(rises.length*.5)].toFixed(1),airborne,peakCollisionYaw:+peakCollisionYaw.toFixed(2),heightRange:Math.round(Math.max(...heights)-Math.min(...heights)),steep:+Math.max(...grade).toFixed(2),depth:+depth.toFixed(2),cover:+(tr.totalLen*tr.hw*2/(1620*1272)).toFixed(3),id:tr.id,length:Math.round(tr.totalLen),halfWidth:tr.hw,minRadius:Math.round(minRadius),
    clearance:Math.round(clearance),finishers:cars.filter(c=>c.finished).length,largestStep,crossings};
 }"""
 
@@ -466,28 +593,20 @@ MARKER = """()=>{
  Object.assign(g,{cars:[c],trackIdx:0,mySlot:0,screen:'race',viewMode:'follow',roundView:null,parts:[],pickups:[],floats:[],shake:0});
  const stroke=ctx.stroke;let strokes=0;
  ctx.stroke=function(...args){
-   if(this.strokeStyle.replaceAll(' ','')!=='rgba(255,241,169,0.9)')return stroke.apply(this,args);
-   this.save();this.strokeStyle='#00ffdb';this.lineWidth=3;stroke.apply(this,args);this.restore();strokes++;
+   if(this.strokeStyle==='#82fff0')strokes++;
+   return stroke.apply(this,args);
  };
  try{
    const counts=[];
    for(const inset of [72,45,24]){
      Object.assign(c,{x:(w.x1+w.x2)/2-w.nx*inset,y:(w.y1+w.y2)/2-w.ny*inset,ang:s.ang+.28,spIdx:w.k});
-     C.ready=false;t.render(20000);
-     const screen=p=>[(C.ox+(p[0]-C.cx)*C.scale)*C.dpr,(C.oy+(p[1]-C.cy)*C.scale)*C.dpr];
-     const [x,y]=screen(t.proj(w.x1,w.y1,w.h1+10)),[xx,yy]=screen(t.proj(w.x2,w.y2,w.h2+10));
-     const dx=xx-x,dy=yy-y,len=Math.hypot(dx,dy),px=ctx.getImageData(0,0,cv.width,cv.height).data;
-     let markers=0,outside=0;
-     for(let j=0;j<px.length;j+=4){
-       if(px[j]>4||px[j+1]<250||Math.abs(px[j+2]-219)>5)continue;
-       markers++;const rx=j/4%cv.width+.5-x,ry=Math.floor(j/4/cv.width)+.5-y;
-       const u=(rx*dx+ry*dy)/(len*len);
-       if(u>0 && u<1 && (dx*ry-dy*rx)*Math.sign(dx)/len>1)outside++;
+     for(const role of ['local','remote','bot']){
+       Object.assign(c,{isMe:role==='local',isRemote:role==='remote',isBot:role==='bot'});
+       strokes=0;C.ready=false;t.render(20000);
+       if(strokes!==(role==='local'?1:0))throw Error('driver ring '+[role,inset,strokes]);
+       counts.push(strokes);
      }
-     if(outside)throw Error('player marker visible through foreground rail '+outside);
-     counts.push(markers);
    }
-   if(strokes!==3 || !counts[0])throw Error('player marker control missing '+counts);
    return counts;
  }finally{ctx.stroke=stroke;g.screen='menu';}
 }"""
