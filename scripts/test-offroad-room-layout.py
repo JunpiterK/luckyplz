@@ -232,6 +232,39 @@ def guest_water_cannon(host, guest):
         guest.keyboard.up('ArrowDown')
 
 
+def guest_gold_pickup(host, guest):
+    guest.keyboard.down('ArrowDown')
+    try:
+        position=guest.evaluate("""()=>{const {G}=__offroad,[host,me]=G.cars,tr=G.track;
+          const k=tr.sp.findIndex(s=>Math.hypot(s.x-host.x,s.y-host.y)>440&&G.pickups.every(p=>!p.alive||Math.hypot(s.x-p.x,s.y-p.y)>100));
+          if(k<0)throw Error('No distant supply station');
+          const s=tr.sp[k];Object.assign(me,{x:s.x,y:s.y,ang:s.ang,spIdx:k,vx:0,vy:0,vz:0,z:0});
+          return [s.x,s.y];
+        }""")
+        host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
+        drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive);
+          c.bag=['oil','seal','cage','rally'];c.useAt=K.room.clock()+2000;
+          Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
+          K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
+            g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
+          return p.id;
+        }""")
+        for page in (guest,host):
+            page.wait_for_function("""id=>{const {G,K}=__offroad,s=K.S().game.gear;
+              const receipt=s.receipts.filter(e=>e.id===id);
+              return receipt.length===1&&receipt[0].kind==='goldFlip'&&receipt[0].slot===1&&receipt[0].targetSlot===0&&receipt[0].rack===-1&&
+                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,cage,rally'&&
+                [...s.shots,...s.bursts].some(m=>m.gold&&m.k==='flip'&&m.src===1&&m.dst===0);
+            }""",arg=drop_id)
+        guest.evaluate("""id=>{const {K}=__offroad;K.room.x('cl',{id,r:K.S().game.r})}""",drop_id)
+        host.wait_for_function("""id=>{const s=__offroad.K.S().game.gear;
+          return s.bursts.filter(b=>b.gold&&b.src===1&&b.dst===0).length===1&&s.receipts.filter(e=>e.id===id).length===1;
+        }""",arg=drop_id)
+        print('A full-rack guest automatically fired one gold missile across the course; both drivers received the same award and target.',flush=True)
+    finally:
+        guest.keyboard.up('ArrowDown')
+
+
 def emp_round(pages):
     host,guest=pages[:2]
     host.keyboard.down('ArrowDown')
@@ -595,6 +628,7 @@ def run(pw, origin, screens, seven=False):
             if not seven:
                 guest_water_cannon(h,g)
                 guest_aim_camera(h,g)
+                guest_gold_pickup(h,g)
         if seven:
             for p in pages:
                 assert p.evaluate("__offroad.G.cars.length===7&&__offroad.G.cars.every(c=>!c.isBot)")

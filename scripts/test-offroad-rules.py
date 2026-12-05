@@ -24,7 +24,7 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
+  src=src.replace('test:{driverVisibility','test:{rollPickupKind,render,gearPoint,bakeToView,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -378,6 +378,47 @@ def check_puddle_spray(p):
         'fast pixels and drops',fast['lit'],fast['drops'],'truck left and right',truck['left'],truck['right'],flush=True)
 
 
+def gold_pickups(p):
+  p.evaluate("""()=>{
+    const {G:g,test:t}=__offroad;
+    const ok=(value,message)=>{if(!value)throw Error(message)};
+    const kinds=[['flip','goldFlip'],['stun','goldStun']];
+    for(const [base,gold] of kinds){
+      ok(t.rollPickupKind([base],[],()=>.24999)===gold,'gold just below 25%');
+      ok(t.rollPickupKind([base],[],()=>.25)===base,'ordinary from 25% onward');
+      for(const [,occupied] of kinds)ok(t.rollPickupKind([base],[{kind:occupied}],()=>0)===base,'one shared gold box limit');
+    }
+    ok(t.rollPickupKind(['spin'],[],()=>0)==='spin','other supplies retain their normal variant');
+    const cars=g.cars,drops=g.pickups,shotCount=t.shots.length;
+    try{
+      const [me,second,first]=g.cars=[0,1,2].map(slot=>t.makeCar(slot,{id:'gold-'+slot,isMe:slot===0}));
+      g.cars.forEach((c,i)=>Object.assign(c,{x:250+450*i,y:460,rank:1,progress:.3+i*.1,team:null}));
+      me.bag=['oil','seal','cage','rally'];me.useAt=t.raceClock()+2000;
+      let id=5100;
+      const collect=(kind)=>{
+        const drop={id:id++,kind,x:me.x,y:me.y,k:me.spIdx,alive:true};g.pickups=[drop];
+        t.checkPickups();t.checkPickups();return drop;
+      };
+      const shot=(gold,k,expected)=>{
+        const n=t.shots.length,drop=collect(gold),m=t.shots.at(-1);
+        ok(!drop.alive&&t.shots.length===n+1&&m.gold&&m.k===k&&m.src===0&&m.dst===expected.slot,'shoot actual leader once at any distance');
+        ok(m.tx===expected.x&&m.ty===expected.y&&m.end-m.at===620,'normal flight and dodge window');
+        const receipt=t.pickupEffects.at(-1);
+        ok(receipt.kind===gold&&receipt.targetSlot===expected.slot&&receipt.rack===-1,'instant pickup receipt');
+        ok(me.bag.join()==='oil,seal,cage,rally','full inventory preserved');
+      };
+      shot('goldFlip','flip',first);
+      me.progress=.9;shot('goldStun','stun',first);
+      first.team=me.team='red';second.team='blue';shot('goldFlip','flip',second);
+      const n=t.shots.length;second.finished=true;
+      ok(collect('goldStun').alive&&t.shots.length===n,'no active opponent keeps box on the track');
+      second.finished=false;second.retired=true;first.team='blue';shot('goldStun','stun',first);
+      ok(collect('flip').alive&&t.shots.length===n+1,'ordinary missile still requires an empty inventory slot');
+    }finally{t.shots.splice(shotCount);g.cars=cars;g.pickups=drops;t.syncBag();}
+  }""")
+  print('Gold boxes: spawn odds and cap, full inventory, leader and second place, teams, finish and exactly-once collection.',flush=True)
+
+
 def water_puddle(b):
  ctx,p=visit(b,land=True)
  try:
@@ -491,11 +532,11 @@ def local(b):
    ok([...document.querySelectorAll('#itemRack button')].every(b=>b.querySelector('svg,img')&&b.getAttribute('aria-label')),'rack artwork and accessible names');
    v.vx=v.vy=v.z=0; // A stationary target stays at the missile's predicted impact point.
    ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
-   ok(v.hit.flip-v.hit.flipAt===3600,'missile clock');const until=v.hit.flip;
+   ok(v.hit.flip-v.hit.flipAt===5000,'missile clock');const until=v.hit.flip;
    const before=[v.x,v.y,v.ang];v.inL=v.inGas=true;t.stepCarPhysics(v,g.track,1/30,now+60);
    ok(before.every((n,i)=>n===[v.x,v.y,v.ang][i])&&!v.vx&&!v.vy,'immobilizes steering and propulsion');
    ok(!t.impact(v,'stun',until-1)&&!t.impact(v,'stun',until+1799)&&v.hit.flip===until,'no overlap or immediate chain');
-   ok(t.creditStop(v,until+500,now-18000,now)===now-18000+3600,'idle exemption');
+   ok(t.creditStop(v,until+500,now-18000,now)===now-18000+5000,'idle exemption');
    for(const z of cars)reset(z);
    for(const [attack,counter] of shieldPairs){
      reset(v);v.bag=[counter];ok(t.useGear(v,0,counter,-1),'armed '+counter);
@@ -535,7 +576,7 @@ def local(b):
       ok(shot.tx===500&&shot.ty===500,'fixed landing point');
       v.x=790;v2.x=505;v2.y=500;t.detonate(shot,now);
       ok(!v.hit[k]&&!c.hit[k]&&t.bursts.at(-1).x===500,'dodged the marked blast');
-      ok(k==='stun'?v2.hit.stun>now&&v2.hit.empSplash:!v2.hit.flip,'only EMP has area damage');
+      ok(k==='stun'?v2.hit.stun>now&&v2.hit.empSplash:!v2.hit.flip&&v2.hit.missilePush,'missile pressure does not overturn nearby rivals');
     }
    cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
    for(const [k,duration] of [['spike',4200],['spin',3600],['oil',3600]]){
@@ -655,6 +696,7 @@ def local(b):
     ok(t.useGear(c,0,'medkit',-1)&&!c.bag.length&&c.repair===1&&!c.guardUntil,'spending a kit during engine repair frees a slot');
     c.repair=0;c.bag=[];c.rallyUntil=c.useAt=c.guardUntil=0;c.hit={};t.syncBag();
     return 'kit, HUD, input cooldown, immunity, boost duration and stock';}"""))
+  gold_pickups(p)
   support_items(p)
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
@@ -728,6 +770,58 @@ def local(b):
   }""")
   p.evaluate("""()=>{const {G:g,test:t}=__offroad;t.checkLeases(t.raceClock()+20002);if(!g.cars[0].retired)throw Error('idle');}""")
  finally:ctx.close()
+def missile_pressure(b):
+ ctx,p=visit(b)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  print('Missile pressure',p.evaluate("""()=>{const {G:g,test:t}=__offroad,tr=g.track,now=t.raceClock();
+    const point=tr.sp[24],x=point.x,y=point.y;
+    const ok=(value,message)=>{if(!value)throw Error(message)};
+    const make=(slot,d,z=0,team='blue')=>Object.assign(t.makeCar(slot,{vIdx:0}),
+      {x:x+d,y,z,spIdx:24,ang:point.ang,team});
+    const source=make(0,-20,0,'red'),target=make(1,0),near=make(2,30),far=make(3,-64);
+    const outside=make(4,90),ally=make(5,42,0,'red'),airborne=make(6,5,64),shielded=make(7,40),recovering=make(8,36);
+    shielded.shield.roll=now+3000;recovering.guardUntil=now+1500;
+    g.cars=[source,target,near,far,outside,ally,airborne,shielded,recovering];
+    const shot={k:'flip',src:0,dst:1,x:x-200,y,tx:x,ty:y,tk:24};
+    t.detonate(shot,now);
+    const blast=t.bursts.at(-1),push=near.hit.missilePush;
+    ok(blast.r===86&&blast.struck.join()==='1'&&blast.pushed.join()==='2,3','separate direct and wave outcomes');
+    ok(target.hit.flip-target.hit.flipAt===5000&&!target.hit.missilePush,'direct hit cannot take pressure too');
+    ok(push.dx>far.hit.missilePush.dx*-1&&far.hit.missilePush.dx<0&&Math.abs(push.dy)<1e-5&&push.at<far.hit.missilePush.at,
+      'outward distance falloff and a nearer arrival');
+    ok(!near.hit.flip&&!near.guardUntil&&!t.raceEffects(near,0).locked,'mild push preserves controls');
+    ok(!shielded.shield.roll&&shielded.hit.blockAt===now&&!shielded.hit.missilePush,'roll cage intercepts wave');
+    target.hit={};target.guardUntil=0;target.shield.roll=now+3000;target.x=x;target.y=y;target.z=0;
+    g.cars=[source,target];
+    t.detonate(shot,now+1);
+    ok(target.hit.blockAt===now+1&&!target.hit.flip&&!target.hit.missilePush,'roll cage intercepts direct hit once');
+    target.x=x+38;t.detonate(shot,now+2);
+    ok(!target.hit.flip&&target.hit.missilePush?.dx>0,'dodging the direct hit leaves only a mild wave');
+
+    const car=t.makeCar(0,{vIdx:0,isMe:false}),peer=t.makeCar(1,{id:'test-peer',isRemote:true});
+    const place=c=>Object.assign(c,{x,y,z:0,ang:point.ang,spIdx:24,vx:0,vy:0,inGas:false,inBrk:false});
+    g.cars=[place(car),place(peer)];g.mySlot=0;
+    const snapshot=(rev,hit)=>({gear:{rev,cars:[[[],hit,{},0,0,0],[[],hit,{},0,0,0]],
+      traps:[],drops:[],next:1}});
+    const flat={...tr,surfaceH:()=>0,waterPools:[],washboards:[],muds:[],sandZones:[],iceZones:[],gravelZones:[],nearbyRails:new Map()};
+    const record=JSON.parse(JSON.stringify({missilePush:push}));
+    t.restoreGear(snapshot(7100,record),true);
+    for(let frame=1;frame<=15;frame++)t.stepCarPhysics(car,flat,.016,push.at+16*frame);
+    const partial=car.x-x;
+    t.restoreGear(snapshot(7101,record));t.restoreGear(snapshot(7099,{}));
+    for(let frame=16;frame<=38;frame++)t.stepCarPhysics(car,flat,.016,push.at+16*frame);
+    ok(partial>0&&partial<push.dx&&Math.abs(car.x-x-push.dx)<1e-5,'serializing and replaying restores remaining movement without doubling');
+    const stamp=performance.now(),netX=Math.round((x+push.dx)*10)/10;
+    peer.x=netX;peer.y=Math.round(y*10)/10;
+    t.applyNetPacket([1,1,netX*10,peer.y*10,0,0,point.ang*100,0,0,0,1,0,0,24,0,0,1],stamp,'test-peer');
+    t.stepRemoteInterp(peer,tr,.016,stamp);
+    ok(peer.netBuf.length===1&&Math.abs(peer.x-netX)<1e-5,'remote view consumes reported movement without adding a second wave');
+    return {directMs:5000,near:Math.hypot(push.dx,push.dy),far:Math.hypot(far.hit.missilePush.dx,far.hit.missilePush.dy)};
+  }"""),flush=True)
+ finally:ctx.close()
+
 def rooms(b):
  for access in ['public','named','hidden']:
   ch,h=visit(b,mode='multi');cg,g=visit(b,mode='multi')
@@ -782,6 +876,16 @@ def rooms(b):
      clocks=lambda p:p.evaluate("__offroad.G.cars.map(c=>[c.hit.stunAt||0,c.hit.stun||0,c.guardUntil||0])")
      assert clocks(h)==clocks(g),'Every client must receive the same EMP draw and immunity deadlines'
      print('Host and guest agree on the EMP outcomes.',flush=True)
+     h.wait_for_function("""()=>{const {G,test}=__offroad,c=G.cars[1];
+       return (c.guardUntil||0)<=test.raceClock()&&!!test.impactPosition(c);}""")
+     expected=h.evaluate("""()=>{const {G,test}=__offroad,c=G.cars[1],pos=test.impactPosition(c);
+       test.detonate({k:'flip',src:0,dst:1,x:G.cars[0].x,y:G.cars[0].y,
+         tx:pos.x-36,ty:pos.y,tk:pos.spIdx},test.raceClock());
+       test.gearSave();return c.hit.missilePush;}""")
+     assert expected and expected['dx']>0
+     g.wait_for_function("""at=>__offroad.G.cars[1].hit.missilePush?.at===at""",arg=expected['at'])
+     assert g.evaluate("__offroad.G.cars[1].hit.missilePush")==expected and not g.evaluate("Boolean(__offroad.G.cars[1].hit.flip)")
+     print('Host and guest agree on the missile pressure receipt.',flush=True)
     # Keep the host active; the guest's auto-gas is not human input.
     for _ in range(11):h.keyboard.press('ArrowLeft');h.wait_for_timeout(2850)
     h.wait_for_function('__offroad.G.cars[1].retired===true');assert not h.evaluate('__offroad.G.cars[0].retired')
@@ -897,7 +1001,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);airlift_item(b);water_puddle(b);camera_rules(b)
+   solo_opponents(b);local(b);missile_pressure(b);airlift_item(b);water_puddle(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)

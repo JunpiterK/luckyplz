@@ -14,7 +14,7 @@ preview = args.parse_args().preview
 server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(base['LocalFiles'], directory=str(base['PUBLIC'])))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView};window.__offroad = {')
+src = base['GAME'].read_text('utf8').replace('window.__offroad = {', 'window.driveTest={drivePedal,createBrakePedal,stepCarPhysics,containTruck,makeCar,resetRoundRules,syncBag,render,gearPoint,bakeToView,GOLD_UPGRADE_CHANCE};window.__offroad = {')
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel='chrome', args=['--mute-audio'])
@@ -24,17 +24,38 @@ try:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
+        gold_guide={
+            'en':('Golden missile','Golden EMP','second place','team race'),
+            'ja':('金のミサイル','金のEMP弾','2位','チーム戦'),
+            'zh':('黄金导弹','黄金 EMP 弹','第二名','团队赛'),
+            'ko':('황금 미사일','황금 EMP탄','2위','팀전'),
+        }
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
             assert page.locator('#chooseSolo').is_visible() and page.locator('#chooseMulti').is_visible()
             assert not page.locator('#driveGuide').is_visible()
+            page.evaluate("sessionStorage.removeItem('offroad.driveGuide.v1')")
             page.click('#chooseSolo')
             assert page.locator('#driveGuide:modal h2').inner_text()==heading
             assert page.locator('#driveGuide .guide-columns p:visible').count()==2
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
-        page.click('#guideDone')
+            page.click('#guideDone')
+            page.click('#openItemGuide')
+            guide=page.locator('#itemGuide:modal')
+            guide.locator('[data-guide-group="attack"]').click()
+            missile,emp,second,team=gold_guide[lang]
+            for usual,gold,name in [('flip','goldFlip',missile),('stun','goldStun',emp)]:
+                card=guide.locator(f'[data-guide-item="{gold}"]')
+                assert card.locator('h3').inner_text()==name
+                description=card.locator('p').inner_text()
+                assert second in description and team in description
+                original=guide.locator(f'[data-guide-item="{usual}"] svg image')
+                assert card.locator('svg image').get_attribute('href')==original.get_attribute('href')
+            chance=page.evaluate('Math.round(driveTest.GOLD_UPGRADE_CHANCE*1000)/10')
+            assert f'{chance:g}%' in guide.locator('#itemGuideHint').inner_text()
+            page.keyboard.press('Escape')
         page.click('#openItemGuide')
         guide=page.locator('#itemGuide:modal')
         items=set()
@@ -45,7 +66,7 @@ try:
             ])""")
             assert cards and all(name and 'undefined' not in description and description and artwork for _,name,description,artwork in cards)
             items.update(k for k,_,_,_ in cards)
-        assert len(items)==15 and {'airlift','magnet','jumpjack','medkit'}<=items,items
+        assert len(items)==17 and {'airlift','magnet','jumpjack','medkit','goldFlip','goldStun'}<=items,items
         page.keyboard.press('Escape')
         assert not guide.count() and page.locator('#openItemGuide').evaluate('e=>e===document.activeElement')
         page.reload(wait_until='domcontentloaded');page.click('#chooseSolo')
