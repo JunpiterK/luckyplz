@@ -1152,7 +1152,7 @@ def local(b):
   p.wait_for_function("__offroad.G.cars[0].useAt<=__offroad.test.raceClock()")
   p.locator('#itemRack [data-slot="4"][data-item="ground"]').tap()
   p.wait_for_function("!__offroad.G.cars[0].bag.includes('ground') && __offroad.G.cars[0].shield.pulse>__offroad.test.raceClock()")
-  for w,h in [(320,640),(390,844),(844,390)]:
+  for w,h in [(320,640),(640,320),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
    p.evaluate("""()=>{
@@ -1173,7 +1173,10 @@ def local(b):
     const laps=logical(document.querySelector('#sbBox')),rank=logical(document.querySelector('#hudPos'));
     if(Math.abs(laps.x-rank.x-rank.w)>10||Math.abs(laps.y-rank.y)>10)throw Error('time and laps beside rank on left');
     if(views.length!==3||views.some((v,i)=>v.w<44||v.h<44||v.y>20||v.y!==views[0].y||(i>0&&v.x<views[i-1].x+views[i-1].w))||
-      width-views[2].x-views[2].w>20||menu.w<44||menu.h<44||menu.y<views[0].y+views[0].h)throw Error('three camera targets at top right with settings below');
+      width-views[2].x-views[2].w>20)throw Error('three camera targets at top right');
+    const infoGap=views[0].x-(menu.x+menu.w);
+    if(menu.w<44||menu.h<44||infoGap<0||infoGap>16||Math.abs(menu.y+menu.h/2-views[0].y-views[0].h/2)>4)
+      throw Error('race info must sit immediately left of the cameras on the same row');
     const pedals=[...document.querySelectorAll('.grip button')].map(logical);
     if(pedals.length!==4||pedals.some(b=>Math.min(b.w,b.h)<=48))throw Error('four enlarged pedals');
     const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#sbBox,#raceOptions summary,#raceViews button')].map(rect);
@@ -1183,6 +1186,25 @@ def local(b):
     }
     track.textContent=trackName;cash.textContent=cashAmount;cash.hidden=cashHidden;
    }""")
+   info=p.locator('#raceOptions summary')
+   info.tap()
+   p.locator('#raceOptions[open] .race-options-panel').wait_for()
+   p.evaluate("""()=>{
+    const panel=document.querySelector('.race-options-panel').getBoundingClientRect();
+    const views=document.querySelector('#raceViews').getBoundingClientRect();
+    const rotated=innerHeight>innerWidth;
+    if(panel.left<0||panel.top<0||panel.right>innerWidth+1||panel.bottom>innerHeight+1||
+       (rotated?panel.right>views.left+1:panel.top<views.bottom-1))throw Error('race info panel must open below the cameras within the viewport');
+    for(const button of document.querySelectorAll('#btnSnd,#btnMenu')){
+      const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      if(Math.min(r.width,r.height)<44||!button.contains(hit))throw Error('race info action unreachable: '+button.id);
+    }
+   }""")
+   p.locator('#btnSnd').press('Escape')
+   assert not p.locator('#raceOptions').evaluate('d=>d.open')
+   assert info.evaluate('el=>el===document.activeElement')
+   p.keyboard.press('Tab')
+   assert p.locator('#raceViews button').first.evaluate('el=>el===document.activeElement')
   p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[0];
     Object.assign(c,{bag:['airlift','medkit'],useAt:0,repair:0,z:0,hit:{}});
     t.syncBag();document.querySelector('#itemRack [data-item="airlift"]').click();
