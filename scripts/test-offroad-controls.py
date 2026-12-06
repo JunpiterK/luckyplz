@@ -24,6 +24,18 @@ try:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
+        guide_key='offroad.driveGuide.v2'
+        page.goto(origin+'/build.json')
+        page.evaluate("""()=>{sessionStorage.setItem('offroad.driveGuide.v1','1');
+            sessionStorage.setItem('lp_friend_join',JSON.stringify({
+              code:'ABCD23',fp:'abcdefghijklmnopqrstuv',activity:'race',friend:'host',viewer:'guest'
+            }));}""")
+        for query in ('r=ABCD23','r=ABCD23&fj=1'):
+            page.goto(origin+'/games/offroad/?lang=en&'+query,wait_until='domcontentloaded')
+            page.locator('#driveGuide:modal').wait_for()
+            assert not page.locator('.lpr-lobby:visible,.lpr-sheet:visible').count()
+            assert page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
+        page.evaluate("sessionStorage.removeItem('lp_friend_join')")
         gold_guide={
             'en':('Golden missile','Golden EMP','second place','team race','once per lap','up to {}','starred'),
             'ja':('金のミサイル','金のEMP弾','2位','チーム戦','1周につき1回','最大{}個','星付き'),
@@ -34,9 +46,16 @@ try:
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
         rack_ranges={'en':('1–3','4–6'),'ja':('1〜3','4〜6'),'zh':('1–3','4–6'),'ko':('1~3','4~6')}
+        trap_single_tap={'en':'Tap once','ja':'1回押すと','zh':'点一次','ko':'한 번 누르면'}
+        trap_terms={'en':('oil','spikes','once'),'ja':('オイル','スパイク','1回'),
+                    'zh':('油','路钉','点一下'),'ko':('기름','스파이크','한 번')}
         camera_labels={'en':['Wide','Follow','Close'],'ja':['全景','追尾','接写'],
                        'zh':['全景','跟车','近景'],'ko':['전체','추적','근접']}
-        for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
+        for lang,label,heading in [('en','Booster','Driving and items'),('ja','ブースター','操作とアイテムの使い方'),
+                                   ('zh','加速器','驾驶与道具使用'),('ko','부스터','조작법과 아이템 사용법')]:
+            page.evaluate('key=>localStorage.removeItem(key)',guide_key)
+            w,h=(320,640) if lang in ('ja','ko') else (640,320)
+            page.set_viewport_size({'width':w,'height':h})
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
             assert page.locator('#chooseSolo').is_visible() and page.locator('#chooseMulti').is_visible()
@@ -44,10 +63,27 @@ try:
                 'buttons=>buttons.map(b=>b.textContent.trim())'
             )==[f'{i} {name}' for i,name in enumerate(camera_labels[lang],1)]
             assert not page.locator('#driveGuide').is_visible()
-            page.evaluate("sessionStorage.removeItem('offroad.driveGuide.v1')")
-            page.click('#chooseSolo')
-            assert page.locator('#driveGuide:modal h2').inner_text()==heading
-            assert page.locator('#driveGuide .guide-columns p:visible').count()==2
+            multiplayer_entry=lang=='en'
+            page.click('#chooseMulti' if multiplayer_entry else '#chooseSolo')
+            instructions=page.locator('#driveGuide:modal')
+            assert instructions.locator('h2').inner_text()==heading
+            assert not page.locator('#btnMpCreate' if multiplayer_entry else '#btnSoloStart').is_visible()
+            for key in ('steerGuide','pedalControls','viewControls','rackGuide','aimControls','supportControls','trapControls'):
+                message=instructions.locator('[data-rtext="'+key+'"]')
+                assert message.is_visible() and message.inner_text().strip() not in ('',key)
+            trap_tip=instructions.locator('[data-rtext="trapControls"]')
+            assert all(term in trap_tip.inner_text() for term in trap_terms[lang])
+            trap_tip.scroll_into_view_if_needed()
+            assert trap_tip.evaluate("""el=>{const r=el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}""")
+            box=instructions.bounding_box()
+            assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,box
+            page.keyboard.press('Escape')
+            page.touchscreen.tap(1,1)
+            assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
+            instructions.locator('#guideReference').tap()
+            page.locator('#itemGuide:modal #itemGuideDone').tap()
+            assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
             assert page.locator('.guide-rack-row').evaluate_all(
                 "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
             )==['123','456']
@@ -58,6 +94,12 @@ try:
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
             page.click('#guideDone')
+            if multiplayer_entry:
+                page.locator('#btnMpCreate').wait_for()
+                page.click('#chooseMode')
+                page.click('#chooseSolo')
+            page.locator('#btnSoloStart').wait_for()
+            assert page.evaluate('key=>localStorage.getItem(key)',guide_key)=='1'
             assert page.locator('#vehMeta .veh-contact strong').inner_text()==contact_labels[lang]
             note=page.locator('#vehMeta .veh-contact span').inner_text()
             assert len(note)>12 and not note.endswith('Contact')
@@ -68,6 +110,8 @@ try:
             assert rack_ranges[lang][1] in guide.locator('#itemGuideHint').inner_text()
             guide.locator('[data-guide-group="attack"]').click()
             assert rack_ranges[lang][0] in guide.locator('#itemGuideHint').inner_text()
+            for kind in ('spike','oil'):
+                assert trap_single_tap[lang] in guide.locator(f'[data-guide-item="{kind}"] p').inner_text()
             for usual,gold,name in [('flip','goldFlip',missile),('stun','goldStun',emp)]:
                 card=guide.locator(f'[data-guide-item="{gold}"]')
                 assert card.locator('h3').inner_text()==name
@@ -79,6 +123,13 @@ try:
             hint=guide.locator('#itemGuideHint').inner_text()
             assert all(part in hint for part in (f'{chance:g}%',limit.format(cap),star))
             page.keyboard.press('Escape')
+        second_tab=ctx.new_page()
+        second_tab.goto(origin+'/games/offroad/?lang=ko',wait_until='domcontentloaded')
+        second_tab.click('#chooseMulti')
+        second_tab.locator('#btnMpCreate').wait_for()
+        assert not second_tab.locator('#driveGuide').is_visible()
+        second_tab.close()
+        page.set_viewport_size({'width':844,'height':390})
         page.click('#openItemGuide')
         guide=page.locator('#itemGuide:modal')
         items=set()

@@ -238,6 +238,81 @@ def guest_support_items(host, guest):
         guest.keyboard.up('ArrowDown')
 
 
+def guest_trap_feedback(host, guest):
+    guest.keyboard.down('ArrowDown')
+    try:
+        guest.locator('#raceViews [data-view="close"]').tap()
+        guest.wait_for_function("__offroad.CAM.mode==='close'")
+        for kind, reject, route_index in [('oil', False, 100), ('spike', False, 125), ('spike', True, 145)]:
+            guest.evaluate("""k=>{const {G}=__offroad,c=G.cars[G.mySlot],s=G.track.sp[k];
+              Object.assign(c,{x:s.x,y:s.y,z:0,vx:0,vy:0,ang:s.ang,spIdx:k});
+            }""",route_index)
+            host.wait_for_function("""k=>{const {G}=__offroad,p=G.cars[1].netBuf.at(-1),s=G.track.sp[k];
+              return p&&Math.hypot(p.x-s.x,p.y-s.y)<24;
+            }""",arg=route_index)
+            host.evaluate("""kind=>{const {G,K}=__offroad,c=G.cars[1];
+              Object.assign(c,{bag:['medkit',kind,kind],useAt:0,hit:{},guardUntil:0});
+              K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;g.gear.cars[1][1]=c.hit;
+                g.gear.cars[1][3]=0;g.gear.cars[1][4]=0;return g;});
+            }""",kind)
+            guest.evaluate("""({kind,reject})=>{const {G,K,proj}=__offroad,room=K.room;
+              const ctx=document.querySelector('#cv').getContext('2d');
+              const c=G.cars[G.mySlot],original=room.x,translate=ctx.translate;
+              const probe=window.trapFeedback={before:[],after:[],idle:[],press:null,draws:0,stop:false,viewChanged:false};
+              const confirmed=()=>room.state().game.gear.traps.find(t=>t.owner===c.id&&t.requestAt===probe.press?.at);
+              ctx.translate=function(x,y){
+                const p=probe.press;
+                if(p){const q=proj(p.x,p.y,G.track.surfaceH(p.x,p.y,p.sp)+1);
+                  if(Math.hypot(q[0]-x,q[1]-y)<.20)probe.draws++;}
+                return translate.call(this,x,y);
+              };
+              const frame=()=>{if(probe.stop)return;
+                if(__offroad.CAM.mode!=='close'||document.querySelector('#itemRack .quick-pending,#itemRack .aim'))probe.viewChanged=true;
+                if(probe.press){const phase=confirmed()?probe.after:probe.sent?probe.idle:probe.before;
+                  phase.push(probe.draws);probe.draws=0;}
+                requestAnimationFrame(frame);
+              };
+              requestAnimationFrame(frame);
+              room.x=function(event,req){
+                if(event!=='gearUse'||req.k!==kind||probe.press)return original.call(this,event,req);
+                probe.press={x:c.x,y:c.y,sp:c.spIdx,at:req.trapAt,seq:req.pose[1]};
+                const s=G.track.sp[(c.spIdx+8)%G.track.N];
+                Object.assign(c,{x:s.x,y:s.y,z:0,vx:0,vy:0,ang:s.ang,spIdx:(c.spIdx+8)%G.track.N});
+                setTimeout(()=>{probe.sent=performance.now();original.call(room,event,reject?{...req,rev:-1}:req);},270);
+              };
+              probe.restore=()=>{probe.stop=true;room.x=original;ctx.translate=translate;};
+            }""",{'kind':kind,'reject':reject})
+            try:
+                guest.locator(f'#itemRack [data-slot="0"][data-item="{kind}"]').tap()
+                guest.wait_for_function('trapFeedback.before.some(n=>n===1)')
+                press=guest.evaluate('trapFeedback.press')
+                if reject:
+                    guest.wait_for_function("""()=>trapFeedback.sent&&trapFeedback.idle.slice(-3).every(x=>x===0)&&
+                      trapFeedback.idle.length>=3&&performance.now()-trapFeedback.sent<1100""")
+                    assert guest.evaluate("k=>__offroad.G.cars[1].bag.filter(item=>item===k).length",kind)==2
+                    assert not host.evaluate('at=>__offroad.K.S().game.gear.traps.some(t=>t.requestAt===at)',press['at'])
+                else:
+                    for page in (host,guest):
+                        # Driving over another crate during the delayed reply may add an unrelated item.
+                        page.wait_for_function("""([at,kind])=>{const {G,K}=__offroad,bag=G.cars[1].bag;
+                          return K.S().game.gear.traps.filter(t=>t.requestAt===at&&t.k===kind).length===1&&
+                            bag.includes('medkit')&&bag.filter(item=>item===kind).length===1;}""",arg=[press['at'],kind])
+                    guest.wait_for_function('trapFeedback.after.filter(n=>n===1).length>=3')
+                    assert guest.evaluate('trapFeedback.after.every(n=>n<=1)')
+                    installed=host.evaluate('at=>__offroad.K.S().game.gear.traps.find(t=>t.requestAt===at)',press['at'])
+                    assert abs(installed['x']-press['x'])<=0.051 and abs(installed['y']-press['y'])<=0.051
+                    assert installed['at']==press['at'] and installed['arm']-installed['at']=={'oil':600,'spike':300}[kind]
+                    assert host.evaluate('seq=>{const n=(__offroad.G.cars[1].netSeq-seq+65536)%65536;return n>0&&n<32768;}',press['seq'])
+                assert not guest.evaluate('trapFeedback.viewChanged')
+            finally:
+                guest.evaluate('trapFeedback.restore()')
+        guest.locator('#raceViews [data-view="whole"]').tap()
+        guest.wait_for_function("__offroad.CAM.mode==='whole'")
+        print('Guest immediately sees each trap preview. The delayed approval replaces it at the press pose and rejection removes it without spending.',flush=True)
+    finally:
+        guest.keyboard.up('ArrowDown')
+
+
 def guest_water_cannon(host, guest):
     host.keyboard.down('ArrowDown')
     guest.keyboard.down('ArrowDown')
@@ -756,6 +831,7 @@ def run(pw, origin, screens, seven=False):
                 host_collect_existing_station(h,g,station)
             guest_support_items(h,g)
             if not seven:
+                guest_trap_feedback(h,g)
                 guest_water_cannon(h,g)
                 guest_aim_camera(h,g)
                 guest_gold_pickup(h,g)

@@ -25,7 +25,7 @@ def visit(b,land=False,mode='solo'):
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
   src=src.replace('test:{driverVisibility','test:{counterOpportunity,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
-    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,canCollectDrop,canReachPickup,drawPickup,airJetMist,airliftWash,'
+    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,canCollectDrop,canReachPickup,drawPickup,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
@@ -135,8 +135,17 @@ def camera_rules(b):
       cancel();frame();ok(cam.mode==='close','cancel restores close view');
       await arm(k);tap();ok(cam.mode==='close'&&!me.bag.length,'fire restores close view');t.shots.splice(0);
     }
-    await arm('oil');ok(cam.mode==='whole','trap enters direct targeting too');
-    pose(v,145);frame();tap(me);ok(cam.mode==='close'&&!me.bag.length&&!t.traps.at(-1)?.flight,'tapping your own truck lays a trap behind and restores the view');
+    for(const mode of ['whole','follow','close']){
+      choose(mode);const scale=cam.scale;
+      for(const k of ['oil','spike']){
+        me.bag=[k];me.useAt=0;t.syncBag();const count=t.traps.length;
+        if(k==='oil')document.querySelector('[data-slot="0"]').click();
+        else window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));
+        frame();const trap=t.traps.at(-1);
+        ok(shown(mode,scale)&&!me.bag.length&&t.traps.length===count+1&&trap.k===k&&trap.x===me.x&&trap.y===me.y&&
+          !document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'single press places '+k+' in '+mode+' view');
+      }
+    }
     // Find two real positions on this course at cannon range, one tappable and one hidden.
     let visible,hidden;
     for(let i=0;i<tr.N&&(!visible||!hidden);i+=8){
@@ -785,15 +794,28 @@ def automatic_attack(b):
     for(const k of ['flip','spin']){
       quick(k);ok(t.shots.length===1&&t.shots[0].dst===immediate.slot&&t.shots[0].k===k&&!me.bag.length,'next rival auto shot '+k);
     }
-    for(const k of ['spike','oil']){
-      quick(k);const trap=t.traps.at(-1);
-      ok(!me.bag.length&&trap?.k===k&&trap.y>immediate.y&&trap.flight.y===me.y,'throws '+k+' ahead of the near rival');
+    for(const [k,armMs] of [['spike',300],['oil',600]]){
+      equip(k);me.bag=[k,k];t.syncBag();const x=me.x,y=me.y,sp=me.spIdx,at=t.raceClock();
+      rack().click();const trap=t.traps.at(-1);
+      ok(me.bag.join()===k&&trap?.k===k&&trap.x===x&&trap.y===y&&trap.sp===sp&&
+        trap.at>=at&&trap.arm-trap.at===armMs&&!trap.flight,'one tap places '+k+' at the press location');
+      t.chooseItem(0);
+      ok(t.traps.length===1&&me.bag.join()===k&&!document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'immediate double input cannot spend the second '+k);
     }
+    equip('flip');me.bag.push('oil');t.syncBag();rack().click();
+    document.querySelector('#itemRack [data-slot="1"]').click();
+    ok(me.bag.join()==='flip'&&t.traps.length===1&&!document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'another trap slot cancels a pending missile aim');
+    const remote=rival(6,520,.312);remote.netSession=2;
+    const packet=[6,3,0,4000,0,1000,157,0,0,0,1,2,10,20,0,0,2];
+    const clock=t.raceClock(),site=t.trapPressSite(remote,packet,clock-300,clock);
+    ok(site&&site.x===0&&site.y===400&&site.at===clock-300&&remote.y===520,'verified guest press remains at its original pose');
+    ok(!t.trapPressSite(remote,packet,clock-1600,clock)&&!t.trapPressSite(remote,packet,clock+500,clock)&&
+      !t.trapPressSite(remote,[...packet.slice(0,16),1],clock,clock)&&!t.trapPressSite(remote,[5,...packet.slice(1)],clock,clock),
+      'too old, future, old-session and other-seat trap coordinates are rejected');
     immediate.finished=true;quick('flip');ok(t.shots.at(-1)?.dst===farther.slot,'finished rivals are skipped');immediate.finished=false;
     immediate.y=800;quick('spin');ok(t.puddles.length===1&&!t.shots.length,'out-of-range water uses wake puddle');immediate.y=460;
     behind.retired=true;nextBehind.retired=true;pose(me,400,.40,'red');
     quick('flip');ok(!t.shots.length&&me.bag[0]==='flip'&&rack().classList.contains('aim'),'no forward missile target preserves manual aiming');
-    quick('spike');ok(!t.traps.length&&me.bag[0]==='spike'&&rack().classList.contains('aim'),'unavailable forward throw preserves manual aiming');
     quick('spin');ok(t.puddles.length===1&&!me.bag.length,'first place water uses wake');
     pose(me,400,.30,'red');behind.retired=nextBehind.retired=false;
     me.vy=230;farther.y=570;quick('stun');
@@ -813,7 +835,7 @@ def automatic_attack(b):
     const manual=t.shots.at(-1);t.detonate(manual,t.raceClock());
     ok(!manual.safeOwner&&me.hit.stun>0,'manual EMP keeps its existing source splash');
   }""")
-  print('Quick attacks: nearby rank, team and finish filters, throws, wake fallback, safe EMP prediction, rear fallback and source-only protection.',flush=True)
+  print('Quick attacks and one-press traps: original position and timing, input cooldown, rank and team filters, wake fallback and safe EMP.',flush=True)
  finally: ctx.close()
 
 
@@ -1123,11 +1145,8 @@ def local(b):
   p.keyboard.press('Digit7');p.keyboard.press('Digit8')
   assert p.evaluate("__offroad.G.cars[0].bag.join()==='medkit,spin,ground,flip,baffle,oil'")
   p.keyboard.press('Digit3')
-  p.wait_for_selector('#itemRack [data-slot="2"].aim')
-  p.evaluate("""()=>{const {G,test:t}=__offroad,pt=t.bakeToView(...t.gearPoint(G.cars[G.mySlot],15));
-   const cv=document.querySelector('#cv'),box=cv.getBoundingClientRect();
-   cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:box.left+pt[0],clientY:box.top+pt[1],button:0}));}""")
   p.wait_for_function("!__offroad.G.cars[0].bag.includes('oil') && __offroad.test.traps.some(t=>t.k==='oil')")
+  assert not p.locator('#itemRack .quick-pending,#itemRack .aim').count()
   p.wait_for_function("__offroad.G.cars[0].useAt<=__offroad.test.raceClock()")
   p.keyboard.press('Digit6')
   p.wait_for_function("!__offroad.G.cars[0].bag.includes('baffle') && __offroad.G.cars[0].shield.water>__offroad.test.raceClock()")
