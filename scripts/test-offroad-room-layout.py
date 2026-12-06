@@ -62,6 +62,23 @@ def visible_driver_ring(page):
     return result['pixels']
 
 
+def no_stray_gold(host, guest):
+    # A gold crate fires a missile or EMP at the other driver the moment a truck touches it, and a missile now lands
+    # almost every time. The steps below set up their own crates and shots, so a crate that either truck happens to
+    # drive over must not stop a driver in the middle of one. Turn gold back into ordinary crates and hold off new gold.
+    host.evaluate("""()=>{const {G,K}=__offroad,later=K.room.clock()+900000;
+      for(const p of G.pickups){
+        if(p.catchupSlot!=null)p.alive=false;
+        else if(p.kind==='goldFlip'||p.kind==='goldStun'){p.kind=p.regularKind||(p.kind==='goldFlip'?'flip':'stun');delete p.regularKind;}
+      }
+      G.pickups=G.pickups.filter(p=>p.alive);
+      G.supply.publicAt=G.supply.catchupAt=later;
+      K.commit(g=>{g.gear.rev++;g.gear.drops=G.pickups.map(p=>({...p}));g.gear.supply={...G.supply};return g;});
+    }""")
+    for page in (host,guest):
+        page.wait_for_function("()=>!__offroad.G.pickups.some(p=>p.alive&&(p.kind==='goldFlip'||p.kind==='goldStun'||p.catchupSlot!=null))")
+
+
 def guest_recovery(host, guest):
     # Seed a stopped guest on the authority; recover and accelerate through the real HUD.
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],now=K.room.clock();
@@ -181,7 +198,8 @@ def guest_aim_camera(host, guest):
         # The guest leads (lap 2), so the nearest rank is the host behind it.
         host.wait_for_function("()=>__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
         for p in (host,guest):
-            p.wait_for_function("()=>__offroad.G.cars[1].bag.join()==='flip,flip'&&!__offroad.G.cars[0].hit.stun&&!__offroad.G.cars[0].guardUntil")
+            # The guest is on lap 2 and free to drive over a crate, so count the missiles instead of matching the whole rack.
+            p.wait_for_function("()=>__offroad.G.cars[1].bag.slice(0,2).join()==='flip,flip'&&!__offroad.G.cars[0].hit.stun&&!__offroad.G.cars[0].guardUntil")
         guest.wait_for_function("()=>(__offroad.G.cars[0].netBuf.at(-1)?.t||0)>performance.now()-300")
         assert guest.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')=='whole'
         guest.locator('#raceViews [data-view="close"]').tap()
@@ -192,7 +210,7 @@ def guest_aim_camera(host, guest):
         guest.keyboard.press('Digit1')
         for p in [host,guest]:
             p.wait_for_function("""t=>{const s=__offroad.K.S().game.gear;
-              return s.bursts.some(b=>b.k==='flip'&&b.src===1&&b.dst===0&&b.at>t)&&__offroad.G.cars[1].bag.join()==='flip';
+              return s.bursts.some(b=>b.k==='flip'&&b.src===1&&b.dst===0&&b.at>t)&&__offroad.G.cars[1].bag.filter(k=>k==='flip').length===1;
             }""",arg=last)
         # Nothing about the press changed the view or opened an aim state.
         for p in (host,guest):
@@ -201,8 +219,9 @@ def guest_aim_camera(host, guest):
         assert host.evaluate("__offroad.CAM.mode")=='whole'
         # The repeated presses hit the cooldown and then the empty slot: one charge was spent, one remains.
         guest.wait_for_timeout(900)
+        flips="__offroad.G.cars[1].bag.filter(k=>k==='flip').length"
         for p in (host,guest):
-            assert p.evaluate("__offroad.G.cars[1].bag.join()")=='flip'
+            assert p.evaluate(flips)==1
             n=p.evaluate("t=>__offroad.K.S().game.gear.bursts.filter(b=>b.k==='flip'&&b.src===1&&b.at>t).length",last)
             assert n<=1,n
         # Tapping the canvas only steers; it never fires the remaining missile.
@@ -210,10 +229,67 @@ def guest_aim_camera(host, guest):
           cv.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
         }""")
         guest.wait_for_timeout(500)
-        assert guest.evaluate("__offroad.G.cars[1].bag.join()")=='flip'
+        assert guest.evaluate(flips)==1
     finally:
         host.keyboard.up('ArrowDown')
     print('First-place guest fired one missile at the trailing host with a single press; repeated presses spent one charge and the view never changed.',flush=True)
+
+
+def guest_booster_dodge(host, guest):
+    # The host fires at the guest one place ahead. A missile follows a truck that only drives, and is shaken off
+    # by a booster fired while it is in the air. The guest fires that booster when its own booster button lights up.
+    host.keyboard.down('ArrowDown')
+    try:
+        clear="""()=>{const {G,K}=__offroad,[h,c]=G.cars;
+          Object.assign(h,{bag:['flip'],hit:{},shield:{},guardUntil:0,useAt:0});
+          Object.assign(c,{hit:{},shield:{},guardUntil:0});
+          K.commit(g=>{g.gear.rev++;
+            g.gear.cars[0]=[h.bag,h.hit,h.shield,0,0,h.rallyUntil];
+            g.gear.cars[1][1]=c.hit;g.gear.cars[1][2]=c.shield;g.gear.cars[1][3]=0;return g;});
+          return Math.max(0,...K.S().game.gear.bursts.map(b=>b.at));
+        }"""
+        ready="""()=>{const {G,K}=__offroad,[h,c]=G.cars,now=K.room.clock();
+          return h.bag.join()==='flip'&&!(c.hit.flip>now)&&!(c.hit.stun>now)&&!c.guardUntil&&c.nitro>0&&c.nitroT<=.12&&!c.inBrk&&c.repair<=0;}"""
+        outcome="""t=>{const {G,K}=__offroad,burst=K.S().game.gear.bursts.find(b=>b.k==='flip'&&b.src===0&&b.dst===1&&b.at>t);
+          return burst?{dodged:!!burst.dodged,struck:burst.struck.includes(1),flipped:G.cars[1].hit.flip>K.room.clock()}:null;}"""
+        last=host.evaluate(clear)
+        host.wait_for_function("()=>__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
+        for p in (host,guest):
+            p.wait_for_function(ready)
+        guest.evaluate("""()=>{const {K}=__offroad,data=window.boostDodge={lit:false,fired:false};
+          const tick=()=>{
+            const chased=(K.S().game.gear?.shots||[]).some(m=>m.k==='flip'&&m.src===0&&m.dst===1&&!m.done);
+            if(chased&&document.querySelectorAll('#ctrl .nitro-btn.dodge').length===2)data.lit=true;
+            if(data.lit&&!data.fired){data.fired=true;window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true}));}
+            if(!data.fired)requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }""")
+        host.keyboard.press('Digit1')
+        for p in (host,guest):
+            p.wait_for_function('t=>!!('+outcome+')(t)',arg=last)
+            seen=p.evaluate(outcome,last)
+            assert seen=={'dodged':True,'struck':False,'flipped':False},seen
+        assert guest.evaluate('boostDodge')=={'lit':True,'fired':True}
+        guest.wait_for_function("!document.querySelector('#ctrl .nitro-btn.dodge')")
+        # The same shot without a booster lands on the guest wherever it has driven to.
+        last=host.evaluate(clear)
+        for p in (host,guest):
+            p.wait_for_function(ready)
+        host.keyboard.press('Digit1')
+        for p in (host,guest):
+            p.wait_for_function('t=>!!('+outcome+')(t)',arg=last)
+            seen=p.evaluate(outcome,last)
+            assert seen=={'dodged':False,'struck':True,'flipped':True},seen
+        # Put the guest back on its wheels for the tests that follow.
+        host.evaluate("""()=>{const {G,K}=__offroad,[h,c]=G.cars;
+          Object.assign(c,{hit:{},guardUntil:0});h.bag=[];
+          K.commit(g=>{g.gear.rev++;g.gear.cars[0][0]=h.bag;g.gear.cars[1][1]=c.hit;g.gear.cars[1][3]=0;return g;});
+        }""")
+        guest.wait_for_function("()=>{const c=__offroad.G.cars[1];return !c.hit.flip&&!c.guardUntil;}")
+    finally:
+        host.keyboard.up('ArrowDown')
+    print('Host missile followed the leading guest: the guest shook one off with a booster fired when its button lit, and the next one landed.',flush=True)
 
 
 def guest_support_items(host, guest):
@@ -278,10 +354,14 @@ def guest_trap_feedback(host, guest):
             host.wait_for_function("""k=>{const {G}=__offroad,p=G.cars[1].netBuf.at(-1),s=G.track.sp[k];
               return p&&Math.hypot(p.x-s.x,p.y-s.y)<24;
             }""",arg=route_index)
+            # The delayed request moves the guest eight spline points on, and a supply crate sits at one of those
+            # landing spots. A crate of the same kind would refill the charge counted below, so mark every station
+            # as already collected on this lap.
             host.evaluate("""kind=>{const {G,K}=__offroad,c=G.cars[1];
-              Object.assign(c,{bag:['medkit',kind,kind],useAt:0,hit:{},guardUntil:0});
+              const taken=Object.fromEntries(G.pickups.filter(p=>Number.isInteger(p.gate)&&p.gate>=0).map(p=>[p.gate,c.lap]));
+              Object.assign(c,{bag:['medkit',kind,kind],useAt:0,hit:{},guardUntil:0,pickupLaps:{...c.pickupLaps,...taken}});
               K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;g.gear.cars[1][1]=c.hit;
-                g.gear.cars[1][3]=0;g.gear.cars[1][4]=0;return g;});
+                g.gear.cars[1][3]=0;g.gear.cars[1][4]=0;g.gear.cars[1][7]=c.pickupLaps;return g;});
             }""",kind)
             guest.evaluate("""({kind,reject})=>{const {G,K,proj}=__offroad,room=K.room;
               const ctx=document.querySelector('#cv').getContext('2d');
@@ -321,7 +401,7 @@ def guest_trap_feedback(host, guest):
                     assert not host.evaluate('at=>__offroad.K.S().game.gear.traps.some(t=>t.requestAt===at)',press['at'])
                 else:
                     for page in (host,guest):
-                        # Driving over another crate during the delayed reply may add an unrelated item.
+                        # Exactly one charge is spent. Public crates can still add an unrelated item.
                         page.wait_for_function("""([at,kind])=>{const {G,K}=__offroad,bag=G.cars[1].bag;
                           return K.S().game.gear.traps.filter(t=>t.requestAt===at&&t.k===kind).length===1&&
                             bag.includes('medkit')&&bag.filter(item=>item===kind).length===1;}""",arg=[press['at'],kind])
@@ -377,7 +457,7 @@ def guest_water_cannon(host, guest):
         water_slot.tap()
         for page in (guest,host):
             page.wait_for_function("""()=>{const {G,K}=__offroad,pools=K.S().game.gear.puddles;
-              return pools?.length===1&&pools[0].end-pools[0].at===6000&&G.cars[1].bag.join()==='spin';
+              return pools?.length===1&&pools[0].end-pools[0].at===6000&&G.cars[1].bag.filter(k=>k==='spin').length===1;
             }""")
         assert host.evaluate('__offroad.K.S().game.gear.puddles')==guest.evaluate('__offroad.K.S().game.gear.puddles')
         print('Guest single press left one water puddle behind (rival out of range), spent one charge and synchronized the six-second puddle.',flush=True)
@@ -401,14 +481,17 @@ def guest_water_cannon(host, guest):
                 const pos=c.netBuf.at(-1);
                 if(shot&&!holder&&pos&&Math.hypot(pos.x-shot.tx,pos.y-shot.ty)<38&&K.room.clock()<shot.end)data.inside=true;
               },10);
-              setTimeout(()=>clearInterval(timer),3500);
+              // The press can wait on the rack for a while. The probe has to outlive it and the 620 ms flight.
+              setTimeout(()=>clearInterval(timer),12000);
             }""",is_holder)
         emp_slot=guest.locator('#itemRack [data-slot="0"][data-item="stun"]')
         emp_slot.tap()
         for page in (host,guest):
             page.wait_for_function("""()=>{const {G,K}=__offroad,shot=window.quickEmpProof.shot;
               const burst=K.S().game.gear.bursts.find(b=>b.k==='stun'&&b.src===1&&b.dst===0);
-              return shot?.dst===0&&shot.safeOwner&&Number.isFinite(shot.originZ)&&G.cars[1].bag.join()==='stun'&&
+              // The guest is on lap 2 and parked beside the blast, where a supply crate can be collected again.
+              // Count the EMPs instead of requiring an otherwise empty rack.
+              return shot?.dst===0&&shot.safeOwner&&Number.isFinite(shot.originZ)&&G.cars[1].bag.filter(k=>k==='stun').length===1&&
                 burst?.struck?.includes(0)&&!burst.struck.includes(1)&&!G.cars[1].hit.stun;
             }""")
         assert host.evaluate('quickEmpProof.shot')==guest.evaluate('quickEmpProof.shot')
@@ -592,6 +675,8 @@ def account_room_nickname(page):
         page.wait_for_function("document.querySelector('.lpr-prof input').value==='변경한닉네임'")
         page.click('.lpr-x')
         page.click('#btnMpJoin')
+        # The sheet moves focus to its own control 30 ms after it opens. Text typed before that is lost.
+        page.wait_for_function("!!document.activeElement?.closest?.('.lpr-sheet')")
         field.fill('직접입력')
         field.fill('')
         finish('늦은닉네임')
@@ -846,6 +931,7 @@ def run(pw, origin, screens, seven=False):
                   window.dispatchEvent(new Event('pageshow'));return __offroad.G.raceElapsed;}""")
                 g.wait_for_function('at=>__offroad.G.raceElapsed>at+.25',arg=elapsed)
                 assert all(not p.locator('#soloResume').is_visible() for p in (h,g))
+            no_stray_gold(h,g)
             guest_recovery(h,g)
             station=guest_kit_pickup(h,g)
             if not seven:
@@ -855,6 +941,7 @@ def run(pw, origin, screens, seven=False):
                 guest_trap_feedback(h,g)
                 guest_water_cannon(h,g)
                 guest_aim_camera(h,g)
+                guest_booster_dodge(h,g)
                 guest_gold_pickup(h,g)
         if seven:
             for p in pages:

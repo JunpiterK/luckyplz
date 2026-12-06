@@ -134,16 +134,21 @@ SUPPLIES = """i=>{
    for(const count of [1,8,12]){
      g.cars=Array.from({length:count},(_,j)=>t.makeCar(j,{isBot:true}));
      t.placeGrid(tr,g.cars);g.pickups=[];t.spawnPickup(true);
-     require(g.pickups.length===16,'missing box on '+count+'-car grid');
+     require(g.pickups.length===13,'missing box on '+count+'-car grid');
      require(g.pickups.every(p=>g.cars.every(c=>Math.hypot(p.x-c.x,p.y-c.y)>=115)),'box under grid');
    }
-   const supplies=g.pickups.slice().sort((a,b)=>a.gate-b.gate);
-   require(supplies.every((p,j)=>p.gate===j),'duplicate station slot');
+   // Eight stations of two lanes. Three of the attack lanes stay empty, so a lap offers five attack crates and eight support crates.
+   const closed=[3,8,12],stocked=g.pickups.slice().sort((a,b)=>a.gate-b.gate),sites=t.pickupLayout(tr);
+   require(stocked.map(p=>p.gate).join()===[0,1,2,4,5,6,7,9,10,11,13,14,15].join(),'stocked station slots');
+   require(sites.length===16&&sites.every(Boolean),'every station keeps both lane sites');
+   // The lane geometry below is checked at every site, stocked or not.
+   const supplies=sites.map((site,gate)=>stocked.find(p=>p.gate===gate)||{...site,gate,kind:'spin',alive:true,closed:true});
+   require(supplies.filter(p=>p.closed).map(p=>p.gate).join()===closed.join(),'closed attack lanes');
    for(const [j,kind] of [[1,'medkit'],[2,'airlift'],[5,'magnet'],[9,'medkit'],[13,'jumpjack']])
      require(supplies[j].kind===kind,'guaranteed '+kind);
    const variants={goldFlip:'flip',goldStun:'stun'};
-   const attacks=[0,3,4,7,8,11,12,15].map(j=>variants[supplies[j].kind]||supplies[j].kind);
-   require(new Set(attacks).size===5&&attacks.every(k=>attacks.filter(v=>v===k).length<=2),'balanced starting attacks');
+   const attacks=[0,4,7,11,15].map(j=>variants[supplies[j].kind]||supplies[j].kind);
+   require(new Set(attacks).size===5&&attacks.every(k=>['flip','spin','stun','spike','oil'].includes(k)),'one starting attack crate of each kind');
    require(supplies[6].kind!==supplies[10].kind&&[6,10].every(j=>['baffle','ground'].includes(supplies[j].kind)),
      'two distinct projectile counters available from the first lap');
    const rotation=[2,5,13].flatMap(j=>[1,2,3].map(lap=>t.supplyKindForLap(supplies[j],lap)));
@@ -193,7 +198,7 @@ SUPPLIES = """i=>{
    g.cars=[];t.spawnPickup(false);
    const fresh=g.pickups.find(p=>p.gate===1);
    require(fresh?.id>repair.id&&fresh.x===repair.x&&fresh.y===repair.y&&fresh.kind==='medkit','stable refill');
-   require(g.pickups.length===16&&new Set(g.pickups.map(p=>p.id)).size===16,'duplicate pickup');
+   require(g.pickups.length===13&&new Set(g.pickups.map(p=>p.id)).size===13&&!g.pickups.some(p=>closed.includes(p.gate)),'duplicate pickup or a refilled closed lane');
    fresh.alive=false;g.cars=[car];
    Object.assign(car,{x:other.x,y:other.y,isRemote:true,netBuf:[{x:fresh.x,y:fresh.y,t:performance.now()}]});
    t.spawnPickup(false);
