@@ -55,8 +55,20 @@ create table if not exists public.lp_hits (
     is_new  boolean     not null default false,   -- 첫 방문 세션
     vn      int,                                  -- 이 방문자의 몇 번째 방문(세션)
     dur     int         not null default 0 check (dur >= 0), -- 머문 시간 ms(보이는 동안만)
-    me      boolean     not null default false    -- 운영자 본인 기기
+    me      boolean     not null default false,   -- 운영자 본인 기기
+    wat     int check (wat between 0 and 21600000), -- 유효 시간 ms: 보이는 동안 + 마지막 조작/이벤트 뒤 180초 이내
+    act     int check (act between 0 and 21600000), -- 손 댄 시간 ms: 마지막 진짜 조작 뒤 10초 이내
+    inp     int check (inp between 0 and 9999),     -- 진짜 조작 횟수(pointerdown·keydown)
+    fi      int check (fi between 0 and 3600000),   -- 첫 조작까지 ms
+    rd      smallint check (rd between 0 and 999),  -- 조작 묶음 수(20초 이상 쉬었다 다시 만지면 +1)
+    rm      text check (rm ~ '^[0-9a-f]{8}$')       -- 초대 방 표식(코드 해시 8자). 코드 원문은 없다
 );
+alter table public.lp_hits add column if not exists wat int check (wat between 0 and 21600000);
+alter table public.lp_hits add column if not exists act int check (act between 0 and 21600000);
+alter table public.lp_hits add column if not exists inp int check (inp between 0 and 9999);
+alter table public.lp_hits add column if not exists fi  int check (fi between 0 and 3600000);
+alter table public.lp_hits add column if not exists rd  smallint check (rd between 0 and 999);
+alter table public.lp_hits add column if not exists rm  text check (rm ~ '^[0-9a-f]{8}$');
 create index if not exists lp_hits_ts_idx   on public.lp_hits (ts desc);
 create index if not exists lp_hits_sid_idx  on public.lp_hits (sid, ts);
 create index if not exists lp_hits_seen_idx on public.lp_hits (seen desc);
@@ -167,6 +179,18 @@ create table if not exists public.lp_stat_secret (
 alter table public.lp_stat_secret enable row level security;
 revoke all on public.lp_stat_secret from anon, authenticated;
 
+-- 운영자 표시 표: vid(방문자) 또는 org(통신사 이름)에 me(내 기기)·known(아는 사람)·ok(확인된 사람) 표시. 상황판이 읽는다.
+create table if not exists public.lp_ops_tags (
+    kind text        not null check (kind in ('vid', 'org')),
+    key  text        not null check (char_length(key) between 1 and 80),
+    tag  text        not null check (tag in ('me', 'known', 'ok')),
+    note text        not null default '' check (char_length(note) <= 120),
+    at   timestamptz not null default now(),
+    primary key (kind, key)
+);
+alter table public.lp_ops_tags enable row level security;
+revoke all on public.lp_ops_tags from anon, authenticated;
+
 create or replace function public.lp_stat_ingest(p jsonb)
 returns void
 language plpgsql security definer
@@ -221,7 +245,8 @@ begin
 
     insert into public.lp_hits as h (
         id, vid, sid, path, sp, src, ref, kw, cmp, country, region, city, tz, asorg, dc,
-        dev, os, br, inapp, lang, blang, vw, vh, is_new, vn, dur, me)
+        dev, os, br, inapp, lang, blang, vw, vh, is_new, vn, dur, me,
+        wat, act, inp, fi, rd, rm)
     values (
         v_id, v_vid, v_sid,
         left(coalesce(nullif(p->>'path', ''), '/'), 200),
@@ -247,10 +272,24 @@ begin
         coalesce(p->>'new', '') = 'true',
         case when p->>'vn' ~ '^\d{1,6}$' then (p->>'vn')::int end,
         v_dur,
-        coalesce(p->>'me', '') = 'true')
+        (coalesce(p->>'me', '') = 'true'
+         or exists (select 1 from public.lp_ops_tags g where g.kind = 'vid' and g.key = v_vid::text and g.tag = 'me')),
+        -- 행동 신호(2026-12-07): 키가 없으면 null = 신호 없음(옛 클라이언트·옛 행)
+        case when p->>'wat' ~ '^\d{1,9}$' then least((p->>'wat')::bigint, 21600000)::int end,
+        case when p->>'act' ~ '^\d{1,9}$' then least((p->>'act')::bigint, 21600000)::int end,
+        case when p->>'inp' ~ '^\d{1,6}$' then least((p->>'inp')::int, 9999) end,
+        case when p->>'fi'  ~ '^\d{1,9}$' then least((p->>'fi')::bigint, 3600000)::int end,
+        case when p->>'rd'  ~ '^\d{1,5}$' then least((p->>'rd')::int, 999)::smallint end,
+        case when p->>'rm'  ~ '^[0-9a-f]{8}$' then p->>'rm' end)
     on conflict (id) do update
         set seen = now(),
-            dur  = greatest(h.dur, excluded.dur)
+            dur  = greatest(h.dur, excluded.dur),
+            wat  = greatest(h.wat, excluded.wat),
+            act  = greatest(h.act, excluded.act),
+            inp  = greatest(h.inp, excluded.inp),
+            rd   = greatest(h.rd,  excluded.rd),
+            fi   = coalesce(h.fi, excluded.fi),
+            rm   = coalesce(h.rm, excluded.rm)
         where h.sid = excluded.sid and h.ts > now() - interval '12 hours';
 
     -- 한 페이지뷰에 붙는 이벤트는 100개까지(같은 id 를 되풀이해 보내는 범람 차단)
@@ -569,7 +608,8 @@ begin
                (array_agg(h.ref order by h.ts) filter (where h.ref is not null))[1] ref,
                (array_agg(h.kw  order by h.ts) filter (where h.kw  is not null))[1] kw,
                bool_or(h.me) me, bool_or(h.dc) dc,
-               jsonb_agg(jsonb_build_object('p', h.path, 'd', h.dur, 't', h.ts) order by h.ts) pv
+               jsonb_agg(jsonb_strip_nulls(jsonb_build_object('p', h.path, 'd', h.dur, 't', h.ts,
+                          'a', h.act, 'w', h.wat, 'i', h.inp, 'f', h.fi, 'r', h.rd, 'rm', h.rm)) order by h.ts) pv
           from h group by h.sid
     ),
     pg as (
@@ -671,6 +711,65 @@ grant execute on function public.lp_ops_days(int) to authenticated;
 
 
 -- ---------------------------------------------------------------------
+-- 9b. 운영자 표시(me·known·ok) 읽기/쓰기 — 표 정의는 4절 위쪽
+-- ---------------------------------------------------------------------
+create or replace function public.lp_ops_tags()
+returns jsonb
+language plpgsql stable security definer
+set search_path = public
+as $$
+begin
+    if not public._lp_ops_allowed() then
+        raise exception 'forbidden' using errcode = '42501';
+    end if;
+    return (select coalesce(jsonb_agg(jsonb_build_object('kind', t.kind, 'key', t.key, 'tag', t.tag, 'note', t.note, 'at', t.at)
+                                      order by t.at desc), '[]'::jsonb)
+              from public.lp_ops_tags t);
+end;
+$$;
+revoke all on function public.lp_ops_tags() from public, anon;
+grant execute on function public.lp_ops_tags() to authenticated;
+
+
+-- 쓰기는 관리자 로그인만(읽기 키로는 못 쓴다). p_tag 가 null/'' 이면 삭제.
+-- 'me' 를 vid 에 붙이면 그 방문자의 지난 lp_hits.me 도 true 로 고친다. 표시를 지워도 되돌리지는 않는다.
+create or replace function public.lp_ops_tag_set(p_kind text, p_key text, p_tag text, p_note text default '')
+returns jsonb
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+    v_key text := btrim(coalesce(p_key, ''));
+begin
+    if not public.is_admin() then
+        raise exception 'forbidden' using errcode = '42501';
+    end if;
+    if p_kind is null or p_kind not in ('vid', 'org') then raise exception 'bad kind'; end if;
+    if char_length(v_key) not between 1 and 80 then raise exception 'bad key'; end if;
+    if p_kind = 'vid' then
+        if v_key !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'bad key'; end if;
+        v_key := lower(v_key);
+    end if;
+
+    if coalesce(p_tag, '') = '' then
+        delete from public.lp_ops_tags where kind = p_kind and key = v_key;
+    else
+        if p_tag not in ('me', 'known', 'ok') then raise exception 'bad tag'; end if;
+        insert into public.lp_ops_tags as t (kind, key, tag, note)
+        values (p_kind, v_key, p_tag, left(coalesce(p_note, ''), 120))
+        on conflict (kind, key) do update set tag = excluded.tag, note = excluded.note, at = now();
+        if p_kind = 'vid' and p_tag = 'me' then
+            update public.lp_hits set me = true where vid = v_key::uuid and not me;
+        end if;
+    end if;
+    return public.lp_ops_tags();
+end;
+$$;
+revoke all on function public.lp_ops_tag_set(text, text, text, text) from public, anon;
+grant execute on function public.lp_ops_tag_set(text, text, text, text) to authenticated;
+
+
+-- ---------------------------------------------------------------------
 -- 10. 읽기 전용 키 — 로그인 없이 상황판 숫자만 읽는 통로(분석 스크립트용)
 --     키 원문은 DB 에 없다. sha256 해시만 저장하고, 원문은 운영자 PC 의
 --     .keys/ops-read.key(깃 제외)에만 있다. 키를 없애려면 행을 지운다.
@@ -707,6 +806,7 @@ begin
                                                     coalesce((a->>'limit')::int, 50), coalesce((a->>'offset')::int, 0))
         when 'live'     then public.lp_ops_live(coalesce(a->'f', '{}'::jsonb))
         when 'days'     then public.lp_ops_days(coalesce((a->>'days')::int, 400))
+        when 'tags'     then public.lp_ops_tags()
     end;
 end;
 $$;

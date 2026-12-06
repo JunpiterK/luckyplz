@@ -261,6 +261,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 랜딩 iframe 속 게임은 페이지뷰를 만들지 않고 이벤트만 부모 페이지뷰에 붙인다. 로컬은 `?lp_stat=1` 로 켜고 `server.py` 가 `/api/p` 내용을 찍기만 한다
 - 원본 400일 + 200만 행 상한, 일별 요약 `lp_stat_days` 는 영구. 청소는 수집 호출 0.4% 확률(pg_cron 불필요)
 - **상관 서브쿼리 금지** — 페이지별 플레이 수를 상관 서브쿼리로 썼다가 30일 조회가 23초 걸렸다(조인으로 0.13초)
+- **게임 성적표·행동 지표 (2026-12-06, [docs/ops/OPS_FACTORS.md](docs/ops/OPS_FACTORS.md))** — "실제 사람이 어떤 게임을 더 하고 더 오래 하는가"는 이 카드로 본다. 순위 기준은 그 게임을 **해 본 독립 단위 수**(단골 묶음·단체 접속은 1로 접고 나머지는 방문자 1명씩)이고, 해 본 비율(90% 구간)·유효 시간 중앙값·다시 옴·편중 칩을 같이 본다. **조회 수나 머문 시간 합계로 게임 순위를 말하지 말 것** — 28일치에서 윷놀이 시간의 99%가 두 집단이었고, 반으로 나눠 다시 세면 시간 합계 1위는 39%만 같았다. 계산은 `opsEval.js` 의 `games()` 한 곳, 터미널은 `node scripts/ops-eval.mjs --games`
+  - 분류에 **운영자 주변(추정)**(운영자 PC 와 같은 유선 회선·같은 날의 다른 기기)과 **아는 사람**(운영자가 '누구인지 확인'에서 붙인 표시, `lp_ops_tags`)이 있다. 연 단위 15 미만은 '표본 부족'으로 순위에서 뺀다. **조작 신호는 일일 평가의 사람 분류에 쓰지 않는다** — 신호 도입일에 사람 수가 계단처럼 뛰어 추세 판정이 거짓이 된다
+  - **행동 신호** — `lpTrack.js` 가 페이지뷰마다 `wat`(유효 시간: 조작 뒤 3분 이내)·`act`(손 댄 시간)·`inp`(조작 횟수)·`fi`(첫 조작까지)·`rd`(조작 묶음)·`rm`(초대 방 코드의 해시)을 **기존 비컨에 실어** 보낸다. 비컨을 늘리거나 입력 내용·좌표를 수집하지 말 것. DB 는 `supabase/migrations/2026-12-07-ops-behavior.sql`(운영자 적용, [docs/OPERATOR_SQL_2026-12-07.md](docs/OPERATOR_SQL_2026-12-07.md))
+  - **`lp_stat_ingest` 본문은 세 파일(11-12 ops-stats · 12-06 security-hardening · 12-07 ops-behavior)이 같아야 한다** — 어느 것을 다시 돌려도 약한 함수로 되돌아가지 않게. 한 곳만 고치면 `node scripts/ops-behavior-sql.test.mjs` 가 잡는다
+  - 시험: `node scripts/ops-eval.test.mjs`(계산) · `node scripts/lptrack-signals.test.mjs`(수집기) · `node scripts/ops-behavior-sql.test.mjs`(SQL, PGlite)
 - **일일 평가 (2026-12-02)** — `/ops/` 맨 위 카드. 매일 06:00(KST) 기준 지난 28일 방문을 봇·단골 묶음(같은 회선 여러 명이 같은 시각 반복 — 회사망 등)·단체 접속(QR·단톡방 1시간 8명+)·사람·판별 불가로 나누고 최근 7일 vs 앞 7일을 날 단위 순열검정으로 판정한다. 계산은 `public/js/opsEval.js` 한 곳뿐이고 화면과 `node scripts/ops-eval.mjs`(읽기 키 CLI)가 같은 결과를 낸다. 상황판 기본 숫자는 첫 진단 때 34%가 봇이었다 — **추이 판단은 기본 KPI 가 아니라 이 카드의 '사람 방문'으로 할 것**
 
 **Analytics.** GA4 measurement ID 는 `G-NZDPE3H3DQ` (property: LuckyPlz). 이전 `notmeplz.com` ID `G-W91WWVNLD6` 는 어디에도 남아 있으면 안 된다 — 커밋 전 grep 할 것.

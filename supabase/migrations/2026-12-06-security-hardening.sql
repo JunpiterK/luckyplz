@@ -477,6 +477,26 @@ begin
     alter table public.lp_stat_secret enable row level security;
     revoke all on public.lp_stat_secret from anon, authenticated;
 
+    -- 행동 신호 칸·표시 표(2026-12-07-ops-behavior.sql 과 같은 정의). 없으면 ingest 가 실행 때 실패하므로 먼저 만든다
+    alter table public.lp_hits add column if not exists wat int check (wat between 0 and 21600000);
+    alter table public.lp_hits add column if not exists act int check (act between 0 and 21600000);
+    alter table public.lp_hits add column if not exists inp int check (inp between 0 and 9999);
+    alter table public.lp_hits add column if not exists fi  int check (fi between 0 and 3600000);
+    alter table public.lp_hits add column if not exists rd  smallint check (rd between 0 and 999);
+    alter table public.lp_hits add column if not exists rm  text check (rm ~ '^[0-9a-f]{8}$');
+
+    -- 운영자 표시 표: vid(방문자) 또는 org(통신사 이름)에 me(내 기기)·known(아는 사람)·ok(확인된 사람) 표시. 상황판이 읽는다.
+    create table if not exists public.lp_ops_tags (
+        kind text        not null check (kind in ('vid', 'org')),
+        key  text        not null check (char_length(key) between 1 and 80),
+        tag  text        not null check (tag in ('me', 'known', 'ok')),
+        note text        not null default '' check (char_length(note) <= 120),
+        at   timestamptz not null default now(),
+        primary key (kind, key)
+    );
+    alter table public.lp_ops_tags enable row level security;
+    revoke all on public.lp_ops_tags from anon, authenticated;
+
     execute $f$
     create or replace function public.lp_stat_ingest(p jsonb)
     returns void
@@ -532,7 +552,8 @@ begin
 
     insert into public.lp_hits as h (
         id, vid, sid, path, sp, src, ref, kw, cmp, country, region, city, tz, asorg, dc,
-        dev, os, br, inapp, lang, blang, vw, vh, is_new, vn, dur, me)
+        dev, os, br, inapp, lang, blang, vw, vh, is_new, vn, dur, me,
+        wat, act, inp, fi, rd, rm)
     values (
         v_id, v_vid, v_sid,
         left(coalesce(nullif(p->>'path', ''), '/'), 200),
@@ -558,10 +579,24 @@ begin
         coalesce(p->>'new', '') = 'true',
         case when p->>'vn' ~ '^\d{1,6}$' then (p->>'vn')::int end,
         v_dur,
-        coalesce(p->>'me', '') = 'true')
+        (coalesce(p->>'me', '') = 'true'
+         or exists (select 1 from public.lp_ops_tags g where g.kind = 'vid' and g.key = v_vid::text and g.tag = 'me')),
+        -- 행동 신호(2026-12-07): 키가 없으면 null = 신호 없음(옛 클라이언트·옛 행)
+        case when p->>'wat' ~ '^\d{1,9}$' then least((p->>'wat')::bigint, 21600000)::int end,
+        case when p->>'act' ~ '^\d{1,9}$' then least((p->>'act')::bigint, 21600000)::int end,
+        case when p->>'inp' ~ '^\d{1,6}$' then least((p->>'inp')::int, 9999) end,
+        case when p->>'fi'  ~ '^\d{1,9}$' then least((p->>'fi')::bigint, 3600000)::int end,
+        case when p->>'rd'  ~ '^\d{1,5}$' then least((p->>'rd')::int, 999)::smallint end,
+        case when p->>'rm'  ~ '^[0-9a-f]{8}$' then p->>'rm' end)
     on conflict (id) do update
         set seen = now(),
-            dur  = greatest(h.dur, excluded.dur)
+            dur  = greatest(h.dur, excluded.dur),
+            wat  = greatest(h.wat, excluded.wat),
+            act  = greatest(h.act, excluded.act),
+            inp  = greatest(h.inp, excluded.inp),
+            rd   = greatest(h.rd,  excluded.rd),
+            fi   = coalesce(h.fi, excluded.fi),
+            rm   = coalesce(h.rm, excluded.rm)
         where h.sid = excluded.sid and h.ts > now() - interval '12 hours';
 
     -- 한 페이지뷰에 붙는 이벤트는 100개까지(같은 id 를 되풀이해 보내는 범람 차단)

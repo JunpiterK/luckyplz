@@ -133,6 +133,11 @@ export async function onRequest(ctx) {
         tz: s(cf.timezone, 50), asorg, dc: !!asorg && DC.test(asorg),
         dev: d.dev, os: d.os, br: d.br, inapp: d.inapp,
     };
+    /* 행동 신호(2026-12): 있는 것만 싣는다 — 옛 클라이언트는 키가 없고 DB 에서 null(신호 없음)이 된다 */
+    for (const [k, hi] of [['wat', 21600000], ['act', 21600000], ['inp', 9999], ['fi', 3600000], ['rd', 999]]) {
+        if (b[k] != null && b[k] !== '' && typeof b[k] !== 'boolean') { const v = int(b[k], 0, hi); if (v != null) p[k] = v; }
+    }
+    if (typeof b.rm === 'string' && /^[0-9a-f]{8}$/.test(b.rm)) p.rm = b.rm;
     if (Array.isArray(b.ev) && b.ev.length) {
         p.ev = b.ev.slice(0, 20).map((e) => ({
             n: s(e && e.n, 32), g: s(e && e.g, 32),
