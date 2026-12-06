@@ -2156,7 +2156,7 @@ function rng(seed){let a=seed>>>0;return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.i
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function paintBoard(){
   /* Static lacquer, engraving and fabric are rasterized once, including at high DPR. */
-  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.addEventListener('contextlost',gfxLost);
   const g=c.getContext('2d');g.scale(DPR,DPR);const s=SZ,R0=rng(20261206);
   const box=(p,r)=>rr(g,s*p,s*p,s*(1-2*p),s*(1-2*p),s*r);
   const circle=(x,y,r)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2)};
@@ -2245,7 +2245,7 @@ let charge=null;        /* 던지기 버튼을 누르고 있는 동안 {t0,pow} 
 function resetFx(){for(const k in FX)delete FX[k];parts.length=0;bubbles.length=0;spectacles.length=0;for(const k in stackWob)delete stackWob[k]}
 /* Soft light is a cached sprite, avoiding a large shadowBlur on every mobile frame. */
 function glow(x,y,r,rgb,alpha){
-  let c=glowCache.get(rgb);if(!c){c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);
+  let c=glowCache.get(rgb);if(!c){c=document.createElement('canvas');c.width=c.height=128;c.addEventListener('contextlost',gfxLost);const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);
     gr.addColorStop(0,'rgba('+rgb+',.85)');gr.addColorStop(.24,'rgba('+rgb+',.3)');gr.addColorStop(.6,'rgba('+rgb+',.08)');gr.addColorStop(1,'rgba('+rgb+',0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
     if(glowCache.size>24)glowCache.clear();glowCache.set(rgb,c)}
   ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(c,x-r,y-r,r*2,r*2);ctx.restore();
@@ -2320,7 +2320,7 @@ const SPRC=new Map();
 function sprite(sp,ex,px){
   px=Math.max(16,Math.min(512,Math.ceil(px/8)*8));const key=sp+ex+px;let c=SPRC.get(key);
   if(!c){if(!ATLAS.complete||!ATLAS.naturalWidth)return null;
-    c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    c=document.createElement('canvas');c.width=c.height=px;c.addEventListener('contextlost',gfxLost);const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     g.drawImage(ATLAS,EXC[ex]*CELL,SPROW[sp]*CELL,CELL,CELL,0,0,px,px);
     if(SPRC.size>200)SPRC.clear();SPRC.set(key,c)}
   return c;
@@ -2367,9 +2367,9 @@ function drawPiece(sp,k,x,y,size,alpha,exOverride,o){
   const flip=((f.flip&&now<f.flip)?-1:1)*(o&&o.spin!=null?o.spin:1);
   const A=alpha==null?1:alpha;
   /* 그림자 — 높이 뜰수록 작고 옅게 */
-  const up=Math.max(0,-hy/size);
+  const up=Math.max(0,-hy/size),shK=Math.max(0.05,1-up*0.4);   /* 아주 높이 뜨면 반지름이 음수가 되어 ellipse 가 예외를 던진다 — 하한 */
   ctx.save();ctx.globalAlpha=A*0.35*Math.max(0.25,1-up*0.9);ctx.fillStyle='#2a1406';
-  ctx.beginPath();ctx.ellipse(x,y+size*0.02,size*0.3*(1-up*0.4)*Math.max(sx,0.6),size*0.09*(1-up*0.4),0,0,7);ctx.fill();ctx.restore();
+  ctx.beginPath();ctx.ellipse(x,y+size*0.02,Math.max(0,size*0.3*shK*Math.max(sx,0.6)),Math.max(0,size*0.09*shK),0,0,7);ctx.fill();ctx.restore();
   /* Keep the animal's transformed image inside the tray without moving its node
      or floor shadow. Near the top, a tall stack opens into an inward fan. */
   let visualX=x,visualY=y+hy;
@@ -2445,16 +2445,67 @@ function drawCharge(now){
     drawStick(x,y,SZ*0.02,Math.PI/2+(i-1.5)*0.16+sh*0.2,i%2?0:Math.PI,false,1);
   }
 }
+/* ── 그림 캐시 지킴이 (2026-12-06, 운영자 신고: 판 도중 말판·캐릭터가 통째로 사라짐) ──
+   말판(boardCache)·캐릭터(SPRC)·빛(glowCache)·군무(DSPR)는 화면 밖 캔버스에 한 번 그려 두고 매 프레임 찍어 쓴다.
+   브라우저가 그 캔버스를 버리면 — 안드로이드 크롬 GPU 리셋(contextlost), iOS 사파리는 앱 전환·메모리 부족 때
+   이벤트 없이 픽셀을 비운다 — 캐시가 투명이 되고 매 프레임 '빈 그림'을 찍어, 받침 테두리만 남고 판과 캐릭터가 사라진 채 굳는다(재현).
+   → 잃었다는 신호(contextlost·contextrestored)·복귀(visibilitychange·pageshow·focus) 때 바로, 그 밖엔 2초마다
+     캐시 몇 장의 가로 한 줄을 8×1 검사용 캔버스로 옮겨 읽는다. 원본에 getImageData 를 하지 않아 GPU 가속이 꺼지지 않는다.
+     비었으면 캐시를 모두 버리고 다시 그린다(판 한 장 + 쓰는 말 그림만 — 한 프레임 안에 끝난다). */
+let gfxProbe=null,gfxAt=0,gfxDirty=false,gfxRot=0,gfxResets=0,boardFailAt=0;
+function gfxLost(){gfxDirty=true;gfxAt=0}
+function gfxSoon(){gfxAt=0}
+function gfxBlank(c,y){   /* c 의 높이 y(0~1) 가로줄이 완전히 투명하면 true. 검사 자체가 안 되면 false(괜히 다시 그리지 않게) */
+  try{
+    if(!c||!c.width||!c.height)return true;
+    if(!gfxProbe){gfxProbe=document.createElement('canvas');gfxProbe.width=8;gfxProbe.height=1}
+    const g=gfxProbe.getContext('2d',{willReadFrequently:true});if(!g)return false;
+    g.clearRect(0,0,8,1);g.drawImage(c,0,Math.floor(c.height*y),c.width,1,0,0,8,1);
+    const d=g.getImageData(0,0,8,1).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;
+    return true;
+  }catch(_){return false}
+}
+function gfxReset(why){
+  boardCache=null;SPRC.clear();glowCache.clear();DSPR.clear();
+  gfxDirty=false;gfxResets++;
+  if(why)console.warn('[yut] 그림 캐시를 다시 그림:',why);
+}
+function gfxCheck(now){
+  if(gfxDirty){gfxAt=now;gfxReset('contextlost');return}
+  if(now-gfxAt<2000)return;gfxAt=now;
+  if(boardCache&&gfxBlank(boardCache,.5)){gfxReset('board');return}
+  /* 말 그림 — 몸통(62%)과 머리(45%) 두 줄이 모두 비어야 잃은 것으로 본다. 돌아가며 두 장씩 */
+  const sp=[...SPRC.values()];
+  for(let j=0;j<2&&sp.length;j++){const c=sp[(gfxRot++)%sp.length];if(gfxBlank(c,.62)&&gfxBlank(c,.45)){gfxReset('sprite');return}}
+  const gl=glowCache.values().next().value;if(gl&&gfxBlank(gl,.5)){gfxReset('glow');return}
+  if(DANCE&&DSPR.size){const ds=[...DSPR.values()],c=ds[(gfxRot++)%ds.length];if(gfxBlank(c,.62)&&gfxBlank(c,.45)){gfxReset('dance');return}}
+}
+cv.addEventListener('contextlost',gfxLost);cv.addEventListener('contextrestored',gfxLost);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)gfxSoon()});
+window.addEventListener('pageshow',gfxSoon);window.addEventListener('focus',gfxSoon);
+/* 그리다 예외가 나면 — 열어 둔 save·투명도·합성 모드가 다음 프레임으로 새어 판 전체가 안 보이게 굳지 않도록 되감는다.
+   화면은 지우지 않는다(같은 예외가 매 프레임 나도 판과 말은 보이게). 같은 메시지는 한 번만 남긴다 */
+let frameErrs=0,frameErrMsg='';
+function frameErr(e){
+  frameErrs++;const m=String(e&&e.message||e);if(m!==frameErrMsg){frameErrMsg=m;console.warn('[yut] frame',e)}
+  try{for(let i=0;i<64;i++)ctx.restore();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.setLineDash([])}catch(_){}
+}
+function safe(f){try{f()}catch(e){frameErr(e)}}
 let lastFrame=0;
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.max(.2,Math.min(2.4,(now-(lastFrame||now-16.67))/16.67));lastFrame=now;
   if(document.hidden||$('scrGame').classList.contains('hide')||!V||V.phase==='lobby')return;
-  if(!boardCache)paintBoard();
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,SZ,SZ);
-  ctx.drawImage(boardCache,0,0,SZ,SZ);
-  drawAtmosphere(now);drawSpectacles(now);
-  idleTick(now);
+  gfxCheck(now);
+  /* 말판 캐시를 못 만들면(메모리 부족으로 캔버스가 안 생기는 경우) 말 그림 캐시를 비워 자리를 내고 1초 뒤 다시 */
+  if(!boardCache&&now-boardFailAt>1000){try{paintBoard()}catch(e){boardFailAt=now;boardCache=null;SPRC.clear();DSPR.clear();frameErr(e)}}
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,SZ,SZ);
+  if(boardCache)ctx.drawImage(boardCache,0,0,SZ,SZ);
+  safe(()=>{drawAtmosphere(now);drawSpectacles(now)});
+  safe(()=>idleTick(now));
+  safe(()=>drawPlay(now,dt));
+}
+function drawPlay(now,dt){
   const st=V,PS=SZ*0.16,t=st.turn;
   /* 내 차례 — 움직일 수 있는 말 발밑에 빛 */
   const myMove=canInput()&&st.throws===0;
@@ -2518,10 +2569,21 @@ function frame(now){
   }
   });
   if(anim&&anim.draw)draws.push({y:anim.y||0,fn:anim.draw});
-  draws.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
-  /* 입자 */
+  draws.sort((a,b)=>a.y-b.y).forEach(d=>safe(d.fn));   /* 말 하나가 예외를 내도 나머지 말은 그린다 */
+  safe(()=>drawParts(dt));
+  safe(()=>drawBubbles(now));
+  /* 윷가락 */
+  if(charge&&!sticks)safe(()=>drawCharge(now));
+  if(sticks)safe(()=>sticks.draw(now));
+  if(label)safe(()=>drawLabel(now));
+}
+/* 입자 */
+function drawParts(dt){
   for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=q.g*dt;if(q.drag){const drag=Math.pow(q.drag,dt);q.vx*=drag;q.vy*=drag}q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=q.dec*dt;if(q.rot!=null)q.rot+=(q.vr||0.08)*dt;
     if(q.life<=0||q.y>SZ*1.1){parts.splice(i,1);continue}
+    try{drawPart(q)}catch(e){parts.splice(i,1);frameErr(e)}}   /* 그릴 수 없는 입자는 버린다 — 매 프레임 같은 예외가 나지 않게 */
+}
+function drawPart(q){
     ctx.save();ctx.globalAlpha=Math.min(1,q.life*1.5);ctx.translate(q.x,q.y);
     if(q.type==='star'){ctx.rotate(q.rot);ctx.fillStyle=q.col;starPath(ctx,q.r);ctx.fill();ctx.fillStyle='#fff9df';starPath(ctx,q.r*.38);ctx.fill()}
     else if(q.type==='tear'){ctx.fillStyle=q.col;ctx.beginPath();ctx.moveTo(0,-q.r*1.6);ctx.quadraticCurveTo(q.r,0,0,q.r);ctx.quadraticCurveTo(-q.r,0,0,-q.r*1.6);ctx.fill()}
@@ -2530,12 +2592,7 @@ function frame(now){
     else if(q.type==='ring'){const r=q.r+(1-q.life)/q.dec*q.grow*0.5;ctx.globalAlpha=q.life*0.9;ctx.strokeStyle='rgba('+q.col+',1)';ctx.lineWidth=SZ*0.012*q.life;ctx.beginPath();ctx.ellipse(0,0,r,r*0.55,0,0,7);ctx.stroke()}
     else if(q.type==='spark'){ctx.globalCompositeOperation='screen';ctx.strokeStyle=q.col;ctx.lineWidth=q.r;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-q.vx*4,-q.vy*4);ctx.stroke();ctx.fillStyle='#fff8dc';ctx.beginPath();ctx.arc(0,0,q.r*.65,0,7);ctx.fill()}
     else{ctx.rotate(q.rot);ctx.fillStyle=q.col;ctx.fillRect(-q.r/2,-q.r/4,q.r,q.r/2)}
-    ctx.restore()}
-  drawBubbles(now);
-  /* 윷가락 */
-  if(charge&&!sticks)drawCharge(now);
-  if(sticks)sticks.draw(now);
-  if(label)drawLabel(now);
+    ctx.restore();
 }
 function starPath(c,r){c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr2=i%2?r*0.45:r;c.lineTo(Math.cos(a)*rr2,Math.sin(a)*rr2)}c.closePath()}
 function badge(x,y,txt,rgb){ctx.font='900 '+Math.round(SZ*0.03)+'px "Noto Sans KR",sans-serif';const w=ctx.measureText(txt).width+SZ*0.022;
@@ -2881,7 +2938,7 @@ function dsprite(sp,pose,px){
   let k=DBK[DBK.length-1];for(const v of DBK)if(v>=px){k=v;break}
   const key=sp+'|'+pose+'|'+k;let c=DSPR.get(key);
   if(!c){if(!DATL||!DATL.complete||!DATL.naturalWidth)return null;
-    c=document.createElement('canvas');c.width=c.height=k;const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    c=document.createElement('canvas');c.width=c.height=k;c.addEventListener('contextlost',gfxLost);const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     g.drawImage(DATL,DPI[pose]*DCELL,SPROW[sp]*DCELL,DCELL,DCELL,0,0,k,k);DSPR.set(key,c)}
   return c}
 const easeIO=u=>u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
@@ -3863,6 +3920,8 @@ function demo(kind,opt){
 /* 테스트·디버그용 훅 — 화면 동작에는 쓰지 않는다 */
 window.__yut={get S(){return S},get V(){return V},get role(){return ROLE},get myPid(){return myPid},get LB(){return LB},get clock(){return clock},get lobby(){return lbView()},
   /* 테스트용 — 방장이 판을 직접 꾸미고 모두에게 보낸다(잡기·완주 장면 재현) */rig(f){if(ROLE==='guest'||!S)return 'no';f(S);publish({k:'info'});return 'ok'},options,destOf,doThrow,doMove,newGame,botChoose,R,act,stPos,canInput,get SZ(){return SZ},get sel(){return sel},get dests(){return frame.dests},get playing(){return playing||Q.length>0},setup,selfTest,renderHUD,showResult,show,demo,
+  /* 점검용 — 그림 캐시 지킴이: 재검사 예약 · 다시 그린 횟수 · 그리기 예외 수 · 캐시 크기 */
+  gfx:{soon:gfxSoon,get resets(){return gfxResets},get errs(){return frameErrs},get board(){return boardCache},sprites:SPRC,blank:gfxBlank},
   audio:{get ctx(){return AC},get out(){return OUT},Mus,Sfx,get snd(){return sndOn},get bgm(){return bgmOn},bgmWant,crunchNow},get charge(){return charge},get anim(){return anim},get label(){return label},get dance(){return DANCE},Dmx,
   /* 캡처용 — 군무를 b 박에 고정(null 이면 풀기) */danceFreeze(b){if(DANCE){DANCE.freeze=b==null?null:+b}return !!DANCE}};
 })();
