@@ -25,7 +25,7 @@ def visit(b,land=False,mode='solo'):
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
   src=src.replace('test:{driverVisibility','test:{counterOpportunity,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
-    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,canCollectDrop,canReachPickup,drawPickup,airJetMist,airliftWash,trapPressSite,'
+    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
@@ -252,13 +252,13 @@ def support_items(p):
    const tap=()=>{t.syncBag();document.querySelector('#itemRack [data-slot="3"]').click();};
    try{
      g.track=road;g.cars=[car];Object.assign(car,{x:s.x,y:s.y,spIdx:32,ang:s.ang});
-     g.pickups=[drop(901,'medkit',65),drop(902,'cage',80),drop(903,'ground',120)];
+     g.pickups=[drop(901,'medkit',65),drop(902,'baffle',80),drop(903,'ground',120)];
      const pulls=()=>t.pickupEffects.filter(e=>e.slot===car.slot&&e.magnetic&&e.x===g.pickups[0].x).length;
      car.bag=['magnet','oil','seal','rally'];tap();t.checkPickups();t.checkPickups();
      check(car.bag.join()==='oil,seal,rally,medkit'&&!g.pickups[0].alive&&g.pickups[1].alive,'magnet collects once into the one free support slot');
      check(pulls()===1,'one pull animation starts at the collected magnetic crate');
      car.bag=[];car.z=25;t.checkPickups();check(g.pickups[1].alive,'airborne magnet leaves the pickup');
-     car.z=0;t.checkPickups();check(car.bag.join()==='cage'&&g.pickups[2].alive,'ground range reaches the other lane');
+     car.z=0;t.checkPickups();check(car.bag.join()==='baffle'&&g.pickups[2].alive,'ground range reaches the other lane');
      car.hit.magnetAt-=4100;g.pickups=[drop(904,'medkit',65)];t.checkPickups();
      check(g.pickups[0].alive,'distant pickup stays after magnet expires');
      g.pickups=[];car.bag=['jumpjack','jumpjack'];car.useAt=0;tap();
@@ -439,7 +439,7 @@ def shield_prompts(p):
  p.evaluate("""()=>{const {G,test:t}=__offroad,original=G.cars,priorShots=t.shots.splice(0);
    const me=t.makeCar(0,{isMe:true}),rival=t.makeCar(1,{}),line=G.track.sp[30],now=t.raceClock();
    const ok=(v,m)=>{if(!v)throw Error(m)},ready=()=>{t.syncBag();return [...document.querySelectorAll('#itemRack .counter-ready')].map(b=>b.dataset.item).join()};
-   const shields=['cage','ground','baffle','seal','tread'];
+   const shields=['baffle','ground','seal','tread'];
    const reset=k=>{
      Object.assign(me,{bag:[k,...shields.filter(shield=>shield!==k).slice(0,2)],hit:{},shield:{},useAt:0,guardUntil:0});
      Object.assign(rival,{hit:{},shield:{},useAt:0,guardUntil:0});
@@ -448,12 +448,11 @@ def shield_prompts(p):
    try{
      G.cars=[me,rival];
      for(const car of G.cars)Object.assign(car,{x:line.x,y:line.y,ang:line.ang,spIdx:30,z:0,vx:0,vy:0});
-     for(const [attack,shield,channel,flight] of [['flip','cage','roll',620],['stun','ground','pulse',620],['spin','baffle','water',260]]){
+     for(const [attack,shield,channel,flight] of [['flip','baffle','water',620],['stun','ground','pulse',620],['spin','baffle','water',260]]){
        reset(shield);rival.bag=[attack];
        ok(!ready()&&t.useGear(rival,0,attack,0),'launch against player: '+attack);
        const shot=t.shots.at(-1);
-       const matching=me.bag.filter(k=>k===shield||(k==='baffle'&&attack==='flip')).join();
-       ok(shot.end-shot.at===flight&&ready()===matching,'available matching shields highlighted during flight: '+attack);
+       ok(shot.end-shot.at===flight&&ready()===shield,'available matching shields highlighted during flight: '+attack);
        ok(!t.counterOpportunity(me,shield,shot.end),'highlight ends at impact deadline');
        shot.dst=1;ok(!ready(),'another vehicle is the target');shot.dst=0;
        const button=document.querySelector('#itemRack [data-item="'+shield+'"]');
@@ -467,11 +466,11 @@ def shield_prompts(p):
        document.querySelector('#itemRack .counter-ready').click();
        ok(!me.hit[effect]&&!ready()&&(shield==='baffle'?me.shield.water-me.hit.baffleAt===5000:!me.shield[channel]),'matching shield clears '+effect+' with correct remaining protection');
      }
-     reset('baffle');me.bag=['baffle','cage','ground'];rival.bag=['flip'];
-     ok(t.useGear(rival,0,'flip',0)&&ready()==='baffle,cage','both the dome and roll cage can counter a missile');
+     reset('baffle');me.bag=['baffle','ground','seal'];rival.bag=['flip'];
+     ok(t.useGear(rival,0,'flip',0)&&ready()==='baffle','only the defense shield can counter a missile');
      document.querySelector('#itemRack [data-item="baffle"]').click();
      const expiry=me.shield.water,at=me.hit.baffleAt,shot=t.shots.at(-1);
-     ok(expiry-at===5000&&!ready(),'armed dome suppresses redundant roll-cage hint');
+     ok(expiry-at===5000&&!ready(),'armed shield suppresses a redundant counter hint');
      for(const offset of [620,1300,2000]){
        t.detonate(shot,at+offset);
        ok(me.hit.baffleBlockAt===at+offset&&!me.hit.flip&&!me.hit.missilePush&&me.shield.water===expiry,'dome survives repeat missile hits');
@@ -611,7 +610,7 @@ def gold_pickups(p):
     try{
       const [me,second,first]=g.cars=[0,1,2].map(slot=>t.makeCar(slot,{id:'gold-'+slot,isMe:slot===0}));
       g.cars.forEach((c,i)=>Object.assign(c,{x:250+450*i,y:460,rank:1,progress:.3+i*.1,team:null}));
-      const full=['oil','seal','spin','cage','stun','rally'];
+      const full=['oil','seal','spin','baffle','stun','rally'];
       me.bag=full.slice();me.useAt=t.raceClock()+2000;
       let id=5100;
       const collect=(kind)=>{
@@ -712,7 +711,7 @@ def catchup_rally(b):
     const make=(slot,k,progress,vx)=>place(t.makeCar(slot,{id:'rally-'+slot}),k,progress,vx);
     const lead=make(1,94,.80),second=make(2,93,.78),stall=make(3,84,.52,0),peer=make(4,82,.57);
     g.cars=[place(me,82,.58),lead,second,stall,peer];
-    const full=['flip','spin','stun','baffle','medkit','cage'];me.bag=full.slice();peer.bag=full.slice();
+    const full=['flip','spin','stun','baffle','medkit','seal'];me.bag=full.slice();peer.bag=full.slice();
     const base=Math.ceil(performance.now()),step=ms=>{elapsed=ms;return t.updateCatchupRally(t.raceClock())};let elapsed=0;
     Object.defineProperty(performance,'now',{configurable:true,value:()=>base+elapsed});
     const owned=c=>g.pickups.filter(p=>p.alive&&p.rallyOwnerSlot===c.slot);
@@ -949,20 +948,20 @@ def local(b):
    for(const kind of ['magnet','jumpjack','airlift'])ok(g.pickups.some(p=>p.kind===kind),'new item available on the initial grid: '+kind);
    const take=k=>t.grantPickup(c,{kind:k,x:c.x,y:c.y,k:c.spIdx});
    c.bag=[];
-   for(const k of ['flip','cage','oil','stun'])take(k);
+   for(const k of ['flip','baffle','oil','stun'])take(k);
    ok(t.pickupEffects.at(-1).rack===3&&t.pickupEffects.at(-1).kind==='stun','receipt retains the dense bag index for the third attack');
    ok(!take('spin')&&take('seal')&&take('medkit')&&!take('ground'),'each row accepts at most three items independently');
-   ok(c.bag.join()==='flip,cage,oil,stun,seal,medkit','dense inventory retains acquisition order');
+   ok(c.bag.join()==='flip,baffle,oil,stun,seal,medkit','dense inventory retains acquisition order');
    ok(t.bagSlotIndices(c.bag).join()==='0,2,3,1,4,5','visual slots map both rows to dense item indices');
    ok(t.bagSlotIndices(['rally','oil']).join()==='1,-1,-1,0,-1,-1','an incomplete row preserves the other row positions');
     t.chooseItem(0);ok(document.querySelector('#itemRack .quick-pending'),'target gesture pending');
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-   const cars=g.cars,shieldPairs=[['flip','cage'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
+   const cars=g.cars,shieldPairs=[['flip','baffle'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
-   const itemKeys=['flip','spin','stun','spike','oil','cage','baffle','ground','seal','tread','medkit','rally','magnet','jumpjack','airlift'];
+   const itemKeys=['flip','spin','stun','spike','oil','baffle','ground','seal','tread','medkit','rally','magnet','jumpjack','airlift'];
    ok(itemKeys.every((k,i)=>t.itemInventoryRow(k)===(i<5?0:1))&&
      ['goldFlip','goldStun','cash'].every(k=>t.itemInventoryRow(k)===-1),'all normal items have the correct row and instant awards have none');
-   ok(itemKeys.every(k=>t.art.sprites[k]?.complete&&t.art.sprites[k].naturalWidth>0),'all fifteen item sprites decoded');
+   ok(itemKeys.every(k=>t.art.sprites[k]?.complete&&t.art.sprites[k].naturalWidth>0),'all fourteen inventory item sprites decoded');
    ok([...document.querySelectorAll('#itemRack button')].every(b=>b.querySelector('svg,img')&&b.getAttribute('aria-label')),'rack artwork and accessible names');
    v.vx=v.vy=v.z=0; // A stationary target stays at the missile's predicted impact point.
    ok(t.useGear(c,0,'flip',1)&&t.shots.length===1,'projectile');t.drawItemFlight(g.track,now+100);t.shots[0].end=now;t.raceTick(.016);
@@ -1079,18 +1078,18 @@ def local(b):
     const cars=g.cars,drops=g.pickups;
     try{
       const drop={id:901,kind:'seal',x:c.x,y:c.y,k:c.spIdx,alive:true};
-      g.cars=[c];g.pickups=[drop];c.z=0;c.hit={};c.repair=0;c.bag=['flip','medkit','rally','cage'];
+      g.cars=[c];g.pickups=[drop];c.z=0;c.hit={};c.repair=0;c.bag=['flip','medkit','rally','baffle'];
       c.guardUntil=clock()+600;c.useAt=0;t.syncBag();
       const receipts=()=>t.pickupEffects.filter(e=>e.slot===c.slot&&e.x===drop.x&&e.kind===drop.kind).length;
       const before=receipts();t.checkPickups();
-      ok(drop.alive&&rack().join()==='flip,,,medkit,rally,cage','full support row keeps a support crate available');
+      ok(drop.alive&&rack().join()==='flip,,,medkit,rally,baffle','full support row keeps a support crate available');
       ok(receipts()===before,'a full rack leaves the crate closed');
       const guard=c.guardUntil;
       document.querySelector('#itemRack [data-slot="3"]').click();
-      ok(c.bag.join()==='flip,rally,cage'&&rack().join()==='flip,,,rally,cage,','healthy kit frees its own row');
+      ok(c.bag.join()==='flip,rally,baffle'&&rack().join()==='flip,,,rally,baffle,','healthy kit frees its own row');
       ok(c.guardUntil===guard,'spending a healthy kit preserves existing protection');
       t.checkPickups();t.checkPickups();
-      ok(!drop.alive&&c.bag.join()==='flip,rally,cage,seal'&&rack().join()==='flip,,,rally,cage,seal','refill once in the matching row');
+      ok(!drop.alive&&c.bag.join()==='flip,rally,baffle,seal'&&rack().join()==='flip,,,rally,baffle,seal','refill once in the matching row');
       ok(receipts()===before+1,'crate opens exactly once for an accepted pickup');
       const bot=t.makeCar(1,{isBot:true});g.cars=[c,bot];
       bot.bag=Array(3).fill('medkit');t.useBotGear(bot,clock());
@@ -1244,6 +1243,17 @@ def local(b):
     if(c.bag.join()!=='spin,flip,oil')throw Error('legacy four attacks keep the first three');
     t.restoreGear(snapshot(6008,303,[],['ground','seal','rally','medkit','flip','stun','oil']));
     if(c.bag.join()!=='ground,seal,rally,flip,stun,oil'||c.bagWireIndices?.join()!=='0,1,2,4,5,6')throw Error('a fourth early support cannot displace a later attack or change its original network index');
+    const oldShield=snapshot(6009,303,[],['medkit','cage','baffle','flip']);
+    oldShield.gear.drops=['cage','baffle'].map((kind,i)=>({id:307+i,kind,alive:true,x:c.x,y:c.y,k:c.spIdx,rotateSupport:true}));
+    t.restoreGear(oldShield);
+    if(c.bag.join()!=='medkit,baffle,baffle,flip'||g.pickups.some(drop=>drop.kind!=='baffle')||
+      document.querySelectorAll('#itemRack [data-item="baffle"]').length!==2)throw Error('old cage charge and unopened crate restore as defense shields');
+    const rotation=()=>g.pickups.map(drop=>[1,2,3].map(lap=>t.supplyKindForLap(drop,lap)).join('/')).join(',');
+    if(rotation()!=='baffle/rally/magnet,baffle/tread/jumpjack')throw Error('restoring old shield stations must keep their distinct supply cycles: '+rotation());
+    const fresh=snapshot(6010,303,[],['baffle']);
+    Object.assign(fresh.gear,{supportCycle:2,drops:[{...oldShield.gear.drops[1]}]});
+    t.restoreGear(fresh);
+    if(rotation()!=='baffle/rally/magnet')throw Error('new shield station must advance through the current rotation: '+rotation());
     if(recent()!=='301,302')throw Error('skipped, duplicate, stale or expired crate receipts: '+recent());
   }""")
   p.evaluate("""()=>{const {G:g,test:t}=__offroad;t.checkLeases(t.raceClock()+20002);if(!g.cars[0].retired)throw Error('idle');}""")
@@ -1289,9 +1299,22 @@ def pickup_contact_and_locator(p):
          }
          return stroke.apply(this,args);
        };
-       ctx.drawImage=function(...args){if(args.length===5&&args[3]===44)faces.push(args.slice(1));return draw.apply(this,args)};
-       t.drawPickup(drop,tr,.15);t.drawPickup(drop,tr,1.5);
-       ok(faces.length===2&&faces[0][1]===faces[1][1]&&faces[0][1]+faces[0][3]*.85>0,'case footprint rests on the road in both frames');
+       const basis=ctx.getTransform().inverse();
+       ctx.drawImage=function(image,...rect){
+         if(rect.length===4&&rect[2]===44){
+           const [x,y,w,h]=rect,m=basis.multiply(this.getTransform());
+           faces.push({ratio:(w*Math.hypot(m.a,m.b))/(h*Math.hypot(m.c,m.d)),native:image.width/image.height,
+             base:m.transformPoint({x:x+w/2,y:y+h*.75})});
+         }
+         return draw.call(this,image,...rect);
+       };
+       for(const kind of t.ITEM_KEYS){
+         const pickup={...drop,kind,seq:1,heading:0};
+         const road=__offroad.proj(drop.x,drop.y,tr.surfaceH(drop.x,drop.y,drop.k));
+         faces.length=0;t.drawPickup(pickup,tr,.15);t.drawPickup(pickup,tr,1.5);t.drawCrateBreak(pickup,road,0);
+         ok(faces.length===5&&faces.every(f=>Math.abs(f.ratio-f.native)<.001&&Math.hypot(f.base.x-road[0],f.base.y-road[1])<.01),
+           'crate art retains its native proportions and road anchor at rest and at collection: '+kind);
+       }
        Object.assign(c,pose(0,0));g.pickups=[];
        g.cars=[c,...Array.from({length:11},(_,i)=>Object.assign(t.makeCar(i+1,{isRemote:true}),pose(3+i,2+i)))];
        for(const mode of ['whole','follow','close']){
@@ -1430,11 +1453,11 @@ def missile_pressure(b):
     ok(push.dx>far.hit.missilePush.dx*-1&&far.hit.missilePush.dx<0&&Math.abs(push.dy)<1e-5&&push.at<far.hit.missilePush.at,
       'outward distance falloff and a nearer arrival');
     ok(!near.hit.flip&&!near.guardUntil&&!t.raceEffects(near,0).locked,'mild push preserves controls');
-    ok(!shielded.shield.roll&&shielded.hit.blockAt===now&&!shielded.hit.missilePush,'roll cage intercepts wave');
+    ok(!shielded.shield.roll&&shielded.hit.blockAt===now&&!shielded.hit.missilePush,'previously armed roll cage still intercepts one wave');
     target.hit={};target.guardUntil=0;target.shield.roll=now+3000;target.x=x;target.y=y;target.z=0;
     g.cars=[source,target];
     t.detonate(shot,now+1);
-    ok(target.hit.blockAt===now+1&&!target.hit.flip&&!target.hit.missilePush,'roll cage intercepts direct hit once');
+    ok(target.hit.blockAt===now+1&&!target.hit.flip&&!target.hit.missilePush,'previously armed roll cage still intercepts one direct hit');
     target.x=x+38;t.detonate(shot,now+2);
     ok(!target.hit.flip&&target.hit.missilePush?.dx>0,'dodging the direct hit leaves only a mild wave');
 

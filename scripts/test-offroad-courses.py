@@ -144,10 +144,10 @@ SUPPLIES = """i=>{
    const variants={goldFlip:'flip',goldStun:'stun'};
    const attacks=[0,3,4,7,8,11,12,15].map(j=>variants[supplies[j].kind]||supplies[j].kind);
    require(new Set(attacks).size===5&&attacks.every(k=>attacks.filter(v=>v===k).length<=2),'balanced starting attacks');
-   require(supplies[6].kind!==supplies[10].kind&&[6,10].every(j=>['cage','ground','baffle'].includes(supplies[j].kind)),
+   require(supplies[6].kind!==supplies[10].kind&&[6,10].every(j=>['baffle','ground'].includes(supplies[j].kind)),
      'two distinct projectile counters available from the first lap');
    const rotation=[2,5,13].flatMap(j=>[1,2,3].map(lap=>t.supplyKindForLap(supplies[j],lap)));
-   require(new Set(rotation).size===9,'all nine support and defense options across three laps');
+   require(new Set(rotation).size===8&&!rotation.includes('cage')&&rotation.includes('baffle'),'all eight support and defense options across three laps');
    const [first,second]=g.cars;
    second.lap=2;
    require(t.grantPickup(second,supplies[2])&&second.bag.at(-1)===t.supplyKindForLap(supplies[2],2)&&

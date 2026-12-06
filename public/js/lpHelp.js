@@ -29,9 +29,14 @@
         es: { more: 'Guía completa (coreano)', less: 'Ocultar guía', close: 'Cerrar', help: 'Ayuda' },
         pt: { more: 'Guia completo (coreano)', less: 'Ocultar guia', close: 'Fechar', help: 'Ajuda' }
     };
+    var chosenLang;
     function lang() {
         var l = 'en';
-        try { l = (localStorage.getItem('luckyplz_lang') || 'en').toLowerCase(); } catch (_) {}
+        try {
+            var followsPage = about.hasAttribute('data-help-page-locale');
+            var queryLang = followsPage && new URLSearchParams(location.search).get('lang');
+            l = (chosenLang || queryLang || localStorage.getItem('luckyplz_lang') || (followsPage && navigator.language) || 'en').toLowerCase().split('-')[0];
+        } catch (_) {}
         if (l === 'gb') l = 'en';
         return l;
     }
@@ -149,7 +154,7 @@
     }
     btn.addEventListener('click', function (e) { e.stopPropagation(); open(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-    document.addEventListener('lp:langchanged', function () { btn.setAttribute('aria-label', ui().help); if (ov && ov.classList.contains('on')) render(); });
+    document.addEventListener('lp:langchanged', function (event) { chosenLang = event.detail && event.detail.lang; btn.setAttribute('aria-label', ui().help); if (ov && ov.classList.contains('on')) render(); });
 
     window.LpHelp = { open: open, close: close };
 })();

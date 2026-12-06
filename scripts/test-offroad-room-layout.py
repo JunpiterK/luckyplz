@@ -409,7 +409,7 @@ def guest_gold_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
         drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive&&p.catchupSlot==null);
-          c.bag=['oil','seal','spin','cage','stun','rally'];c.useAt=K.room.clock()+2000;
+          c.bag=['oil','seal','spin','baffle','stun','rally'];c.useAt=K.room.clock()+2000;
           Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
@@ -419,7 +419,7 @@ def guest_gold_pickup(host, guest):
             page.wait_for_function("""id=>{const {G,K}=__offroad,s=K.S().game.gear;
               const receipt=s.receipts.filter(e=>e.id===id);
               return receipt.length===1&&receipt[0].kind==='goldFlip'&&receipt[0].slot===1&&receipt[0].targetSlot===0&&receipt[0].rack===-1&&
-                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,cage,stun,rally'&&
+                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,baffle,stun,rally'&&
                 [...s.shots,...s.bursts].some(m=>m.gold&&m.k==='flip'&&m.src===1&&m.dst===0);
             }""",arg=drop_id)
         guest.evaluate("""id=>{const {K}=__offroad;K.room.x('cl',{id,r:K.S().game.r})}""",drop_id)

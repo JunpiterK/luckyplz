@@ -24,9 +24,9 @@ try:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
-        guide_key='offroad.driveGuide.v2'
+        guide_key='offroad.driveGuide.v3'
         page.goto(origin+'/build.json')
-        page.evaluate("""()=>{sessionStorage.setItem('offroad.driveGuide.v1','1');
+        page.evaluate("""()=>{sessionStorage.setItem('offroad.driveGuide.v1','1');localStorage.setItem('offroad.driveGuide.v2','1');
             sessionStorage.setItem('lp_friend_join',JSON.stringify({
               code:'ABCD23',fp:'abcdefghijklmnopqrstuv',activity:'race',friend:'host',viewer:'guest'
             }));}""")
@@ -49,6 +49,8 @@ try:
         trap_single_tap={'en':'Tap once','ja':'1回押すと','zh':'点一次','ko':'한 번 누르면'}
         trap_terms={'en':('oil','spikes','once'),'ja':('オイル','スパイク','1回'),
                     'zh':('油','路钉','点一下'),'ko':('기름','스파이크','한 번')}
+        shields={'en':('Defense shield','missile','water'),'ja':('防御シールド','ミサイル','放水'),
+                 'zh':('防护盾','导弹','水炮'),'ko':('방어 실드','미사일','물대포')}
         camera_labels={'en':['Wide','Follow','Close'],'ja':['全景','追尾','接写'],
                        'zh':['全景','跟车','近景'],'ko':['전체','추적','근접']}
         for lang,label,heading in [('en','Booster','Driving and items'),('ja','ブースター','操作とアイテムの使い方'),
@@ -82,7 +84,23 @@ try:
             page.touchscreen.tap(1,1)
             assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
             instructions.locator('#guideReference').tap()
-            page.locator('#itemGuide:modal #itemGuideDone').tap()
+            catalog=page.locator('#itemGuide:modal')
+            catalog.locator('[data-guide-group="defense"]').tap()
+            shield_name,missile_name,water_name=shields[lang]
+            defense_kinds=catalog.locator('[data-guide-item]').evaluate_all('cards=>cards.map(c=>c.dataset.guideItem)')
+            assert sorted(defense_kinds)==['baffle','ground','seal','tread'],defense_kinds
+            shield_card=catalog.locator('[data-guide-item="baffle"]')
+            assert shield_card.locator('h3').inner_text()==shield_name
+            for text in (shield_card.locator('p').inner_text(), instructions.locator('[data-rtext="supportControls"]').inner_text()):
+                assert all(term in text.lower() for term in ('5',missile_name,water_name)),(lang,text)
+            assert shield_name.lower() in instructions.locator('[data-rtext="supportControls"]').inner_text().lower()
+            badge=shield_card.locator('svg').evaluate('svg=>svg.outerHTML')
+            catalog.locator('#itemGuideDone').tap()
+            tip_badge=instructions.locator('#guideShieldIcon svg')
+            assert tip_badge.evaluate('svg=>svg.outerHTML')==badge
+            tip_box=tip_badge.bounding_box()
+            assert tip_box and min(tip_box['width'],tip_box['height'])>=24,tip_box
+            assert instructions.locator('.guide-rack-row.support svg').evaluate_all('icons=>icons.map(i=>i.outerHTML)').count(badge)==1
             assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
             assert page.locator('.guide-rack-row').evaluate_all(
                 "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
@@ -140,7 +158,7 @@ try:
             ])""")
             assert cards and all(name and 'undefined' not in description and description and artwork for _,name,description,artwork in cards)
             items.update(k for k,_,_,_ in cards)
-        assert len(items)==17 and {'airlift','magnet','jumpjack','medkit','goldFlip','goldStun'}<=items,items
+        assert len(items)==16 and {'airlift','magnet','jumpjack','medkit','goldFlip','goldStun'}<=items,items
         page.keyboard.press('Escape')
         assert not guide.count() and page.locator('#openItemGuide').evaluate('e=>e===document.activeElement')
         page.reload(wait_until='domcontentloaded');page.click('#chooseSolo')
@@ -184,14 +202,14 @@ try:
           }finally{CAM.scale=scale;G.cars=cars;}
         }"""),flush=True)
         fixture="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot];
-          Object.assign(me,{bag:['medkit','flip','cage','spin','tread','oil'],
+          Object.assign(me,{bag:['medkit','flip','baffle','spin','tread','oil'],
             useAt:0,repair:0,hit:{},shield:{}});
           driveTest.syncBag();
         }"""
         page.evaluate(fixture)
         rack=page.locator('#itemRack button')
         assert rack.evaluate_all("buttons=>buttons.map(b=>b.dataset.item)") == [
-            'flip','spin','oil','medkit','cage','tread']
+            'flip','spin','oil','medkit','baffle','tread']
         assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('123456')
         assert rack.locator('.rack-item-name:visible').count()==6
         for w,h in [(640,320),(390,844),(1280,720)]:
@@ -255,7 +273,7 @@ try:
         assert '지금 대응 가능' in ready.get_attribute('aria-label')
         page.keyboard.press('Digit6')
         assert page.evaluate("""()=>{const me=__offroad.G.cars[0];
-          return !me.hit.oil&&me.bag.join()==='medkit,flip,cage,spin,oil';
+          return !me.hit.oil&&me.bag.join()==='medkit,flip,baffle,spin,oil';
         }""")
         assert not ready.count() and rack.nth(5).is_disabled()
         assert rack.evaluate_all("buttons=>buttons.slice(0,3).map(b=>b.dataset.item)")==['flip','spin','oil']

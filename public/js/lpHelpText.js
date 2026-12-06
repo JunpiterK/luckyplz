@@ -2,6 +2,14 @@
    키 = public/games/<id>/ 디렉토리명. 언어 ko·en·ja·zh·es·pt, 그 밖의 언어는 코드에서 en 폴백.
    t = 게임이 실제로 쓰는 표시명(상표 중립명 유지: 닷 러너·테트로미노 쌓기·브롤 런), l = 무엇을 / 어떻게 / 쓸모 있는 팁 한 줄. */
 window.LP_HELP_TEXT = {
+  'offroad': {
+    ko: {t:'방구차 레이스', l:['트럭은 자동으로 가속합니다. 화면 왼쪽이나 오른쪽을 길게 눌러 조향하세요.','아이템은 왼쪽 위 슬롯에 쌓입니다. 1~3번은 공격, 4~6번은 수비·지원입니다.','방어 실드의 방패 아이콘을 한 번 누르면 5초 동안 미사일 직격·폭압과 물대포를 여러 번 막습니다. EMP에는 절연 모듈을 쓰세요.','기름통과 로드 스파이크는 한 번 누르면 내 차가 지나는 노면에 바로 설치됩니다.']},
+    en: {t:'Nitro Off Road', l:['Your truck accelerates automatically. Hold the left or right side of the screen to steer.','Items collect at the top left. Slots 1–3 are for attacks, and 4–6 are for defense and support.','Tap the Defense shield icon to block missile hits, blast pressure and water jets for 5 seconds, even on repeated hits. Use the Insulator against EMP.','Tap an oil drum or road spikes once to drop the trap where your truck is.']},
+    ja: {t:'ニトロオフロード', l:['車は自動で加速します。画面の左側か右側を長押しして曲がります。','アイテムは左上の枠に入ります。1〜3は攻撃、4〜6は防御・サポートです。','防御シールドの盾アイコンを1回押すと、5秒間ミサイルの直撃・爆風と放水を何度でも防ぎます。EMPには絶縁モジュールを使いましょう。','オイル缶やロードスパイクを1回押すと、そのとき車が通っている路面に設置します。']},
+    zh: {t:'氮气越野车', l:['赛车自动加速，按住屏幕左侧或右侧转向。','道具收在左上方。1 至 3 格用于攻击，4 至 6 格用于防御和辅助。','点一下防护盾图标，可在 5 秒内持续抵挡导弹直击、爆风和水炮。遇到 EMP 时请使用绝缘模块。','点一下油桶或路钉，即可把陷阱放在赛车经过的位置。']},
+    es: {t:'Nitro Off Road', l:['El camión acelera solo. Mantén pulsado el lado izquierdo o derecho de la pantalla para girar.','Los objetos se guardan arriba a la izquierda. Las casillas 1 a 3 son de ataque y las 4 a 6, de defensa y apoyo.','Toca el escudo para bloquear misiles, ondas expansivas y chorros de agua durante 5 segundos, aunque te alcancen varias veces. Contra el pulso electromagnético, usa el aislante.','Toca una vez el bidón de aceite o los pinchos para dejarlos justo donde pasa tu camión.']},
+    pt: {t:'Nitro Off Road', l:['O caminhão acelera sozinho. Mantenha o dedo no lado esquerdo ou direito da tela para virar.','Os itens ficam no canto superior esquerdo. Os espaços 1 a 3 são de ataque e os de 4 a 6, de defesa e apoio.','Toque no escudo para bloquear mísseis, ondas de choque e jatos de água durante 5 segundos, mesmo se for atingido várias vezes. Contra o pulso eletromagnético, use o isolador.','Toque uma vez no barril de óleo ou nos espinhos para deixar a armadilha onde o caminhão está passando.']}
+  },
   'roulette': {
     ko: {t:'룰렛', l:['항목을 넣고 돌려서 딱 하나를 뽑아요','가운데 SPIN을 누르거나 휠을 스와이프해요','멈췄을 때 바늘이 가리킨 칸이 당첨','매번 독립이라 같은 항목이 또 나올 수 있어요']},
     en: {t:'Wheel Spinner', l:['Add options, spin, and get exactly one pick','Tap SPIN in the center or swipe the wheel','Whatever the pointer stops on wins','Every spin is independent, so repeats can happen']},
