@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796552858">
+<meta name="lp-build" content="1796558714">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796552858";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796558714";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -555,20 +555,11 @@ body.has-top-nav .ov{top:56px}
   box-shadow:inset 0 1px 1px #fff4,0 2px 4px #101c1860;cursor:pointer;touch-action:none;pointer-events:auto}
 #itemRack button:disabled{background:#14271e50;border-color:#91a497;cursor:default}
 #itemRack button[data-item=""]{grid-template-rows:1fr;border-style:dashed}
-#itemRack button.aim{outline:2px solid #ffdc62;background:#5b501c99}
-#itemRack button.quick-pending{border-color:#ffdf87;animation:rackQuickPulse 160ms ease-in-out 2 both}
-@keyframes rackQuickPulse{
-  0%,100%{box-shadow:inset 0 0 0 1px #ffcf6670}
-  44%{box-shadow:inset 0 0 0 2px #fff4bd,inset 0 0 7px #ffc447a0}
-}
-@media(prefers-reduced-motion:reduce){
-  #itemRack button.quick-pending{animation:none;box-shadow:inset 0 0 0 2px #fff4bd}
-}
 #itemRack button.counter-ready{border-color:#aeffe8;background:#184f4399;box-shadow:inset 0 0 0 1px #aeffe8,0 0 6px #7bfbe985}
 #itemRack button.aid-ready{outline:2px solid #fff5df;background:#a52d3399}
 #itemRack button:focus-visible{outline:2px solid #fff3b6;outline-offset:1px}
 #itemRack .over-driver{opacity:.32}
-#itemRack button.over-driver:is(.aim,.quick-pending,.counter-ready,.aid-ready,:active,:focus-visible){opacity:.75}
+#itemRack button.over-driver:is(.counter-ready,.aid-ready,:active,:focus-visible){opacity:.75}
 .rack-key{position:absolute;top:2px;left:2px;display:grid;place-items:center;min-width:13px;height:13px;
   border-radius:3px;background:#101c183d;color:var(--row-ink);font:800 9px/1 system-ui;pointer-events:none}
 .rack-icon{height:100%;width:100%;display:grid;place-items:center;color:#c2cebf;font-size:15px;pointer-events:none}
@@ -4144,6 +4135,7 @@ function spawnPickup(initial){
       kind=rollPickupKind(leastStockedKinds(choices,live),live);
     }
     const drop={id:G.nextPickupId++,gate,kind,k,x,y,val:1,alive:true};
+    if((GOLD_ITEM_BASE[kind]||kind)==='stun')Object.assign(drop,empStandIn(live));
     if(supportLane&&kind!=='medkit')drop.rotateSupport=true;
     live.push(drop);
     if(++added>=(initial?layout.length:2))break;
@@ -4205,10 +4197,20 @@ const LEGACY_SUPPORT_ROTATION=['airlift','cage','rally','magnet','baffle','tread
 function currentItemKind(kind){return kind==='cage'?'baffle':kind;}
 function supplyKindForLap(p,lap){
   const kind=currentItemKind(p.kind);
+  if(p.alt&&kind==='stun'&&lap%2===p.altLap)return p.alt;
   if(!p.rotateSupport||!(lap>1))return kind;
   const cycle=p.legacyCycleFrom?LEGACY_SUPPORT_ROTATION:SUPPORT_ROTATION;
   const start=cycle.indexOf(p.legacyCycleFrom||kind);
   return start<0?kind:currentItemKind(cycle[(start+lap-1)%cycle.length]);
+}
+// An EMP stop costs the pack more pace than any other hit, so its supply is halved.
+// An EMP station hands out another attack on every other lap, and a second station takes the opposite laps.
+// Gold drawn for a chaser or for a station of another kind is an EMP one time in four instead of two.
+const GOLD_BASE_POOL=['flip','flip','flip','stun'];
+function empStandIn(live,random=rng){
+  const others=leastStockedKinds(ATTACK_DROPS.filter(kind=>kind!=='stun'),live);
+  const twin=live.find(p=>p.alt);
+  return {alt:others[Math.floor(random()*others.length)],altLap:twin?1-twin.altLap:Math.floor(random()*2)};
 }
 function leastStockedKinds(pool,live){
   const counts=new Map(pool.map(kind=>[kind,0]));
@@ -4233,7 +4235,7 @@ function restockPublicGold(live,now,random=rng){
   const sites=live.filter(p=>isPersonalPickup(p)&&ATTACK_DROPS.includes(p.kind)&&!pickupSiteOccupied(p.x,p.y));
   if(!sites.length)return false;
   const site=sites[Math.floor(random()*sites.length)];
-  const kind=rollPickupKind(site.kind==='flip'||site.kind==='stun'?[site.kind]:['flip','stun'],live,random);
+  const kind=rollPickupKind(site.kind==='flip'||site.kind==='stun'?[site.kind]:GOLD_BASE_POOL,live,random);
   if(!GOLD_ITEM_BASE[kind])return false;
   live[live.indexOf(site)]={...site,id:G.nextPickupId++,kind,regularKind:site.kind};
   G.supply.publicAt=now;
@@ -4277,7 +4279,7 @@ function spawnCatchupGold(live,now){
   for(let i=0;i<chasers.length;i++){
     const c=chasers[(start+i)%chasers.length],site=catchupSite(c,live);
     if(!site)continue;
-    const kind=rng()<.5?'goldFlip':'goldStun';
+    const kind=GOLD_BASE_POOL[Math.floor(rng()*GOLD_BASE_POOL.length)]==='stun'?'goldStun':'goldFlip';
     live.push({...site,id:G.nextPickupId++,kind,catchupSlot:c.slot,catchupUntil:now+8500,val:1,alive:true});
     G.supply.catchupAt=now;G.supply.lastSlot=c.slot;
     return true;
@@ -4497,6 +4499,7 @@ function grantPickup(c,p,contact=c,lap=c.lap){
         const laps=(c.pickupLaps??={}),claimLap=contact.lap??c.lap;
         laps[p.gate]=Math.max(laps[p.gate]||0,claimLap);
         G.pickups[index]={id:G.nextPickupId++,gate:p.gate,kind:p.regularKind||weapon,k:p.k,x:p.x,y:p.y,val:p.val,alive:true};
+        if(p.alt)Object.assign(G.pickups[index],{alt:p.alt,altLap:p.altLap});
       }
     }
     const e={seq:++pickupSeq,id:p.id,at:now,x:p.x,y:p.y,sp:p.k,heading:contact.ang??c.ang,kind,slot:c.slot,rack,
@@ -6270,11 +6273,9 @@ function render(nowMs){
   const halfW=Math.min((frame.right-frame.left)/2,CAM.w/(followScale*2)),halfH=Math.min((frame.bottom-frame.top)/2,CAM.h/(followScale*2));
   const followX=Math.max(frame.left+halfW,Math.min(frame.right-halfW,aimX));
   const followY=Math.max(frame.top+halfH,Math.min(frame.bottom-halfH,aimY));
-  const aimingWide=aimWide||!!pendingAttackTap?.holdWide||!!pendingAutoAim?.holdWide;
-  if(aimingWide)focus=false;
   const zoom=focus?followScale:fullScale,tx=focus?followX:midX,ty=focus?followY:midY;
   const elapsed=Math.max(0,Math.min(.12,(nowMs-CAM.updatedAt)/1000));
-  const blend = !CAM.ready || aimingWide || reduceMotion.matches ? 1 : 1-Math.exp(-elapsed*10);
+  const blend = !CAM.ready || reduceMotion.matches ? 1 : 1-Math.exp(-elapsed*10);
   CAM.scale += (zoom-CAM.scale)*blend; CAM.cx += (tx-CAM.cx)*blend; CAM.cy += (ty-CAM.cy)*blend;
   CAM.ready=true; CAM.ox=CAM.w*.5; CAM.oy=CAM.h*.5+(focus?0:hudInset/2);
   CAM.follow=focus;CAM.updatedAt=nowMs;
@@ -6412,10 +6413,6 @@ function render(nowMs){
     const travel=gridTravel(c.slot),wx=c.x-travel*Math.cos(c.ang),wy=c.y-travel*Math.sin(c.ang);
     const bp = proj(wx,wy,tr.surfaceH(wx,wy,c.spIdx)+c.z+28);
     const [sx, sy] = bakeToView(bp[0], bp[1]);
-    if(targetSlot>=0&&canTarget(me,targetKey,c)){
-      const q=gearPoint(c,15),[x,y]=bakeToView(q[0],q[1]);
-      ctx.strokeStyle='#ffd65b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.stroke();
-    }
     if(c.team){
       const style=TEAM_STYLE[c.team],tx=Math.round(sx),ty=Math.round(c===me&&localRing?Math.min(sy,localRing.top-7):sy);
       ctx.fillStyle=style.badge;ctx.strokeStyle='white';ctx.lineWidth=1.2;
@@ -6625,7 +6622,7 @@ function showOv(id){
   if(!inPlay)clearSoloPause();
   if(!inPlay||G.screen==='count')SND.stopAirJets();
   if($('itemGuide').open && (inPlay || id==='menuOv'))$('itemGuide').close();
-  if(!inPlay){resetControls();setAim();$('raceNotice').textContent='';}
+  if(!inPlay){resetControls();$('raceNotice').textContent='';}
   document.body.classList.toggle('lp-chrome-play',inPlay);
   $('hud').classList.toggle('off', !inPlay);
   if(!inPlay)$('raceOptions').open=false;
@@ -7293,7 +7290,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796552858';
+      script.src = '/js/lpRoomsTurn.js?v=1796558714';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -8184,10 +8181,8 @@ function setDriverView(mode){
 }
 function selectRaceView(button){
   if(button.disabled)return;
-  clearAttackTap();clearAutoAim();setAim();
   G.roundView=button.dataset.view;
   CAM.ready=false;
-  syncBag();
 }
 for(const button of raceViewButtons){
   // A second finger can change view while the first holds the steering wheel.
@@ -8243,13 +8238,12 @@ const words={
  phoneHelp:['전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.','Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.','着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。','来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'],
  supportItems:['주행·지원','Driving aids','走行・サポート','驾驶辅助'],attackItems:['공격·함정','Attacks & traps','攻撃・トラップ','攻击与陷阱'],defenseItems:['방어','Defense','防御','防御装备'],
  supportTip:['일반 보급은 차량마다 같은 지점에서 랩당 한 번씩 받습니다. 수리 키트 위치는 고정이고, 나머지 수비·지원 상자 품목은 내 랩에 따라 바뀝니다. 왼쪽 위 보관함의 아래 줄 4~6번을 사용하세요.','Each truck can collect a regular crate at each station once per lap. Repair kits stay in fixed locations. Other defense and support crates show what is available on your current lap. Use slots 4–6 on the lower row at the top left.','通常の補給は各車両が同じ地点で1周につき1回受け取れます。修理キットの場所は固定で、ほかの防御・支援の箱は自分の周回に応じて中身が変わります。左上の下段、4〜6の枠で使えます。','每辆车每圈可在同一补给点领取一次普通道具。维修包的位置固定，其他防御和辅助箱会按你的当前圈数显示道具。使用左上角下排的 4–6 号栏位。'],
- attackTip:['공격과 함정은 위 줄 1~3번입니다. 기름과 스파이크는 한 번 눌러 지금 달리는 자리에 설치합니다. 조준 무기는 테두리가 반짝일 때 다시 누르면 앞 순위의 상대를 노립니다. 한 번 누르고 기다리면 전체 코스에서 표적을 고를 수 있습니다.','Attacks and traps use slots 1–3 on the top row. Tap oil or spikes once to place them where you are driving. For aimed weapons, tap again while the border flashes to target the rival ahead in the standings, or tap once and wait to choose a target on the full course.','攻撃・トラップは上段の1〜3です。オイルとスパイクは1回押すと今走っている場所に設置します。照準付きの武器は、枠が光っている間にもう一度押すと順位がすぐ上の相手を狙い、1回押して待つとコース全体から相手を選べます。','攻击和陷阱使用上排 1–3 号栏位。机油和路钉点一次就会放在当前车位。瞄准武器的边框闪烁时再点一次，即可瞄准排名紧邻在前的对手。点一次并稍等可在整张赛道图上选择目标。'],
+ attackTip:['공격과 함정은 위 줄 1~3번입니다. 어느 것이든 한 번 누르면 바로 씁니다. 기름과 스파이크는 지금 달리는 자리에 설치되고, 미사일·EMP·물대포는 바로 앞 순위의 상대를 스스로 노립니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Attacks and traps use slots 1–3 on the top row. One tap uses any of them. Oil and spikes land where you are driving. Missiles, EMPs and the water cannon aim themselves at the rival one place ahead of you, or one place behind when you lead.','攻撃・トラップは上段の1〜3です。どれも1回押すだけで使えます。オイルとスパイクは今走っている場所に設置され、ミサイル・EMP・放水砲は順位がすぐ上の相手を自動で狙います。自分が1位なら、すぐ下の順位を狙います。','攻击和陷阱使用上排 1–3 号栏位，点一次即可使用。机油和路钉会放在当前车位，导弹、EMP 和水炮会自动瞄准排名紧邻在前的对手；自己领先时则瞄准紧随其后的对手。'],
  defenseTip:['수비 아이템은 아래 줄 4~6번을 사용합니다. 대응할 수 있는 아이템에 테두리가 켜집니다. 같은 실드가 켜져 있으면 여분은 보관됩니다.','Use the bottom row, slots 4–6, for defense. Items that can counter a current threat are highlighted. Spare shields stay in the rack while their matching shield is active.','防御アイテムは下段の4〜6で使えます。今の攻撃に対処できるアイテムの枠が光ります。同じシールドが有効な間は予備を消費しません。','防御道具使用下排 4–6 号栏位。能应对当前威胁的道具会高亮。同类护盾生效时会保留备用道具。'],
  flipGuide:['상대의 예상 경로에 떨어집니다. 직격하면 {s}초간 전복되고, 주변 상대 차량은 폭발에 가까울수록 더 밀려납니다.','Lands in the target’s path. A direct hit overturns the truck for {s} s. Nearby rivals are pushed away. Rivals closer to the blast are pushed farther.','相手の進路を先読みして着弾。直撃すると{s}秒間転倒し、周囲の相手車両は爆心に近いほど大きく押し出されます。','在对手预计经过的位置落下。直接命中会使车辆翻覆 {s} 秒。周围的对手车辆离爆心越近，被推得越远。'],
- spinGuide:['가까운 상대를 맞히면 차가 돌고 {s}초간 운전이 어려워집니다. 두 번 눌렀을 때 바로 앞 순위의 상대가 사거리 안에 없으면 뒤에 {puddle}초 동안 물웅덩이를 남깁니다.','A nearby rival spins and loses handling for {s} s. If the rival ahead in the standings is missing or out of range, a double tap leaves a puddle behind you for {puddle} s.','近くの相手に命中するとスピンし、{s}秒間操作しづらくなります。順位がすぐ上の相手がいないか射程外なら、枠を2回タップすると後ろに水たまりが{puddle}秒間残ります。','击中附近的对手会使其打转，并影响操控 {s} 秒。快速连点两次时，若排名紧邻的对手不在射程内或没有前方对手，车后会留下持续 {puddle} 秒的水坑。'],
- stunGuide:['직격하면 {s}초, 폭발에 휩쓸리면 {splash}초 멈춥니다. 수동 조준 시 내 차도 피해를 받으며, 아군은 두 발사 방식 모두 폭발에 휘말릴 수 있습니다.','A direct hit stops a truck for {s} s and the blast stops nearby trucks for {splash} s. The blast can hit you when you aim manually, and it can catch teammates in either mode.','直撃で{s}秒、爆風で{splash}秒停止します。手動照準では自分も爆風に巻き込まれます。味方にはどちらの撃ち方でも爆風が当たります。','直接命中会使车辆停驶 {s} 秒，爆炸波及的车辆会停驶 {splash} 秒。手动瞄准时自己也可能受影响，两种发射方式都可能波及队友。'],
- empDoubleTip:['슬롯이 반짝일 때 다시 누르면 안전하게 맞힐 수 있는 앞 순위 상대부터 찾고, 없으면 뒤를 확인합니다. 이렇게 쏘면 내 차는 그 폭발에 면역입니다. 모두 너무 가까우면 탄을 보관합니다.','Tap again while the slot flashes to find a safe target, checking rivals ahead in rank first, then those behind. Your truck is immune to this shot. If everyone is too close, you keep the EMP.','枠が光っている間にもう一度押すと、順位が近い上位の相手から安全な標的を探し、いなければ下位を探します。この撃ち方では自分は爆風を受けず、全員が近すぎると弾は手元に残ります。','栏位闪烁时再点一次，会先从排名紧邻在前的对手开始寻找安全目标，再依次查看后方。这一发不会伤到自己。若所有对手都太近，EMP 会保留。'],
- empNoSafeTarget:['폭발 범위 밖에서 맞힐 수 있는 상대가 없습니다.','No rival is far enough away for a safe EMP shot.','安全にEMPを撃てる距離に相手がいません。','附近没有可安全发射 EMP 的对手。'],
+ spinGuide:['가까운 상대를 맞히면 차가 돌고 {s}초간 운전이 어려워집니다. 노릴 상대가 사거리 밖이면 대신 내 차 뒤에 {puddle}초 동안 물웅덩이를 남깁니다.','A nearby rival spins and loses handling for {s} s. If the rival it aims at is out of range, it leaves a puddle behind you for {puddle} s instead.','近くの相手に命中するとスピンし、{s}秒間操作しづらくなります。狙う相手が射程外なら、代わりに自車の後ろへ水たまりを{puddle}秒間残します。','击中附近的对手会使其打转，并影响操控 {s} 秒。若瞄准的对手不在射程内，则改为在车后留下持续 {puddle} 秒的水坑。'],
+ stunGuide:['직격하면 {s}초, 폭발에 휩쓸리면 {splash}초 멈춥니다. 내가 쏜 EMP에 내 차는 멈추지 않지만, 아군은 폭발에 휘말릴 수 있습니다. EMP 상자는 한 랩 걸러 다른 공격 아이템으로 바뀝니다.','A direct hit stops a truck for {s} s and the blast stops nearby trucks for {splash} s. Your own EMP never stops your truck, but it can catch teammates. An EMP crate holds another attack item every other lap.','直撃で{s}秒、爆風で{splash}秒停止します。自分が撃ったEMPで自車が止まることはありませんが、味方は爆風に巻き込まれます。EMPの箱は1周おきに別の攻撃アイテムに変わります。','直接命中会使车辆停驶 {s} 秒，爆炸波及的车辆会停驶 {splash} 秒。自己发射的 EMP 不会让自己的车停下，但可能波及队友。EMP 宝箱每隔一圈会换成其他攻击道具。'],
+ noAttackTarget:['지금은 맞힐 수 있는 상대가 없습니다.','No rival can be hit right now.','今は狙える相手がいません。','现在没有可以攻击的对手。'],
  spikeGuide:['한 번 누르면 내 차가 그 순간 지나던 자리에 스파이크를 놓습니다. 0.3초 뒤 펼쳐지며 처음 밟은 상대 한 대를 {s}초간 감속시킵니다.','Tap once to place spikes where your truck is. They arm after 0.3 s and slow the first rival to hit them for {s} s.','1回押すと、その瞬間に自分の車がいる場所にスパイクを設置します。0.3秒で開き、最初に踏んだ相手が{s}秒間減速します。','点一次即可在车辆当时的位置放下路钉。路钉在 0.3 秒后展开，使最先轧到的对手减速 {s} 秒。'],
   goldFlipGuide:['획득 즉시 미사일을 발사합니다. 명중하면 {s}초간 전복됩니다.','Fires a missile as soon as you collect it. A hit overturns the truck for {s} s.','拾った瞬間にミサイルを発射します。命中すると{s}秒間転倒させます。','拾取后立即发射导弹，命中可使对方翻车 {s} 秒。'],
   goldStunGuide:['획득 즉시 EMP를 발사합니다. 직격은 {s}초, 폭발 범위 안에서는 아군과 나도 {splash}초 멈춥니다.','Fires an EMP as soon as you collect it. A direct hit stops the target for {s} s. The blast stops nearby trucks for {splash} s, including allies and yours.','拾った瞬間にEMPを発射します。直撃で{s}秒、爆風で{splash}秒停止します。味方と自分も爆風に巻き込まれます。','拾取后立即发射 EMP。直接命中可使目标停驶 {s} 秒，爆炸范围内的车辆会停驶 {splash} 秒，包括队友和自己。'],
@@ -8265,7 +8259,7 @@ const words={
  airliftGuide:['차체 아래 네 모서리에서 흰 가스를 뿜어 {s}초간 떠서 달립니다. 물웅덩이·기름·스파이크 위에서도 조향할 수 있고, 아이템은 착지한 뒤 줍습니다.','Four white gas jets lift your truck for {s} seconds. Steer over water, oil and spikes. You can collect pickups again when you land.','車体の四隅から白いガスを噴射し、{s}秒間浮いて走れます。空中でもハンドルを切って水たまりやオイル、スパイクを越えられます。アイテムは着地してから拾えます。','车底四角喷出白色气流，让赛车悬浮 {s} 秒。悬浮时仍可转向，越过水坑、油污和路钉。落地后即可拾取道具。'],
  rackGuide:['왼쪽 위 1~3번은 공격, 4~6번은 수비·지원 칸입니다.','At the top left, slots 1–3 hold attacks and 4–6 hold defense and support items.','左上の1〜3は攻撃、4〜6は防御・支援の枠です。','左上角 1 至 3 格放攻击道具，4 至 6 格放防御与辅助道具。'],
  trapControls:['기름통·로드 스파이크는 칸을 한 번 누르세요. 지금 내 차가 지나는 노면에 바로 설치되고 시점은 그대로입니다.','Tap the oil drum or road spikes once to place the trap on the road under your truck. Your view stays the same.','オイル缶とロードスパイクは枠を1回タップ。視点はそのままで、自車の真下の路面にすぐ設置します。','油桶和路钉只需点一下道具栏，就会立即放在车下的路面上，视角保持不变。'],
- aimControls:['미사일·EMP는 칸을 누르고 상대 차의 원을 눌러 발사합니다. 칸이 반짝일 때 한 번 더 누르면 자동 조준합니다.','For missiles and EMPs, tap the slot, then a rival’s ring to fire. Tap the flashing slot again for auto-aim.','ミサイルとEMPは枠をタップしてから相手の車のリングをタップして発射。枠の点滅中にもう1回タップすると自動照準します。','发射导弹或 EMP 时，先点道具格，再点对手车上的圆环。格子闪烁时再点一次可自动瞄准。'],
+ aimControls:['미사일·EMP·물대포는 칸을 한 번 누르면 바로 앞 순위의 상대에게 발사됩니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Tap a missile, EMP or water cannon once to fire at the rival one place ahead. When you lead, it fires at the rival right behind you.','ミサイル・EMP・放水砲は枠を1回タップすると、順位がすぐ上の相手に発射します。自分が1位なら、すぐ下の順位を狙います。','导弹、EMP 和水炮点一下道具格，就会射向排名紧邻在前的对手。自己领先时，则射向紧随其后的对手。'],
  supportControls:['방어 실드를 누르면 5초간 미사일·물대포를 막습니다. 전복·EMP로 멈추면 수리 키트를 누르세요.','Tap the Defense shield to block missiles and water jets for 5 s. Tap a repair kit after a rollover or EMP hit.','防御シールドを押すと5秒間ミサイル・放水を防げます。転倒・EMPで止まったら修理キットを押しましょう。','点防护盾可在 5 秒内挡住导弹和水炮。翻车或被 EMP 击停后，点维修包即可恢复。'],
  guideKeys:['키보드로는 ← → 또는 A·D로 조향하고, ↓ 또는 S로 제동합니다. Space는 N₂O, 숫자 1~6은 아이템입니다.','Keyboard: ← → or A/D to steer, ↓ or S to brake, Space for N₂O and 1–6 for items.','キーボードは ← → または A・D で旋回、↓ または S でブレーキ。SpaceでN₂O、数字の1〜6でアイテムを使います。','键盘用 ← → 或 A、D 转向，↓ 或 S 刹车，空格使用 N₂O，数字 1 至 6 使用道具。'],
  raceSound:['게임 소리','Game sound','ゲーム音','游戏声音'],myView:['내 시점','My view','自分の視点','我的视角'],
@@ -8294,7 +8288,6 @@ const words={
  empDirect:['EMP 직격','Direct EMP hit','EMP 直撃','EMP 直接命中'],empSplash:['EMP 범위 피격','EMP blast','EMP 範囲被弾','EMP 范围命中'],
  attackRowFull:['공격 3칸이 찼습니다 · 공격 아이템을 하나 사용하세요','Attack row full · use an attack item','攻撃枠がいっぱいです · 攻撃アイテムを使ってください','攻击栏已满 · 请先使用一个攻击道具'],
  supportRowFull:['수비·지원 3칸이 찼습니다 · 아래쪽 아이템을 하나 사용하세요','Defense and support row full · use an item from the bottom row','防御・サポート枠がいっぱいです · 下段のアイテムを使ってください','防守与辅助栏已满 · 请先使用一个下排道具'],
- waterAim:['가까운 상대를 눌러 물대포 발사','Tap a nearby rival to fire the water cannon','近くの相手をタップして放水','点击附近的对手发射水炮'],
  medkitGuide:['EMP·전복으로 멈췄을 때 쓰면 즉시 복귀하고 1.8초간 보호받습니다. 평소에도 키트를 써서 아이템 한 칸을 비울 수 있습니다.','Use the kit while stunned or flipped to recover immediately and gain 1.8 s of protection. You can also use a spare kit to free a slot.','EMPや転倒で停止したときに使うと即復帰し、1.8秒間攻撃を防ぎます。走行中もキットを使ってアイテム枠を空けられます。','被 EMP 击晕或翻车时使用可立即恢复，并获得 1.8 秒保护。平时也可以用掉维修包，腾出一个道具栏位。'],
  rallyGuide:['2.5초간 가속·접지력과 최고속도가 오릅니다. 니트로와 함께 쓰면 더 큰 속도 효과만 적용됩니다.','Gain acceleration, grip and top speed for 2.5 s. With nitro, only the stronger speed boost applies.','2.5秒間、加速・グリップ・最高速が上昇。ニトロ併用時は強い方の速度効果を適用。','提升加速、抓地力和极速 2.5 秒。与氮气同时使用时，速度加成取较高值。'],
  rallySupplyGuide:['LEAPIN’ LIZARDS 개인 아이템전에서 선두와 한 바퀴의 12% 이상 떨어진 채 8초 동안 전진하면, 바깥 차선에 나만의 초록색 랠리 보급이 나타납니다. 달리며 닿으면 보관함이 꽉 차 있어도 바로 발동합니다. 랩당 한 번, 결승 직전에는 나오지 않습니다.','In solo and free-for-all item races on LEAPIN’ LIZARDS, keep making progress for eight seconds while at least 12% of a lap behind the leader to unlock a personal green rally crate on the outside line. Drive through it to boost immediately, even with a full rack. It appears once per lap, except in the final stretch.','LEAPIN’ LIZARDSの個人アイテム戦では、先頭から1周の12%以上離れた状態で8秒間前進すると、外側のラインに自分専用の緑の補給箱が出ます。走りながら触れると、枠が満杯でもすぐにラリーブーストが発動します。1周につき1回、ゴール直前を除きます。','在 LEAPIN’ LIZARDS 个人道具赛中，落后第一名至少一圈的 12% 并持续前进 8 秒后，外侧路线会出现专属绿色拉力补给。驾驶经过即可立即加速，即使道具栏已满。每圈最多出现一次，冲线前的最后路段除外。'],
@@ -8308,7 +8301,7 @@ helpNamed:['정확한 방 제목과 비밀번호를 아는 사람만 참가해�
 helpHidden:['목록에 표시되지 않아요. 초대 링크·QR·방 코드로 참가해요.','Unlisted. Share the invite link, QR or room code.','非掲載。リンク・QR・コードで招待できます。','不列入大厅。通过链接、二维码或房间码邀请。'],
 needTwo:['연결된 참가자 2명이 필요합니다. 대기실에서 다시 모일 수 있어요.','Two connected racers required. Return to the lobby to invite more.','接続中の参加者が2人必要です。','至少需要两名在线车手。'],
 leaveRace:['방장을 넘기고 경기를 나갈까요?','Pass hosting and leave this race?','ホストを譲って退出しますか？','移交房主并退出比赛？'],exit:['나가기','Leave','退出','退出'],retry:['잠시 후 다시 시도해 주세요.','Please try again.','もう一度お試しください。','请再试一次。'],
-rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],target:['상대 차량을 누르세요 · 다시 누르면 취소','Tap a rival · tap item again to cancel','相手の車をタップ · 再タップで解除','点击对手车辆 · 再点道具取消'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 싱글플레이는 화면을 벗어나면 멈춥니다. 돌아와서 RESUME을 누르면 이어집니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo play pauses when you leave. Press RESUME when you return.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロでは画面を離れると一時停止します。戻ったらRESUMEを押して再開します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式切换到后台时会暂停，回来后按 RESUME 继续。']};
+rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 싱글플레이는 화면을 벗어나면 멈춥니다. 돌아와서 RESUME을 누르면 이어집니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo play pauses when you leave. Press RESUME when you return.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロでは画面を離れると一時停止します。戻ったらRESUMEを押して再開します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式切换到后台时会暂停，回来后按 RESUME 继续。']};
 const L=k=>(words[k]||[k,k])[({ko:0,ja:2,zh:3})[LANG]??1]||k;
 const GOLD_ITEM_BASE={goldFlip:'flip',goldStun:'stun'};
 const ItemArt=(()=>{
@@ -8708,7 +8701,7 @@ const EMP_SPLASH_MS=1800, RECOVERY_GUARD_MS=1800;
 const MISSILE_DIRECT_RADIUS=18,MISSILE_SHOCK_RADIUS=86,MISSILE_PUSH_MS=480;
 const TARGETED_SHOT_MS=620,WATER_JET_SHOT_MS=260;
 const WATER_SPIN_SECONDS=1.2;
-const ATTACK_DOUBLE_TAP_MS=320,AUTO_ATTACK_TARGET=-2;
+const AUTO_ATTACK_TARGET=-2;
 const TRAP_THROW_MS=220,TRAP_PRESS_MAX_AGE=1400;
 const WATER_PUDDLE_MS=6000,MAX_WATER_PUDDLES=24;
 const TRAP_ARM_MS={spike:300,oil:600};
@@ -8749,11 +8742,10 @@ const rackButtons=[];
 const raceClock=()=>G.online&&K?.room?K.room.clock():soloClock();
 const awayLimit=()=>G.online&&isMpHost()?60000:10000;
 G.rule='clean';G.botLevel=5;
-let bursts=[],missiles=[],targetSlot=-1,targetKey='',traps=[],trapSeq=0,gearRev=0,gearSeen=-1,bagKey='',lastUI=0,leases=new Map(),leaseRound='',lastPulse=0,localAct=0,localAway=0,localCount=0,botUseAt=0;
-let puddles=[],targetAt=0;
-let pendingAttackTap=null,pendingAutoAim=null;
+let bursts=[],missiles=[],traps=[],trapSeq=0,gearRev=0,gearSeen=-1,bagKey='',lastUI=0,leases=new Map(),leaseRound='',lastPulse=0,localAct=0,localAway=0,localCount=0,botUseAt=0;
+let puddles=[],bagWake=0;
+let pendingAutoAim=null;
 let pendingTrapPlacement=null;
-let aimWide=false;
 const heardMissiles=new Map();
 const PICKUP_RECEIPT_MS=2400,MAX_PICKUP_RECEIPTS=32,PICKUP_EFFECT_MS=830;
 let pickupSeq=0,pickupReceipts=[],pickupEffects=[];
@@ -8790,9 +8782,6 @@ function presentCratePickup(e){
     }
   }
 }
-function setAim(slot=-1,key=''){
-  targetSlot=slot;targetKey=key;targetAt=performance.now();aimWide=slot>=0;
-}
 function options(id,keys){const e=$(id);e.replaceChildren(...keys.map(k=>new Option(L(k),k)));}
 const viewSelectors=['startView','lobbyView','menuView','garageView'].map($);
 const guideGroups={
@@ -8812,7 +8801,6 @@ function renderItemGuide(group){
    name.textContent=itemName(k);
    description.textContent=L(k+'Guide').replace('{s}',ITEMS[k][4]/1000)
      .replace('{splash}',EMP_SPLASH_MS/1000).replace('{puddle}',WATER_PUDDLE_MS/1000);
-   if(k==='stun')description.append(' '+L('empDoubleTip'));
    if(k==='rally')description.append(' '+L('rallySupplyGuide'));
    if(GOLD_ITEM_BASE[k])description.append(' '+L('goldTargetGuide'));
    copy.append(name,description);card.append(art,copy);return card;
@@ -8931,23 +8919,21 @@ function syncBag(){
  $('itemRack').hidden=!show;
  if(show)revealDriverBehindRack(me);
  const stopped=!!me&&lockedUntil(me)>now,ready=show?me.bag.map(k=>gearReady(me,k,now)):[];
- if(targetSlot>=0&&(!ready[targetSlot]||me.bag[targetSlot]!==targetKey))setAim();
- if(pendingAttackTap&&!validAttackTap(pendingAttackTap,me,now))clearAttackTap();
- if(pendingAutoAim&&!validAttackTap(pendingAutoAim,me,now))clearAutoAim();
- const pendingSlot=pendingAttackTap?.i??-1;
+ if(pendingAutoAim&&!validAutoAim(pendingAutoAim,me,now))clearAutoAim();
+ // Open the slots the moment the 0.45 s use cooldown ends, without waiting for the next HUD refresh.
+ clearTimeout(bagWake);
+ if(show&&me.useAt>now&&!soloPausedAt)bagWake=setTimeout(syncBag,Math.min(600,me.useAt-now+1));
  const counter=show?me.bag.map((k,i)=>ready[i]&&counterOpportunity(me,k,now)):[];
- const sig=[LANG,show,me?.bag.join(','),ready.join(','),counter.join(','),targetSlot,pendingSlot,stopped].join('|');
+ const sig=[LANG,show,me?.bag.join(','),ready.join(','),counter.join(','),stopped].join('|');
  if(sig===bagKey)return;
  bagKey=sig;
  const slots=bagSlotIndices(me?.bag||[]);
  rackButtons.forEach(({button,icon,name},visualSlot)=>{
-   const i=slots[visualSlot],k=me?.bag[i]||'',it=ITEMS[k],aim=!!it&&targetSlot===i;
+   const i=slots[visualSlot],k=me?.bag[i]||'',it=ITEMS[k];
    const aid=k==='medkit'&&stopped&&ready[i],response=aid||counter[i];
    button.disabled=!ready[i];
    button.classList.toggle('aid-ready',!!aid);
    button.classList.toggle('counter-ready',!!response&&k!=='medkit');
-   button.classList.toggle('aim',aim);
-   button.classList.toggle('quick-pending',!!it&&pendingSlot===i);
    button.style.setProperty('--ink',it?.[1]||'');
    if(button.dataset.item!==k){
      button.dataset.item=k;icon.innerHTML=it?ItemArt.badges[k]:'·';
@@ -8956,10 +8942,9 @@ function syncBag(){
    name.hidden=!it;name.textContent=rackNames[k]?.[itemLocale()]||label;
    button.title=it?label:'';
    button.setAttribute('aria-label',(visualSlot+1)+' · '+label+(response?' · '+L('counterReady'):''));
-   button.setAttribute('aria-pressed',String(aim));
  });
 }
-function resetRoundRules(){bursts=[];clearAttackTap();clearAutoAim();setAim();G.roundView=null;missiles=[];gearRev=0;gearSeen=-1;traps=[];trapSeq=0;botUseAt=0;bagKey='';leases=new Map();heardMissiles.clear();lastPulse=lastUI=0;
+function resetRoundRules(){bursts=[];clearAutoAim();clearTimeout(bagWake);G.roundView=null;missiles=[];gearRev=0;gearSeen=-1;traps=[];trapSeq=0;botUseAt=0;bagKey='';leases=new Map();heardMissiles.clear();lastPulse=lastUI=0;
  pickupSeq=0;pickupReceipts=[];pickupEffects=[];puddles=[];G.supply={publicAt:0,catchupAt:null,lastSlot:null};
  pendingTrapPlacement=null;
  rallySampleAt=rallySaveAt=0;rallySupplyDirty=false;
@@ -9164,22 +9149,19 @@ function detonate(m,now){
 function canTarget(c,k,v){
  return !!c&&!!v&&v!==c&&!(c.team&&c.team===v.team)&&!v.retired&&!v.finished&&(k!=='spin'||Math.hypot(c.x-v.x,c.y-v.y)<=320);
 }
-function attackTargetAhead(c,safeEmpOrigin=null){
+// Aimed weapons pick their own target: the nearest rank ahead, or the nearest rank behind for the leader.
+// A rival that is already stopped or still guarded when the shot lands is passed over, as is one without a fresh position.
+function autoAttackTarget(c,k,now){
  const active=G.cars.filter(v=>!v.retired&&!v.finished).sort(byRacePosition);
  const rank=active.indexOf(c);
  if(rank<0)return null;
- const eligible=target=>canTarget(c,'flip',target)&&(!safeEmpOrigin||safeEmpTarget(safeEmpOrigin,target));
- for(let i=rank-1;i>=0;i--)if(eligible(active[i]))return active[i];
- if(safeEmpOrigin)for(let i=rank+1;i<active.length;i++)if(eligible(active[i]))return active[i];
+ const arrival=now+(k==='spin'?WATER_JET_SHOT_MS:TARGETED_SHOT_MS);
+ // The 0.45 s cooldown is shorter than a missile's flight. A second shot at the same rival would land on a truck the first has already stopped.
+ const covered=v=>v.hit[k]>arrival||missiles.some(m=>!m.done&&m.dst===v.slot&&m.end<=arrival&&(m.k!=='spin'||k==='spin'));
+ const open=v=>canTarget(c,'flip',v)&&canReceiveImpact(v,arrival)&&!covered(v)&&!!impactPosition(v);
+ for(let i=rank-1;i>=0;i--)if(open(active[i]))return active[i];
+ for(let i=rank+1;i<active.length;i++)if(open(active[i]))return active[i];
  return null;
-}
-function safeEmpTarget(from,target){
- const pos=impactPosition(target);
- if(!pos)return false;
- const radius=shotRadius('stun',target)+14,flight=TARGETED_SHOT_MS/1000;
- const dx=pos.x-from.x,dy=pos.y-from.y;
- return Math.hypot(dx,dy)>radius&&
-   Math.hypot(dx+(pos.vx-from.vx)*flight,dy+(pos.vy-from.vy)*flight)>radius;
 }
 function launchItemShot(c,k,v,now,origin=c,gold=false,safeOwner=false){
  if(!canTarget(c,k,v))return false;
@@ -9238,17 +9220,19 @@ function useGear(c,i,k,dst,placement=null){
  const now=raceClock();
  if(c?.airliftFlying)applyAirliftPose(c,now);
  if(!gearReady(c,k,now)||!Number.isInteger(i)||i<0||i>=ITEM_CAPACITY||c.bag[i]!==k)return false;
+ // A self-aimed EMP never stops the truck that fired it, however close the target is.
  const it=ITEMS[k],safeEmp=dst===AUTO_ATTACK_TARGET&&k==='stun';
  let origin=c;
  if(dst===AUTO_ATTACK_TARGET){
    if(it[2]!=='active')return false;
-   if(safeEmp){origin=impactPosition(c);if(!origin)return false;}
-   const target=attackTargetAhead(c,safeEmp?origin:null);
+   const target=autoAttackTarget(c,k,now);
    if(k==='spin'){
+     // Out of cannon range, the water is left on the road behind the truck instead.
      const from=impactPosition(c),pos=target&&impactPosition(target);
      dst=from&&pos&&canTarget(c,k,target)&&Math.hypot(from.x-pos.x,from.y-pos.y)<=320?target.slot:-1;
    }else{
      if(!target)return false;
+     if(safeEmp)origin=impactPosition(c)||c;
      dst=target.slot;
    }
  }else if(it[2]==='active'?!Number.isInteger(dst):dst!==-1)return false;
@@ -9286,14 +9270,14 @@ function useGear(c,i,k,dst,placement=null){
    if(active){if(active==='flip'||active==='stun')return false;delete c.hit[active];}
    else c.shield[it[3]]=now+it[4];
  }
- c.useAt=now+450;c.bag.splice(i,1);if(c.isMe)setAim();syncBag();
+ c.useAt=now+450;c.bag.splice(i,1);syncBag();
  // A delayed request for the old slot must not spend the next identical item, even after a host change.
  if(G.online)c.bagUseRev=gearRev+1;
  gearSave();return true;
 }
 function requestGear(i,dst,automatic=null){
  const c=G.cars[G.mySlot],k=c?.bag[i];
- if(!k||(dst>=0&&k!==targetKey))return false;
+ if(!k)return false;
  const trap=ITEMS[k][2]==='trap',placement=trap?{x:c.x,y:c.y,sp:c.spIdx,ang:c.ang,at:raceClock()}:null;
  if(trap&&trapPreview())return false;
  markControl();
@@ -9311,7 +9295,6 @@ function requestGear(i,dst,automatic=null){
    }
    if(isGroundGear(k)||trap||automatic)request.pose=packCar(c);
    K.room.x('gearUse',request);
-   if(dst!==AUTO_ATTACK_TARGET)setAim();
    syncBag();
    return null;
  }
@@ -9321,84 +9304,41 @@ function chooseRackSlot(slot){
  const item=bagSlotIndices(G.cars[G.mySlot]?.bag||[])[slot];
  if(item>=0)chooseItem(item);
 }
-function clearAttackTap(){
- if(!pendingAttackTap)return;
- clearTimeout(pendingAttackTap.timer);pendingAttackTap=null;
-}
 function clearAutoAim(){
  if(!pendingAutoAim)return;
  clearTimeout(pendingAutoAim.timer);pendingAutoAim=null;
 }
-function validAttackTap(tap,c,now){
- return !!tap&&tap.car===c&&tap.round===mpRound&&tap.rev===c.bagUseRev&&c.bag[tap.i]===tap.k&&gearReady(c,tap.k,now);
+function validAutoAim(shot,c,now){
+ return !!shot&&shot.car===c&&shot.round===mpRound&&shot.rev===c.bagUseRev&&c.bag[shot.i]===shot.k&&gearReady(c,shot.k,now);
 }
-function finishAttackTap(tap){
- if(pendingAttackTap!==tap)return;
- const remaining=tap.deadline-performance.now();
- if(remaining>0){tap.timer=setTimeout(()=>finishAttackTap(tap),Math.max(1,remaining));return;}
- clearAttackTap();
- if(validAttackTap(tap,G.cars[G.mySlot],raceClock()))setAim(tap.i,tap.k);
- syncBag();
-}
-function finishAutoAim(tap,ok){
- if(pendingAutoAim!==tap)return;
+// ok is the host's answer. null means it never came, so the slot simply opens for another press.
+// Only a host that found the weapon ready but nobody to hit is worth telling the driver about.
+function finishAutoAim(shot,ok,none){
+ if(pendingAutoAim!==shot)return;
  clearAutoAim();
- if(!ok&&validAttackTap(tap,G.cars[G.mySlot],raceClock()))failedAutoAttack(tap.i,tap.k);
+ if(ok===false&&none!==false&&validAutoAim(shot,G.cars[G.mySlot],raceClock()))toast(L('noAttackTarget'),1800);
  syncBag();
 }
-function failedAutoAttack(i,k){
- if(k==='stun'){setAim();toast(L('empNoSafeTarget'),1800);}
- else setAim(i,k);
-}
+// One press uses any item. Missiles, EMPs and the water cannon find their own target.
 function chooseItem(i){
- const c=G.cars[G.mySlot],k=c?.bag[i],now=raceClock(),tapTime=performance.now();
+ const c=G.cars[G.mySlot],k=c?.bag[i],now=raceClock();
  if(!gearReady(c,k,now))return;
- const type=ITEMS[k][2],pending=pendingAttackTap;
- if(pendingAutoAim?.i===i&&validAttackTap(pendingAutoAim,c,now))return;
+ // The host has not answered the last press on this slot yet.
+ if(pendingAutoAim?.i===i&&validAutoAim(pendingAutoAim,c,now))return;
  clearAutoAim();
- if(type!=='active'){clearAttackTap();requestGear(i,-1);return;}
- markControl();
- if(pending?.i===i&&validAttackTap(pending,c,now)){
-   if(tapTime>=pending.deadline){finishAttackTap(pending);return;}
-   clearAttackTap();
-   if(G.online&&!isMpHost()){
-     const attempt={...pending,autoAt:now};
-     attempt.timer=setTimeout(()=>finishAutoAim(attempt,false),1650);
-     pendingAutoAim=attempt;requestGear(i,AUTO_ATTACK_TARGET,attempt);
-   }else if(!requestGear(i,AUTO_ATTACK_TARGET))failedAutoAttack(i,k);
-   syncBag();return;
- }
- const holdWide=aimWide||!!pending?.holdWide;
- clearAttackTap();
- if(targetSlot===i&&targetKey===k){
-   if(tapTime-targetAt>=ATTACK_DOUBLE_TAP_MS)setAim();
-   syncBag();return;
- }
- setAim();
- const tap={car:c,i,k,deadline:tapTime+ATTACK_DOUBLE_TAP_MS,rev:c.bagUseRev,round:mpRound,holdWide};
- tap.timer=setTimeout(()=>finishAttackTap(tap),ATTACK_DOUBLE_TAP_MS);
- pendingAttackTap=tap;
+ if(ITEMS[k][2]!=='active'){requestGear(i,-1);return;}
+ if(G.online&&!isMpHost()){
+   const shot={car:c,i,k,rev:c.bagUseRev,round:mpRound,autoAt:now};
+   shot.timer=setTimeout(()=>finishAutoAim(shot,null),1650);
+   pendingAutoAim=shot;requestGear(i,AUTO_ATTACK_TARGET,shot);
+ }else if(!requestGear(i,AUTO_ATTACK_TARGET))toast(L('noAttackTarget'),1800);
  syncBag();
 }
-document.addEventListener('keydown',e=>{if(!soloPausedAt&&e.key==='Escape'&&(targetSlot>=0||pendingAttackTap||pendingAutoAim)){
- clearAttackTap();clearAutoAim();setAim();syncBag();
-}});
 cv.addEventListener('pointerdown',e=>{
  const me=G.cars[G.mySlot];
  if(soloPausedAt||e.button!==0||!['race','count'].includes(G.screen)||!me||me.isBot||me.finished||me.retired||$('ctrl').classList.contains('off'))return;
  e.preventDefault();
- const {x,y}=pointerInGame(e,cv);
- if(targetSlot>=0){
-   let best=null,min=32;
-   for(const c of G.cars){
-     if(!canTarget(me,targetKey,c))continue;
-     const p=gearPoint(c,15),pt=bakeToView(p[0],p[1]),d=Math.hypot(x-pt[0],y-pt[1]);
-     if(d<min){min=d;best=c;}
-   }
-   if(best){requestGear(targetSlot,best.slot);return;}
-   // A second finger can miss a target without overriding the steering thumb.
-   if(INP.l||INP.r)return;
- }
+ const {x}=pointerInGame(e,cv);
  captureHold(cv,e,x<cv.clientWidth/2?'l':'r');
 });
 function gearPoint(c,z=0){return proj(c.x,c.y,G.track.surfaceH(c.x,c.y,c.spIdx)+(c.z||0)+z);}
@@ -9482,11 +9422,10 @@ function drawSplashDome(c,ground,body,now){
  ctx.restore();
 }
 function drawCarGear(c,q,now,s){
- const aim=targetSlot>=0&&canTarget(G.cars[G.mySlot],targetKey,c);
  const dome=c.shield.water>now,shielded=Object.values(c.shield).some(n=>n>now),block=now-(c.hit.blockAt??-1e6);
- if(aim||(!dome&&(shielded||block<600))){
-   ctx.save();ctx.translate(q[0],q[1]-5*s);ctx.scale(s,s);ctx.strokeStyle=block<600?'#e1ffff':shielded?'#7ce7e9':'#ffe997';ctx.lineWidth=block<600?3:1.6;
-   if(aim&&!shielded)ctx.setLineDash([5,4]);ctx.beginPath();ctx.ellipse(0,0,25,16,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+ if(!dome&&(shielded||block<600)){
+   ctx.save();ctx.translate(q[0],q[1]-5*s);ctx.scale(s,s);ctx.strokeStyle=block<600?'#e1ffff':'#7ce7e9';ctx.lineWidth=block<600?3:1.6;
+   ctx.beginPath();ctx.ellipse(0,0,25,16,0,0,Math.PI*2);ctx.stroke();ctx.restore();
  }
  if(block>=0&&block<620){
    const f=block/620,travel=reduceMotion.matches?.45:f;
@@ -9955,7 +9894,7 @@ function driverVisibility(hidden,hard=false){
  const driving=G.screen==='race'||G.screen==='count';
  if(hidden){
    if(driving&&!G.online&&!soloPausedAt)soloPausedAt=performance.now();
-   if(pendingAttackTap||pendingAutoAim||targetSlot>=0){clearAttackTap();clearAutoAim();setAim();syncBag();}
+   if(pendingAutoAim){clearAutoAim();syncBag();}
    resetControls();SND.suspend(hard);
    if(soloPausedAt)BGM.sync();
  }else{
@@ -10107,7 +10046,6 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
  else if(airliftActive(c,now))notice=itemName('airlift')+' '+((c.hit.airliftAt+ITEMS.airlift[4]-now)/1000).toFixed(1)+'s';
  else if(magnetActive(c,now))notice=itemName('magnet')+' '+((c.hit.magnetAt+ITEMS.magnet[4]-now)/1000).toFixed(1)+'s';
  else if(c.rallyUntil>now)notice=itemName('rally')+' '+((c.rallyUntil-now)/1000).toFixed(1)+'s';
- else if(targetSlot>=0)notice=L(targetKey==='spin'?'waterAim':'target');
  else if(G.pickups.some(p=>p.alive&&isRallySupply(p)&&pickupVisibleFor(p,c)&&rallySiteAhead(c,p)>-20))notice=L('rallySupplyAhead');
  else if(c.flood>.30)notice='⚠ '+({ko:'침수 위험',en:'Deep water',ja:'浸水注意',zh:'涉水警告'}[LANG]||'Deep water');
  else if(now-localAct>=15000)notice=L('idle')+' '+Math.max(0,Math.ceil((20000-now+localAct)/1000))+'s';
@@ -10115,7 +10053,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
  }}
 function rulesMsg(k,d,from){if(!['pk','gt','cl','gearUse','gearAimResult','trapDenied','driverPulse','retire'].includes(k))return false;if(d?.r!==mpRound||!G.online)return true;
  if(k==='gearAimResult'){
-   if(!isMpHost()&&!from&&d.slot===G.mySlot&&pendingAutoAim?.autoAt===d.at)finishAutoAim(pendingAutoAim,d.ok===true);
+   if(!isMpHost()&&!from&&d.slot===G.mySlot&&pendingAutoAim?.autoAt===d.at)finishAutoAim(pendingAutoAim,d.ok===true,d.none);
    return true;
  }
  if(k==='trapDenied'){
@@ -10137,15 +10075,18 @@ function rulesMsg(k,d,from){if(!['pk','gt','cl','gearUse','gearAimResult','trapD
      if((!site||!useGear(c,d.i,d.k,-1,site))&&Number.isFinite(d.trapAt))K.room.x('trapDenied',{r:mpRound,slot:c.slot,at:d.trapAt});
      return true;
    }
-   if(!item||!validSlot)return true;
-   if(auto){
-     if(item[2]!=='active'||!Number.isFinite(d.autoAt)||d.autoAt>t+200||t-d.autoAt>1500||
-       d.autoAt<=(c.lastAutoAt??-Infinity))return true;
-     c.lastAutoAt=d.autoAt;
+   // Every aimed press now takes this path, so a guest's clock may run up to 1.5 s either side of the host's.
+   if(!item||!validSlot||(auto&&(item[2]!=='active'||!Number.isFinite(d.autoAt)||Math.abs(t-d.autoAt)>1500||
+     d.autoAt<=(c.lastAutoAt??-Infinity)))){
+     // A refused press is still answered, so the guest's slot reopens without waiting out its timer.
+     if(auto&&Number.isFinite(d.autoAt)&&d.autoAt!==c.lastAutoAt)K.room.x('gearAimResult',{r:mpRound,slot:c.slot,at:d.autoAt,ok:false,none:false});
+     return true;
    }
+   if(auto)c.lastAutoAt=d.autoAt;
    if((isGroundGear(kind)||auto)&&d.pose?.[0]===c.slot)applyNetPacket(d.pose,performance.now(),from);
    const used=useGear(c,d.i,kind,d.dst);
-   if(auto)K.room.x('gearAimResult',{r:mpRound,slot:c.slot,at:d.autoAt,ok:used});
+   // none: the weapon was ready and found nobody to hit.
+   if(auto)K.room.x('gearAimResult',{r:mpRound,slot:c.slot,at:d.autoAt,ok:used,none:!used&&gearReady(c,kind,raceClock())});
  }
  if(k==='cl'){
    if(d.pose?.[0]===c.slot)applyNetPacket(d.pose,performance.now(),from);
@@ -10311,9 +10252,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796552858"></script>
+<script src="/js/supabase-config.js?v=1796558714"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796552858" defer></script>
+<script src="/js/siteFooter.js?v=1796558714" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" data-help-page-locale aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

@@ -167,25 +167,53 @@ def host_collect_existing_station(host, guest, setup):
 
 
 def guest_aim_camera(host, guest):
-    host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
-      K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
-    }""")
-    assert guest.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')=='whole'
-    guest.locator('#raceViews [data-view="close"]').tap()
-    guest.wait_for_function("__offroad.CAM.mode==='close'")
-    guest.locator('#itemRack button[title="Missile"]').first.click()
-    guest.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#itemRack .aim')")
-    assert host.evaluate("__offroad.CAM.mode==='whole'")
-    guest.evaluate("""()=>{const {G,CAM,proj}=__offroad,c=G.cars[0],cv=document.getElementById('cv');
-      const q=proj(c.x,c.y,G.track.surfaceH(c.x,c.y,c.spIdx)+c.z+15),r=cv.getBoundingClientRect();
-      cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+CAM.ox+(q[0]-CAM.cx)*CAM.scale,
-        clientY:r.top+CAM.oy+(q[1]-CAM.cy)*CAM.scale}));
-    }""")
-    for p in [host,guest]:
-        p.wait_for_function("!__offroad.G.cars[1].bag.includes('flip')")
-    guest.wait_for_function("__offroad.CAM.mode==='close'")
-    assert host.evaluate("__offroad.CAM.mode==='whole'")
-    print('Guest aimed across the course, fired and returned to close view without changing the host camera.',flush=True)
+    # One press fires the missile at the rival one place away. The camera never leaves the chosen view,
+    # no aim mode exists, and a habitual second press inside the 0.45 s cooldown spends nothing.
+    host.keyboard.down('ArrowDown')
+    try:
+        host.evaluate("""()=>{const {G,K}=__offroad,[h,c]=G.cars;
+          Object.assign(h,{hit:{},shield:{},guardUntil:0,useAt:0});
+          Object.assign(c,{bag:['flip','flip'],hit:{},guardUntil:0,useAt:0});
+          K.commit(g=>{g.gear.rev++;
+            g.gear.cars[0]=[h.bag,h.hit,h.shield,0,0,h.rallyUntil];
+            g.gear.cars[1]=[c.bag,c.hit,c.shield,0,0,c.rallyUntil];return g;});
+        }""")
+        # The guest leads (lap 2), so the nearest rank is the host behind it.
+        host.wait_for_function("()=>__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
+        for p in (host,guest):
+            p.wait_for_function("()=>__offroad.G.cars[1].bag.join()==='flip,flip'&&!__offroad.G.cars[0].hit.stun&&!__offroad.G.cars[0].guardUntil")
+        guest.wait_for_function("()=>(__offroad.G.cars[0].netBuf.at(-1)?.t||0)>performance.now()-300")
+        assert guest.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')=='whole'
+        guest.locator('#raceViews [data-view="close"]').tap()
+        guest.wait_for_function("__offroad.CAM.mode==='close'")
+        last=host.evaluate("Math.max(0,...__offroad.K.S().game.gear.bursts.map(b=>b.at))")
+        guest.keyboard.press('Digit1')
+        guest.keyboard.press('Digit1')
+        guest.keyboard.press('Digit1')
+        for p in [host,guest]:
+            p.wait_for_function("""t=>{const s=__offroad.K.S().game.gear;
+              return s.bursts.some(b=>b.k==='flip'&&b.src===1&&b.dst===0&&b.at>t)&&__offroad.G.cars[1].bag.join()==='flip';
+            }""",arg=last)
+        # Nothing about the press changed the view or opened an aim state.
+        for p in (host,guest):
+            assert p.evaluate("""()=>!document.querySelector('#itemRack .aim,#itemRack .quick-pending,#itemRack [aria-pressed]')""")
+        assert guest.evaluate("__offroad.CAM.mode")=='close'
+        assert host.evaluate("__offroad.CAM.mode")=='whole'
+        # The repeated presses hit the cooldown and then the empty slot: one charge was spent, one remains.
+        guest.wait_for_timeout(900)
+        for p in (host,guest):
+            assert p.evaluate("__offroad.G.cars[1].bag.join()")=='flip'
+            n=p.evaluate("t=>__offroad.K.S().game.gear.bursts.filter(b=>b.k==='flip'&&b.src===1&&b.at>t).length",last)
+            assert n<=1,n
+        # Tapping the canvas only steers; it never fires the remaining missile.
+        guest.evaluate("""()=>{const cv=document.getElementById('cv'),r=cv.getBoundingClientRect();
+          cv.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+        }""")
+        guest.wait_for_timeout(500)
+        assert guest.evaluate("__offroad.G.cars[1].bag.join()")=='flip'
+    finally:
+        host.keyboard.up('ArrowDown')
+    print('First-place guest fired one missile at the trailing host with a single press; repeated presses spent one charge and the view never changed.',flush=True)
 
 
 def guest_support_items(host, guest):
@@ -267,7 +295,7 @@ def guest_trap_feedback(host, guest):
                 return translate.call(this,x,y);
               };
               const frame=()=>{if(probe.stop)return;
-                if(__offroad.CAM.mode!=='close'||document.querySelector('#itemRack .quick-pending,#itemRack .aim'))probe.viewChanged=true;
+                if(__offroad.CAM.mode!=='close')probe.viewChanged=true;
                 if(probe.press){const phase=confirmed()?probe.after:probe.sent?probe.idle:probe.before;
                   phase.push(probe.draws);probe.draws=0;}
                 requestAnimationFrame(frame);
@@ -324,15 +352,9 @@ def guest_water_cannon(host, guest):
             g.gear.cars[0]=[shooter.bag,shooter.hit,shooter.shield,shooter.guardUntil,0,shooter.rallyUntil];
             g.gear.cars[1]=[target.bag,target.hit,target.shield,0,0,target.rallyUntil];return g;});
         }""")
+        # One press fires at the nearest rival; there is no aim state to enter.
         host.locator('#itemRack [data-item="spin"]').click()
-        host.wait_for_selector('#itemRack [data-item="spin"].aim')
-        host.evaluate("""()=>{const {G,CAM,proj}=__offroad,target=G.cars[1],cv=document.getElementById('cv');
-          const [x,y]=proj(target.x,target.y,G.track.surfaceH(target.x,target.y,target.spIdx)+target.z+15);
-          const rect=cv.getBoundingClientRect(),sx=CAM.ox+(x-CAM.cx)*CAM.scale,sy=CAM.oy+(y-CAM.cy)*CAM.scale;
-          const portrait=innerHeight>innerWidth;
-          cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:portrait?rect.right-sy:rect.left+sx,
-            clientY:portrait?rect.top+sx:rect.top+sy}));
-        }""")
+        assert host.evaluate("()=>!document.querySelector('#itemRack .aim,#itemRack .quick-pending')")
         for page in (guest,host):
             page.wait_for_function("""()=>{const {G}=__offroad,target=G.cars[1];
               return target.hit.spin-target.hit.spinAt===3600&&!G.cars[0].bag.includes('spin');
@@ -353,13 +375,12 @@ def guest_water_cannon(host, guest):
         }""")
         water_slot=guest.locator('#itemRack [data-slot="0"][data-item="spin"]')
         water_slot.tap()
-        water_slot.tap()
         for page in (guest,host):
             page.wait_for_function("""()=>{const {G,K}=__offroad,pools=K.S().game.gear.puddles;
               return pools?.length===1&&pools[0].end-pools[0].at===6000&&G.cars[1].bag.join()==='spin';
             }""")
         assert host.evaluate('__offroad.K.S().game.gear.puddles')==guest.evaluate('__offroad.K.S().game.gear.puddles')
-        print('Guest double-tap consumed one water charge and synchronized the six-second puddle.',flush=True)
+        print('Guest single press left one water puddle behind (rival out of range), spent one charge and synchronized the six-second puddle.',flush=True)
         guest.evaluate("()=>{const {G}=__offroad,c=G.cars[G.mySlot];c.lap=2;c.cp=1;}")
         host.wait_for_function("()=>__offroad.G.cars[1].lap===2&&__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
         host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['stun','stun'];c.useAt=0;
@@ -373,16 +394,16 @@ def guest_water_cannon(host, guest):
                 const c=G.cars[1];
                 if(shot&&!data.shot){
                   data.shot={...shot};
-                  if(holder){const line=G.track.sp[shot.tk];Object.assign(c,{x:shot.tx-20*line.nx,y:shot.ty-20*line.ny,
-                    spIdx:shot.tk,vx:0,vy:0,z:0,vz:0});}
                 }
+                // Keep the holder parked inside the blast until it lands so the other client sees it there.
+                if(holder&&data.shot&&K.room.clock()<data.shot.end+40){const s=data.shot,line=G.track.sp[s.tk];
+                  Object.assign(c,{x:s.tx-20*line.nx,y:s.ty-20*line.ny,spIdx:s.tk,vx:0,vy:0,z:0,vz:0});}
                 const pos=c.netBuf.at(-1);
                 if(shot&&!holder&&pos&&Math.hypot(pos.x-shot.tx,pos.y-shot.ty)<38&&K.room.clock()<shot.end)data.inside=true;
               },10);
               setTimeout(()=>clearInterval(timer),3500);
             }""",is_holder)
         emp_slot=guest.locator('#itemRack [data-slot="0"][data-item="stun"]')
-        emp_slot.tap()
         emp_slot.tap()
         for page in (host,guest):
             page.wait_for_function("""()=>{const {G,K}=__offroad,shot=window.quickEmpProof.shot;
@@ -392,7 +413,7 @@ def guest_water_cannon(host, guest):
             }""")
         assert host.evaluate('quickEmpProof.shot')==guest.evaluate('quickEmpProof.shot')
         assert host.evaluate('quickEmpProof.inside')
-        print('First-place guest found the trailing host, spent one EMP, and remained safe after entering its blast.',flush=True)
+        print('First-place guest pressed once, hit the trailing host with one EMP, and remained safe after entering its blast.',flush=True)
     finally:
         host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')

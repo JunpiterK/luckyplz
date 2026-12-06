@@ -37,45 +37,47 @@ def finish(host, winner, tie=False):
 
 
 def items(host, guest):
-    # Tap a teammate's marker, then an opponent, using the actual canvas input handler.
-    host.evaluate("""()=>{
-      const {G,test}=__offroad,me=G.cars[G.mySlot];
-      me.bag=['stun'];me.useAt=0;test.chooseItem(0);
-    }""")
-    host.wait_for_selector('#itemRack .aim')
+    # One press fires. A teammate directly ahead is passed over for the nearest opponent, and canvas taps fire nothing.
     host.evaluate("""()=>{
       const {G,K,test}=__offroad,me=G.cars[G.mySlot],mate=G.cars.find(c=>c!==me&&c.team===me.team),
         rival=G.cars.find(c=>c.team!==me.team),tr=G.track;
-      const move=(c,i)=>{
+      const move=(c,i,progress)=>{
         const {x,y}=tr.sp[i];
-        Object.assign(c,{x,y,spIdx:i,vx:0,vy:0,z:0,netBuf:[{t:performance.now(),x,y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:i}]});
+        Object.assign(c,{x,y,spIdx:i,vx:0,vy:0,z:0,progress,hit:{},shield:{},guardUntil:0,
+          netBuf:[{t:performance.now(),x,y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:i}]});
       };
-      G.cars.forEach((c,i)=>move(c,300+i));
-      move(me,10);move(mate,120);move(rival,220);
+      G.cars.forEach((c,i)=>move(c,300+i,.10-i*.001));
+      move(me,10,.30);move(mate,120,.31);move(rival,220,.32);
       for(const k of ['flip','spin','stun']){
         if(test.canTarget(me,k,mate))throw Error('An ally is targetable: '+k);
       }
+      me.bag=['stun'];me.useAt=0;
       if(test.useGear(me,0,'stun',mate.slot))throw Error('Host accepted a friendly target');
-      function tap(c){
-        const q=test.gearPoint(c,15),[x,y]=test.bakeToView(q[0],q[1]),cv=document.querySelector('#cv'),r=cv.getBoundingClientRect();
+      const cv=document.querySelector('#cv'),fired=()=>(K.S().game.gear?.shots||[]).filter(s=>s.src===me.slot).length;
+      const before=fired();
+      for(const c of [mate,rival]){
+        const q=test.gearPoint(c,15),[x,y]=test.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect();
         cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:r.left+x,clientY:r.top+y}));
+        cv.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:r.left+x,clientY:r.top+y}));
       }
-      tap(mate);
-      if(me.bag.length!==1||!document.querySelector('#itemRack .aim'))throw Error('Friendly tap used the EMP');
-      tap(rival);
-      if(me.bag.length)throw Error('Opponent tap missed');
-      // Land the same EMP on its marked position with the shooter and both teams in range.
+      if(me.bag.length!==1||fired()!==before)throw Error('A canvas tap used the EMP');
+      if(document.querySelector('#itemRack .aim,#itemRack .quick-pending'))throw Error('The rack still shows an aim state');
+      test.chooseItem(0);
+      if(me.bag.length)throw Error('One press did not fire the EMP');
       const shot=K.S().game.gear.shots.at(-1);
-      if(shot.dst!==rival.slot)throw Error('Wrong target');
+      if(shot.dst!==rival.slot||!shot.safeOwner)throw Error('The EMP must pass over the teammate ahead and take the nearest opponent');
+      // Land the same EMP on its marked position with the shooter and both teams in range.
       for(const c of [me,mate,rival]){
         Object.assign(c,{x:shot.tx,y:shot.ty,z:0,spIdx:shot.tk,hit:{},shield:{},guardUntil:0});
         c.netBuf=[{t:performance.now(),x:c.x,y:c.y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:c.spIdx}];
       }
       test.detonate(shot,K.room.clock());test.gearSave();
       const struck=K.S().game.gear.bursts.at(-1).struck;
-      if(![me,mate,rival].every(c=>struck.includes(c.slot)))throw Error('Missing EMP splash: '+struck);
+      if(![mate,rival].every(c=>struck.includes(c.slot))||struck.includes(me.slot)){
+        throw Error('The blast must catch the teammate and the opponent but spare its source: '+struck);
+      }
     }""")
-    guest.wait_for_function('__offroad.K.S().game.gear.bursts.some(b=>b.k==="stun"&&b.struck.length>=3)')
+    guest.wait_for_function('__offroad.K.S().game.gear.bursts.some(b=>b.k==="stun"&&b.struck.length>=2)')
 
 
 def join_seat(origin,browser,code,i):

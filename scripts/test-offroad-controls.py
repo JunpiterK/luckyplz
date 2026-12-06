@@ -73,6 +73,7 @@ try:
             for key in ('steerGuide','pedalControls','viewControls','rackGuide','aimControls','supportControls','trapControls'):
                 message=instructions.locator('[data-rtext="'+key+'"]')
                 assert message.is_visible() and message.inner_text().strip() not in ('',key)
+            assert 'noAttackTarget' not in instructions.inner_text()
             trap_tip=instructions.locator('[data-rtext="trapControls"]')
             assert all(term in trap_tip.inner_text() for term in trap_terms[lang])
             trap_tip.scroll_into_view_if_needed()
@@ -248,23 +249,38 @@ try:
           finally{for(const button of buttons)delete button.animate;}
           return slots;
         }""")==[5]
-        arm_water="""()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2'}));
+        # One tap fires at once: there is no pending state, aim mode or pressed state on any rack button.
+        fire_water="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot],before=me.bag.join();
+          window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2'}));
           const button=document.querySelector('#itemRack [data-slot="1"]'),style=getComputedStyle(button);
-          return {pending:button.classList.contains('quick-pending'),aimed:button.classList.contains('aim'),
-                  animation:style.animationName,repeats:style.animationIterationCount,duration:style.animationDuration};
+          return {before,after:me.bag.join(),aimed:!!document.querySelector('#itemRack .aim,#itemRack .quick-pending'),
+                  pressed:Array.from(document.querySelectorAll('#itemRack button')).some(b=>b.hasAttribute('aria-pressed')),
+                  animation:style.animationName,spent:me.useAt>driveTest.raceClock()-1};
         }"""
-        pending=page.evaluate(arm_water)
-        assert pending['pending'] and not pending['aimed'] and pending['animation']=='none',pending
-        page.wait_for_function("document.querySelector('#itemRack [data-slot=\"1\"].aim')")
-        assert rack.nth(1).get_attribute('aria-pressed')=='true'
-        page.keyboard.press('Escape')
-        assert rack.nth(1).get_attribute('aria-pressed')=='false'
-        page.emulate_media(reduced_motion='no-preference')
-        pending=page.evaluate(arm_water)
-        assert pending=={'pending':True,'aimed':False,'animation':'rackQuickPulse','repeats':'2','duration':'0.16s'},pending
-        page.keyboard.press('Escape')
+        for motion in ('reduce','no-preference'):
+            page.emulate_media(reduced_motion=motion)
+            page.evaluate(fixture)
+            fired=page.evaluate(fire_water)
+            assert fired['before']=='medkit,flip,baffle,spin,tread,oil' and 'spin' not in fired['after'].split(','),fired
+            assert not fired['aimed'] and not fired['pressed'] and fired['animation']=='none',fired
+            page.keyboard.press('Escape')
+            assert not page.locator('#itemRack .aim,#itemRack .quick-pending').count()
+            assert not page.locator('#itemRack button[aria-pressed]').count()
         page.emulate_media(reduced_motion='reduce')
-        assert not page.locator('#itemRack .quick-pending').count()
+        # Pressing a missile slot spends it immediately too (a rival is always ahead or behind in this solo race).
+        page.evaluate(fixture)
+        page.evaluate("()=>{const c=__offroad.G.cars[__offroad.G.mySlot];c.useAt=0;}")
+        page.wait_for_function("document.querySelector('#itemRack [data-slot=\"0\"]:not([disabled])')")
+        page.keyboard.press('Digit1')
+        bag=page.evaluate("__offroad.G.cars[__offroad.G.mySlot].bag.join()")
+        notice=page.evaluate("document.body.innerText.includes('맞힐 수 있는 상대가 없')")
+        assert 'flip' not in bag.split(',') or notice,(bag,notice)
+        assert not page.locator('#itemRack .aim,#itemRack .quick-pending,#itemRack button[aria-pressed]').count()
+        # A habitual second press inside the 450 ms cooldown spends nothing.
+        if 'flip' not in bag.split(','):
+            page.keyboard.press('Digit2')
+            assert page.evaluate("__offroad.G.cars[__offroad.G.mySlot].bag.join()")==bag
+        page.evaluate(fixture)
         page.evaluate("""()=>{const now=driveTest.raceClock(),{G:g}=__offroad;
           g.cars[g.mySlot].hit={oil:now+3600,oilAt:now};driveTest.syncBag();
         }""")
@@ -400,38 +416,36 @@ try:
         }""")
         hold=(1,{'x':240,'y':160})
         slot=(2,page.locator('[data-slot="0"]').evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}"))
-        touch('touchStart',hold);touch('touchStart',hold,slot);touch('touchEnd',slot)
-        page.wait_for_function("document.querySelector('#itemRack [data-slot=\"0\"].aim')")
-        assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
-        touch('touchEnd')
+        # A second finger on a weapon slot fires at once and leaves the first finger's steering hold alone.
+        page.evaluate("""()=>{const {G:g}=__offroad,[me,rival]=g.cars,idx=(me.spIdx+12)%g.track.N,lane=g.track.sp[idx];
+          Object.assign(rival,{x:lane.x,y:lane.y,spIdx:idx,ang:lane.ang,vx:0,vy:0});
+          me.useAt=0;driveTest.syncBag();
+        }""")
+        cam_mode=page.evaluate("__offroad.CAM.mode")
+        touch('touchStart',hold);assert state()[:2]==[True,False]
+        touch('touchStart',hold,slot)
+        page.wait_for_function("__offroad.G.cars[0].bag.join()==='medkit'")
+        assert state()[:2]==[True,False]
+        touch('touchEnd',slot)
+        assert state()[:2]==[True,False]
+        assert not page.locator('#itemRack .aim,#itemRack .quick-pending,#itemRack button[aria-pressed]').count()
+        assert page.evaluate("__offroad.CAM.mode")==cam_mode
+        touch('touchEnd');assert state()[:2]==[False,False]
+        # Tapping the rival on the canvas only steers; it never fires a weapon.
+        page.evaluate("""()=>{const me=__offroad.G.cars[0];me.bag=['medkit','flip'];me.useAt=0;driveTest.syncBag();}""")
+        aim=page.evaluate("""()=>{
+          const {G:g}=__offroad,t=driveTest,rival=g.cars[1];
+          t.render(performance.now());
+          const [x,y]=t.bakeToView(...t.gearPoint(rival,15));
+          return {x,y};
+        }""")
+        touch('touchStart',(1,aim));touch('touchEnd')
+        assert state()[:2]==[False,False]
+        assert page.evaluate("__offroad.G.cars[0].bag.join()==='medkit,flip'")
         miss=(1,{'x':832,'y':199})
         touch('touchStart',miss);assert state()[:2]==[False,True]
         touch('touchEnd');assert state()[:2]==[False,False]
-        assert page.locator('[data-slot="0"]').get_attribute('aria-pressed')=='true'
-        touch('touchStart',hold);assert state()[:2]==[True,False]
-        second_miss=(2,{'x':832,'y':199})
-        touch('touchStart',hold,second_miss);assert state()[:2]==[True,False]
-        touch('touchEnd',second_miss)
-        # Find the rival's tappable screen point with steering held and the aiming camera active.
-        aim=page.evaluate("""()=>{
-          const {G:g,CAM}=__offroad,t=driveTest,[me,rival]=g.cars,tr=g.track;
-          for(let i=0;i<tr.N;i+=8){
-            const lane=tr.sp[i];
-            if(Math.hypot(me.x-lane.x,me.y-lane.y)<90)continue;
-            Object.assign(rival,{x:lane.x,y:lane.y,spIdx:i,ang:lane.ang,vx:0,vy:0});
-            t.render(performance.now());
-            const [x,y]=t.bakeToView(...t.gearPoint(rival,15));
-            if(CAM.mode==='whole'&&x>450&&y>95&&document.elementFromPoint(x,y)?.id==='cv')return {x,y};
-          }
-          throw Error('No visible rival on the right in the aiming overview');
-        }""")
-        second=(2,aim)
-        touch('touchStart',hold,second);assert state()[:2]==[True,False]
-        touch('touchEnd',second)
-        assert page.evaluate("__offroad.G.cars[0].bag.join()==='medkit'"),page.evaluate("""tap=>{const {G:g}=__offroad,r=g.cars[1];
-          return {bag:g.cars[0].bag,tap,target:driveTest.bakeToView(...driveTest.gearPoint(r,15)),phase:g.screen};
-        }""",aim)
-        touch('touchEnd');assert state()[:2]==[False,False]
+        assert page.evaluate("__offroad.G.cars[0].bag.join()==='medkit,flip'")
         if preview:
             preview.parent.mkdir(parents=True,exist_ok=True)
             page.evaluate("""()=>{const {G:g,proj}=__offroad,t=driveTest;
@@ -457,7 +471,7 @@ try:
             touch('touchStart',(1,'brakeL'));page.wait_for_timeout(480)
             page.screenshot(path=str(preview));touch('touchEnd')
         assert not errors,errors
-        print('Passed four-language guide, six-slot HUD, quick attack cue and reduced motion, pickup feedback, counter highlights, multitouch aim, race options, steering, pedals and boosters.')
+        print('Passed four-language guide, six-slot HUD, one-tap item use (no aim mode), pickup feedback, counter highlights, multitouch item use, race options, steering, pedals and boosters.')
         ctx.close();b.close()
 finally:
     server.shutdown()

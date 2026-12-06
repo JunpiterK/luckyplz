@@ -23,8 +23,8 @@ def visit(b,land=False,mode='solo'):
  ctx=b.new_context(viewport={'width':844 if land else 390,'height':390 if land else 844},is_mobile=True,has_touch=True,locale='ko-KR',reduced_motion='reduce')
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
-  src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,targetSlot,targetKey,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{counterOpportunity,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
+  src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
+  src=src.replace('test:{driverVisibility','test:{counterOpportunity,autoAttackTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
     'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
@@ -103,15 +103,10 @@ def camera_rules(b):
   p.emulate_media(reduced_motion='reduce')
   for w,h in [(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
-   p.evaluate("""async()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
+   p.evaluate("""()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
     g.cars=[me,v];g.pickups=[];v.bag=[];g.roundView=null;const tr=g.track,cv=document.querySelector('#cv');
     const frame=()=>t.render(performance.now()),ok=(v,m)=>{if(!v)throw Error(m)};
-    const cancel=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-    const arm=async k=>{me.bag=[k];me.useAt=0;t.syncBag();const before=cam.mode;
-      document.querySelector('[data-slot="0"]').click();frame();
-      ok(cam.mode===before&&document.querySelector('#itemRack .quick-pending')&&!document.querySelector('#itemRack .aim'),'first tap holds the view');
-      await new Promise(r=>setTimeout(r,360));frame();
-      ok(!document.querySelector('#itemRack .quick-pending')&&document.querySelector('#itemRack .aim'),'single tap becomes aim');};
+    const ready=k=>{me.bag=[k];me.useAt=0;v.hit={};v.shield={};v.guardUntil=0;t.shots.splice(0);t.puddles.splice(0);t.syncBag();};
     const pose=(c,i)=>Object.assign(c,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,ang:tr.sp[i].ang,z:0,vx:0,vy:0});
     const tap=(car=v)=>{const q=t.gearPoint(car,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
       cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));frame();};
@@ -119,57 +114,43 @@ def camera_rules(b):
       ok(b.getAttribute('aria-pressed')==='true','selected camera '+mode);};
     pose(me,100);pose(v,104);frame();const whole=cam.scale;
     const shown=(mode,scale)=>cam.mode===mode&&Math.abs(cam.scale-scale)<1e-8;
-    await arm('stun');ok(shown('whole',whole),'full-course player stays put');
+    const bare=()=>!document.querySelector('#itemRack .quick-pending,#itemRack .aim,#itemRack [aria-pressed]');
+    ready('stun');ok(shown('whole',whole)&&bare(),'full-course player stays put and the rack has no aim state');
     const emp=document.querySelector('[data-item="stun"]');
-    ok(emp.title==='EMP탄'&&emp.getAttribute('aria-label').includes('EMP탄'),'accessible EMP slot in the attack row');tap();t.shots.splice(0);
+    ok(emp.title==='EMP탄'&&emp.getAttribute('aria-label').includes('EMP탄'),'accessible EMP slot in the attack row');
+    tap();ok(!t.shots.length&&me.bag[0]==='stun'&&shown('whole',whole),'tapping the canvas never fires a weapon or moves the camera');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(me.bag[0]==='stun'&&shown('whole',whole),'Escape does nothing for items');
     choose('follow');const follow=cam.scale;
     ok(cam.mode==='follow'&&follow>whole*1.6,'manual follow on the first frame');
     choose('close');const close=cam.scale;
     ok(cam.mode==='close'&&close>follow*1.5,'manual close framing on the first frame');
-    await arm('flip');ok(shown('whole',whole),'aim opens the overview');
-    choose('follow');
-    ok(cam.mode==='follow'&&!document.querySelector('#itemRack .aim')&&me.bag[0]==='flip','manual view exits aim without firing');
-    choose('close');
-    for(const k of ['flip','stun']){
-      await arm(k);ok(shown('whole',whole),'aim overview '+k+' '+[cam.mode,cam.scale,whole]);
-      cancel();frame();ok(cam.mode==='close','cancel restores close view');
-      await arm(k);tap();ok(cam.mode==='close'&&!me.bag.length,'fire restores close view');t.shots.splice(0);
-    }
+    const reach=Math.hypot(me.x-v.x,me.y-v.y);
     for(const mode of ['whole','follow','close']){
       choose(mode);const scale=cam.scale;
+      for(const k of ['flip','stun','spin']){
+        for(const how of ['click','key']){
+          ready(k);
+          if(how==='click')document.querySelector('[data-slot="0"]').click();
+          else window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));
+          frame();const shot=t.shots.at(-1);
+          ok(shown(mode,scale)&&!me.bag.length&&bare(),'one press fires '+k+' by '+how+' without touching the '+mode+' view '+[cam.mode,cam.scale,scale]);
+          if(k==='spin'&&reach>320)ok(!t.shots.length&&t.puddles.length===1,'out-of-range water leaves a puddle in '+mode+' view');
+          else ok(shot?.k===k&&shot.dst===v.slot,'single press '+k+' hits the only rival in '+mode+' view');
+        }
+      }
       for(const k of ['oil','spike']){
         me.bag=[k];me.useAt=0;t.syncBag();const count=t.traps.length;
         if(k==='oil')document.querySelector('[data-slot="0"]').click();
         else window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));
         frame();const trap=t.traps.at(-1);
-        ok(shown(mode,scale)&&!me.bag.length&&t.traps.length===count+1&&trap.k===k&&trap.x===me.x&&trap.y===me.y&&
-          !document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'single press places '+k+' in '+mode+' view');
+        ok(shown(mode,scale)&&!me.bag.length&&t.traps.length===count+1&&trap.k===k&&trap.x===me.x&&trap.y===me.y&&bare(),'single press places '+k+' in '+mode+' view');
       }
     }
-    // Find two real positions on this course at cannon range, one tappable and one hidden.
-    let visible,hidden;
-    for(let i=0;i<tr.N&&(!visible||!hidden);i+=8){
-      pose(me,i);frame();
-      for(let j=0;j<tr.N;j+=4){
-        pose(v,j);const d=Math.hypot(me.x-v.x,me.y-v.y);if(d<35||d>319)continue;
-        const q=t.gearPoint(v,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
-        const hit=document.elementFromPoint(rot?r.right-y:r.left+x,rot?r.top+x:r.top+y);
-        if(x<0||y<0||x>cam.w||y>cam.h)hidden=[i,j];
-        else if(x>20&&y>20&&x<cam.w-20&&y<cam.h-20&&hit===cv)visible=[i,j];
-      }
-    }
-    ok(visible&&hidden,'on-course, in-range camera fixtures');
-    pose(me,visible[0]);pose(v,visible[1]);frame();await arm('spin');ok(cam.mode==='whole','even visible water targets use the whole course');
-    pose(me,hidden[0]);pose(v,hidden[1]);frame();ok(cam.mode==='whole','moving rival goes out of view');
-    pose(me,visible[0]);pose(v,visible[1]);frame();ok(cam.mode==='whole','aiming stays steady');
-    tap();ok(cam.mode==='close'&&!me.bag.length&&t.shots.at(-1)?.k==='spin'&&t.shots.at(-1)?.dst===v.slot,'water cannon fires at the tapped rival and restores close view');
-    pose(me,hidden[0]);pose(v,hidden[1]);frame();await arm('spin');ok(cam.mode==='whole','hidden target on selection');
-    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(cam.mode==='close','Escape restores close view');
-    v.x=me.x+500;frame();await arm('spin');ok(cam.mode==='whole','out-of-range rivals still show the manual overview');
-    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();
+    // Rivals carry no target ring: the canvas holds nothing a press could aim at.
+    ready('flip');choose('whole');frame();ok(shown('whole',whole)&&me.bag[0]==='flip','selecting the overview leaves the weapon in the bag');
     choose('whole');ok(shown('whole',whole),'close returns to full course');
    }""")
-  print('Three zoom levels, saved close view, keyboard controls and aiming passed in portrait and landscape.',flush=True)
+  print('Three zoom levels, saved close view, keyboard controls and one-press weapons (camera never changes) passed in portrait and landscape.',flush=True)
   print('EMP discharge',p.evaluate("""()=>{const {G:g,proj,test:t}=__offroad,tr=g.track,s=tr.sp[0];
     const burst={x:s.x,y:s.y,sp:0,r:110,at:800,struck:[]},h=tr.surfaceH(s.x,s.y,0),p=proj(s.x,s.y,h+1.5);
     const canvas=document.createElement('canvas');canvas.width=canvas.height=400;const ctx=canvas.getContext('2d');
@@ -786,24 +767,56 @@ def automatic_attack(b):
     const behind=rival(4,150,.272), nextBehind=rival(5,100,.267);
     g.cars=[pose(me,400,.30,'red'),teammate,immediate,farther,behind,nextBehind];g.pickups=[];
     const rack=()=>document.querySelector('#itemRack [data-slot="0"]');
-    const cancel=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-    const equip=k=>{cancel();t.shots.splice(0);t.traps.splice(0);t.puddles.splice(0);me.bag=[k];me.useAt=0;t.syncBag();};
-    const quick=k=>{equip(k);rack().click();ok(rack().classList.contains('quick-pending')&&!rack().classList.contains('aim'),'first tap pending '+k);
-      rack().click();ok(!rack().classList.contains('quick-pending'),'double tap clears pending '+k);};
+    const bare=()=>!document.querySelector('#itemRack .quick-pending,#itemRack .aim,#itemRack [aria-pressed]');
+    const others=[teammate,immediate,farther,behind,nextBehind];
+    const reset=()=>{pose(me,400,.30,'red');pose(teammate,420,.302,'red');pose(immediate,460,.31,'blue');pose(farther,690,.335,'blue');
+      pose(behind,150,.272,'blue');pose(nextBehind,100,.267,'blue');for(const c of others){c.isRemote=false;c.netBuf=[];}
+      document.getElementById('toast').classList.remove('on');document.getElementById('toast').textContent='';};
+    const equip=k=>{t.shots.splice(0);t.traps.splice(0);t.puddles.splice(0);me.bag=[k];me.useAt=0;t.syncBag();};
+    const quick=k=>{equip(k);rack().click();ok(bare(),'a press leaves no aim or pending state '+k);};
+    const noTarget='지금은 맞힐 수 있는 상대가 없습니다.',toastText=()=>document.getElementById('toast').textContent;
+    reset();
     for(const k of ['flip','spin']){
-      quick(k);ok(t.shots.length===1&&t.shots[0].dst===immediate.slot&&t.shots[0].k===k&&!me.bag.length,'next rival auto shot '+k);
+      t.shots.splice(0);ok(t.autoAttackTarget(me,k,t.raceClock())===immediate,'autoAttackTarget names the nearest rank ahead '+k);
+      quick(k);ok(t.shots.length===1&&t.shots[0].dst===immediate.slot&&t.shots[0].k===k&&!me.bag.length,'one press shoots the nearest rank ahead '+k);
+      // The cooldown (450 ms) is shorter than a missile flight (620 ms): the next shot must not chase the same rival.
+      ok(t.autoAttackTarget(me,k,t.raceClock())===farther,'a rival with a '+k+' already on its way is passed over');
     }
+    // A missile or EMP in flight covers its rival for every weapon. A water jet in flight covers it only for water.
+    equip('flip');rack().click();
+    ok(t.autoAttackTarget(me,'stun',t.raceClock())===farther&&t.autoAttackTarget(me,'spin',t.raceClock()+400)===farther,'an incoming missile covers its rival for EMP and water too');
+    equip('spin');rack().click();
+    ok(t.autoAttackTarget(me,'flip',t.raceClock())===immediate,'an incoming water jet does not hold back a missile');
+    t.shots.splice(0);immediate.hit.spin=t.raceClock()+3000;
+    ok(t.autoAttackTarget(me,'spin',t.raceClock())===farther&&t.autoAttackTarget(me,'flip',t.raceClock())===immediate,'a rival that is already spinning is passed over by water only');
+    immediate.hit={};
+    // In a duel the second missile is kept while the first is still in the air, and fires once that one has landed.
+    for(const c of others)if(c!==immediate)c.retired=true;
+    equip('flip');me.bag=['flip','flip'];t.syncBag();rack().click();me.useAt=0;t.syncBag();rack().click();
+    ok(t.shots.length===1&&me.bag.join()==='flip'&&toastText()===noTarget,'a duel keeps the second missile while the first is in flight');
+    t.shots[0].done=true;me.useAt=0;t.syncBag();rack().click();
+    ok(t.shots.length===2&&!me.bag.length&&t.shots[1].dst===immediate.slot,'the kept missile fires once the first has landed');
+    for(const c of others)c.retired=false;reset();
     for(const [k,armMs] of [['spike',300],['oil',600]]){
       equip(k);me.bag=[k,k];t.syncBag();const x=me.x,y=me.y,sp=me.spIdx,at=t.raceClock();
       rack().click();const trap=t.traps.at(-1);
       ok(me.bag.join()===k&&trap?.k===k&&trap.x===x&&trap.y===y&&trap.sp===sp&&
         trap.at>=at&&trap.arm-trap.at===armMs&&!trap.flight,'one tap places '+k+' at the press location');
-      t.chooseItem(0);
-      ok(t.traps.length===1&&me.bag.join()===k&&!document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'immediate double input cannot spend the second '+k);
+      t.chooseItem(0);rack().click();
+      ok(t.traps.length===1&&me.bag.join()===k&&bare(),'immediate second input cannot spend the second '+k);
     }
-    equip('flip');me.bag.push('oil');t.syncBag();rack().click();
+    // A trap slot is independent of a missile slot: pressing it leaves the missile in the bag.
+    equip('flip');me.bag.push('oil');t.syncBag();
     document.querySelector('#itemRack [data-slot="1"]').click();
-    ok(me.bag.join()==='flip'&&t.traps.length===1&&!document.querySelector('#itemRack .quick-pending,#itemRack .aim'),'another trap slot cancels a pending missile aim');
+    ok(me.bag.join()==='flip'&&t.traps.length===1&&!t.shots.length&&bare(),'a trap press places the trap and keeps the missile');
+    // A habitual second press on a second identical missile inside the 450 ms input cooldown spends nothing.
+    equip('flip');me.bag=['flip','flip'];t.syncBag();rack().click();
+    ok(t.shots.length===1&&me.bag.join()==='flip'&&rack().disabled,'the first press fires and the slot waits out its cooldown');
+    rack().click();t.chooseItem(0);window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1'}));
+    ok(t.shots.length===1&&me.bag.join()==='flip','a second press inside 450 ms spends nothing');
+    me.useAt=0;t.syncBag();ok(!rack().disabled,'the slot opens again once the cooldown ends');
+    rack().click();ok(t.shots.length===2&&!me.bag.length&&t.shots[0].dst===immediate.slot&&t.shots[1].dst===farther.slot,
+      'the next press after the cooldown fires the second missile at the next rank');
     const remote=rival(6,520,.312);remote.netSession=2;
     const packet=[6,3,0,4000,0,1000,157,0,0,0,1,2,10,20,0,0,2];
     const clock=t.raceClock(),site=t.trapPressSite(remote,packet,clock-300,clock);
@@ -811,30 +824,51 @@ def automatic_attack(b):
     ok(!t.trapPressSite(remote,packet,clock-1600,clock)&&!t.trapPressSite(remote,packet,clock+500,clock)&&
       !t.trapPressSite(remote,[...packet.slice(0,16),1],clock,clock)&&!t.trapPressSite(remote,[5,...packet.slice(1)],clock,clock),
       'too old, future, old-session and other-seat trap coordinates are rejected');
-    immediate.finished=true;quick('flip');ok(t.shots.at(-1)?.dst===farther.slot,'finished rivals are skipped');immediate.finished=false;
-    immediate.y=800;quick('spin');ok(t.puddles.length===1&&!t.shots.length,'out-of-range water uses wake puddle');immediate.y=460;
-    behind.retired=true;nextBehind.retired=true;pose(me,400,.40,'red');
-    quick('flip');ok(!t.shots.length&&me.bag[0]==='flip'&&rack().classList.contains('aim'),'no forward missile target preserves manual aiming');
-    quick('spin');ok(t.puddles.length===1&&!me.bag.length,'first place water uses wake');
-    pose(me,400,.30,'red');behind.retired=nextBehind.retired=false;
-    me.vy=230;farther.y=570;quick('stun');
-    ok(t.shots.at(-1)?.dst===behind.slot&&t.shots[0].safeOwner&&t.shots[0].y===400,'automatic EMP ignores both current and predicted overlapping rivals');
-    farther.y=690;me.z=29;quick('stun');
-    const safe=t.shots.at(-1);ok(safe?.dst===farther.slot&&safe.safeOwner&&safe.y===me.y&&safe.originZ===29,'safe forward rank and airborne launch height');
+    // Skipped candidates: finished, teammate (always), locked or guarded at arrival.
+    reset();immediate.finished=true;quick('flip');ok(t.shots.at(-1)?.dst===farther.slot,'finished rivals are skipped');
+    reset();ok(teammate.team===me.team&&t.autoAttackTarget(me,'flip',t.raceClock())===immediate,'a teammate directly ahead is passed over');
+    reset();immediate.hit.flip=t.raceClock()+5000;quick('flip');ok(t.shots.at(-1)?.dst===farther.slot,'a flipped rival is skipped');
+    reset();immediate.hit.stun=t.raceClock()+5000;quick('stun');ok(t.shots.at(-1)?.dst===farther.slot,'a stunned rival is skipped');
+    reset();immediate.guardUntil=t.raceClock()+5000;quick('flip');ok(t.shots.at(-1)?.dst===farther.slot,'a rival in its recovery guard is skipped');
+    reset();immediate.hit.flip=t.raceClock()+100;quick('flip');ok(t.shots.at(-1)?.dst===immediate.slot,'a lock that ends before the missile lands does not skip the rival');
+    reset();immediate.y=800;quick('spin');ok(t.puddles.length===1&&!t.shots.length&&!me.bag.length,'out-of-range water uses wake puddle');
+    // The leader shoots the nearest rank behind.
+    reset();pose(me,400,.40,'red');
+    ok(t.autoAttackTarget(me,'flip',t.raceClock())===farther,'the leader target is the nearest rank behind');
+    quick('flip');ok(t.shots.length===1&&t.shots[0].dst===farther.slot&&!me.bag.length,'the leader fires the missile at the car right behind');
+    farther.hit={};quick('spin');ok(t.shots.length===1&&t.shots[0].k==='spin'&&t.shots[0].dst===farther.slot&&!t.puddles.length,'leader water jets the car behind when it is within 320');
+    farther.y=800;quick('spin');ok(t.puddles.length===1&&!t.shots.length&&!me.bag.length,'leader water leaves a puddle when the car behind is farther than 320');
+    farther.y=690;farther.hit.flip=t.raceClock()+5000;quick('flip');ok(t.shots.at(-1)?.dst===immediate.slot,'the leader skips a locked car behind and takes the next');
+    // EMP: nearest rank ahead even point-blank, the shooter is immune to its own blast, teammates are not.
+    reset();me.vy=230;farther.y=570;quick('stun');
+    const emp=t.shots.at(-1);
+    ok(t.shots.length===1&&emp.dst===immediate.slot&&emp.safeOwner&&emp.y===400&&Math.hypot(immediate.x-me.x,immediate.y-me.y)<110,'point-blank EMP still targets the nearest rank ahead with safeOwner');
+    reset();me.z=29;quick('stun');
+    const safe=t.shots.at(-1);ok(safe?.dst===immediate.slot&&safe.safeOwner&&safe.y===me.y&&safe.originZ===29,'airborne launch keeps its height and owner immunity');
     pose(me,safe.ty,.30,'red');pose(teammate,safe.ty+8,.302,'red');teammate.spIdx=safe.tk;
     t.detonate(safe,t.raceClock());
-    ok(!me.hit.stun&&teammate.hit.stun>0&&farther.hit.stun>0,'moving into an automatic EMP protects only its source');
-    pose(me,690,.50,'red');pose(farther,775,.42,'blue');pose(nextBehind,950,.27,'blue');
-    pose(behind,780,.38,'blue');pose(immediate,745,.41,'blue');
-    quick('stun');ok(t.shots.at(-1)?.dst===nextBehind.slot,'first place skips multiple unsafe rear ranks');
-    nextBehind.isRemote=true;nextBehind.netBuf=[];quick('stun');
-    ok(!t.shots.length&&me.bag[0]==='stun'&&!rack().classList.contains('aim'),'unsafe and unverified targets leave EMP unused');
-    nextBehind.isRemote=false;pose(me,690,.50,'red');pose(farther,715,.42,'blue');
-    equip('stun');ok(t.useGear(me,0,'stun',farther.slot),'manual EMP can target nearby');
-    const manual=t.shots.at(-1);t.detonate(manual,t.raceClock());
-    ok(!manual.safeOwner&&me.hit.stun>0,'manual EMP keeps its existing source splash');
+    ok(!me.hit.stun&&teammate.hit.stun>0&&immediate.hit.stun>0,'a blast that covers its source stuns teammates and the target but not the shooter');
+    // A remote rival without a fresh position is passed over.
+    reset();immediate.isRemote=true;immediate.netBuf=[];quick('flip');
+    ok(t.shots.length===1&&t.shots.at(-1).dst===farther.slot,'a remote rival without a fresh position is skipped');
+    reset();immediate.isRemote=true;immediate.netBuf=[];quick('stun');
+    ok(t.shots.at(-1)?.dst===farther.slot&&t.shots.at(-1).safeOwner,'EMP skips an unverified remote rival too');
+    // Nothing can be hit: missiles and EMPs stay in the bag, water still leaves a puddle.
+    reset();for(const c of others)c.retired=true;
+    for(const k of ['flip','stun']){
+      quick(k);ok(!t.shots.length&&me.bag[0]===k&&me.useAt===0&&bare(),'no candidate keeps the '+k+' in the bag');
+      ok(toastText()===noTarget&&document.getElementById('toast').classList.contains('on'),'no candidate shows the no-target toast for '+k);
+    }
+    document.getElementById('toast').textContent='';quick('spin');
+    ok(t.puddles.length===1&&!t.shots.length&&!me.bag.length&&toastText()!==noTarget,'water with no candidate still leaves a puddle');
+    // An explicit slot target keeps working unchanged, without owner immunity.
+    reset();pose(me,690,.50,'red');pose(farther,715,.42,'blue');
+    equip('stun');ok(t.useGear(me,0,'stun',farther.slot),'explicit EMP target works');
+    const manual=t.shots.at(-1);ok(!manual.safeOwner&&manual.dst===farther.slot,'an explicit target is not owner-safe');
+    t.detonate(manual,t.raceClock());
+    ok(me.hit.stun>0,'explicit EMP keeps its existing source splash');
   }""")
-  print('Quick attacks and one-press traps: original position and timing, input cooldown, rank and team filters, wake fallback and safe EMP.',flush=True)
+  print('Quick attacks and one-press traps: original position and timing, 450 ms input cooldown, nearest-rank targeting (leader shoots behind), team and lock filters, wake fallback, EMP owner immunity.',flush=True)
  finally: ctx.close()
 
 
@@ -853,25 +887,19 @@ def water_puddle(b):
     Object.assign(rival,{x:0,y:1000,spIdx:50,progress:.2,vx:0,vy:0,bag:[]});
     const button=i=>document.querySelector('#itemRack [data-slot="'+i+'"]');
     const tap=i=>{t.syncBag();button(i).click();};
-    const armed=i=>button(i).getAttribute('aria-pressed')==='true';
-    const escape=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     const start=Math.ceil(performance.now());let elapsed=0;
     Object.defineProperty(performance,'now',{configurable:true,value:()=>start+elapsed});
     try{
-      const pending=i=>button(i).classList.contains('quick-pending');
-      tap(0);ok(!armed(0)&&pending(0)&&me.bag.length===3&&!t.puddles.length,'first tap waits without spending or aiming');
-      elapsed=320;tap(0);ok(armed(0)&&!pending(0)&&!t.puddles.length,'the 320 ms boundary opens manual aim');
-      escape();elapsed=800;tap(0);tap(1);
-      ok(!pending(0)&&pending(1)&&me.bag.length===3&&!t.puddles.length,'another slot switches the pending tap without dropping');
-      escape();elapsed=850;tap(0);escape();elapsed=900;tap(0);
-      ok(pending(0)&&!armed(0)&&me.bag.length===3&&!t.puddles.length,'Escape cancels the previous pending tap');
-      elapsed=1000;tap(0);
-      ok(me.bag.join()==='spin,flip'&&!armed(0)&&t.puddles.length===1&&!t.shots.length,'quick same-slot double tap spends exactly one water charge');
+      const bare=()=>!document.querySelector('#itemRack .quick-pending,#itemRack .aim,#itemRack [aria-pressed]');
+      tap(0);ok(bare()&&me.bag.join()==='spin,flip'&&t.puddles.length===1&&!t.shots.length,'one press spends one water charge at once, with no aim state');
+      tap(0);t.chooseItem(0);ok(me.bag.join()==='spin,flip'&&t.puddles.length===1,'a second press inside 450 ms spends nothing');
+      elapsed=449;tap(0);ok(me.bag.join()==='spin,flip'&&t.puddles.length===1,'still inside the cooldown 1 ms early');
+      elapsed=450;t.syncBag();ok(!button(0).disabled,'the slot is enabled exactly when the cooldown ends');
       const pool=t.puddles[0];
       ok(Math.abs(pool.x)<.01&&Math.abs(pool.y-358)<.01&&pool.end-pool.at===6000,'puddle follows travel direction behind the airborne truck for six seconds');
-      elapsed=2200;Object.assign(me,{y:800,spIdx:40,ang:Math.PI/2,vx:0,vy:0,z:0});
+      elapsed=2200;Object.assign(me,{y:800,spIdx:40,ang:Math.PI/2,vx:0,vy:0,z:0});rival.y=1500;rival.spIdx=75;
       tap(0);elapsed=2260;tap(0);
-      ok(t.puddles.length===2&&Math.abs(t.puddles[1].y-758)<.01,'stopped truck drops behind its heading');
+      ok(t.puddles.length===2&&Math.abs(t.puddles[1].y-758)<.01,'stopped truck drops behind its heading '+JSON.stringify([t.puddles.length,t.puddles.map(q=>q.y),me.bag,me.useAt,t.raceClock()]));
 
       const sample=(vIdx,wet,z=0)=>{
         const y=wet?pool.y:pool.y+140;
@@ -895,8 +923,78 @@ def water_puddle(b):
       return {resistantLoss:resistant,susceptibleLoss:susceptible};
     }finally{delete performance.now;}
   }""")
-  print('Water double-tap aiming, behind-truck placement, wet grip and expiry:',result,flush=True)
+  print('Water one-press use, input cooldown, behind-truck placement, wet grip and expiry:',result,flush=True)
   check_puddle_spray(p)
+ finally:ctx.close()
+
+
+def emp_supply(b):
+ ctx,p=visit(b,land=True)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  result=p.evaluate("""()=>{const {G:g,test:t}=__offroad;
+    const ok=(value,msg)=>{if(!value)throw Error(msg);};
+    const script=(...v)=>{let i=0;return()=>{if(i>=v.length)throw Error('random() called more often than scripted');return v[i++];};};
+    const kinds=['flip','spin','spike','oil'];
+    // An EMP station names the attack that stands in for it and the laps that hand that out.
+    let s=t.empStandIn([],script(0,0));
+    ok(s.alt==='flip'&&s.altLap===0,'the first of the other four kinds on even laps '+JSON.stringify(s));
+    s=t.empStandIn([],script(.99,.99));
+    ok(s.alt==='oil'&&s.altLap===1,'the last of the other four kinds on odd laps '+JSON.stringify(s));
+    s=t.empStandIn([{kind:'flip'},{kind:'spin'},{kind:'stun',alt:'oil',altLap:1}],script(0));
+    ok(s.alt==='spike'&&s.altLap===0,'a second station takes a least stocked kind and the opposite laps '+JSON.stringify(s));
+    const emp={kind:'stun',gate:0,alt:'spike',altLap:0};
+    const laps=station=>[1,2,3,4].map(lap=>t.supplyKindForLap(station,lap)).join();
+    ok(laps(emp)==='stun,spike,stun,spike','an EMP station alternates with its stand-in by lap');
+    ok(laps({...emp,altLap:1})==='spike,stun,spike,stun','its twin covers the other laps');
+    ok(laps({...emp,kind:'goldStun'})==='goldStun,goldStun,goldStun,goldStun','a gold EMP is never swapped');
+    ok(laps({kind:'flip',alt:'spike',altLap:0})==='flip,flip,flip,flip','only EMP stations alternate');
+    ok(laps({kind:'stun'})==='stun,stun,stun,stun','a snapshot from before the change keeps its EMP every lap');
+    // A truck collects what its own lap shows.
+    const me=g.cars[g.mySlot],cars=g.cars,pickups=g.pickups,next=g.nextPickupId;
+    try{
+      Object.assign(me,{bag:[],pickupLaps:{},hit:{},repair:0});
+      const station={id:9001,gate:0,k:me.spIdx,x:me.x,y:me.y,val:1,alive:true,...emp};
+      g.pickups=[station];
+      ok(t.grantPickup(me,station,me,1)&&me.bag.join()==='stun','an odd lap hands out the EMP');
+      ok(!t.grantPickup(me,station,me,1)&&me.bag.join()==='stun','once per lap');
+      ok(t.grantPickup(me,station,me,2)&&me.bag.join()==='stun,spike','the next lap hands out the stand-in');
+      ok(station.alive&&station.kind==='stun','the station itself stays an EMP station');
+      // Starting layouts. Every EMP station carries a stand-in, two of them take opposite laps,
+      // and across the laps an EMP is on offer half as often as before.
+      g.cars=[];
+      let stations=0,offered=0,pairs=0,layouts=300;
+      for(let n=0;n<layouts;n++){
+        g.pickups=[];g.nextPickupId=1;t.spawnPickup(true);
+        const emps=g.pickups.filter(q=>q.kind==='stun'||q.kind==='goldStun');
+        ok(g.pickups.length===16&&emps.length>=1&&emps.length<=2,'one or two EMP stations among sixteen crates: '+[g.pickups.length,emps.length]);
+        ok(emps.every(q=>kinds.includes(q.alt)&&(q.altLap===0||q.altLap===1)),'every EMP station names a stand-in and its laps');
+        ok(g.pickups.every(q=>emps.includes(q)||q.alt===undefined),'no other crate alternates');
+        if(emps.length===2){pairs++;ok(emps[0].altLap!==emps[1].altLap,'two EMP stations take opposite laps');}
+        stations+=emps.length;
+        for(const q of emps)for(let lap=1;lap<=4;lap++)if(t.supplyKindForLap({...q,kind:'stun'},lap)==='stun')offered++;
+      }
+      ok(pairs>0&&pairs<layouts,'both one-station and two-station layouts occur: '+pairs);
+      ok(offered*2===stations*4,'an EMP is on offer on exactly half of the station laps');
+      return {layouts,empStations:stations,twoStationLayouts:pairs,empOffersPerLap:+(offered/4/layouts).toFixed(3),before:+(stations/layouts).toFixed(3)};
+    }finally{g.cars=cars;g.pickups=pickups;g.nextPickupId=next;}
+  }""")
+  print('EMP stations hand out an EMP every other lap (average on offer per lap, before the change):',result,flush=True)
+  # The stand-in travels with the station through a gold crate being won on it.
+  p.evaluate("""()=>{const {G:g,test:t}=__offroad,me=g.cars[g.mySlot],rival=g.cars.find(c=>c!==me);
+    const ok=(value,msg)=>{if(!value)throw Error(msg);};
+    const cars=g.cars,pickups=g.pickups;
+    try{
+      g.cars=[me,rival];Object.assign(rival,{retired:false,finished:false,team:null,hit:{},shield:{},guardUntil:0});
+      Object.assign(me,{bag:[],pickupLaps:{},hit:{},repair:0,team:null});
+      const gold={id:9100,gate:3,k:me.spIdx,x:me.x,y:me.y,val:1,alive:true,kind:'goldStun',alt:'oil',altLap:1};
+      g.pickups=[gold];
+      ok(t.grantPickup(me,gold,me,1),'the gold EMP fires on pickup');
+      const back=g.pickups[0];
+      ok(back.kind==='stun'&&back.alt==='oil'&&back.altLap===1&&back.gate===3&&back.id!==gold.id,'the station returns as an EMP station with the same stand-in '+JSON.stringify(back));
+    }finally{g.cars=cars;g.pickups=pickups;t.shots.splice(0);}
+  }""")
  finally:ctx.close()
 
 
@@ -954,8 +1052,7 @@ def local(b):
    ok(c.bag.join()==='flip,baffle,oil,stun,seal,medkit','dense inventory retains acquisition order');
    ok(t.bagSlotIndices(c.bag).join()==='0,2,3,1,4,5','visual slots map both rows to dense item indices');
    ok(t.bagSlotIndices(['rally','oil']).join()==='1,-1,-1,0,-1,-1','an incomplete row preserves the other row positions');
-    t.chooseItem(0);ok(document.querySelector('#itemRack .quick-pending'),'target gesture pending');
-    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    ok(!document.querySelector('#itemRack [aria-pressed],#itemRack .aim,#itemRack .quick-pending'),'rack buttons carry no aim or pending state');
    const cars=g.cars,shieldPairs=[['flip','baffle'],['spin','baffle'],['stun','ground'],['oil','tread'],['spike','seal']];
    const reset=x=>{x.hit={};x.shield={};x.guardUntil=x.useAt=x.repair=x.z=0;};
    const itemKeys=['flip','spin','stun','spike','oil','baffle','ground','seal','tread','medkit','rally','magnet','jumpjack','airlift'];
@@ -1145,7 +1242,7 @@ def local(b):
   assert p.evaluate("__offroad.G.cars[0].bag.join()==='medkit,spin,ground,flip,baffle,oil'")
   p.keyboard.press('Digit3')
   p.wait_for_function("!__offroad.G.cars[0].bag.includes('oil') && __offroad.test.traps.some(t=>t.k==='oil')")
-  assert not p.locator('#itemRack .quick-pending,#itemRack .aim').count()
+  assert not p.locator('#itemRack .quick-pending,#itemRack .aim,#itemRack [aria-pressed]').count()
   p.wait_for_function("__offroad.G.cars[0].useAt<=__offroad.test.raceClock()")
   p.keyboard.press('Digit6')
   p.wait_for_function("!__offroad.G.cars[0].bag.includes('baffle') && __offroad.G.cars[0].shield.water>__offroad.test.raceClock()")
@@ -1552,9 +1649,7 @@ def rooms(b):
      print('Host and guest retained the same five-second shield after it intercepted a water jet.',flush=True)
      g.wait_for_timeout(550)
      h.evaluate("""()=>{const {G:g,test:t}=__offroad;g.cars[1].bag=['stun'];t.gearSave();}""")
-     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click();g.wait_for_selector('#itemRack button.aim')
-     g.evaluate("""()=>{const {G:g,CAM,proj}=__offroad,c=g.cars[0],p=proj(c.x,c.y,g.track.surfaceH(c.x,c.y,c.spIdx)+15);
-      const cv=document.getElementById('cv'),r=cv.getBoundingClientRect(),x=CAM.ox+(p[0]-CAM.cx)*CAM.scale,y=CAM.oy+(p[1]-CAM.cy)*CAM.scale,rot=innerHeight>innerWidth;cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));}""")
+     g.wait_for_function("__offroad.G.cars[1].bag[0]==='stun'");g.locator('[data-slot="0"]').click()
      for p in [h,g]:p.wait_for_function("__offroad.G.cars[0].hit.stun>0 && !__offroad.G.cars[1].bag.includes('stun')",timeout=10000)
      clocks=lambda p:p.evaluate("__offroad.G.cars.map(c=>[c.hit.stunAt||0,c.hit.stun||0,c.guardUntil||0])")
      assert clocks(h)==clocks(g),'Every client must receive the same EMP draw and immunity deadlines'
@@ -1684,7 +1779,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);airlift_item(b);water_puddle(b);automatic_attack(b);camera_rules(b)
+   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);airlift_item(b);water_puddle(b);automatic_attack(b);emp_supply(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
