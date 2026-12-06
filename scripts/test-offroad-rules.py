@@ -24,7 +24,7 @@ def visit(b,land=False,mode='solo'):
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
+  src=src.replace('test:{driverVisibility','test:{counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
     'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
@@ -395,7 +395,7 @@ def airlift_item(b):
       tap(3);
       check(car.bag.join()==='jumpjack,medkit','fresh hover is available after landing');
       tick(5500);check(car.z>16,'second hover takes off');
-      check(t.impact(car,'stun',t.raceClock()),'EMP can reach a hovering car');
+      check(t.impact(car,'stun',t.raceClock()),'a stop applied directly still reaches a hovering car');
       tap(4);tick(5520);
       check(car.z===0&&car.inWater&&car.bag.join()==='jumpjack','emergency repair recovers from EMP without restarting the jets');
       const remote=Object.assign(t.makeCar(1,{id:'remote-hover',isRemote:true}),{x:s.x,y:s.y,spIdx:20,bag:['airlift','airlift']});
@@ -601,8 +601,8 @@ def gold_pickups(p):
       const shot=(gold,k,expected)=>{
         const n=t.shots.length,drop=collect(gold),m=t.shots.at(-1);
         ok(!drop.alive&&t.shots.length===n+1&&m.gold&&m.k===k&&m.src===0&&m.dst===expected.slot,'shoot actual leader once at any distance');
-        // A missile follows its target and has no landing point. An EMP lands where the target was heading.
-        ok((k==='flip'?m.tx==null&&m.ty==null:m.tx===expected.x&&m.ty===expected.y)&&m.end-m.at===620,'normal flight, missile follows and EMP is marked');
+        // Both follow their target at launch, so neither has a landing point yet.
+        ok(m.tx==null&&m.ty==null&&m.tk==null&&m.end-m.at===620,'normal flight, following its target');
         const receipt=t.pickupEffects.at(-1);
         ok(receipt.kind===gold&&receipt.targetSlot===expected.slot&&receipt.rack===-1,'instant pickup receipt');
         ok(me.bag.join()===full.join(),'all six items remain after the automatic shot');
@@ -847,7 +847,8 @@ def automatic_attack(b):
     ok(t.shots.length===1&&emp.dst===immediate.slot&&emp.safeOwner&&emp.y===400&&Math.hypot(immediate.x-me.x,immediate.y-me.y)<110,'point-blank EMP still targets the nearest rank ahead with safeOwner');
     reset();me.z=29;quick('stun');
     const safe=t.shots.at(-1);ok(safe?.dst===immediate.slot&&safe.safeOwner&&safe.y===me.y&&safe.originZ===29,'airborne launch keeps its height and owner immunity');
-    pose(me,safe.ty,.30,'red');pose(teammate,safe.ty+8,.302,'red');teammate.spIdx=safe.tk;
+    ok(safe.tx==null,'the EMP follows its target');
+    pose(me,immediate.y,.30,'red');pose(teammate,immediate.y+8,.302,'red');teammate.spIdx=immediate.spIdx;
     t.detonate(safe,t.raceClock());
     ok(!me.hit.stun&&teammate.hit.stun>0&&immediate.hit.stun>0,'a blast that covers its source stuns teammates and the target but not the shooter');
     // A remote rival without a fresh position is passed over.
@@ -1110,9 +1111,10 @@ def local(b):
     for(const z of cars)reset(z);
     Object.assign(v,{x:500,y:500,vx:0,vy:0});Object.assign(c,{x:260,y:500,bag:['stun']});
     ok(t.useGear(c,0,'stun',v.slot),'fire the EMP');const emp=t.shots.at(-1);
-    ok(emp.tx===500&&emp.ty===500,'fixed EMP landing point');
-    v.x=790;v2.x=505;v2.y=500;t.detonate(emp,now);
-    ok(!v.hit.stun&&!c.hit.stun&&t.bursts.at(-1).x===500&&v2.hit.stun>now&&v2.hit.empSplash,'dodged the marked EMP blast');
+    ok(emp.tx==null&&!t.lockEmps(emp.end-251)&&emp.tx==null,'an EMP follows its target until a quarter second before it lands');
+    ok(t.lockEmps(emp.end-250)&&emp.tx===500&&emp.ty===500&&!t.lockEmps(emp.end-100),'then its landing point is fixed once');
+    v.x=790;v2.x=505;v2.y=500;t.detonate(emp,emp.end);
+    ok(!v.hit.stun&&!c.hit.stun&&t.bursts.at(-1).x===500&&t.bursts.at(-1).dodged&&v2.hit.stun>emp.end&&v2.hit.empSplash,'a truck that left the blast is not stopped');
     // A missile has no marked point. It lands on its target wherever the target drove to.
     for(const z of cars)reset(z);
     Object.assign(v,{x:500,y:500,vx:0,vy:0});Object.assign(c,{x:260,y:500,bag:['flip']});
@@ -1724,7 +1726,7 @@ def missile_homing(b):
       fresh();Object.assign(bystander,{x:point.x+300});const now=t.raceClock();
       ok(t.autoAttackTarget(shooter,'flip',now)===target&&t.botShotTarget(shooter,'flip',now)===target,'the rank ahead is the target');
       target.hit.airliftAt=now;
-      ok(t.autoAttackTarget(shooter,'flip',now)===bystander&&t.autoAttackTarget(shooter,'stun',now)===target,'a hovering rival is passed over by a missile only');
+      ok(t.autoAttackTarget(shooter,'flip',now)===bystander&&t.autoAttackTarget(shooter,'spin',now)===target,'a hovering rival is passed over by a missile, not by water');
       ok(t.botShotTarget(shooter,'flip',now)!==target,'bots hold a missile back from a hovering rival');
       target.hit.airliftAt=now-4500;
       ok(t.autoAttackTarget(shooter,'flip',now)===target,'a hover that ends before the missile lands does not protect');
@@ -1743,12 +1745,205 @@ def missile_homing(b):
       // Every client shows the escape once, from the shared blast record.
       const floats=()=>g.floats.filter(f=>f.txt==='회피!').length,seenAt=t.raceClock()+900000,count=floats();
       const escaped={k:'flip',src:2,dst:1,x:target.x,y:target.y,sp:24,at:seenAt,struck:[],dodged:true};
-      t.playMissileAudio([escaped],true,shooter,seenAt+20);t.playMissileAudio([escaped],true,shooter,seenAt+40);
+      t.bursts.push(escaped);t.calloutDodges(seenAt+20);t.calloutDodges(seenAt+40);
       ok(floats()===count+1,'one dodge callout per blast');
-      t.playMissileAudio([{...escaped,at:seenAt+1000,dodged:false}],true,shooter,seenAt+1020);
+      t.bursts.push({...escaped,at:seenAt+1000,dodged:false});t.calloutDodges(seenAt+1020);
       ok(floats()===count+1,'no callout for a hit');
+      t.bursts.push({...escaped,k:'stun',at:seenAt+2000});t.calloutDodges(seenAt+2010);
+      ok(floats()===count+2,'an EMP that its target got away from is called out too');
+      t.bursts.splice(-3);
       return 'follows through steering and jumps, booster shake-off, air hover, bots, shield and guard, remote booster, stale packets, hover-aware targeting, booster light, dodge callout';
     }finally{g.cars=cars;g.mySlot=mySlot;g.pickups=pickups;t.shots.splice(0);snd.missileBlast=blast;snd.missileLaunch=launch;
+      for(const button of document.querySelectorAll('#ctrl .nitro-btn'))button.classList.remove('dodge');}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def emp_following(b):
+ ctx,p=visit(b,land=True)
+ try:
+  p.select_option('#soloRule','items');p.click('#btnSoloStart')
+  p.wait_for_function("__offroad.G.screen==='race'")
+  print('Following EMP',p.evaluate("""()=>{const {G:g,test:t,SND:snd}=__offroad,real=g.track;
+    const ok=(value,message)=>{if(!value)throw Error(message)};
+    const near=(a,b,slack=1e-6)=>Math.abs(a-b)<=slack;
+    const cars=g.cars,mySlot=g.mySlot,pickups=g.pickups;
+    // A straight flat road along x, so every distance below is exact.
+    const line=Array.from({length:real.N},(_,i)=>({x:i*20,y:0,ang:0,tx:1,ty:0,nx:0,ny:1}));
+    try{
+      g.track={...real,N:line.length,totalLen:line.length*20,sp:line,nearbyRails:null,junction:null,sampleH:()=>0,surfaceH:()=>0,waterPools:[]};
+      g.pickups=[];g.mySlot=0;
+      const make=(slot,x,team)=>Object.assign(t.makeCar(slot,{vIdx:0,id:'emp-'+slot,isMe:slot===0}),
+        {x,y:0,spIdx:Math.round(x/20),ang:0,team,progress:x/1e5});
+      const shooter=make(0,200,'red'),target=make(1,1000,'blue'),bystander=make(2,1060,'blue');
+      // The target leads, so the shooter in third finds it two places up.
+      bystander.progress=(shooter.progress+target.progress)/2;g.cars=[shooter,target,bystander];
+      const fresh=()=>{t.shots.splice(0);
+        for(const c of g.cars){Object.assign(c,{y:0,hit:{},shield:{},guardUntil:0,useAt:0,z:0,vx:0,vy:0,nitroT:0,nitro:5,repair:0,inBrk:false,isBot:false});
+          delete c.boostAt;delete c.boostFrom;delete c.motion;}
+        Object.assign(shooter,{x:200,spIdx:10});Object.assign(target,{x:1000,spIdx:50});Object.assign(bystander,{x:1060,spIdx:53});};
+      const fire=(from=shooter,at=target)=>{from.bag=['stun'];from.useAt=0;ok(t.useGear(from,0,'stun',at.slot),'the EMP launches');return t.shots.at(-1);};
+      const land=(m,late=0)=>{t.detonate(m,m.end+late);return t.bursts.at(-1);};
+      const radius=2.5*44.4,core=30;
+
+      // It follows its target, then fixes the landing point 250 ms before it lands.
+      fresh();let m=fire();
+      ok(m.tx==null&&m.ty==null&&m.tk==null&&m.end-m.at===620&&!m.shaken,'no landing point at launch');
+      target.vx=200;
+      ok(!t.lockEmps(m.end-251)&&m.tx==null,'still following 251 ms out');
+      ok(t.lockEmps(m.end-250)&&near(m.tx,1050)&&m.ty===0&&Number.isInteger(m.tk)&&Math.abs(m.tk-52.5)<=1,'fixed where the truck will be at its present speed: '+[m.tx,m.ty,m.tk]);
+      target.x=1400;ok(!t.lockEmps(m.end-100)&&near(m.tx,1050),'and it does not move again');
+
+      // The prediction carries on the truck's change of speed and direction, within reason.
+      fresh();m=fire();Object.assign(target,{vx:200,vy:0,motion:[{t:m.end-250-120,vx:140,vy:-60}]});
+      t.lockEmps(m.end-250);
+      ok(near(m.tx,1000+200*.25+.5*500*.0625)&&near(m.ty,.5*500*.0625),'acceleration over the last tenth of a second is carried forward: '+[m.tx,m.ty]);
+      fresh();m=fire();Object.assign(target,{vx:200,vy:0,motion:[{t:m.end-250-100,vx:-400,vy:0}]});
+      t.lockEmps(m.end-250);
+      ok(near(m.tx,1000+50+.5*1300*.0625),'a wall-stop rate is capped: '+m.tx);
+      fresh();m=fire();Object.assign(target,{vx:200,vy:0,motion:[{t:m.end-250-20,vx:100,vy:0}]});
+      t.lockEmps(m.end-250);
+      ok(near(m.tx,1050),'too short a record is not a rate: '+m.tx);
+      // Braking stops a truck, it does not send it backwards. A truck stopped by a wall stays where it is.
+      fresh();m=fire();Object.assign(target,{vx:100,vy:0,motion:[{t:m.end-250-100,vx:240,vy:0}]});
+      t.lockEmps(m.end-250);
+      ok(near(m.tx,1000+100*100/(2*1300))&&m.tx>1000,'hard braking is carried forward only until the truck would stand: '+m.tx);
+      fresh();m=fire();Object.assign(target,{vx:0,vy:0,motion:[{t:m.end-250-110,vx:300,vy:0}]});
+      t.lockEmps(m.end-250);
+      ok(near(m.tx,1000)&&near(m.ty,0),'a truck that has just been stopped is aimed at where it stands: '+m.tx);
+      // A tick that only comes after the landing time leaves the shot following, and it lands on the truck.
+      fresh();m=fire();target.vx=200;
+      ok(!t.lockEmps(m.end)&&!t.lockEmps(m.end+60)&&m.tx==null,'no point is fixed once the landing time has passed');
+      ok(t.lockEmps(m.end-1)&&near(m.tx,1000+200*.001),'up to the last moment it is');
+      // The record keeps the newest sample that is at least 110 ms old in front.
+      fresh();target.vx=10;
+      for(const now of [1000,1040,1080,1120,1160,1200]){target.vx+=1;t.noteMotion(now);}
+      ok(target.motion[0].t===1080&&target.motion.at(-1).t===1200&&target.motion.length===4,'velocity record trimmed to the look-back: '+target.motion.map(s=>s.t));
+      // A booster kick is a step, not a rate.
+      const before=target.motion.map(s=>target.vx-s.vx);
+      ok(__offroad.triggerNitro(target)&&target.motion.every((s,i)=>near(target.vx-s.vx,before[i])),'the kick is added to the record too');
+
+      // Judged on the marked point: the core stops the target for 3 s, the blast for 1.8 s, and outside it nothing.
+      const marked=(dx,dy=0)=>{fresh();const shot=fire();t.lockEmps(shot.end-250);ok(near(shot.tx,1000)&&shot.ty===0,'marked on the standing truck');
+        Object.assign(target,{x:1000+dx,y:dy});return shot;};
+      m=marked(core);let burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===3000&&!target.hit.empSplash&&burst.struck.includes(1)&&!burst.dodged,'inside the core: the full stop');
+      m=marked(0,core+1);burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===1800&&target.hit.empSplash===true&&!burst.dodged,'out of the core but in the blast: the shorter stop');
+      m=marked(radius-1);burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===1800&&!burst.dodged,'at the edge of the blast: still stopped');
+      m=marked(-(radius+1));burst=land(m);
+      ok(!target.hit.stun&&burst.dodged&&burst.x===1000&&near(burst.r,radius),'out of the blast: not stopped, and called a dodge');
+      ok(bystander.hit.stun-bystander.hit.stunAt===1800&&bystander.hit.empSplash===true,'a bystander inside the blast takes the shorter stop');
+      // The blast is an area on the ground. A truck over it is in it at any height.
+      m=marked(0);target.z=40;burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===3000,'a truck in mid-jump over the core takes the full stop');
+      m=marked(radius-10);target.z=60;burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===1800&&!burst.dodged,'nor does height take a truck out of the blast');
+
+      // Positions are read at the landing time, not at the frame that comes after it.
+      m=marked(38);target.vx=250;burst=land(m,40);
+      ok(target.hit.stun-target.hit.stunAt===3000&&near(target.hit.pinX,1038),'a frame 40 ms late still finds the truck in the core it was in, and stops it where it is');
+      m=marked(38);target.vx=250;burst=land(m,0);
+      ok(target.hit.stun-target.hit.stunAt===1800,'and the same truck judged on time is outside the core');
+      m=marked(0);bystander.x=1500;t.shots.splice(0);t.detonate({k:'stun',src:0,dst:1},t.raceClock());
+      ok(target.hit.stun>0&&!bystander.hit.stun,'a shot record without a landing time is still judged by distance');
+
+      // An air hover is above the pulse: target or bystander.
+      m=marked(0);target.hit.airliftAt=m.end-10;bystander.x=1040;bystander.hit.airliftAt=m.end-3000;burst=land(m);
+      ok(!target.hit.stun&&!bystander.hit.stun&&burst.dodged&&!burst.struck.length,'trucks riding an air hover are not stopped');
+      // An insulator, a recovery guard or the shooter's own immunity is not a dodge.
+      m=marked(0);target.shield.pulse=m.end+5000;burst=land(m);
+      ok(!target.hit.stun&&!burst.dodged&&target.hit.blockAt===m.end&&!target.shield.pulse,'an insulator takes the hit and the credit');
+      m=marked(0);target.guardUntil=m.end+1000;burst=land(m);
+      ok(!target.hit.stun&&!burst.dodged,'a truck in its recovery guard is neither stopped nor a dodge');
+      fresh();shooter.x=980;shooter.bag=['stun'];
+      ok(t.useGear(shooter,0,'stun',-2),'a one-press EMP');m=t.shots.at(-1);
+      ok(m.safeOwner&&m.dst===1,'its shooter is immune');t.lockEmps(m.end-250);burst=land(m);
+      ok(!shooter.hit.stun&&target.hit.stun-target.hit.stunAt===3000,'and is not stopped inside its own blast');
+
+      // An EMP that never got to fix its point lands on the truck itself.
+      fresh();m=fire();target.x=1700;burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===3000&&burst.x===1700&&!bystander.hit.stun,'a following EMP lands on its target');
+
+      // A booster breaks its aim at once, but the blast is wide: the truck is stopped unless it really gets out.
+      fresh();m=fire();target.vx=200;target.boostFrom={x:1000,y:0,vx:200,vy:0,sp:50};target.boostAt=m.at+120;
+      ok(t.shakeMissiles()&&near(m.tx,1000+200*.5)&&!m.shaken&&!t.shakeMissiles()&&!t.lockEmps(m.end-250),'a booster fixes the landing point where the truck was heading');
+      target.x=1100+70;burst=land(m);
+      ok(target.hit.stun-target.hit.stunAt===1800&&!burst.dodged,'70 px past it the truck is out of the core, still in the blast');
+      fresh();m=fire();target.boostFrom={x:1000,y:0,vx:0,vy:0,sp:50};target.boostAt=m.at+10;t.shakeMissiles();
+      target.x=1000+radius+5;burst=land(m);
+      ok(!target.hit.stun&&burst.dodged,'only clearing the blast avoids the stop');
+      fresh();target.isBot=true;m=fire();
+      ok(__offroad.triggerNitro(target)&&!t.shakeMissiles()&&m.tx==null,'a bot booster does not break the aim');
+
+      // A remote truck: the point comes from its packets, and the host lands the shot a moment late to hear them.
+      fresh();const peer=Object.assign(t.makeCar(1,{vIdx:0,id:'emp-peer',isRemote:true}),{team:'blue',progress:.01,spIdx:50,x:1000,y:0});
+      g.cars=[shooter,peer,bystander];
+      const packet=(seq,x,speed,age)=>{t.applyNetPacket([1,seq,x*10,0,speed*10,0,0,0,0,0,1,0,5,50,0,0,1],performance.now()-age,'emp-peer');};
+      packet(1,1000,200,100);packet(2,1023,260,0);
+      m=fire(shooter,peer);
+      const grace=t.landingGrace(m);
+      ok(grace>0&&grace<=120,'a shot at a remote truck lands late on the host');
+      ok(!t.lockEmps(m.end+grace-251)&&t.lockEmps(m.end+grace-250),'and fixes its point that much later');
+      const seen=t.impactPosition(peer);
+      ok(near(m.tx,seen.x+260*.25+.5*600*.0625,3)&&near(m.ty,0,1e-6)&&t.landingGrace(m)===grace,'the point follows the packets, speed and change of speed: '+[m.tx,seen.x]);
+      Object.assign(peer,{x:m.tx,y:0});peer.netBuf.length=0;packet(3,m.tx,0,0);
+      burst=land(m,grace);
+      ok(peer.hit.stun-peer.hit.stunAt===3000&&burst.struck.includes(1),'the remote truck is stopped where its packets put it');
+      // Packets that stop coming do not hide the truck.
+      fresh();Object.assign(peer,{hit:{},shield:{},guardUntil:0,x:1000,y:0});peer.netBuf.length=0;packet(4,1000,0,0);
+      m=fire(shooter,peer);t.lockEmps(m.end+grace-250);peer.netBuf.at(-1).t=performance.now()-900;
+      ok(t.impactPosition(peer)===null,'the newest packet is stale');burst=land(m,grace);
+      ok(peer.hit.stun-peer.hit.stunAt===3000&&burst.struck.includes(1),'a stalled truck is judged where the host last saw it');
+      // The same stall before the point is fixed: the shot is aimed at the truck as drawn, not ahead of it.
+      fresh();Object.assign(peer,{hit:{},shield:{},guardUntil:0,x:1000,y:0,vx:250,vy:0});peer.netBuf.length=0;packet(5,1000,250,0);
+      m=fire(shooter,peer);peer.netBuf.at(-1).t=performance.now()-900;
+      ok(t.lockEmps(m.end+grace-250)&&m.tx===1000&&m.ty===0,'a truck whose packets stopped is aimed at where it was last seen');
+      burst=land(m,grace+80);
+      ok(peer.hit.stun-peer.hit.stunAt===3000,'and is not moved back by a speed it no longer has');
+      g.cars=[shooter,target,bystander];fresh();m=fire();ok(t.landingGrace(m)===0,'a local truck needs no wait');
+
+      // One-press targeting: two places up. Eight trucks, slot = rank, slot 0 leads.
+      const field=Array.from({length:8},(_,i)=>Object.assign(t.makeCar(i,{vIdx:0,id:'rank-'+i,isMe:i===7}),
+        {x:4000-i*300,y:0,spIdx:Math.round((4000-i*300)/20),ang:0,team:null,progress:.9-i*.1}));
+      g.cars=field;g.mySlot=7;t.shots.splice(0);
+      const clock=t.raceClock(),aim=(rank,k='stun')=>t.autoAttackTarget(field[rank],k,clock)?.slot;
+      ok([7,6,5,4,3,2].every(rank=>aim(rank)===rank-2),'an EMP goes two places up: '+[7,6,5,4,3,2].map(r=>aim(r)));
+      ok(aim(1)===0&&aim(0)===1,'second place shoots the leader and the leader shoots second place');
+      ok([7,6,5,4,3,2,1].every(rank=>aim(rank,'flip')===rank-1)&&aim(0,'flip')===1,'a missile still goes one place up');
+      // Fallbacks: farther ahead first, then the truck right ahead, then behind.
+      field[5].hit.stun=clock+5000;ok(aim(7)===4,'eighth passes over a stopped sixth for fifth');
+      for(const i of [4,3,2,1,0])field[i].guardUntil=clock+5000;ok(aim(7)===6,'with nobody farther ahead to hit, the truck right ahead');
+      field[6].finished=true;ok(aim(7)===undefined,'and with nobody at all, no target');
+      for(const c of field)Object.assign(c,{hit:{},guardUntil:0,finished:false,finishMs:0});
+      field[1].hit.airliftAt=clock;ok(aim(3)===0&&aim(2)===0,'a hovering rival is passed over: fourth takes the leader');
+      delete field[1].hit.airliftAt;
+      for(const i of [0,1,2])field[i].guardUntil=clock+5000;ok(aim(3)===4&&aim(1)===3,'with nobody ahead to hit, the nearest rank behind that can be: '+[aim(3),aim(1)]);
+      for(const c of field)c.guardUntil=0;
+      // Teams: a team mate is never the target, wherever it ranks.
+      field.forEach((c,i)=>{c.team=i%2?'red':'blue';});
+      ok(aim(7)===4&&aim(3)===0&&aim(2)===1&&aim(1)===0&&aim(0)===1,'team mates are passed over in the same order: '+[7,3,2,1,0].map(r=>aim(r)));
+      field.forEach(c=>{c.team=null;});
+      // Small fields.
+      g.cars=field.slice(0,3);ok(aim(2)===0&&aim(1)===0&&aim(0)===1,'three trucks: third shoots first');
+      g.cars=field.slice(0,2);ok(aim(1)===0&&aim(0)===1,'a duel');
+      // The press itself.
+      g.cars=field;const me=field[7];me.bag=['stun'];me.useAt=0;t.syncBag();
+      document.querySelector('#itemRack [data-slot="0"]').click();
+      ok(t.shots.length===1&&t.shots[0].k==='stun'&&t.shots[0].dst===5&&t.shots[0].safeOwner&&!me.bag.length,'one press from eighth fires at sixth');
+
+      // The driver it follows sees the blast circle and a lit booster, until the point is fixed.
+      t.shots.splice(0);const lit=()=>[...document.querySelectorAll('#ctrl .nitro-btn')].some(button=>button.classList.contains('dodge'));
+      Object.assign(me,{hit:{},nitro:5,nitroT:0,inBrk:false});field[5].bag=['stun'];field[5].useAt=0;
+      ok(t.useGear(field[5],0,'stun',7),'an EMP at my truck');m=t.shots.at(-1);
+      t.raceTick(.016);ok(lit()&&m.tx==null,'the booster lights while the EMP follows me');
+      t.drawTraps(g.track);t.drawItemFlight(g.track,m.at+100);
+      m.end=t.raceClock()+200;t.raceTick(.016);
+      ok(m.tx!=null&&!lit(),'and goes out once the landing point is fixed');
+      t.drawTraps(g.track);t.drawItemFlight(g.track,m.end-50);t.drawItemFlight(g.track,m.end+60);
+      t.shots.splice(0);t.raceTick(.016);
+      return 'follows then fixes its point 250 ms out, carries acceleration, core and blast and outside, landing-time positions, air hover, insulator and guard, booster, remote packets and stalls, two-places-up targeting with fallbacks, booster light';
+    }finally{g.track=real;g.cars=cars;g.mySlot=mySlot;g.pickups=pickups;t.shots.splice(0);
       for(const button of document.querySelectorAll('#ctrl .nitro-btn'))button.classList.remove('dodge');}
   }"""),flush=True)
  finally:ctx.close()
@@ -1930,7 +2125,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);missile_homing(b);airlift_item(b);water_puddle(b);automatic_attack(b);emp_supply(b);camera_rules(b)
+   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);missile_homing(b);emp_following(b);airlift_item(b);water_puddle(b);automatic_attack(b);emp_supply(b);camera_rules(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)

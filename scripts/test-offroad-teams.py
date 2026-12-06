@@ -66,9 +66,10 @@ def items(host, guest):
       if(me.bag.length)throw Error('One press did not fire the EMP');
       const shot=K.S().game.gear.shots.at(-1);
       if(shot.dst!==rival.slot||!shot.safeOwner)throw Error('The EMP must pass over the teammate ahead and take the nearest opponent');
-      // Land the same EMP on its marked position with the shooter and both teams in range.
+      // The EMP follows the opponent. Land it with the shooter and both teams on that spot.
+      if(shot.tx!=null)throw Error('The EMP must follow its target at launch');
       for(const c of [me,mate,rival]){
-        Object.assign(c,{x:shot.tx,y:shot.ty,z:0,spIdx:shot.tk,hit:{},shield:{},guardUntil:0});
+        Object.assign(c,{x:rival.x,y:rival.y,z:0,spIdx:rival.spIdx,hit:{},shield:{},guardUntil:0});
         c.netBuf=[{t:performance.now(),x:c.x,y:c.y,vx:0,vy:0,z:0,vz:0,ang:c.ang,k:c.spIdx}];
       }
       test.detonate(shot,K.room.clock());test.gearSave();

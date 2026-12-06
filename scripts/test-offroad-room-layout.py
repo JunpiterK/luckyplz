@@ -471,15 +471,19 @@ def guest_water_cannon(host, guest):
               const data=window.quickEmpProof={shot:null,inside:false};
               const timer=setInterval(()=>{
                 const shot=K.S().game.gear.shots.find(m=>m.k==='stun'&&m.src===1&&m.safeOwner);
-                const c=G.cars[1];
-                if(shot&&!data.shot){
+                const c=G.cars[1],target=G.cars[0];
+                // The EMP follows the host for its first 370 ms and has no landing point until then.
+                if(shot&&!data.launch)data.launch={...shot};
+                if(shot&&shot.tx!=null&&!data.shot){
                   data.shot={...shot};
                 }
-                // Keep the holder parked inside the blast until it lands so the other client sees it there.
-                if(holder&&data.shot&&K.room.clock()<data.shot.end+40){const s=data.shot,line=G.track.sp[s.tk];
-                  Object.assign(c,{x:s.tx-20*line.nx,y:s.ty-20*line.ny,spIdx:s.tk,vx:0,vy:0,z:0,vz:0});}
+                // The host is standing on its brake, so the EMP will land on it. Keep the holder parked beside it,
+                // inside the blast, from the launch until it has landed, so the other client sees it there.
+                if(holder&&data.launch&&K.room.clock()<data.launch.end+160){const line=G.track.sp[target.spIdx];
+                  Object.assign(c,{x:target.x-20*line.nx,y:target.y-20*line.ny,spIdx:target.spIdx,vx:0,vy:0,z:0,vz:0});}
                 const pos=c.netBuf.at(-1);
-                if(shot&&!holder&&pos&&Math.hypot(pos.x-shot.tx,pos.y-shot.ty)<38&&K.room.clock()<shot.end)data.inside=true;
+                // Two trucks cannot overlap, so the parked holder settles about 35 px from the point. The blast reaches past 90.
+                if(shot&&shot.tx!=null&&!holder&&pos&&Math.hypot(pos.x-shot.tx,pos.y-shot.ty)<70&&K.room.clock()<shot.end)data.inside=true;
               },10);
               // The press can wait on the rack for a while. The probe has to outlive it and the 620 ms flight.
               setTimeout(()=>clearInterval(timer),12000);
@@ -492,11 +496,12 @@ def guest_water_cannon(host, guest):
               // The guest is on lap 2 and parked beside the blast, where a supply crate can be collected again.
               // Count the EMPs instead of requiring an otherwise empty rack.
               return shot?.dst===0&&shot.safeOwner&&Number.isFinite(shot.originZ)&&G.cars[1].bag.filter(k=>k==='stun').length===1&&
-                burst?.struck?.includes(0)&&!burst.struck.includes(1)&&!G.cars[1].hit.stun;
+                window.quickEmpProof.launch?.tx==null&&burst?.struck?.includes(0)&&!burst.struck.includes(1)&&!G.cars[1].hit.stun&&
+                G.cars[0].hit.stun-G.cars[0].hit.stunAt===3000&&!G.cars[0].hit.empSplash;
             }""")
         assert host.evaluate('quickEmpProof.shot')==guest.evaluate('quickEmpProof.shot')
         assert host.evaluate('quickEmpProof.inside')
-        print('First-place guest pressed once, hit the trailing host with one EMP, and remained safe after entering its blast.',flush=True)
+        print('First-place guest pressed once: the EMP followed the trailing host, fixed its point, stopped the host for the full three seconds, and left the guest safe inside its blast.',flush=True)
     finally:
         host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')
