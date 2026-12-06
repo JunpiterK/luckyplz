@@ -34,10 +34,15 @@ try:
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
         rack_ranges={'en':('1–3','4–6'),'ja':('1〜3','4〜6'),'zh':('1–3','4–6'),'ko':('1~3','4~6')}
+        camera_labels={'en':['Wide','Follow','Close'],'ja':['全景','追尾','接写'],
+                       'zh':['全景','跟车','近景'],'ko':['전체','추적','근접']}
         for lang,label,heading in [('en','Booster','Race controls'),('ja','ブースター','レースの操作'),('zh','加速器','比赛操作'),('ko','부스터','레이스 조작법')]:
             page.goto(origin+'/games/offroad/?lang='+lang,wait_until='domcontentloaded')
             page.wait_for_function('!!window.__offroad')
             assert page.locator('#chooseSolo').is_visible() and page.locator('#chooseMulti').is_visible()
+            assert page.locator('#raceViews button').evaluate_all(
+                'buttons=>buttons.map(b=>b.textContent.trim())'
+            )==[f'{i} {name}' for i,name in enumerate(camera_labels[lang],1)]
             assert not page.locator('#driveGuide').is_visible()
             page.evaluate("sessionStorage.removeItem('offroad.driveGuide.v1')")
             page.click('#chooseSolo')
@@ -233,10 +238,11 @@ try:
             if((c.ang-heading)*side<.3)throw Error('rail overrode steering input on side '+side);
           }
         }""")
-        center=lambda id:page.locator('#'+id).evaluate("el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}")
+        def center(locator):
+            return locator.evaluate("el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}")
         cdp=ctx.new_cdp_session(page)
         def touch(kind,*contacts):
-            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[dict(center(pos) if isinstance(pos,str) else pos,id=n) for n,pos in contacts]})
+            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[dict(center(page.locator('#'+pos)) if isinstance(pos,str) else pos,id=n) for n,pos in contacts]})
         for w,h in [(844,390),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
             page.wait_for_function('__offroad.CAM.w===844')
@@ -252,10 +258,12 @@ try:
             touch('touchStart',left);touch('touchStart',left,right)
             assert state()[:2]==[False,True]
             touch('touchEnd',right);assert state()[:2]==[True,False]
-            zoom=(2,'btnZoom')
-            for mode in ('follow','close','whole'):
+            for mode in ('close','follow','follow','whole'):
+                button=page.locator(f'#raceViews button[data-view="{mode}"]')
+                zoom=(2,center(button))
                 touch('touchStart',left,zoom);touch('touchEnd',zoom)
                 page.wait_for_function('mode=>__offroad.CAM.mode===mode',arg=mode)
+                assert page.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')==mode
                 assert state()[:2]==[True,False]
             touch('touchCancel');assert state()[:2]==[False,False]
         page.set_viewport_size({'width':844,'height':390})
@@ -265,7 +273,7 @@ try:
         was=sound.get_attribute('aria-pressed');sound.tap()
         assert sound.get_attribute('aria-pressed')!=was
         assert state()[:2]==[False,False]
-        page.touchscreen.tap(600,200)
+        page.touchscreen.tap(425,192)
         assert not page.locator('#raceOptions').evaluate('el=>el.open')
         for side,opposite,steering in [('L','R',{'x':620,'y':195}),('R','L',{'x':220,'y':195})]:
             p1=(1,'brake'+side); p2=(2,steering); p3=(3,'brake'+opposite)
@@ -308,7 +316,10 @@ try:
         resume.tap()
         assert not resume.is_visible() and state()[:2]==[False,False]
         for id in ['btnNitroLeft','btnNitro']:
-            n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1
+            # AI attacks and repairs can temporarily prevent an otherwise valid button press.
+            page.wait_for_function("""()=>{const c=__offroad.G.cars[0],now=driveTest.raceClock();
+              return c.repair<=0&&!(c.hit?.stun>now||c.hit?.flip>now)&&c.nitroT<=.12&&!c.inBrk;}""")
+            n=state()[-1];page.locator('#'+id).tap();assert state()[-1]==n-1,(id,n,state())
             page.wait_for_function('__offroad.G.cars[0].nitroT<=0.12')
         page.evaluate("""()=>{
           const {G:g}=__offroad,t=driveTest,[me,oldRival]=g.cars;

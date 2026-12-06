@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796505807">
+<meta name="lp-build" content="1796542224">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796505807";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796542224";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -72,7 +72,7 @@ body.has-top-nav #hud{top:62px;left:12px}
   background:rgba(29,22,17,.72);color:#fff4df;font:700 10px/1.35 system-ui,sans-serif}
 #hudSurface::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--soil);box-shadow:0 0 0 1px #fff7}
 .hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;flex:none}
-.hud-right>:is(#btnZoom,#raceOptions){pointer-events:auto}
+.hud-right>:is(#raceViews,#raceOptions){pointer-events:auto}
 #roomHudSlot:empty{display:none}
 body>#roomHudSlot{position:fixed;top:calc(var(--sat) + 46px);right:calc(var(--sar) + 8px);z-index:9050}
 
@@ -106,7 +106,10 @@ body>#roomHudSlot{position:fixed;top:calc(var(--sat) + 46px);right:calc(var(--sa
 
 #sbBrief{font:800 10px/1.25 system-ui;color:#fff4cc;font-variant-numeric:tabular-nums}
 #sbBox{cursor:pointer}#sbBox:not(.expanded) #sbGrid{display:none}
-#sbBox:not(.expanded){min-width:0}#sbBox:not(.expanded) .sb-top{min-height:20px}
+#sbBox:not(.expanded){min-width:0}#sbBox .sb-top{min-height:28px}
+#sbBox .sb-top::after{content:"";width:6px;height:6px;margin:-3px 3px 0 1px;border:solid #ffe6a9;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+#sbBox.expanded .sb-top::after{transform:rotate(225deg);margin-top:3px}
+#sbBox:focus-visible{outline:2px solid #ffdc83;outline-offset:2px}
 #sbBox.expanded #sbBrief{display:none}
 .hud-btn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.22);flex:none;
   background:rgba(12,10,18,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -117,35 +120,43 @@ body>#roomHudSlot{position:fixed;top:calc(var(--sat) + 46px);right:calc(var(--sa
 
 @media (orientation:landscape) and (max-width:560px), (orientation:portrait) and (max-height:560px){
   #hud{left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px)}
-  .track-sign{max-width:26vmax;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sb-box{min-width:128px}
   .hud-btn{width:28px;height:28px;font-size:12.5px}
   .pill{font-size:10.5px;padding:3px 7px}
 }
+@media (orientation:landscape) and (max-width:760px), (orientation:portrait) and (max-height:760px){
+  .track-sign{max-width:21vmax;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 
-/* Floating transparent overlay controls directly over full-screen race */
+/* Mirrored driving pedals leave the middle of the track free for steering. */
 #ctrl{position:fixed;left:0;right:0;bottom:calc(var(--sab) + 8px);z-index:45;pointer-events:none;
+  --pedal-size:clamp(54px,15vmin,64px);
   display:flex;align-items:end;justify-content:space-between;padding:0 calc(var(--sar) + 9px) 0 calc(var(--sal) + 9px)}
 #ctrl.off{display:none}
 .grip{display:flex;align-items:center;gap:10px}
 .grip-right{flex-direction:row-reverse}
-.grip button{pointer-events:auto;touch-action:none;cursor:pointer}
+.grip button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  width:var(--pedal-size);height:var(--pedal-size);padding:0;border:1.5px solid var(--pedal-rim);border-radius:50%;
+  color:#fffaf0;background:linear-gradient(155deg,var(--pedal-face),var(--pedal-base));
+  box-shadow:inset 0 1px 0 #ffffff26,inset 0 -3px 0 #10191a66,0 2px 5px #15201d80;
+  pointer-events:auto;touch-action:none;cursor:pointer}
 #ctrl button:focus-visible{outline:3px solid #fff3b6;outline-offset:2px}
-.nitro-btn{position:relative;border-radius:50%;
-  border:2.5px solid rgba(255,216,77,.86);
-  background:radial-gradient(circle at 32% 28%,rgba(255,216,77,.68),rgba(255,107,43,.65) 56%,rgba(190,34,12,.72));
-  color:#fff;font-family:'Bungee','Orbitron','Noto Sans KR',sans-serif;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  box-shadow:0 8px 26px rgba(255,107,43,.48),inset 0 2px 6px rgba(255,255,255,.38);
-  touch-action:none;transition:transform .07s,filter .1s}
-.nitro-btn .ni-ico{font-size:25px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))}
-.nitro-btn .ni-lbl{font-size:11px;font-weight:900;letter-spacing:.05em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.nitro-btn .ni-cnt{position:absolute;top:-5px;right:-4px;min-width:20px;height:18px;padding:0 3px;border-radius:999px;
-  background:#120c08;border:2px solid var(--gold);color:var(--gold);font-family:'Orbitron',sans-serif;
-  font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5)}
-.grip-left .ni-cnt{left:-4px;right:auto}
-.nitro-btn.on{transform:scale(.91);filter:brightness(1.25);box-shadow:0 0 34px rgba(255,216,77,.9)}
-.nitro-btn.empty{filter:grayscale(.85)}
+.side-brake{--pedal-rim:#c2d1cb;--pedal-face:#394b4be3;--pedal-base:#172622df}
+.nitro-btn{--pedal-rim:#ffbc85;--pedal-face:#804232eb;--pedal-base:#3e2824e3}
+.grip .drive-icon{width:61%;height:61%;flex:none;filter:drop-shadow(0 1px 1px #1119);pointer-events:none}
+.grip .drive-label{font:750 clamp(10px,2.7vmin,11px)/1 system-ui,sans-serif;text-shadow:0 1px 2px #111;white-space:nowrap;pointer-events:none}
+.grip .ni-cnt{position:absolute;z-index:1;top:-3px;right:0;display:grid;place-items:center;min-width:21px;height:17px;
+  padding:0 3px;border:1px solid #423224;border-radius:999px;background:#ffce90;color:#352317;
+  font:850 11px/1 system-ui;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px #16221ecc;pointer-events:none}
+.grip-left .ni-cnt{left:0;right:auto}
+.grip .pedal-meter{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffe09b;stroke-width:2.5;
+  transform:rotate(-90deg);opacity:0;pointer-events:none}
+.pedal-meter circle{stroke-dasharray:100;stroke-dashoffset:var(--brake-rest,100)}
+.side-brake.on{--pedal-face:#67523d;--pedal-base:#332b25;--pedal-rim:#ffe4b3}
+.side-brake.on .pedal-meter{opacity:1}
+.nitro-btn.on{--pedal-face:#ab5030;--pedal-base:#703425;--pedal-rim:#ffe7b4}
+.grip button.on .drive-icon{transform:translateY(1px)}
+.nitro-btn.empty{filter:grayscale(.8);opacity:.8}
 
 #keyHint{display:none;position:fixed;left:50%;bottom:calc(var(--sab) + 10px);transform:translateX(-50%);z-index:42;
   padding:4px 12px;border-radius:999px;background:rgba(12,10,18,.62);border:1px solid rgba(255,255,255,.14);
@@ -511,10 +522,6 @@ body.has-top-nav .ov{top:56px}
 }
 @keyframes garageLight{0%{opacity:.45}100%{opacity:1}}
 @media(prefers-reduced-motion:no-preference){#menuOv.show .showroom-wrap{animation:garageLight .55s ease-out}}
-#ctrl .nitro-btn{background:radial-gradient(circle at 38% 25%,#cd713f78,#963e258c 78%);border:3px double #ecd9afcf;color:#fff6de;
-  box-shadow:inset 0 -2px 0 #71362266,0 2px 5px #26352d4d}
-#ctrl .nitro-btn.on{background-color:#c15a351f;border-color:#fff1ce}
-#ctrl .ni-cnt{background:#233c32c9;border-color:#e0d1a8;color:#fff6de}
 #nitroFlash{background:radial-gradient(ellipse, transparent 54%,rgba(235,170,95,.15) 84%,rgba(238,177,106,.34))}
 
 
@@ -568,23 +575,35 @@ body.has-top-nav .ov{top:56px}
 .rack-icon svg{width:auto;height:100%;max-width:100%}
 .rack-item-name{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:770 9px/1.1 system-ui;pointer-events:none}
 @media (pointer:fine){.rack-key{min-width:15px;height:15px;font-size:10px}.rack-item-name{font-size:10px}}
-#ctrl .side-brake{position:relative;border-radius:50%;color:white}
 #raceOptions{position:relative}
-#raceOptions summary,#btnZoom{display:grid;place-items:center;list-style:none;width:44px;height:44px;border-radius:9px;
-  background:#213b30ee;border:1px solid #c4d1b6;color:#fff4d7;cursor:pointer;font:900 23px/1 system-ui}
-#btnZoom{appearance:none;padding:0;font:bold 28px/1 Arial,sans-serif;touch-action:none}
-#btnZoom[data-view="follow"]{color:#ffda7a;border-color:#ecc975;font-size:22px}
-#btnZoom[data-view="close"]{color:#fff4d7;background:#67492b;border-color:#ffce77}
-#btnZoom:disabled{opacity:.5}
+#raceOptions summary{display:flex;align-items:center;justify-content:center;gap:5px;list-style:none;min-height:44px;padding:0 10px;border-radius:9px;
+  background:#162b26ed;border:1px solid #81998b;color:#eef3e8;cursor:pointer;font:750 12px/1 system-ui;touch-action:manipulation}
+#raceOptions :is(summary,.hud-btn)>svg{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#raceOptions summary::after{content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 1px 0 2px}
+#raceViews{display:inline-flex;gap:2px;padding:2px;border:1px solid #81998b;border-radius:10px;
+  background:#162b26ed;box-shadow:0 2px 6px #09191466}
+#raceViews button{appearance:none;display:grid;align-content:center;justify-items:center;gap:2px;
+  min-width:46px;height:44px;padding:2px 5px;border:1px solid transparent;border-radius:7px;
+  background:transparent;color:#eef3e8;font:750 11px/1.12 system-ui,sans-serif;white-space:nowrap;cursor:pointer;touch-action:none}
+#raceViews svg{width:26px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#raceViews button[aria-pressed="true"]{color:#2b2517;background:#ffdc83;border-color:#ffedbb}
+#raceViews button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#raceViews button:active:enabled{background:#beceba;color:#142b21}
+#raceViews button:disabled{opacity:.6;cursor:default}
 #raceOptions summary::-webkit-details-marker{display:none}
-#raceOptions[open] summary{color:#ffda7a}
-.race-options-panel{position:absolute;right:calc(100% + 6px);top:0;z-index:1;display:grid;gap:4px;
-  min-width:156px;padding:6px;background:#203b31fa;border:1px solid #afbeaa;border-radius:10px;box-shadow:0 5px 20px #0b19185c}
-#raceOptions .hud-btn{width:100%;height:auto;min-height:40px;justify-content:flex-start;gap:8px;
-  padding:5px 10px;border-radius:6px;font:700 13px system-ui}
-#raceOptions .lp-dock{position:static;display:flex;flex-flow:row wrap;width:auto;gap:4px;opacity:1}
+#raceOptions[open] summary{color:#ffe09b;border-color:#e1bc6e}
+#raceOptions[open] summary::after{transform:rotate(225deg);margin-top:2px}
+#raceOptions :focus-visible{outline:2px solid #ffe09b;outline-offset:-3px}
+.race-options-panel{position:absolute;right:calc(100% + 6px);top:0;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  width:min(253px,58vmax);padding:8px;background:#1b322cfb;border:1px solid #81998b;border-radius:10px;box-shadow:0 5px 20px #0b19187a}
+.race-quick-tip{grid-column:1/-1;margin:0 2px;color:#f3ead4;font:600 12px/1.4 system-ui;word-break:keep-all;overflow-wrap:anywhere}
+#raceOptions .hud-btn{width:100%;height:auto;min-height:44px;justify-content:center;gap:6px;
+  padding:4px 6px;border:1px solid #71877c;border-radius:7px;background:#2b453b;color:#f5f6e9;font:700 13px/1.2 system-ui}
+#raceOptions #btnSnd[aria-pressed="true"]{background:#345344;border-color:#91b9a1}
+#btnSnd[aria-pressed="true"] .sound-off,#btnSnd[aria-pressed="false"] .sound-on{display:none}
+#raceOptions .lp-dock{grid-column:1/-1;position:static;display:flex;flex-flow:row wrap;width:auto;gap:3px;opacity:1}
 #raceOptions .lp-dock>.lp-dock-handle{display:none}
-#raceOptions .lp-dock>button:not(.lp-dock-handle){visibility:visible;opacity:1;pointer-events:auto;transform:none}
+#raceOptions .lp-dock>button:not(.lp-dock-handle){width:44px;height:44px;visibility:visible;opacity:1;pointer-events:auto;transform:none;border-radius:7px}
 #raceNotice{position:fixed;z-index:42;bottom:calc(var(--sab) + 12px);left:50%;transform:translateX(-50%);max-width:min(64vmax,440px);text-align:center;pointer-events:none;border-radius:8px;background:#112030d9;color:#ffedb2;font:700 12px system-ui;padding:4px 8px}#raceNotice:empty{display:none}
 .race-config{display:flex;flex-wrap:wrap;gap:8px}.race-config label,.next-rule,#raceRooms label{display:grid;gap:4px;font:700 12px system-ui}.race-config label{flex:1 1 85px}.race-config input{width:100%}
 .race-config select,.next-rule select,#raceRooms :is(select,input,button),.race-done{font:inherit;padding:8px;border-radius:8px;border:1px solid #9ca69a}.rule-guide{font-size:12px;margin:8px 0}.rule-guide summary{cursor:pointer}.rule-guide p{margin:4px 0}.next-rule{display:flex;align-items:center;justify-content:center}
@@ -804,19 +823,6 @@ body:has(.lpr-lobby) :is(.lpr-hud,.lp-dock,.lp-rooms-btn,.lp-help-fab,.lp-fs-btn
 .next-setup{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .truck-change{min-height:44px;padding:7px 12px}
 #shopOv .truck-change{width:100%}
-#ctrl .grip .side-brake,#ctrl .grip .nitro-btn{display:flex;flex-flow:column nowrap;align-items:center;justify-content:center;
-  box-sizing:border-box;width:clamp(46px,9vmin,48px);height:clamp(46px,9vmin,48px);gap:0;padding:1px 0;
-  border:1px solid #e7e6dfb5;background:linear-gradient(150deg,#202c3885,#17191f68);
-  box-shadow:inset 0 1px 1px #fff4,0 1px 3px #12161d99;line-height:1;touch-action:none}
-#ctrl .drive-icon{display:block;width:30px;height:30px;flex:none;filter:drop-shadow(0 1px 1px #12171bd9);pointer-events:none}
-#ctrl .drive-label{font:800 9px/1 system-ui,sans-serif;color:white;letter-spacing:0;text-shadow:0 1px 2px #000;pointer-events:none;white-space:nowrap}
-#ctrl .pedal-meter{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffdf91;stroke-width:2.5;transform:rotate(-90deg);opacity:0}
-#ctrl .pedal-meter circle{stroke-dasharray:100;stroke-dashoffset:var(--brake-rest,100)}
-#ctrl .grip .side-brake.on{background-color:#b27d3438;border-color:#ffe3ab}
-#ctrl .side-brake.on .pedal-meter{opacity:1}
-#ctrl .grip .nitro-btn.on{background-color:#df431d62;border-color:#ffe0ac}
-#ctrl .grip .nitro-btn.empty{filter:grayscale(.78);opacity:.8}
-#ctrl .grip .ni-cnt{min-width:17px;height:15px;border:1px solid #e9d2a9;background:#242027ed;font:800 10px/1 system-ui;color:#fff4d5;top:-4px}
 /* The solo drawer is reparented to body when opened. Style both course pickers directly. */
 #coursePresets .cp-btn,#mpPresets .cp-btn{min-height:44px;padding:5px 10px;color:#000;border:2px solid #000;background:#ffdf83;
   text-shadow:none;font:750 clamp(13px,1.65vw,15px)/1.2 system-ui,sans-serif;letter-spacing:0}
@@ -1004,7 +1010,7 @@ body:has(#menuOv:not([data-entry="multi"])) .lp-rooms-btn{display:none}
     <span class="track-sign" id="hudTrack">SIDEWINDER</span>
     <span class="pill pos" id="hudPos">1위 / 4</span>
     <span id="hudSurface" hidden></span>
-    <div class="sb-box" id="sbBox" role="button" tabindex="0" aria-expanded="false" aria-label="Race scoreboard">
+    <div class="sb-box" id="sbBox" role="button" tabindex="0" aria-controls="sbGrid" aria-expanded="false" aria-label="Race scoreboard">
       <div class="sb-top"><span class="sb-time" id="sbTime">0.0</span><span id="sbBrief"></span></div>
       <div class="sb-grid" id="sbGrid"></div>
     </div>
@@ -1012,13 +1018,34 @@ body:has(#menuOv:not([data-entry="multi"])) .lp-rooms-btn{display:none}
     <span class="pill net" id="hudNet" hidden>📡 --ms</span>
   </div>
   <div class="hud-right">
-    <details id="raceOptions"><summary aria-label="설정">⋯</summary>
+    <div id="raceViews" role="group" aria-label="주행 시점">
+      <button type="button" data-view="whole" aria-pressed="true">
+        <svg viewBox="0 0 28 20" aria-hidden="true"><rect x="2" y="3" width="24" height="14" rx="7"/><rect x="6" y="7" width="16" height="6" rx="3"/><path d="M13 3v4m2-4v4"/></svg>
+        <span>1 <span data-rtext="viewWide">전체</span></span>
+      </button>
+      <button type="button" data-view="follow" aria-pressed="false">
+        <svg viewBox="0 0 28 20" aria-hidden="true"><path d="M2 7V3h4m16 0h4v4M2 13v4h4m16 0h4v-4"/><path d="m8 11 2-4h8l2 4v3H8Zm1 0h10m-9 3v2m8-2v2"/></svg>
+        <span>2 <span data-rtext="viewFollow">추적</span></span>
+      </button>
+      <button type="button" data-view="close" aria-pressed="false">
+        <svg viewBox="0 0 28 20" aria-hidden="true"><path d="m3 11 3-7h16l3 7v5H3Zm1 0h20M8 8l1-2h10l1 2M6 14h3m10 0h3M5 16v2h3v-2m12 0v2h3v-2"/></svg>
+        <span>3 <span data-rtext="viewClose">근접</span></span>
+      </button>
+    </div>
+    <details id="raceOptions"><summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg>
+        <span data-rtext="raceInfo">정보</span>
+      </summary>
       <div class="race-options-panel">
-        <button class="hud-btn" id="btnSnd" type="button"><span id="soundIcon" aria-hidden="true"></span><span data-rtext="raceSound"></span></button>
-        <button class="hud-btn" id="btnMenu" type="button"><span aria-hidden="true">↩</span><span data-rtext="exit"></span></button>
+        <p class="race-quick-tip" data-rtext="pedalTip"></p>
+        <button class="hud-btn" id="btnSnd" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M16 8a6 6 0 0 1 0 8m2.5-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 9 5 6m0-6-5 6"/></svg>
+          <span data-rtext="raceSound"></span></button>
+        <button class="hud-btn" id="btnMenu" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5m-6-5h11"/></svg>
+          <span data-rtext="exit"></span></button>
       </div>
     </details>
-    <button id="btnZoom" type="button" aria-label="줌인" data-view="whole">+</button>
   </div>
 </div>
 <span id="roomHudSlot"></span>
@@ -1295,7 +1322,7 @@ const I18N = {
     keyHint:'자동 가속 · ◀▶ / A·D 조향 · ↓ / S 길게 제동 · Space / Shift 부스터',
     botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8','RAPTOR 9','CANYON 10','DUNE 11','APEX 12'],
     hostOnly:'방장이 다음 레이스를 시작합니다', p2p:'⚡P2P', ws:'📡WS',
-    raceRestored:'경기 상태를 복구했습니다!', zoomOn:'확대 추적 카메라 ON', zoomOff:'전체 스타디움 뷰',
+    raceRestored:'경기 상태를 복구했습니다!',
     spin:'드래그하여 회전', testNitro:'부스터 시험', listen:'배기음 듣기', soundOff:'게임 소리가 꺼져 있습니다', staging:'출발선 준비 중…'
   },
   en:{
@@ -1316,7 +1343,7 @@ const I18N = {
     keyHint:'Auto acceleration · ◀▶ / A·D steer · Hold ↓ / S to brake · Space / Shift booster',
     botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8','RAPTOR 9','CANYON 10','DUNE 11','APEX 12'],
     hostOnly:'Host starts next race', p2p:'⚡P2P', ws:'📡WS',
-    raceRestored:'Race state restored!', zoomOn:'Follow Zoom Cam ON', zoomOff:'Full Stadium View',
+    raceRestored:'Race state restored!',
     spin:'Drag to rotate', testNitro:'Test booster', listen:'Hear engine', soundOff:'Game audio is muted', staging:'Preparing the grid…'
   },
   ja:{
@@ -1337,7 +1364,7 @@ const I18N = {
     keyHint:'自動加速 · ◀▶ / A·D 操舵 · ↓ / S 長押しで制動 · Space / Shift ブースター',
     botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8','RAPTOR 9','CANYON 10','DUNE 11','APEX 12'],
     hostOnly:'ホストが次を開始します', p2p:'⚡P2P', ws:'📡WS',
-    raceRestored:'レース状態を復元しました！', zoomOn:'追跡ズームカメラ ON', zoomOff:'全体スタジアムビュー',
+    raceRestored:'レース状態を復元しました！',
     spin:'ドラッグで回転', testNitro:'ブースター試運転', listen:'排気音を聴く', soundOff:'ゲーム音がミュートされています', staging:'スタート準備中…'
   },
   zh:{
@@ -1358,7 +1385,7 @@ const I18N = {
     keyHint:'自动加速 · ◀▶ / A·D 转向 · 长按 ↓ / S 刹车 · Space / Shift 加速器',
     botNames:['IRONMAN','BLUE MAX','GOLD KID','MUD KING','TURBO X','NITRO 6','BAJA 7','VIPER 8','RAPTOR 9','CANYON 10','DUNE 11','APEX 12'],
     hostOnly:'等待房主开始下一场', p2p:'⚡P2P', ws:'📡WS',
-    raceRestored:'已恢复比赛进度！', zoomOn:'跟随特写镜头 ON', zoomOff:'全景竞技场视角',
+    raceRestored:'已恢复比赛进度！',
     spin:'拖动旋转', testNitro:'试用加速器', listen:'试听排气声', soundOff:'游戏声音已静音', staging:'正在准备发车…'
   }
 };
@@ -3386,6 +3413,7 @@ function containTruck(c,tr,hint=c.spIdx,steerDt=0){
 let soloPausedAt=0,soloPausedMs=0;
 const soloClock=(ts=performance.now())=>(soloPausedAt||ts)-soloPausedMs;
 const raceCameraModes=['whole','follow','close'];
+const raceViewButtons=Array.from(document.querySelectorAll('#raceViews button'));
 
 const G = {
   screen: 'menu', mode: 'single', online: false,
@@ -6211,10 +6239,16 @@ function render(nowMs){
   const blend = !CAM.ready || aimingWide || reduceMotion.matches ? 1 : 1-Math.exp(-elapsed*10);
   CAM.scale += (zoom-CAM.scale)*blend; CAM.cx += (tx-CAM.cx)*blend; CAM.cy += (ty-CAM.cy)*blend;
   CAM.ready=true; CAM.ox=CAM.w*.5; CAM.oy=CAM.h*.5+(focus?0:hudInset/2);
-  CAM.follow=focus;CAM.mode=focus ? (close?'close':'follow') : 'whole';CAM.updatedAt=nowMs;
-  const zoomButton=$('btnZoom');
-  zoomButton.toggleAttribute('disabled',!canFollow);
-  if(zoomButton.dataset.view!==CAM.mode)showZoomAction(CAM.mode);
+  CAM.follow=focus;CAM.updatedAt=nowMs;
+  const visibleMode=focus ? (close?'close':'follow') : 'whole';
+  const viewsDisabled=!canFollow;
+  if(CAM.mode!==visibleMode || raceViewButtons[0].disabled!==viewsDisabled){
+    for(const button of raceViewButtons){
+      button.disabled=viewsDisabled;
+      button.setAttribute('aria-pressed',String(button.dataset.view===visibleMode));
+    }
+    CAM.mode=visibleMode;
+  }
 
   let shx = 0, shy = 0;
   if(!reduceMotion.matches && G.shake > 0.1){ shx = (Math.random()-.5)*G.shake*2; shy = (Math.random()-.5)*G.shake*2; }
@@ -6506,7 +6540,7 @@ for(const btn of boostButtons){
 window.addEventListener('keydown', e => {
   if(soloPausedAt || (G.screen!=='race' && G.screen!=='count')) return;
   if(e.target?.closest?.('input,textarea,select,[contenteditable=true],dialog[open]')||$('raceOptions').open||
-     (e.code==='Space'&&e.target?.closest?.('#raceOptions,#btnZoom')))return;
+     (e.code==='Space'&&e.target?.closest?.('#raceOptions,#raceViews')))return;
   const k = e.code;
   if(/^Digit[1-9]$/.test(k)&&+k.slice(-1)<=ITEM_CAPACITY&&G.screen==='race'&&!e.repeat){chooseRackSlot(+k.slice(-1)-1);return;}
   if(driveKeys[k]){
@@ -7221,7 +7255,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796505807';
+      script.src = '/js/lpRoomsTurn.js?v=1796542224';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -7551,8 +7585,9 @@ function applyLang(){
   for(const id of ['rackAttack','rackSupport'])$(id).setAttribute('aria-label',L(id));
   syncBag();
   if($('itemGuide').open)renderItemGuide($('itemGuide').dataset.group);
-  $('raceOptions').querySelector('summary').setAttribute('aria-label',L('preferences'));
-  showZoomAction(CAM.mode);
+  $('sbBox').setAttribute('aria-label',L('raceScoreboard'));
+  $('raceViews').setAttribute('aria-label',L('camera'));
+  for(const button of raceViewButtons)button.title=L(button.dataset.view);
 
   $('srSpin').textContent = T('spin'); $('btnSrRev').textContent = T('testNitro');
   $('btnEngineListen').textContent=T('listen');
@@ -8098,33 +8133,32 @@ $('raceOptions').addEventListener('keydown',e=>{
 });
 function toggleScoreboard(){const e=$('sbBox');e.setAttribute('aria-expanded',String(e.classList.toggle('expanded')));}
 $('sbBox').onclick=toggleScoreboard;
-$('sbBox').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleScoreboard();}};
+$('sbBox').onkeydown=e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)toggleScoreboard();
+};
 function setDriverView(mode){
   G.viewMode=mode;G.roundView=null;
   try{localStorage.setItem('lp_offroad_view_mode',mode);}catch(_){}
   for(const select of viewSelectors)select.value=mode;
 }
-function nextRaceView(mode){
-  return raceCameraModes[(raceCameraModes.indexOf(mode)+1)%raceCameraModes.length];
+function selectRaceView(button){
+  if(button.disabled)return;
+  clearAttackTap();clearAutoAim();setAim();
+  G.roundView=button.dataset.view;
+  CAM.ready=false;
+  syncBag();
 }
-function showZoomAction(mode){
-  const button=$('btnZoom');
-  const next=nextRaceView(mode);
-  button.dataset.view=mode;
-  button.textContent={whole:'−',follow:'+',close:'++'}[next];
-  button.title=L(next);button.setAttribute('aria-label',L(mode)+' → '+L(next));
+for(const button of raceViewButtons){
+  // A second finger can change view while the first holds the steering wheel.
+  button.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();selectRaceView(button);
+  });
+  button.addEventListener('click',e=>{if(e.detail===0)selectRaceView(button);});
 }
-function toggleRaceZoom(){
-  G.roundView=nextRaceView($('btnZoom').dataset.view);showZoomAction(G.roundView);
-  setAim();syncBag();toast(G.roundView==='close'?L('close'):T(G.roundView==='follow'?'zoomOn':'zoomOff'),1000);
-}
-$('btnZoom').addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.currentTarget.disabled)return;
-  e.preventDefault();toggleRaceZoom();
-});
-$('btnZoom').addEventListener('click',e=>{if(e.detail===0)toggleRaceZoom();});
 function updateRaceSound(){
-  $('soundIcon').textContent=SND.muted?'🔇':'🔊';
   $('btnSnd').setAttribute('aria-pressed',String(!SND.muted));
 }
 $('btnSnd').onclick=()=>{SND.toggle();updateRaceSound();};
@@ -8152,6 +8186,9 @@ const words={
  teamFull:['현재 참가 인원에 맞는 더 큰 팀을 선택하세요.','Choose a larger team size for these drivers.','参加人数に合うチーム人数を選んでください。','请选择能容纳当前车手的队伍规模。'],
  teamRules:['양 팀 인원이 모두 모이면 출발합니다. 순위 합이 낮은 팀이 이기며, 동점이면 최고 순위로 결정합니다.','The race starts with two full teams. The lower rank sum wins. The best individual rank breaks a tie.','両チームがそろうとスタート。順位合計が小さいチームが勝ち、同点なら最高順位で決まります。','两队人齐后开赛。名次总和较小的队获胜，平局时比较队内最高名次。'],
  driveGuideTitle:['레이스 조작법','Race controls','レースの操作','比赛操作'],
+ raceInfo:['정보','Info','情報','信息'],
+ raceScoreboard:['경기 기록판','Race scoreboard','レースの記録表','比赛记分板'],
+ pedalTip:['화면 왼쪽이나 오른쪽의 빈 곳을 길게 누르면 그쪽으로 돕니다. 브레이크는 길게, N₂O는 한 번 누르세요.','Hold a clear spot on either side to steer. Hold the brake to slow down. Tap N₂O to boost.','画面の左右の空いた所を長押しして曲がります。ブレーキは長押し、N₂Oはタップで使えます。','按住屏幕左侧或右侧的空白处转向。按住刹车减速，轻点 N₂O 加速。'],
  guideDone:['확인','Got it','確認','知道了'],
  steerHeading:['조향','Steering','ハンドル操作','转向'],
  steerGuide:['화면 중앙선을 기준으로 빈 곳을 길게 누르세요. 왼쪽을 누르면 좌회전, 오른쪽을 누르면 우회전합니다. 손을 떼면 조향이 풀립니다.','Hold an empty spot on the left or right half of the screen to steer that way. Lift your finger to stop steering.','画面の中央を境に、左半分の空いた場所を長押しすると左へ、右半分なら右へ曲がります。指を離すと旋回が止まります。','以屏幕中线为界，按住左半边空白处向左转，按住右半边空白处向右转。松手即可停止转向。'],
@@ -8205,7 +8242,8 @@ const words={
  less:['줄이기','Decrease','減らす','减少'],more:['늘리기','Increase','増やす','增加'],
  changeTruck:['차량 변경','Change truck','車両変更','更换赛车'],editTour:['코스 편집','Edit courses','コース編集','编辑赛道'],viewTour:['코스 보기','View courses','コースを見る','查看赛道'],
  chatOpen:['방 채팅 열기','Open room chat','チャットを開く','展开房间聊天'],chatClose:['방 채팅 접기','Collapse chat','チャットを閉じる','收起聊天'],
- camera:['주행 시점','Camera','走行視点','驾驶视角'],whole:['줌아웃','Zoom out','ズームアウト','缩小'],follow:['줌인','Zoom in','ズームイン','放大'],
+ camera:['주행 시점','Camera','走行視点','驾驶视角'],whole:['코스 전체','Full course','コース全体','赛道全景'],follow:['차량 추적','Follow truck','車両追尾','车辆跟随'],
+ viewWide:['전체','Wide','全景','全景'],viewFollow:['추적','Follow','追尾','跟车'],viewClose:['근접','Close','接写','近景'],
  close:['근접 추적','Close chase','近接追尾','近距跟车'],auto:['자동','Auto','自動','自动'],
  hostSettings:['경기 설정 · 방장 선택','Race settings · host controls','レース設定・ホスト選択','比赛设置 · 房主选择'],
  draft:['슬립스트림','Slipstream','スリップストリーム','尾流加速'],
@@ -10207,9 +10245,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796505807"></script>
+<script src="/js/supabase-config.js?v=1796542224"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796505807" defer></script>
+<script src="/js/siteFooter.js?v=1796542224" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

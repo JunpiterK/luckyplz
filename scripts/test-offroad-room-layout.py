@@ -170,10 +170,9 @@ def guest_aim_camera(host, guest):
     host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];c.bag=['flip'];
       K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag;return g;});
     }""")
-    assert guest.locator('#btnZoom').get_attribute('data-view')=='whole'
-    for mode in ('follow','close'):
-        guest.click('#btnZoom')
-        guest.wait_for_function('mode=>__offroad.CAM.mode===mode',arg=mode)
+    assert guest.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')=='whole'
+    guest.locator('#raceViews [data-view="close"]').tap()
+    guest.wait_for_function("__offroad.CAM.mode==='close'")
     guest.locator('#itemRack button[title="Missile"]').first.click()
     guest.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#itemRack .aim')")
     assert host.evaluate("__offroad.CAM.mode==='whole'")
@@ -735,14 +734,16 @@ def run(pw, origin, screens, seven=False):
         h.click('.lpr-ft>.go')
         for p in pages:p.wait_for_function("__offroad.G.screen==='race'",timeout=45000)
         for p in pages: assert p.evaluate('__offroad.G.cars.every(c=>!c.isBot) && __offroad.G.cars.length')==len(pages)
-        h.wait_for_function("__offroad.CAM.mode==='whole' && document.querySelector('#btnZoom').textContent==='+'")
-        g.wait_for_function("__offroad.CAM.mode==='close' && document.querySelector('#btnZoom').textContent==='−'")
+        for page,mode in [(h,'whole'),(g,'close')]:
+            page.wait_for_function("""mode=>__offroad.CAM.mode===mode &&
+              document.querySelector('#raceViews [aria-pressed="true"]')?.dataset.view===mode""",arg=mode)
         marker_pages=[h,g,pages[-1]] if seven else [h,g]
         print('Local driver ring pixels:',[visible_driver_ring(p) for p in marker_pages],flush=True)
-        visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary','#btnZoom'])
+        visible(g,['#roomHudSlot .lpr-hud','#sbBox','#raceOptions summary',
+                   *[f'#raceViews [data-view="{mode}"]' for mode in ('whole','follow','close')]])
         assert g.locator('.hud-left #roomHudSlot .lpr-hud').count()==1
-        g.click('#btnZoom');g.wait_for_function("__offroad.CAM.mode==='whole'")
-        assert h.locator('#btnZoom').inner_text()=='+'
+        g.locator('#raceViews [data-view="whole"]').tap();g.wait_for_function("__offroad.CAM.mode==='whole'")
+        assert h.locator('#raceViews [aria-pressed="true"]').get_attribute('data-view')=='whole'
         if origin.startswith('http://127.0.0.1:'):
             if not seven:
                 elapsed=g.evaluate("""()=>{window.dispatchEvent(new Event('pagehide'));

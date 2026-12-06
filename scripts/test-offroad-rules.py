@@ -67,15 +67,17 @@ def camera_rules(b):
   p.select_option('#soloRule','clean');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='count'&&__offroad.CAM.mode==='whole'")
   p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.mode==='follow'")
-  zoom=p.locator('#btnZoom')
-  assert zoom.inner_text()=='++' and zoom.get_attribute('title')=='근접 추적'
-  assert zoom.get_attribute('aria-label').endswith('→ 근접 추적')
-  zoom.click();p.wait_for_function("__offroad.CAM.mode==='close'")
-  assert zoom.inner_text()=='−' and not p.locator('#raceOptions').evaluate('d=>d.open')
+  views=p.locator('#raceViews')
+  assert views.locator('button:visible').evaluate_all('bs=>bs.map(b=>b.dataset.view)')==['whole','follow','close']
+  assert views.locator('[aria-pressed="true"]').get_attribute('data-view')=='follow'
   nitro=p.evaluate('__offroad.G.cars[0].nitro')
-  zoom.press('Space');p.wait_for_function("__offroad.CAM.mode==='whole'")
-  assert zoom.inner_text()=='+'
-  zoom.press('Space');p.wait_for_function("__offroad.CAM.mode==='follow'")
+  for mode,key in [('whole','Space'),('close','Enter'),('close','Space'),('follow',None)]:
+   button=views.locator(f'button[data-view="{mode}"]')
+   if key:button.press(key)
+   else:button.click()
+   p.wait_for_function('mode=>__offroad.CAM.mode===mode',arg=mode)
+   assert views.locator('[aria-pressed="true"]').get_attribute('data-view')==mode
+  assert not p.locator('#raceOptions').evaluate('d=>d.open')
   assert p.evaluate('__offroad.G.cars[0].nitro')==nitro
   p.click('#raceOptions summary');p.click('#btnMenu');assert view.input_value()=='auto'
   start_view=p.locator('#startView')
@@ -89,6 +91,16 @@ def camera_rules(b):
   start_view.select_option('whole')
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='race'&&__offroad.CAM.mode==='whole'")
+  p.emulate_media(reduced_motion='no-preference')
+  p.evaluate("""()=>{const {CAM,test:t}=__offroad,overview=CAM.scale;
+    document.querySelector('#raceViews [data-view="close"]').click();
+    t.render(performance.now());
+    if(CAM.mode!=='close'||CAM.scale<overview*2.5)throw Error('close view did not apply on the first frame');
+    document.querySelector('#raceViews [data-view="whole"]').click();
+    t.render(performance.now());
+    if(Math.abs(CAM.scale-overview)>1e-8)throw Error('overview did not apply on the first frame');
+  }""")
+  p.emulate_media(reduced_motion='reduce')
   for w,h in [(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    p.evaluate("""async()=>{const {G:g,CAM:cam,test:t}=__offroad,me=g.cars[0],v=g.cars[1];
@@ -103,17 +115,21 @@ def camera_rules(b):
     const pose=(c,i)=>Object.assign(c,{x:tr.sp[i].x,y:tr.sp[i].y,spIdx:i,ang:tr.sp[i].ang,z:0,vx:0,vy:0});
     const tap=(car=v)=>{const q=t.gearPoint(car,15),[x,y]=t.bakeToView(q[0],q[1]),r=cv.getBoundingClientRect(),rot=innerHeight>innerWidth;
       cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:rot?r.right-y:r.left+x,clientY:rot?r.top+x:r.top+y}));frame();};
-    const zoom=document.querySelector('#btnZoom');
-    const cycle=()=>{zoom.click();frame();};
+    const choose=mode=>{const b=document.querySelector('#raceViews [data-view="'+mode+'"]');b.click();frame();
+      ok(b.getAttribute('aria-pressed')==='true','selected camera '+mode);};
     pose(me,100);pose(v,104);frame();const whole=cam.scale;
     const shown=(mode,scale)=>cam.mode===mode&&Math.abs(cam.scale-scale)<1e-8;
     await arm('stun');ok(shown('whole',whole),'full-course player stays put');
     const emp=document.querySelector('[data-item="stun"]');
     ok(emp.title==='EMP탄'&&emp.getAttribute('aria-label').includes('EMP탄'),'accessible EMP slot in the attack row');tap();t.shots.splice(0);
-    cycle();const follow=cam.scale;
-    ok(cam.mode==='follow'&&zoom.dataset.view==='follow'&&follow>whole*1.6,'manual follow');
-    cycle();const close=cam.scale;
-    ok(cam.mode==='close'&&zoom.dataset.view==='close'&&close>follow*1.5,'manual close framing');
+    choose('follow');const follow=cam.scale;
+    ok(cam.mode==='follow'&&follow>whole*1.6,'manual follow on the first frame');
+    choose('close');const close=cam.scale;
+    ok(cam.mode==='close'&&close>follow*1.5,'manual close framing on the first frame');
+    await arm('flip');ok(shown('whole',whole),'aim opens the overview');
+    choose('follow');
+    ok(cam.mode==='follow'&&!document.querySelector('#itemRack .aim')&&me.bag[0]==='flip','manual view exits aim without firing');
+    choose('close');
     for(const k of ['flip','stun']){
       await arm(k);ok(shown('whole',whole),'aim overview '+k+' '+[cam.mode,cam.scale,whole]);
       cancel();frame();ok(cam.mode==='close','cancel restores close view');
@@ -142,7 +158,7 @@ def camera_rules(b):
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();ok(cam.mode==='close','Escape restores close view');
     v.x=me.x+500;frame();await arm('spin');ok(cam.mode==='whole','out-of-range rivals still show the manual overview');
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));frame();
-    cycle();ok(shown('whole',whole)&&zoom.dataset.view==='whole','close returns to full course');
+    choose('whole');ok(shown('whole',whole),'close returns to full course');
    }""")
   print('Three zoom levels, saved close view, keyboard controls and aiming passed in portrait and landscape.',flush=True)
   print('EMP discharge',p.evaluate("""()=>{const {G:g,proj,test:t}=__offroad,tr=g.track,s=tr.sp[0];
@@ -1122,6 +1138,9 @@ def local(b):
    p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(150)
    assert p.evaluate("window.firstGrid===__offroad.G.cars&&window.firstTrack===__offroad.G.track.id&&__offroad.G.screen==='race'&&__offroad.CAM.w>__offroad.CAM.h")
    p.evaluate("""()=>{
+    const track=document.querySelector('#hudTrack'),cash=document.querySelector('#hudCash');
+    const trackName=track.textContent,cashAmount=cash.textContent,cashHidden=cash.hidden;
+    track.textContent='RED ROCK CANYON (14/14)';cash.textContent='$999,999';cash.hidden=false;
     const rect=el=>el.getBoundingClientRect(),rot=innerHeight>innerWidth;
     const logical=el=>{const r=rect(el);return rot?{x:r.top,y:innerWidth-r.right,w:r.height,h:r.width}:{x:r.x,y:r.y,w:r.width,h:r.height}};
     const slots=[...document.querySelectorAll('#itemRack button')].map(logical);
@@ -1131,15 +1150,20 @@ def local(b):
     if(slots.length!==6||rack.x>20||rack.y>90||slots[3].y<slots[0].y+slots[0].h||
       slots.some((r,i)=>r.w<44||r.h<44||r.y!==slots[i<3?0:3].y||r.x!==slots[i%3].x||
         (i%3>0&&r.x<slots[i-1].x+slots[i-1].w)))throw Error('two accessible rows of three at the top left');
-    const menu=logical(document.querySelector('#raceOptions summary')),zoom=logical(document.querySelector('#btnZoom'));
+    const menu=logical(document.querySelector('#raceOptions summary'));
+    const views=[...document.querySelectorAll('#raceViews button')].map(logical),width=rot?innerHeight:innerWidth;
     const laps=logical(document.querySelector('#sbBox')),rank=logical(document.querySelector('#hudPos'));
     if(Math.abs(laps.x-rank.x-rank.w)>10||Math.abs(laps.y-rank.y)>10)throw Error('time and laps beside rank on left');
-    if(menu.w<44||zoom.w<44||zoom.x!==menu.x||zoom.y<menu.y+menu.h||(rot?innerHeight:innerWidth)-menu.x-menu.w>20)throw Error('zoom below settings on right');
-    const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#sbBox,#raceOptions summary,#btnZoom')].map(rect);
+    if(views.length!==3||views.some((v,i)=>v.w<44||v.h<44||v.y>20||v.y!==views[0].y||(i>0&&v.x<views[i-1].x+views[i-1].w))||
+      width-views[2].x-views[2].w>20||menu.w<44||menu.h<44||menu.y<views[0].y+views[0].h)throw Error('three camera targets at top right with settings below');
+    const pedals=[...document.querySelectorAll('.grip button')].map(logical);
+    if(pedals.length!==4||pedals.some(b=>Math.min(b.w,b.h)<=48))throw Error('four enlarged pedals');
+    const nodes=[...document.querySelectorAll('#itemRack button,.grip button,#sbBox,#raceOptions summary,#raceViews button')].map(rect);
     for(const [i,r] of nodes.entries()){
       if(r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)throw Error('control out of bounds');
       if(nodes.slice(i+1).some(s=>s.left<r.right&&s.right>r.left&&s.top<r.bottom&&s.bottom>r.top))throw Error('controls overlap');
     }
+    track.textContent=trackName;cash.textContent=cashAmount;cash.hidden=cashHidden;
    }""")
   p.evaluate("""()=>{const {G:g,test:t}=__offroad,c=g.cars[0];
     Object.assign(c,{bag:['airlift','medkit'],useAt:0,repair:0,z:0,hit:{}});
