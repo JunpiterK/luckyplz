@@ -1,6 +1,7 @@
 /* 운영 상황판 행동 신호 SQL 시험 — PGlite(없으면 건너뜀).
    실행: node scripts/ops-behavior-sql.test.mjs
-   11-12 → 12-07 → 12-07(멱등), 옛 11-12(git HEAD) → 12-06 ingest 블록, 두 경로의 ingest 본문이 같은지 */
+   11-12 → 12-07 → 12-07(멱등), 옛 11-12 → 12-06 ingest 블록, 두 경로의 ingest 본문이 같은지,
+   운영 DB 재현(옛 11-12 → 12-07 만, 12-06 없이) — 2026-12-06 수집 중단 사고의 회귀 시험 */
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -13,7 +14,9 @@ try { ({ PGlite } = await import(pathToFileURL(path.join(PG, 'dist/index.js')).h
 catch (e) { console.log('SKIP: PGlite 없음(' + PG + ') — ' + e.message); process.exit(0); }
 
 const M = n => fs.readFileSync(path.join(ROOT, 'supabase/migrations', n), 'utf8');
-const gitOld = n => execFileSync('git', ['show', 'HEAD:supabase/migrations/' + n], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
+/* 운영 DB 에 실제로 적용돼 있는 11-12 판(보안 강화·행동 신호 이전). HEAD 로 잡으면 커밋할 때마다 '옛 판'의 뜻이 바뀐다 */
+const PROD_BASE = 'd11a08f232e';
+const gitOld = n => execFileSync('git', ['show', PROD_BASE + ':supabase/migrations/' + n], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
 let fail = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { fail++; console.log('FAIL', m); } };
 const srt = o => (o && typeof o === 'object' && !Array.isArray(o)) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o;
@@ -41,7 +44,8 @@ const src = async db => (await db.query(`select prosrc from pg_proc where pronam
   await db.exec(M('2026-12-07-ops-behavior.sql'));
   const r = await db.exec(M('2026-12-07-ops-behavior.sql'));   // 멱등
   const last = r[r.length - 1].rows[0];
-  eq(last, { cols_ok: true, funcs_ok: true, ingest_key_check: true, ingest_behavior: true, tags_rls: true }, '적용 확인 select');
+  eq(last, { cols_ok: true, funcs_ok: true, ingest_key_check: true, ingest_behavior: true, tags_rls: true, secret_table: true }, '적용 확인 select');
+  eq((await db.query(`select count(*)::int c from lp_hits`)).rows[0].c, 0, '자가 시험 행이 남지 않는다');
 
   await db.exec(`select set_config('test.admin','1',false)`);
   await ing(db, base(1, V1, S1));                                   // 옛 본문
@@ -132,6 +136,60 @@ const src = async db => (await db.query(`select prosrc from pg_proc where pronam
   eq(await src(db), globalThis.__newSrc, '11-12 재적용 후 ingest 본문');
   const c = (await db.query(`select count(*)::int c from information_schema.columns where table_name='lp_hits' and column_name in ('wat','act','inp','fi','rd','rm')`)).rows[0].c;
   eq(c, 6, '11-12 재적용 후 칸 6개');
+  await db.close();
+}
+
+/* D. 운영 DB 재현 — 옛 11-12 위에 12-07 만(12-06 보안 강화 없이). 2026-12-06 에 수집이 멈춘 바로 그 경로 */
+{
+  const db = await fresh();
+  await db.exec(gitOld('2026-11-12-ops-stats.sql'));
+  eq((await db.query(`select to_regclass('public.lp_stat_secret') is null r`)).rows[0].r, true, '운영 DB 에는 lp_stat_secret 이 없다');
+  await ing(db, base(1, V1, S1));                                   // 적용 전 수집
+  const r = await db.exec(M('2026-12-07-ops-behavior.sql'));
+  eq(r[r.length - 1].rows[0].secret_table, true, '12-07 이 lp_stat_secret 을 만든다');
+  await ing(db, base(2, V1, S1, { sp: 2, wat: 30000, act: 8000, inp: 7, fi: 2500, rd: 2, rm: 'ab12cd34', ev: [{ n: 'game_start', g: 'dice' }] }));
+  eq((await db.query(`select wat,act,inp,fi,rd,rm from lp_hits where id=$1`, [id(2)])).rows[0],
+     { wat: 30000, act: 8000, inp: 7, fi: 2500, rd: 2, rm: 'ab12cd34' }, '12-06 없이도 수집된다(신호 포함)');
+  await ing(db, base(3, V1, S1, { sp: 3 }));                         // 옛 클라이언트
+  eq((await db.query(`select count(*)::int c from lp_hits`)).rows[0].c, 3, '옛 클라이언트도 수집 · 자가 시험 행 없음');
+  eq((await db.query(`select count(*)::int c from lp_hits where path = '/__selftest__'`)).rows[0].c, 0, '자가 시험 행 지워짐');
+  await db.exec(`select public.lp_stat_housekeep()`);
+  await db.exec(`select set_config('test.admin','1',false)`);
+  eq((await sess(db)).rows[0].pv.filter(x => x.w === 30000 && x.i === 7).length, 1, '방문 기록에 신호가 실려 온다');
+  // 읽기 키 통로의 다섯 갈래가 전부 돈다
+  const K = 'r'.repeat(40);
+  await db.query(`insert into lp_ops_keys(hash,label) values (encode(sha256(convert_to($1,'UTF8')),'hex'),'t')`, [K]);
+  await db.exec(`select set_config('test.admin','0',false)`);
+  const A = JSON.stringify({ from: new Date(Date.now() - 864e5).toISOString(), to: new Date(Date.now() + 36e5).toISOString(), f: { inc_me: true, inc_dc: true } });
+  for (const fn of ['board', 'sessions', 'live', 'days', 'tags']) {
+    let got = null, err = '';
+    try { got = (await db.query(`select public.lp_ops_read($1, $2, $3::jsonb) r`, [K, fn, A])).rows[0].r; } catch (e) { err = e.message; }
+    ok(got != null, `lp_ops_read('${fn}') 가 돈다 ${err}`);
+  }
+  // 다시 돌려도(멱등), 수집 열쇠가 설정된 뒤에 돌려도 적용된다
+  await db.exec(M('2026-12-07-ops-behavior.sql'));
+  await db.query(`insert into lp_stat_secret(id,key_hash) values (1, encode(sha256(convert_to('kk','UTF8')),'hex'))`);
+  await db.exec(M('2026-12-07-ops-behavior.sql'));
+  eq((await db.query(`select count(*)::int c from lp_hits`)).rows[0].c, 3, '재적용 뒤에도 행 수 그대로');
+  await db.close();
+}
+
+/* E. 안전망 — 수집 함수가 실행 때 깨지는 판(표 생성 빠짐 = 사고 때의 판)은 자가 시험에서 멈추고 전체가 되돌려진다 */
+{
+  const db = await fresh();
+  await db.exec(gitOld('2026-11-12-ops-stats.sql'));
+  const good = M('2026-12-07-ops-behavior.sql');
+  const i = good.indexOf('-- 2b.'), j = good.indexOf('-- 3. 수집');
+  ok(i > 0 && j > i, '2b 구간을 찾았다');
+  const broken = good.slice(0, i) + good.slice(j);
+  let threw = '';
+  try { await db.exec(broken); } catch (e) { threw = e.message; }
+  ok(/lp_stat_secret/.test(threw), '깨진 판은 적용 중 예외로 멈춘다 — ' + threw.slice(0, 80));
+  await db.exec('rollback');
+  eq((await db.query(`select count(*)::int c from information_schema.columns where table_name='lp_hits' and column_name='wat'`)).rows[0].c, 0, '되돌려져 새 칸이 없다');
+  ok(!/lp_stat_secret/.test(await src(db)), '옛 수집 함수가 그대로 남는다');
+  await ing(db, base(1, V1, S1));
+  eq((await db.query(`select count(*)::int c from lp_hits`)).rows[0].c, 1, '되돌린 뒤에도 수집은 계속된다');
   await db.close();
 }
 

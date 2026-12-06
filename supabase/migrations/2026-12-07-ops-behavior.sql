@@ -1,8 +1,12 @@
 -- =====================================================================
 -- Migration: 운영 상황판 행동 신호 — 유효 시간·손 댄 시간·조작 횟수·첫 조작·조작 묶음·초대 방 표식 + 운영자 표시(me·known·ok)
 -- Date:      2026-12-07
--- Apply:     2026-11-12-ops-stats.sql (+ 2026-12-06-security-hardening.sql) 뒤에. 멱등 — 다시 돌려도 안전.
+-- Apply:     2026-11-12-ops-stats.sql 뒤에. 2026-12-06-security-hardening.sql 은 없어도 된다(필요한 표를 이 파일이 만든다).
+--            멱등 — 다시 돌려도 안전. 끝의 자가 시험이 실패하면 전체가 되돌려져 옛 수집 함수가 그대로 남는다.
 --            코드 배포와 순서 무관: 배포가 먼저면 새 칸이 비어 있고(null = 신호 없음), SQL 이 먼저면 새 신호가 아직 안 온다.
+-- 2026-12-06 사고: 이 파일의 첫 판은 lp_stat_secret 표(12-06 보안 강화가 만든다)가 있다고 가정했다. 운영 DB 에는
+--            보안 강화가 적용돼 있지 않아 수집 함수가 호출마다 42P01 로 실패했고 방문 수집이 멈췄다. plpgsql 은 함수를
+--            만들 때 표 참조를 검사하지 않으므로 '확인 select' 로는 못 잡는다 — 그래서 표 생성(2b)과 자가 시험(7)을 넣었다.
 -- 개인정보:  횟수·시간·방 표식 해시(8자)뿐. 입력 내용·좌표·방 코드 원문은 저장하지 않는다.
 -- 이 파일의 lp_stat_ingest / lp_ops_sessions / lp_ops_read 는 2026-11-12-ops-stats.sql 의 최신 정의와 같다(어느 쪽을 나중에 돌려도 같다).
 --   lp_stat_ingest 는 2026-12-06 의 수집 열쇠·예산을 그대로 갖는다.
@@ -30,6 +34,16 @@ create table if not exists public.lp_ops_tags (
 );
 alter table public.lp_ops_tags enable row level security;
 revoke all on public.lp_ops_tags from anon, authenticated;
+
+-- 2b. 수집 열쇠 표(2026-11-12-ops-stats.sql · 2026-12-06-security-hardening.sql 과 같은 정의).
+--     아래 lp_stat_ingest 가 호출마다 읽는다. 없으면 수집이 통째로 멈춘다. 비어 있으면 열쇠 검사를 하지 않는다(지금까지와 같다)
+create table if not exists public.lp_stat_secret (
+    id       int  primary key check (id = 1),
+    key_hash text not null check (key_hash ~ '^[0-9a-f]{64}$'),
+    set_at   timestamptz not null default now()
+);
+alter table public.lp_stat_secret enable row level security;
+revoke all on public.lp_stat_secret from anon, authenticated;
 
 -- 3. 수집
 create or replace function public.lp_stat_ingest(p jsonb)
@@ -303,11 +317,30 @@ $$;
 revoke all on function public.lp_ops_read(text, text, jsonb) from public;
 grant execute on function public.lp_ops_read(text, text, jsonb) to anon, authenticated;
 
+-- 7. 자가 시험 — 수집 함수를 실제로 돌려 본다. 실패하면 예외로 전체가 되돌려져 옛 수집 함수가 남는다(수집이 멈추지 않는다).
+--    시험 행은 운영자 표시(me)로 넣고 바로 지운다. 수집 열쇠가 설정돼 있으면 열쇠 없는 호출은 저장되지 않으므로 저장 확인은 건너뛴다.
+do $selftest$
+declare
+    v_id uuid := gen_random_uuid();
+begin
+    perform public.lp_stat_ingest('{}'::jsonb);
+    if not exists (select 1 from public.lp_stat_secret) then
+        perform public.lp_stat_ingest(jsonb_build_object(
+            'id', v_id, 'sid', gen_random_uuid(), 'vid', gen_random_uuid(), 'path', '/__selftest__', 'dur', 1, 'me', true,
+            'wat', 1, 'act', 1, 'inp', 1, 'fi', 1, 'rd', 1, 'rm', '00000000'));
+        if not exists (select 1 from public.lp_hits where id = v_id and wat = 1 and inp = 1 and rm = '00000000') then
+            raise exception 'lp_stat_ingest 자가 시험 실패: 시험 행이 저장되지 않았다(전체 되돌림). 다시 Run 해 보고 같으면 적용을 멈출 것';
+        end if;
+        delete from public.lp_hits where id = v_id;
+    end if;
+end
+$selftest$;
+
 notify pgrst, 'reload schema';
 commit;
 
 
--- 확인: 한 행. cols_ok·funcs_ok·ingest_key_check·ingest_behavior·tags_rls 가 전부 true 여야 한다
+-- 확인: 한 행. cols_ok·funcs_ok·ingest_key_check·ingest_behavior·tags_rls·secret_table 이 전부 true 여야 한다
 select (select count(*) from information_schema.columns
          where table_schema = 'public' and table_name = 'lp_hits'
            and column_name in ('wat', 'act', 'inp', 'fi', 'rd', 'rm')) = 6 as cols_ok,
@@ -318,4 +351,5 @@ select (select count(*) from information_schema.columns
           from pg_proc where pronamespace = 'public'::regnamespace and proname = 'lp_stat_ingest') as ingest_key_check,
        (select prosrc like '%excluded.wat%' from pg_proc
          where pronamespace = 'public'::regnamespace and proname = 'lp_stat_ingest') as ingest_behavior,
-       (select relrowsecurity from pg_class where oid = 'public.lp_ops_tags'::regclass) as tags_rls;
+       (select relrowsecurity from pg_class where oid = 'public.lp_ops_tags'::regclass) as tags_rls,
+       to_regclass('public.lp_stat_secret') is not null as secret_table;

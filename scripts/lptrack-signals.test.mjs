@@ -1,6 +1,6 @@
 /* lpTrack.js 행동 신호(wat·act·inp·fi·rd·rm) 시험 — 가짜 window·시계로 vm 안에서 돌린다.
    실행: node scripts/lptrack-signals.test.mjs
-   비컨 횟수·dur 는 git HEAD 의 옛 lpTrack.js 와 같은 시나리오로 맞대어 달라지지 않았음을 확인한다. */
+   비컨 횟수·dur 는 행동 신호 이전 판(커밋 ff83c3c4d1f)의 lpTrack.js 와 같은 시나리오로 맞대어 달라지지 않았음을 확인한다. */
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NEW = fs.readFileSync(path.join(ROOT, 'public/js/lpTrack.js'), 'utf8');
 let OLD = null;
-try { OLD = execFileSync('git', ['show', 'HEAD:public/js/lpTrack.js'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) {}
+try { OLD = execFileSync('git', ['show', 'ff83c3c4d1f:public/js/lpTrack.js'], { cwd: ROOT, encoding: 'utf8' }); } catch (e) {}
 let fail = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { fail++; console.log('FAIL', m); } };
 const near = (a, b, tol, m) => ok(Math.abs(a - b) <= tol, `${m}: ${a} (기대 ${b}±${tol})`);
@@ -81,7 +81,7 @@ function s1(code) {
     ok(ob.length === nb.length, `비컨 횟수 옛 ${ob.length} == 새 ${nb.length}`);
     ok(JSON.stringify(ob.map(x => x.dur)) === JSON.stringify(nb.map(x => x.dur)), 'dur 열이 옛 것과 같다');
     ok(ob.at(-1).wat === undefined, '옛 본문에는 wat 없음(시험 정합)');
-  } else console.log('SKIP: git HEAD 비교');
+  } else console.log('SKIP: 옛 판(ff83c3c4d1f) 비교');
 }
 /* 2. 신호 0: 조작 없으면 0 이 실리고 fi 는 없다. wheel·scroll·touchstart 는 안 센다 */
 {
