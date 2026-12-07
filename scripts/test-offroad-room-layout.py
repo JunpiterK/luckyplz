@@ -94,7 +94,7 @@ def guest_recovery(host, guest):
     guest.wait_for_function('__offroad.G.cars[1].useAt<=__offroad.K.room.clock()')
     guest.locator('#itemRack button[title="Rally boost"]').first.click()
     for p in [host,guest]:
-        p.wait_for_function('()=>{const c=__offroad.G.cars[1];return c.rallyUntil===c.hit.rallyAt+2500}')
+        p.wait_for_function('()=>{const c=__offroad.G.cars[1];return c.rallyUntil===c.hit.rallyAt+10000}')
     assert host.evaluate('__offroad.G.cars[1].rallyUntil')==guest.evaluate('__offroad.G.cars[1].rallyUntil')
     guest.evaluate('__offroad.G.cars[1].repair=1.5')
     host.wait_for_function('__offroad.G.cars[1].repair>0')
@@ -290,6 +290,157 @@ def guest_booster_dodge(host, guest):
     finally:
         host.keyboard.up('ArrowDown')
     print('Host missile followed the leading guest: the guest shook one off with a booster fired when its button lit, and the next one landed.',flush=True)
+
+
+def guest_jack_dodge(host, guest):
+    # The host fires a missile and then an EMP at the guest. The guest answers with a spring jack from its own rack:
+    # pressed early (inside the first half of the flight, while the slot shows the counter-ready highlight) the leap
+    # carries the truck clear; pressed after three quarters of the flight it comes too late and the shot lands.
+    host.keyboard.down('ArrowDown')
+    try:
+        clear="""kind=>{const {G,K}=__offroad,[h,c]=G.cars;
+          Object.assign(h,{bag:[kind],hit:{},shield:{},guardUntil:0,useAt:0});
+          Object.assign(c,{bag:['jumpjack'],hit:{},shield:{},guardUntil:0,useAt:0});
+          K.commit(g=>{g.gear.rev++;
+            g.gear.cars[0]=[h.bag,h.hit,h.shield,0,0,h.rallyUntil||0];
+            g.gear.cars[1].splice(0,6,c.bag,c.hit,c.shield,0,0,c.rallyUntil||0);return g;});
+          return Math.max(0,...K.S().game.gear.bursts.map(b=>b.at));
+        }"""
+        ready="""kind=>{const {G,K}=__offroad,[h,c]=G.cars,now=K.room.clock();
+          return h.bag.join()===kind&&c.bag.join()==='jumpjack'&&!(c.hit.flip>now)&&!(c.hit.stun>now)&&!c.guardUntil&&
+            !(c.useAt>now)&&!(c.hit.jumpjackAt>now-2300)&&c.z<1&&c.repair<=0&&!c.inBrk;}"""
+        outcome="""a=>{const {G,K}=__offroad,[t,kind]=a,burst=K.S().game.gear.bursts.find(b=>b.k===kind&&b.src===0&&b.dst===1&&b.at>t);
+          if(!burst)return null;const now=K.room.clock(),c=G.cars[1];
+          return {dodged:!!burst.dodged,struck:burst.struck.includes(1),flipped:c.hit.flip>now,stunned:c.hit.stun>now,
+            x:burst.x,y:burst.y,gx:c.x,gy:c.y};}"""
+        watch="""late=>{const {G,K}=__offroad,kind=window.jackKind;
+          const run=window.jackRun={lit:false,fired:false,frac:null,press:null,maxZ:0,speed:0,t0:0,done:false,kind};
+          const start=performance.now();
+          const tick=()=>{
+            const c=G.cars[1],now=K.room.clock(),btn=document.querySelector('#itemRack button[data-item="jumpjack"]');
+            const shot=(K.S().game.gear?.shots||[]).find(m=>m.k===kind&&m.src===0&&m.dst===1&&!m.done);
+            if(shot&&btn&&btn.classList.contains('counter-ready'))run.lit=true;
+            if(!run.fired&&shot&&btn){
+              const frac=(now-shot.at)/(shot.end-shot.at);
+              if(late?frac>=.85:run.lit){
+                run.fired=true;run.frac=frac;run.press={x:c.x,y:c.y};run.t0=performance.now();
+                run.state={disabled:btn.disabled,z:c.z,useAt:c.useAt-now,bag:c.bag.join(),air:c.hit.jumpjackAt-now,rep:c.repair};btn.click();
+              }
+            }
+            if(run.fired){
+              if(run.delay==null&&c.jackKick!=null&&c.jackKick===c.hit.jumpjackAt)run.delay=(now-c.hit.jumpjackAt)/1000;
+              run.maxZ=Math.max(run.maxZ,c.z);
+              if(performance.now()-run.t0<600)run.speed=Math.max(run.speed,Math.hypot(c.vx,c.vy));
+            }
+            if(performance.now()-start<9000&&!(run.fired&&performance.now()-run.t0>3000))requestAnimationFrame(tick);
+            else run.done=true;
+          };
+          requestAnimationFrame(tick);
+        }"""
+        spy="""()=>{const {G}=__offroad,run=window.jackHost={maxZ:0,done:false};
+          const start=performance.now();
+          const tick=()=>{run.maxZ=Math.max(run.maxZ,G.cars[1].z);
+            if(performance.now()-start<9000)requestAnimationFrame(tick);else run.done=true;};
+          requestAnimationFrame(tick);
+        }"""
+        # The guest's own page flies its truck. Put it on the straightest stretch just ahead, pointing along the road,
+        # so the leap is judged on open ground and not against a wall or a bend.
+        place="""async rank=>{const {G}=__offroad,c=G.cars[1],tr=G.track,N=tr.N;
+          const bend=k=>{let sum=0;for(let j=0;j<24;j++){const a=tr.sp[(k+j)%N],b=tr.sp[(k+j+1)%N];
+            sum+=Math.abs(Math.atan2(a.tx*b.ty-a.ty*b.tx,a.tx*b.tx+a.ty*b.ty));}return sum;};
+          const list=[];
+          for(let d=30;d<N/9;d+=1){const k=(c.spIdx+d)%N;list.push({k,b:bend(k)});}
+          list.sort((a,b)=>a.b-b.b);
+          rank=Math.min(rank*3,list.length-1);const s=tr.sp[list[rank].k];
+          Object.assign(c,{x:s.x,y:s.y,spIdx:list[rank].k,ang:Math.atan2(s.ty,s.tx),vx:s.tx*200,vy:s.ty*200,z:0,vz:0});
+          // Rolling freely means fast, pointing along the road, and not sliding sideways.
+          const good=()=>{const q=c,road=tr.sp[q.spIdx],sp=Math.hypot(q.vx,q.vy);
+            return sp>=170&&Math.cos(q.ang)*road.tx+Math.sin(q.ang)*road.ty>.97&&(q.vx*road.tx+q.vy*road.ty)/sp>.97;};
+          for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,50));if(i>=6&&good())return true;}
+          return false;
+        }"""
+        restore="""()=>{const {G,K}=__offroad,[h,c]=G.cars;
+          Object.assign(c,{hit:{},guardUntil:0});h.bag=[];
+          K.commit(g=>{g.gear.rev++;g.gear.cars[0][0]=h.bag;g.gear.cars[1][1]=c.hit;g.gear.cars[1][3]=0;return g;});
+        }"""
+        landed="()=>__offroad.G.cars[1].z<1"
+        report=[]
+        refused=0
+        def put_back():
+            # Put both trucks back on their wheels for what follows.
+            for p in (host,guest):
+                p.wait_for_function(landed)
+            host.evaluate(restore)
+            guest.wait_for_function("()=>{const c=__offroad.G.cars[1];return !c.hit.flip&&!c.hit.stun&&!c.guardUntil;}")
+        for kind,late in (('flip',False),('stun',False),('flip',True),('stun',True)):
+            for attempt in range(5):
+                last=host.evaluate(clear,kind)
+                if not report:
+                    host.wait_for_function("()=>__offroad.G.cars[1].progress>__offroad.G.cars[0].progress")
+                for p in (host,guest):
+                    p.wait_for_function('k=>('+ready+')(k)',arg=kind)
+                # Before the shot nothing is highlighted.
+                slot=guest.locator('#itemRack button[data-item="jumpjack"]')
+                assert slot.count()==1 and 'counter-ready' not in (slot.get_attribute('class') or ''),(kind,late)
+                # The truck must be rolling freely (not stuck in a ford or against a wall) when the shot is fired.
+                for rank in range(8):
+                    rolling=guest.evaluate(place,rank)
+                    if rolling:
+                        break
+                assert rolling,('no open stretch for the guest',kind)
+                guest.evaluate('k=>{window.jackKind=k}',kind)
+                guest.evaluate('('+watch+')',late)
+                host.evaluate(spy)
+                host.keyboard.press('Digit1')
+                for p in (host,guest):
+                    p.wait_for_function('a=>!!('+outcome+')(a)',arg=[last,kind])
+                seen={}
+                for name,p in (('host',host),('guest',guest)):
+                    seen[name]=p.evaluate(outcome,[last,kind])
+                guest.wait_for_function('()=>jackRun.done',timeout=12000)
+                host.wait_for_function('()=>jackHost.done',timeout=12000)
+                run=guest.evaluate('jackRun');spied=host.evaluate('jackHost')
+                tag=f"{kind} {'late' if late else 'early'}"
+                if not late and run['maxZ']==0 and 'jumpjack' in guest.evaluate('__offroad.G.cars[1].bag'):
+                    # The host refuses a press while the newest packet still shows the truck off the ground (a crest
+                    # on the way). That is the rule, not a fault: put everything back and press again on another stretch.
+                    refused+=1
+                    put_back()
+                    continue
+                assert run['lit'] and run['fired'],(tag,run)
+                if not late:
+                    # The jack really throws the truck: high in the air on its own page, seen in the air by the host.
+                    assert run['maxZ']>30 and 400<=run['speed']<=520,(tag,run)
+                    assert spied['maxZ']>30,(tag,spied)
+                    assert run['frac']<=.55,(tag,run)
+                    # The throw is given only to a fresh snapshot (under .6 s old): the approval must come back sooner.
+                    assert run.get('delay') is not None and run['delay']<.45,(tag,run)
+                    for name in ('host','guest'):
+                        s=seen[name]
+                        assert s['dodged'] and not s['struck'] and not s['flipped'] and not s['stunned'],(tag,name,s)
+                    if kind=='stun':
+                        # The circle stays where the guest sprang from while the truck is far down the road.
+                        for name in ('host','guest'):
+                            s=seen[name]
+                            sprang=((s['x']-run['press']['x'])**2+(s['y']-run['press']['y'])**2)**.5
+                            away=((s['x']-s['gx'])**2+(s['y']-s['gy'])**2)**.5
+                            assert sprang<90,(tag,name,sprang,s,run['press'])
+                            assert away>150,(tag,name,away,s)
+                else:
+                    assert run['frac']>=.85,(tag,run)
+                    for name in ('host','guest'):
+                        s=seen[name]
+                        assert s['struck'],(tag,name,s)
+                        assert (s['flipped'] if kind=='flip' else s['stunned']),(tag,name,s)
+                report.append((tag,round(run['frac'],2),round(run['maxZ']),round(run['speed']),
+                               None if run.get('delay') is None else round(run['delay'],3)))
+                put_back()
+                break
+            else:
+                raise AssertionError(('the guest jack was refused every time',kind,late))
+    finally:
+        host.keyboard.up('ArrowDown')
+    print('Guest spring jack against a missile and an EMP (tag, press share, peak height, speed, seconds until the approval reached the guest; presses the host refused off a crest: %d):'%refused,report,flush=True)
 
 
 def guest_support_items(host, guest):
@@ -947,6 +1098,7 @@ def run(pw, origin, screens, seven=False):
                 guest_water_cannon(h,g)
                 guest_aim_camera(h,g)
                 guest_booster_dodge(h,g)
+                guest_jack_dodge(h,g)
                 guest_gold_pickup(h,g)
         if seven:
             for p in pages:

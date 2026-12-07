@@ -37,12 +37,26 @@ try:
             assert page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
         page.evaluate("sessionStorage.removeItem('lp_friend_join')")
         gold_guide={
-            'en':('Golden missile','Golden EMP','second place','team race','once per lap','up to {}','starred'),
-            'ja':('金のミサイル','金のEMP弾','2位','チーム戦','1周につき1回','最大{}個','星付き'),
-            'zh':('黄金导弹','黄金 EMP 弹','第二名','团队赛','每圈','最多 {} 个','星标'),
-            'ko':('황금 미사일','황금 EMP탄','2위','팀전','랩당 한 번','최대 {}개','별표'),
+            'en':('Golden missile','Golden EMP','next truck','team race','once per lap','up to {}','starred'),
+            'ja':('金のミサイル','金のEMP弾','次の車','チーム戦','1周につき1回','最大{}個','星付き'),
+            'zh':('黄金导弹','黄金 EMP 弹','下一名','团队赛','每圈','最多 {} 个','星标'),
+            'ko':('황금 미사일','황금 EMP탄','바로 다음 차','팀전','랩당 한 번','최대 {}개','별표'),
         }
         contact_labels={'en':'Contact','ja':'車両接触','zh':'车辆碰撞','ko':'차량 충돌'}
+        # Item help text for the reworked items: a phrase that only the new rule has, and the duration in the
+        # language's own unit ({s} replaced from ITEMS[k][4]): rally 10, sealant 15, grip pads 15, insulator 12, oil 5.4.
+        rework_text={
+            'en':{'jumpjack':'long leap','rally':'10 s','oil':'5.4 s','seal':'15 s','tread':'15 s','ground':'12 s'},
+            'ja':{'jumpjack':'大きく前へ跳び','rally':'10秒間','oil':'5.4秒間','seal':'15秒間','tread':'15秒間','ground':'12秒間'},
+            'zh':{'jumpjack':'大幅跃出','rally':'10 秒','oil':'5.4 秒','seal':'15 秒','tread':'15 秒','ground':'12 秒'},
+            'ko':{'jumpjack':'길게 앞으로 뛰어','rally':'10초','oil':'5.4초','seal':'15초','tread':'15초','ground':'12초'},
+        }
+        rework_extra={
+            'en':{'rally':'Nitro stacks','tread':'barely slides on ice','ground':'restarts the truck at once','seal':'every set of road spikes'},
+            'ja':{'rally':'掛け合わさり','tread':'氷の上でもほとんど滑りません','ground':'すぐに走り出せます','seal':'何度踏んでも'},
+            'zh':{'rally':'效果相乘','tread':'冰面上也几乎不打滑','ground':'立刻重新起步','seal':'抵挡所有路钉'},
+            'ko':{'rally':'두 효과가 곱해져','tread':'얼음에서도 거의 미끄러지지','ground':'바로 다시 달립니다','seal':'몇 번 밟아도'},
+        }
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
         rack_ranges={'en':('1–4','5–8'),'ja':('1〜4','5〜8'),'zh':('1–4','5–8'),'ko':('1~4','5~8')}
@@ -138,6 +152,17 @@ try:
                 assert second in description and team in description
                 original=guide.locator(f'[data-guide-item="{usual}"] svg image')
                 assert card.locator('svg image').get_attribute('href')==original.get_attribute('href')
+            # Reworked items: the help card shows the new rule with the real duration, no unreplaced placeholder.
+            texts={}
+            for group in ('support','defense','attack'):
+                guide.locator(f'[data-guide-group="{group}"]').click()
+                texts.update(guide.locator('[data-guide-item]:visible').evaluate_all(
+                    "cards=>Object.fromEntries(cards.map(c=>[c.dataset.guideItem,c.querySelector('p').textContent]))"))
+            for kind,needle in rework_text[lang].items():
+                assert kind in texts,(lang,kind,sorted(texts))
+                assert needle in texts[kind] and '{' not in texts[kind],(lang,kind,needle,texts[kind])
+            for kind,needle in rework_extra[lang].items():
+                assert needle in texts[kind],(lang,kind,needle,texts[kind])
             chance,cap=page.evaluate('[Math.round(driveTest.GOLD_UPGRADE_CHANCE*1000)/10,driveTest.MAX_PUBLIC_GOLD]')
             hint=guide.locator('#itemGuideHint').inner_text()
             assert all(part in hint for part in (f'{chance:g}%',limit.format(cap),star))

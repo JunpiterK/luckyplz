@@ -13,6 +13,8 @@ args.add_argument('--rooms',action='store_true')
 args.add_argument('--live',action='store_true')
 args.add_argument('--hosting',action='store_true')
 args.add_argument('--capacity',action='store_true')
+args.add_argument('--game',default='',help='test another copy of the game file')
+args.add_argument('--only',default='',help='comma separated test names from the default list')
 args=args.parse_args()
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base['LocalFiles'],directory=str(public)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -23,8 +25,8 @@ def visit(b,land=False,mode='solo'):
  ctx=b.new_context(viewport={'width':844 if land else 390,'height':390 if land else 844},is_mobile=True,has_touch=True,locale='ko-KR',reduced_motion='reduce')
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
-  src=base['GAME'].read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,retargetShots,inRace,crossedLine,canTarget,canReceiveImpact,shotFlight,previewAim,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
+  src=(Path(args.game) if args.game else base['GAME']).read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
+  src=src.replace('test:{driverVisibility','test:{markControl,netLag,RTC,goldTarget,driverGone,launchItemShot,applyJackPose,jackEscape,gearReady,blockImpact,counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,retargetShots,inRace,crossedLine,canTarget,canReceiveImpact,shotFlight,previewAim,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
     'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
@@ -249,8 +251,8 @@ def support_items(p):
      car.useAt=0;tap();check(car.bag.length===1,'airborne tap keeps second jack');
      const trap={id:99001,k:'spike',owner:'other',x:car.x,y:car.y,sp:car.spIdx,ang:car.ang,arm:0,end:now+9000,victims:[]};
      t.traps.push(trap);t.raceTick(.016);check(!trap.victims.length&&!car.hit.spike,'airborne car cleared the armed spike');
-     for(let i=15;i<=65;i++)tick(i);
-     check(car.z===0&&car.vz===0,'spring jump lands using car physics');
+     for(let i=15;i<=140;i++)tick(i);
+     check(car.z===0&&car.vz===0&&!car.jackLeap,'spring leap lands using car physics and ends the leap');
      trap.x=car.x;trap.y=car.y;t.raceTick(.016);check(car.hit.spike>now,'ground contact can hit the same spike after landing');
    }finally{
      const i=t.traps.findIndex(v=>v.id===99001);if(i>=0)t.traps.splice(i,1);
@@ -440,12 +442,12 @@ def shield_prompts(p):
        t.syncBag();ok(button.getAttribute('aria-label').includes('지금 대응 가능'),'accessible counter prompt');button.click();
        ok(!me.bag.includes(shield)&&me.shield[channel]>now&&!ready(),'highlighted button arms one matching shield');
        t.detonate(shot,shot.end);
-       ok(!me.hit[attack]&&(shield==='baffle'?me.shield.water-me.hit.baffleAt===5000:!me.shield[channel]),'shot absorbed with correct shield duration');
+       ok(!me.hit[attack]&&(shield==='baffle'?me.shield.water-me.hit.baffleAt===5000:me.shield[channel]>shot.end),'shot absorbed, and the shield stays armed for its whole time');
      }
      for(const [effect,shield,channel] of [['spin','baffle','water'],['oil','tread','grip'],['spike','seal','tread']]){
        reset(shield);ok(t.impact(me,effect,t.raceClock())&&ready()===shield,'active effect highlights its recovery item');
        document.querySelector('#itemRack .counter-ready').click();
-       ok(!me.hit[effect]&&!ready()&&(shield==='baffle'?me.shield.water-me.hit.baffleAt===5000:!me.shield[channel]),'matching shield clears '+effect+' with correct remaining protection');
+       ok(!me.hit[effect]&&!ready()&&(shield==='baffle'?me.shield.water-me.hit.baffleAt===5000:me.shield[channel]>t.raceClock()+10000),'matching shield clears '+effect+' and stands guard for its full time');
      }
      reset('baffle');me.bag=['baffle','ground','seal'];rival.bag=['flip'];
      ok(t.useGear(rival,0,'flip',0)&&ready()==='baffle','only the defense shield can counter a missile');
@@ -723,7 +725,7 @@ def catchup_rally(b):
       me.y=drop.y;me.vx=0;t.checkPickups();ok(drop.alive&&!me.rallyUntil,'parked trucks cannot collect the boost');
       me.vx=110;me.rallyUntil=t.raceClock()+70;t.checkPickups();ok(drop.alive,'an active rally cannot be extended by the crate');
       step(9000);t.checkPickups();
-      ok(!drop.alive&&me.rallyUntil-t.raceClock()===2500&&me.bag.join()===full.join()&&t.pickupEffects.at(-1).rallyOwnerSlot===me.slot,
+      ok(!drop.alive&&me.rallyUntil-t.raceClock()===10000&&me.bag.join()===full.join()&&t.pickupEffects.at(-1).rallyOwnerSlot===me.slot,
         'physical contact grants the existing boost immediately without touching stock');
       const stamped=me.hit.rallyAt;t.checkPickups();ok(me.hit.rallyAt===stamped,'the claim cannot be consumed twice');
 
@@ -732,7 +734,7 @@ def catchup_rally(b):
       t.queueGuestPickup(peer,remoteDrop.id,1);ok(peer.pickupClaims.size===1&&remoteDrop.alive,'valid claim waits for position');
       const packet=[peer.slot,1,remoteDrop.x*10,remoteDrop.y*10,1100,0,0,0,0,0,1,4,10,remoteDrop.k,0,0,1,0];
       t.applyNetPacket(packet,performance.now(),peer.id);t.settleGuestPickups(peer);
-      ok(!remoteDrop.alive&&peer.rallyUntil-t.raceClock()===2500&&peer.bag.join()===full.join(),'guest requires its signed driving position and receives the same boost');
+      ok(!remoteDrop.alive&&peer.rallyUntil-t.raceClock()===10000&&peer.bag.join()===full.join(),'guest requires its signed driving position and receives the same boost');
       t.queueGuestPickup(peer,remoteDrop.id,1);ok(!peer.pickupClaims.size,'an old guest request cannot grant another boost');
 
       const saved=JSON.parse(JSON.stringify(g.supply));g.supply={};
@@ -1076,7 +1078,9 @@ def local(b):
    for(const [attack,counter] of shieldPairs){
      reset(v);v.bag=[counter];ok(t.useGear(v,0,counter,-1),'armed '+counter);
      ok(!t.impact(v,attack,now)&&!v.hit[attack],'blocked '+attack);
-     ok(counter==='baffle'?!t.impact(v,attack,now+1)&&v.shield.water-v.hit.baffleAt===5000:t.impact(v,attack,now+1),'remaining protection matches '+counter);
+     // Every shield now stands guard for its whole time: the second hit is turned away too, and the timer is untouched.
+     const held={baffle:['water',5000],ground:['pulse',12000],seal:['tread',15000],tread:['grip',15000]}[counter];
+     ok(!t.impact(v,attack,now+1)&&!v.hit[attack]&&(counter==='baffle'?v.shield.water-v.hit.baffleAt===5000:Math.abs(v.shield[held[0]]-now-held[1])<1500),'remaining protection matches '+counter);
    }
    for(const z of cars)reset(z);
    c.bag=['spin'];const savedX=v.x;v.x=c.x+321;
@@ -1090,7 +1094,7 @@ def local(b):
    v.x=trap.x;t.drawTraps(g.track);t.raceTick(.016);const oilEnd=v.hit.oil;
    t.raceTick(.016);ok(trap.victims.length===1&&v.hit.oil===oilEnd,'same wheels do not consume twice');
    const v2=cars[2];v2.x=trap.x;t.raceTick(.016);
-   ok(!t.traps.includes(trap)&&oilEnd-v.hit.oilAt===3600&&v2.hit.oil-v2.hit.oilAt===3600,'two oil victims');
+   ok(!t.traps.includes(trap)&&oilEnd-v.hit.oilAt===5400&&v2.hit.oil-v2.hit.oilAt===5400,'two oil victims');
    reset(c);c.bag=['spike'];t.useGear(c,0,'spike',-1);trap=t.traps[0];
    ok(trap.end-trap.arm===26000-300,'road spikes arm in 300 ms for one victim');trap.arm=0;
    v.x=v2.x=trap.x;v.y=v2.y=trap.y;t.drawTraps(g.track);t.raceTick(.016);
@@ -1124,7 +1128,7 @@ def local(b):
     ok(v.hit.flip>now&&!c.hit.flip&&t.bursts.at(-1).x===790&&t.bursts.at(-1).y===640&&!t.bursts.at(-1).dodged,'the missile lands on the truck after it drove away');
     ok(!v2.hit.flip&&v2.hit.missilePush,'missile pressure does not overturn nearby rivals');
    cars.forEach((z,j)=>{reset(z);[z.x,z.y]=original[j];});
-   for(const [k,duration] of [['spike',4200],['spin',3600],['oil',3600]]){
+   for(const [k,duration] of [['spike',4200],['spin',3600],['oil',5400]]){
      const states=[3,4].map(id=>{const z=t.makeCar(id,{vIdx:id});t.impact(z,k,now);ok(z.hit[k]-z.hit[k+'At']===duration,'fixed timer');return t.raceEffects(z,.01);});
      ok(k==='oil'?states[0].grip>states[1].grip:states[0].speed>states[1].speed,'class resistance '+k);
    }
@@ -1225,7 +1229,7 @@ def local(b):
       ok(car.ang>heading&&Math.hypot(car.vx,car.vy)>0,'held steering and gas resume after '+stop);
     }
     c.useAt=0;c.bag=['rally','rally'];ok(t.useGear(c,0,'rally',-1),'use boost');
-    const end=c.rallyUntil;c.useAt=0;ok(end-clock()>2400&&!t.useGear(c,0,'rally',-1)&&c.bag.length===1,'boost cannot stack');
+    const end=c.rallyUntil;c.useAt=0;ok(end-clock()>9900&&end-clock()<=10000&&!t.useGear(c,0,'rally',-1)&&c.bag.length===1,'boost lasts ten seconds and cannot stack');
     const straight={...g.track,sampleH:()=>0,surfaceH:()=>0,biome:'dirt',waterPools:[],muds:[],sandZones:[],gravelZones:[],iceZones:[],washboards:[]};
     const sp=straight.sp[20];
     function speed(boost,nitro,ticks){
@@ -1236,7 +1240,8 @@ def local(b):
     }
     ok(speed(true,false,24)>1.15*speed(false,false,24),'boost acceleration');
     ok(speed(true,false,180)>1.10*speed(false,false,180),'boost top speed');
-    ok(Math.abs(speed(true,true,24)-speed(false,true,24))<.001,'nitro speed does not stack');
+    ok(speed(true,true,24)>1.15*speed(false,true,24),'a rally multiplies a nitro burst instead of being replaced by it');
+    ok(speed(false,false,24)<speed(true,false,24)&&speed(true,false,24)<speed(false,true,24)&&speed(false,true,24)<speed(true,true,24),'plain < rally < nitro < rally + nitro after 24 steps');
     c.bag=['medkit'];c.repair=1;c.useAt=0;c.guardUntil=0;
     ok(t.useGear(c,0,'medkit',-1)&&!c.bag.length&&c.repair===1&&!c.guardUntil,'spending a kit during engine repair frees a slot');
     c.repair=0;c.bag=[];c.rallyUntil=c.useAt=c.guardUntil=0;c.hit={};t.syncBag();
@@ -1585,11 +1590,13 @@ def missile_pressure(b):
     ok(push.dx>far.hit.missilePush.dx*-1&&far.hit.missilePush.dx<0&&Math.abs(push.dy)<1e-5&&push.at<far.hit.missilePush.at,
       'outward distance falloff and a nearer arrival');
     ok(!near.hit.flip&&!near.guardUntil&&!t.raceEffects(near,0).locked,'mild push preserves controls');
-    ok(!shielded.shield.roll&&shielded.hit.blockAt===now&&!shielded.hit.missilePush,'previously armed roll cage still intercepts one wave');
+    ok(shielded.shield.roll===now+3000&&shielded.hit.blockAt===now&&!shielded.hit.missilePush,'previously armed roll cage still intercepts the wave, and stays armed');
     target.hit={};target.guardUntil=0;target.shield.roll=now+3000;target.x=x;target.y=y;target.z=0;
     g.cars=[source,target];
     t.detonate(shot,now+1);
     ok(target.hit.blockAt===now+1&&!target.hit.flip&&!target.hit.missilePush,'previously armed roll cage still intercepts one direct hit');
+    // The cage now holds for its whole time, so take it down before testing the wave on its own.
+    ok(target.shield.roll===now+3000,'the cage is still armed after the hit');delete target.shield.roll;
     target.x=x+38;t.detonate(shot,now+2);
     ok(!target.hit.flip&&target.hit.missilePush?.dx>0,'dodging the direct hit leaves only a mild wave');
 
@@ -1853,7 +1860,7 @@ def emp_following(b):
       ok(!target.hit.stun&&!bystander.hit.stun&&burst.dodged&&!burst.struck.length,'trucks riding an air hover are not stopped');
       // An insulator, a recovery guard or the shooter's own immunity is not a dodge.
       m=marked(0);target.shield.pulse=m.end+5000;burst=land(m);
-      ok(!target.hit.stun&&!burst.dodged&&target.hit.blockAt===m.end&&!target.shield.pulse,'an insulator takes the hit and the credit');
+      ok(!target.hit.stun&&!burst.dodged&&target.hit.blockAt===m.end&&target.shield.pulse===m.end+5000,'an insulator takes the hit and the credit, and stays armed');
       m=marked(0);target.guardUntil=m.end+1000;burst=land(m);
       ok(!target.hit.stun&&!burst.dodged,'a truck in its recovery guard is neither stopped nor a dodge');
       fresh();shooter.x=980;shooter.bag=['stun'];
@@ -2067,6 +2074,704 @@ def finished_trucks(b):
   }"""),flush=True)
  finally:ctx.close()
 
+# Item rework tests: spring jack, oil, shields, rally boost, finished remote trucks.
+# Every scenario drives the game clock by hand (performance.now) so that flight fractions are exact.
+RW_PRE=r"""
+const {G:g,test:t}=__offroad,real=g.track;
+const ok=(v,m)=>{if(!v)throw Error(m)};
+const near=(a,b,s=1e-6)=>Math.abs(a-b)<=s;
+const flatRoad=pts=>({...real,sp:pts,nearbyRails:null,junction:null,biome:'dirt',sampleH:()=>0,surfaceH:()=>0,
+  muds:[],iceZones:[],sandZones:[],gravelZones:[],washboards:[],waterPools:[]});
+const straight=Array.from({length:real.N},(_,i)=>({x:i*20,y:0,ang:0,tx:1,ty:0,nx:0,ny:1}));
+const saved={track:g.track,cars:g.cars,pickups:g.pickups,mySlot:g.mySlot,lapsTotal:g.lapsTotal};
+const start=Math.ceil(performance.now());let elapsed=0;
+Object.defineProperty(performance,'now',{configurable:true,value:()=>start+elapsed});
+const setClock=ms=>{elapsed+=ms-t.raceClock();};
+const clear=c=>{Object.assign(c,{hit:{},shield:{},guardUntil:0,useAt:0,repair:0,z:0,vx:0,vy:0,vz:0,nitroT:0,nitro:5,inBrk:false,inL:false,
+  inR:false,inGas:false,jackLeap:false,jackFrom:null,jackKick:undefined,finished:false,retired:false,rallyUntil:0});
+  delete c.boostAt;delete c.boostFrom;delete c.motion;};
+const restore=()=>{delete performance.now;g.track=saved.track;g.cars=saved.cars;g.pickups=saved.pickups;g.mySlot=saved.mySlot;
+  g.lapsTotal=saved.lapsTotal;t.shots.splice(0);t.traps.length=0;};
+"""
+
+def race_page(b,land=True):
+ ctx,p=visit(b,land=land)
+ p.select_option('#soloRule','items');p.click('#btnSoloStart')
+ p.wait_for_function("__offroad.G.screen==='race'")
+ return ctx,p
+
+def jack_leap(b):
+ ctx,p=race_page(b)
+ try:
+  print('Spring jack leap',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    // A quarter circle of radius 250 px, 160 px of straight in front of it and a straight road after it.
+    const bendPts=(()=>{const R=250,s0=160,arc=R*Math.PI/2,out=[];
+      for(let i=0;i<real.N;i++){const s=i*20;let x,y,a;
+        if(s<=s0){x=s;y=0;a=0;}
+        else if(s<=s0+arc){const f=(s-s0)/R;x=s0+R*Math.sin(f);y=R-R*Math.cos(f);a=f;}
+        else{x=s0+R;y=R+(s-s0-arc);a=Math.PI/2;}
+        out.push({x,y,ang:a,tx:Math.cos(a),ty:Math.sin(a),nx:-Math.sin(a),ny:Math.cos(a)});}
+      return out;})();
+    const fly=(pts,{spIdx=4,speed=210,input=0,frames=220}={})=>{
+      const road=flatRoad(pts),sp=pts[spIdx],car=t.makeCar(0,{vIdx:0,id:'leap-0'});clear(car);
+      Object.assign(car,{x:sp.x,y:sp.y,ang:sp.ang,spIdx,vx:speed*sp.tx,vy:speed*sp.ty,bag:['jumpjack']});
+      car.inR=input>0;car.inL=input<0;
+      g.track=road;g.cars=[car];g.pickups=[];elapsed+=3000;const base=elapsed;
+      ok(t.useGear(car,0,'jumpjack',-1),'the jack is used');
+      const r={launch:Math.hypot(car.vx,car.vy),leap:car.jackLeap,top:0,above:0,frames:0,minSpeed:1e9,maxOff:0,landed:false};
+      for(let i=1;i<=frames;i++){
+        elapsed=base+i*1000/60;t.stepCarPhysics(car,road,1/60,t.raceClock());
+        r.frames=i;r.top=Math.max(r.top,car.z);if(car.z>16)r.above++;
+        if(car.z>0){r.minSpeed=Math.min(r.minSpeed,Math.hypot(car.vx,car.vy));
+          let off=1e9;for(const q of pts)off=Math.min(off,Math.hypot(car.x-q.x,car.y-q.y));r.maxOff=Math.max(r.maxOff,off);}
+        if(i>3&&car.z===0){r.landed=true;break;}
+      }
+      Object.assign(r,{time:r.frames/60,x:car.x,y:car.y,ang:car.ang,leapAfter:car.jackLeap,dx:car.x-sp.x,dy:car.y-sp.y});
+      return r;};
+
+    // On a straight: fired at 210 px/s, the spring throws the truck at 420 px/s along the road.
+    const a=fly(straight);
+    ok(near(a.launch,420,.5)&&a.leap===true,'fired at 210 px/s the spring throws the truck forward at 420 px/s: '+a.launch);
+    ok(a.landed&&a.time>=1.4&&a.time<=1.7,'the leap takes 1.4 to 1.7 s: '+a.time);
+    ok(a.dx>=600&&a.dx<=720,'and carries the truck 600 to 720 px along the road: '+a.dx);
+    ok(a.top>=55&&a.top<=75,'to a top height of 55 to 75: '+a.top);
+    ok(a.above/a.frames>.8,'above 16 (clear of road traps) for nearly all of the flight: '+a.above+' of '+a.frames);
+    ok(near(a.y,0,.5)&&a.leapAfter===false,'it flies straight along the road, and landing ends the leap');
+    const fast=fly(straight,{speed:500});
+    ok(near(fast.launch,500,.5)&&fast.dx>a.dx,'a truck already faster than 420 px/s keeps its speed and goes farther: '+fast.launch+' '+fast.dx);
+
+    // On a bend: the truck turns with the road, stays on it and keeps its speed.
+    const bend=fly(bendPts);
+    ok(bend.landed&&bend.maxOff<real.hw,'on a quarter circle of radius 250 px it stays within the road half width '+real.hw+': '+bend.maxOff);
+    ok(bend.minSpeed>410,'and keeps its speed all the way round: '+bend.minSpeed);
+    ok(bend.ang>1.2&&bend.ang<1.9,'having turned with the road: '+bend.ang);
+
+    // Steering moves the line to one side, either way and equally.
+    const left=fly(straight,{input:-1}),right=fly(straight,{input:1});
+    ok(right.y>a.y+10&&left.y<a.y-10&&Math.abs(right.y+left.y)<4&&Math.abs(right.y)<real.hw,'steering picks a lane: '+left.y+' / '+right.y);
+    ok(right.dx>550&&left.dx>550,'without losing the distance: '+left.dx+' / '+right.dx);
+
+    // Ordinary gravity (540) outside a leap, 205 inside it, and a stale leap flag does not count.
+    {const road=flatRoad(straight),car=t.makeCar(0,{vIdx:0,id:'leap-1'});clear(car);g.track=road;g.cars=[car];
+     const fall=(leap,jumpAt)=>{Object.assign(car,{x:200,y:0,ang:0,spIdx:10,vx:200,vy:0,z:3,vz:250,jackLeap:leap});car.hit.jumpjackAt=jumpAt;
+       t.stepCarPhysics(car,road,1/60,t.raceClock());return car.vz;};
+     elapsed+=3000;const now=t.raceClock();
+     ok(near(fall(false,now),250-540/60,.8),'a natural jump right after a leap falls under gravity 540: '+car.vz);
+     ok(near(fall(true,now),250-205/60,.8),'a leap falls under gravity 205: '+car.vz);
+     ok(near(fall(true,now-2200),250-540/60,.8),'a leap flag older than its flight does not slow the fall: '+car.vz);
+    }
+
+    // A remote truck gets the pose on the host, and no throw: its own game throws it.
+    {const road=flatRoad(straight),peer=t.makeCar(1,{id:'leap-peer',isRemote:true,vIdx:0}),me=t.makeCar(0,{vIdx:0,id:'leap-me'});
+     clear(peer);Object.assign(peer,{x:300,y:0,ang:0,spIdx:15,vx:210,vy:0,bag:['jumpjack']});g.track=road;g.cars=[me,peer];elapsed+=3000;
+     ok(t.useGear(peer,0,'jumpjack',-1),'the host accepts a remote driver jack');
+     ok(peer.z>1&&peer.vz>100&&peer.vx===210&&peer.vy===0&&!peer.jackLeap&&peer.jackKick===undefined,'a remote truck gets the pose and no throw');
+     elapsed+=100;t.applyJackPose(peer,t.raceClock());ok(peer.vx===210&&!peer.jackLeap,'and none when the same pose is applied again');
+    }
+
+    // The throw happens once per jump time.
+    {const road=flatRoad(straight),car=t.makeCar(0,{vIdx:0,id:'leap-2'});clear(car);g.track=road;g.cars=[car];
+     Object.assign(car,{x:300,y:0,ang:0,spIdx:15,vx:210,vy:0,bag:['jumpjack']});elapsed+=3000;
+     ok(t.useGear(car,0,'jumpjack',-1)&&near(car.vx,420,.01)&&car.jackLeap,'the use throws the truck');
+     car.vx=100;car.vy=0;elapsed+=50;t.applyJackPose(car,t.raceClock());
+     ok(car.vx===100,'the same jump time applied again (snapshot, packet) does not throw it twice');
+     const was=car.hit.jumpjackAt;car.hit.jumpjackAt=was+1;t.applyJackPose(car,t.raceClock());
+     ok(near(car.vx,420,.01),'a new jump time does');
+    }
+    // The forward throw is given only while the jack is fresh, for a truck this game drives, and along the road.
+    {const road=flatRoad(straight);g.track=road;
+     const pose=(elapsedS,{ang=0,rise=0,remote=false,speed=210,spIdx=15}={})=>{
+       const car=t.makeCar(remote?1:0,{vIdx:0,id:'pose-'+Math.random(),isRemote:remote});clear(car);
+       g.cars=[car];g.track=rise?{...road,surfaceH:()=>rise}:road;elapsed+=50;const now=t.raceClock();
+       Object.assign(car,{x:300,y:0,ang,spIdx,vx:speed*Math.cos(ang),vy:speed*Math.sin(ang)});
+       car.hit.jumpjackAt=now-elapsedS*1000;car.hit.jumpjackFloor=0;
+       t.applyJackPose(car,now);g.track=road;
+       return {car,speed:Math.hypot(car.vx,car.vy),z:car.z,vz:car.vz,leap:car.jackLeap,kick:car.jackKick,ang:car.ang};};
+     for(const e of [.1,.5]){const r=pose(e);
+       ok(r.leap===true&&r.kick!==undefined&&near(r.speed,420,.01)&&r.z>1&&near(r.vz,164-205*e,1e-6),'jack at elapsed '+e+' s: thrown at 420 px/s, in the air: '+JSON.stringify({leap:r.leap,speed:r.speed,z:r.z,vz:r.vz}));}
+     for(const e of [.7,1.5]){const r=pose(e);
+       ok(r.leap===false&&r.kick===undefined&&near(r.speed,210,1e-6)&&r.z===0&&r.vz===0,'a late snapshot at '+e+' s does nothing to a truck this game drives: '+JSON.stringify({leap:r.leap,speed:r.speed,z:r.z,vz:r.vz}));
+       const far=pose(e,{remote:true});
+       ok(!far.leap&&far.kick===undefined&&near(far.speed,210,1e-6)&&far.z>1&&near(far.vz,164-205*e,1e-6),'the same snapshot poses a truck another driver is flying by the formula: '+JSON.stringify({z:far.z,vz:far.vz}));}
+     {const r=pose(.59);ok(r.leap===true,'.59 s is still fresh');const q=pose(.6);ok(q.leap===false&&near(q.speed,210,1e-6),'.6 s is not');}
+     ok(pose(1.6).z===0&&pose(1.7).leap===false,'at the end of the flight (1.6 s) no pose is set at all');
+     // A rise in the road since the host measured it.
+     {const r=pose(.1,{rise:20});ok(r.leap===true&&r.z>=1.1&&near(r.speed,420,.01),'a rise of 20 in the floor at 0.1 s still leaps: '+JSON.stringify(r.z));
+      const q=pose(.7,{rise:20});ok(q.leap===false&&q.z===0,'a late snapshot over the same rise leaves a local truck on the ground: '+q.z);
+      const far=pose(.7,{rise:20,remote:true});ok(!far.leap&&far.z>1,'and gives a remote truck only the formula: '+far.z);
+      const w=pose(.7,{rise:80});ok(w.z===0&&!w.leap,'a late pose that the road swallows sets nothing: '+w.z);}
+     // A remote truck is never thrown here, whatever the time.
+     {const r=pose(.1,{remote:true});ok(!r.leap&&r.kick===undefined&&near(r.speed,210,1e-6)&&r.z>1,'a remote truck gets the pose and no throw even when fresh: '+JSON.stringify([r.leap,r.speed,r.z]));}
+     // Heading: along the road, or its own when it is within 60 degrees of it.
+     const deg=Math.PI/180;
+     for(const [name,ang] of [['backwards',Math.PI],['across the road (+90)',Math.PI/2],['across the road (-90)',-Math.PI/2],['61 degrees off',61*deg],['-120 degrees off',-120*deg]]){
+       const r=pose(.1,{ang});ok(r.leap&&near(r.ang,0,1e-9)&&near(r.speed,420,.01)&&near(r.car.vx,420,.01)&&Math.abs(r.car.vy)<1e-6,'a truck facing '+name+' is thrown along the road at 420 px/s: '+JSON.stringify([r.ang,r.car.vx,r.car.vy]));}
+     for(const [name,ang] of [['45 degrees',45*deg],['-45 degrees',-45*deg],['59 degrees',59*deg]]){
+       const r=pose(.1,{ang});ok(r.leap&&near(r.ang,ang,1e-9)&&near(r.speed,420,.01)&&near(Math.atan2(r.car.vy,r.car.vx),ang,1e-9),'a truck '+name+' off the road keeps its own heading and 420 px/s: '+JSON.stringify([r.ang,r.speed]));}
+     g.cars=[t.makeCar(0,{vIdx:0,id:'leap-x'})];}
+    // A truck hit mid-leap is no longer leaping, and a natural jump afterwards falls under ordinary gravity.
+    for(const k of ['flip','stun']){
+      const road=flatRoad(straight),car=t.makeCar(0,{vIdx:0,id:'leap-hit-'+k,isMe:true});clear(car);g.track=road;g.cars=[car];g.mySlot=0;
+      Object.assign(car,{x:300,y:0,ang:0,spIdx:15,vx:210,vy:0,bag:['jumpjack','medkit']});elapsed+=3000;
+      ok(t.useGear(car,0,'jumpjack',-1)&&car.jackLeap===true,k+': leaping');
+      for(let i=0;i<20;i++){elapsed+=1000/60;t.stepCarPhysics(car,road,1/60,t.raceClock());}
+      ok(car.z>20&&car.jackLeap===true,k+': in the air still leaping: '+car.z);
+      const now=t.raceClock();ok(t.impact(car,k,now)&&car.hit[k]>now,k+': hit mid-leap');
+      ok(car.jackLeap===false,k+': a truck stopped in the air is no longer leaping');
+      car.useAt=0;ok(t.useGear(car,0,'medkit',-1),k+': the repair kit is used');
+      Object.assign(car,{z:3,vz:250,vx:200,vy:0,x:300,spIdx:15});car.hit.jumpjackAt=t.raceClock()-300;
+      t.stepCarPhysics(car,road,1/60,t.raceClock());
+      ok(near(car.vz,250-540/60,.8),k+': after the repair a natural jump falls with gravity 540, not 205: '+car.vz);
+    }
+    return 'straight '+[a.dx,a.time,a.top].map(Math.round)+', bend off-centre '+Math.round(bend.maxOff)+', lanes '+Math.round(left.y)+'/'+Math.round(right.y);
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def jack_answer(b):
+ ctx,p=race_page(b)
+ try:
+  print('Spring jack as an answer',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    const road=flatRoad(straight);g.track=road;g.pickups=[];g.mySlot=0;
+    const make=(slot,x,team,extra={})=>Object.assign(t.makeCar(slot,{vIdx:0,id:'ja-'+slot,...extra}),{x,y:0,spIdx:Math.round(x/20),ang:0,team,progress:x/1e5});
+    const shooter=make(0,200,'red'),target=make(1,1000,'blue'),bystander=make(2,1040,'blue'),peer=make(1,1000,'blue',{isRemote:true});
+    const flights={flip:t.shotFlight('flip'),stun:t.shotFlight('stun')},lag=t.netLag();
+    ok(flights.flip===620&&flights.stun===1000&&lag>0&&lag<=120,'flight times '+JSON.stringify(flights)+' lag '+lag);
+    const reset=()=>{t.shots.splice(0);
+      for(const c of [shooter,target,bystander,peer])clear(c);
+      Object.assign(shooter,{x:200,spIdx:10});Object.assign(target,{x:1000,spIdx:50,isBot:false});
+      Object.assign(peer,{x:1000,spIdx:50});Object.assign(bystander,{x:1040,spIdx:52});
+      elapsed+=5000;t.markControl();};
+    // One scenario. frac = when the target fires its jack, as a share of the shot's flight.
+    const run=(kind,frac,o={})=>{
+      reset();const tgt=o.remote?peer:target;g.cars=[shooter,tgt,bystander];if(o.bot)tgt.isBot=true;
+      const refresh=()=>{if(o.remote)tgt.netBuf=[{t:performance.now(),x:tgt.x,y:tgt.y,vx:0,vy:0,z:0,vz:0,ang:0,k:tgt.spIdx,fl:0,lap:1,cp:0}];};
+      const jack=()=>{tgt.bag=['jumpjack'];tgt.useAt=0;refresh();ok(t.useGear(tgt,0,'jumpjack',-1),'the jack is used at '+frac);};
+      const stepTo=until=>{
+        while(t.raceClock()+1000/60<=until){elapsed+=1000/60;refresh();
+          if(o.fly&&!tgt.isBot&&!tgt.isRemote)t.stepCarPhysics(tgt,road,1/60,t.raceClock());t.raceTick(1/60);}
+        elapsed+=until-t.raceClock();refresh();t.raceTick(.001);};
+      refresh();
+      if(o.before!=null)jack(),stepTo(t.raceClock()+o.before);
+      shooter.bag=[kind];shooter.useAt=0;refresh();ok(t.useGear(shooter,0,kind,tgt.slot),'the '+kind+' launches '+JSON.stringify({ready:t.gearReady(shooter,kind,t.raceClock()),canT:t.canTarget(shooter,kind,tgt),pos:!!t.impactPosition(tgt),bag:shooter.bag,use:shooter.useAt,now:t.raceClock(),inRace:t.inRace(shooter),tin:t.inRace(tgt),cars:g.cars.length}));
+      const m=t.shots.at(-1);
+      if(o.before==null){stepTo(m.at+frac*flights[kind]);jack();}
+      const fromAt=tgt.jackFrom?.at;
+      stepTo(m.end+400);
+      const burst=t.bursts.filter(x=>x.at>=m.at&&x.k===kind).at(-1);
+      return {m,burst,done:m.done,shaken:!!m.shaken,leapt:m.leapt,tx:m.tx,ty:m.ty,tk:m.tk,flipped:tgt.hit.flip>0,stunned:tgt.hit.stun>0,
+        by:bystander.hit.stun>0,struck:burst?.struck||[],dodged:!!burst?.dodged,fromAt,launch:m.at,end:m.end,x:tgt.x,z:tgt.z};
+    };
+    const out=[];
+    // Early enough: both shots lose the truck. Flying away, and not.
+    for(const fly of [true,false])for(const frac of [.2,.5,.74]){
+      let r=run('flip',frac,{fly});
+      ok(r.done&&r.shaken&&r.leapt===1&&r.dodged&&!r.flipped&&!r.struck.length,'missile, jack at '+frac+' fly '+fly+': '+JSON.stringify(r));
+      ok(near(r.tx,1000,.5)&&r.ty===0&&Number.isInteger(r.tk),'it flies on to where the truck would have driven (it was standing): '+r.tx);
+      r=run('stun',frac,{fly});
+      ok(r.done&&r.leapt===1&&!r.shaken&&near(r.tx,1000,.5)&&r.ty===0&&Number.isInteger(r.tk)&&r.tk===50,'EMP, jack at '+frac+' fly '+fly+' lands on the spot the truck sprang from: '+JSON.stringify(r));
+      ok(r.dodged&&!r.stunned&&!r.struck.includes(1)&&r.by&&r.struck.includes(2),'the truck is not stopped, a bystander on that spot is: '+JSON.stringify(r));
+      out.push(frac);
+    }
+    // A moving truck: the missile flies on to where it would have been at the moment it lands.
+    {reset();g.cars=[shooter,target,bystander];target.vx=200;shooter.bag=['flip'];ok(t.useGear(shooter,0,'flip',1),'launch');
+     const m=t.shots.at(-1);elapsed+=.3*620;target.bag=['jumpjack'];ok(t.useGear(target,0,'jumpjack',-1),'jack');t.raceTick(.016);
+     ok(m.shaken&&near(m.tx,1000+200*(m.end-target.jackFrom.at)/1000,1e-6),'the missile is aimed where a truck at 200 px/s would have driven: '+m.tx);}
+    // Too late: the shot is judged as before.
+    for(const frac of [.8,.95]){
+      let r=run('flip',frac,{fly:true});
+      ok(r.done&&!r.shaken&&r.leapt===undefined&&r.flipped&&r.struck.includes(1)&&!r.dodged,'missile, jack at '+frac+' still hits: '+JSON.stringify(r));
+      r=run('stun',frac,{fly:true});
+      ok(r.done&&r.leapt===undefined&&r.stunned&&r.struck.includes(1)&&!r.dodged,'EMP, jack at '+frac+' still stops the truck: '+JSON.stringify(r));
+      r=run('stun',frac,{fly:false});
+      ok(r.stunned&&r.leapt===undefined,'and so does one that has not flown away: '+JSON.stringify(r));
+    }
+    // The window is closed by the shot, not by the clock alone: a jack fired before the shot, or in the same millisecond, is no answer.
+    for(const kind of ['flip','stun']){
+      let r=run(kind,0,{fly:true});
+      ok(!r.shaken&&r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),kind+' launched in the very millisecond of the jack is not escaped: '+JSON.stringify(r));
+      r=run(kind,0,{fly:true,before:100});
+      ok(r.fromAt<r.launch&&!r.shaken&&r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),kind+' launched after the jack is not escaped: '+JSON.stringify(r));
+    }
+    // A bot does not use a jack as an answer.
+    for(const kind of ['flip','stun']){
+      const r=run(kind,.2,{bot:true,fly:false});
+      ok(r.fromAt===undefined&&!r.shaken&&r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),'a bot jack at 0.2 of a '+kind+' hits: '+JSON.stringify(r));
+    }
+    // A remote driver press reaches the host late and is dated back by that lag.
+    for(const kind of ['flip','stun']){
+      const f=flights[kind],esc=.75+lag/f*.5,late=.75+lag/f+.06;
+      let r=run(kind,esc,{remote:true});
+      ok(r.leapt===1&&(kind==='flip'?r.shaken&&!r.flipped:!r.stunned&&r.tx===1000)&&r.dodged,'remote '+kind+': a press '+(esc*f).toFixed(0)+' ms in reaches the host late and still counts: '+JSON.stringify(r));
+      r=run(kind,esc,{});
+      ok(r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),'the same moment for a local truck is too late: '+JSON.stringify(r));
+      r=run(kind,late,{remote:true});
+      ok(r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),'remote '+kind+': later than that it hits: '+JSON.stringify(r));
+    }
+
+    // With a 90 ms lag a press that reaches the host 50 ms after the launch was fired before it: no answer. 150 ms after: it was fired 60 ms after.
+    {const was=t.RTC.rtt;t.RTC.rtt=180;
+     try{ok(t.netLag()===90,'netLag is 90 with a 180 ms round trip: '+t.netLag());
+      for(const kind of ['flip','stun']){
+        const f=flights[kind];
+        let r=run(kind,50/f,{remote:true});
+        ok(r.leapt===undefined&&!r.shaken&&(kind==='flip'?r.flipped:r.stunned)&&!r.dodged,'remote '+kind+': a press 50 ms after the launch (lag 90) is not an answer: '+JSON.stringify(r));
+        ok(near(r.fromAt-r.launch,50,.01),'(the press was recorded 50 ms after the launch: '+(r.fromAt-r.launch)+')');
+        r=run(kind,89/f,{remote:true});
+        ok(r.leapt===undefined&&(kind==='flip'?r.flipped:r.stunned),'remote '+kind+': 89 ms after is still not (fired 1 ms before the launch): '+JSON.stringify(r));
+        r=run(kind,91/f,{remote:true});
+        ok(r.leapt===1&&r.dodged&&(kind==='flip'?!r.flipped:!r.stunned),'remote '+kind+': 91 ms after is: '+JSON.stringify(r));
+        r=run(kind,150/f,{remote:true});
+        ok(r.leapt===1&&r.dodged&&(kind==='flip'?!r.flipped&&r.shaken:!r.stunned),'remote '+kind+': a press 150 ms after the launch (lag 90) is an answer: '+JSON.stringify(r));
+        r=run(kind,50/f,{});
+        ok(r.leapt===1&&r.dodged,'the same 50 ms press by a local truck is an answer (no lag to subtract): '+JSON.stringify(r));
+        // The other end of the window: fired + lag may not pass three quarters of the flight.
+        r=run(kind,.75+88/f,{remote:true});
+        ok(r.leapt===1,'remote '+kind+': pressed so that it was fired 2 ms inside three quarters: '+JSON.stringify(r));
+        r=run(kind,.75+92/f,{remote:true});
+        ok(r.leapt===undefined,'remote '+kind+': 2 ms outside: '+JSON.stringify(r));
+      }
+     }finally{t.RTC.rtt=was;}}
+
+    // counterOpportunity('jumpjack'): only while a following missile or EMP has a quarter of its flight left.
+    reset();g.cars=[shooter,target,bystander];
+    const fire=k=>{shooter.bag=[k];shooter.useAt=0;ok(t.useGear(shooter,0,k,1),'launch '+k);return t.shots.at(-1);};
+    const co=(m,f)=>{setClock(m.at+f*(m.end-m.at));return t.counterOpportunity(target,'jumpjack',t.raceClock());};
+    ok(!t.counterOpportunity(target,'jumpjack',t.raceClock()),'no shot, no prompt');
+    for(const k of ['flip','stun']){
+      reset();g.cars=[shooter,target,bystander];const m=fire(k);
+      ok(co(m,0)&&co(m,.5)&&co(m,.75),k+': prompt from launch to three quarters of the flight');
+      ok(!co(m,.76)&&!co(m,.95),k+': and not after');
+      ok(co(m,.4)&&!(()=>{target.isBot=true;const v=co(m,.4);target.isBot=false;return v;})(),k+': never for a bot');
+      ok(!(()=>{m.tx=1000;const v=co(m,.4);m.tx=null;return v;})(),k+': not once its landing point is fixed');
+      ok(!(()=>{target.z=30;const v=co(m,.4);target.z=0;return v;})()&&!(()=>{target.guardUntil=m.end+9;const v=co(m,.4);target.guardUntil=0;return v;})(),k+': not while airborne or guarded');
+      ok(!(()=>{target.hit.stun=m.end+5000;const v=co(m,.4);delete target.hit.stun;return v;})(),k+': not while stopped');
+      const channel=k==='flip'?'water':'pulse';
+      ok(!(()=>{target.shield[channel]=m.end+5000;const v=co(m,.4);target.shield={};return v;})(),k+': not when a shield already covers it');
+      ok(co(m,.4)===true,k+': prompt is back after those');
+    }
+    reset();g.cars=[shooter,target,bystander];shooter.x=900;ok(t.useGear((shooter.bag=['spin'],shooter),0,'spin',1),'water cannon launches');
+    ok(!co(t.shots.at(-1),.1),'a water cannon is no reason for a jack');
+    // The rack lights the slot.
+    reset();g.cars=[shooter,target,bystander];g.mySlot=1;target.bag=['jumpjack','medkit'];{const m=fire('flip');
+      const lit=f=>{co(m,f);t.syncBag();return !!document.querySelector('#itemRack [data-item="jumpjack"].counter-ready:enabled');};
+      ok(lit(.3)&&!lit(.8),'the rack slot is highlighted during the window only');}
+    g.mySlot=0;
+
+    // An air hover and a booster still work as before.
+    reset();g.cars=[shooter,target,bystander];{const m=fire('flip');elapsed+=.5*620;target.bag=['airlift'];ok(t.useGear(target,0,'airlift',-1),'hover');
+      t.raceTick(.016);setClock(m.end+10);t.raceTick(.016);
+      const burst=t.bursts.filter(x=>x.at>=m.at&&x.k==='flip').at(-1);
+      ok(m.done&&!m.leapt&&!target.hit.flip&&burst.dodged,'an air hover still escapes a missile');}
+    reset();g.cars=[shooter,target,bystander];{const m=fire('flip');elapsed+=.3*620;ok(__offroad.triggerNitro(target)&&target.boostAt>m.at,'booster');
+      t.raceTick(.016);ok(m.shaken&&!m.leapt,'a booster still shakes a missile off');setClock(m.end+10);t.raceTick(.016);
+      ok(m.done&&!target.hit.flip,'and it escapes');}
+    reset();g.cars=[shooter,target,bystander];{const m=fire('stun');elapsed+=.3*1000;target.vx=200;ok(__offroad.triggerNitro(target),'booster');
+      t.raceTick(.016);ok(!m.leapt&&m.tx===1000&&m.tk===50,'a booster still drops an EMP on the spot the truck boosted from');}
+    return 'early jacks escape a missile and an EMP, late ones do not, bots and earlier jacks do not, remote presses dated back, prompt window, hover and booster unchanged';
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def jack_rack_timing(b):
+ # Real time on purpose: the highlight must come on in the tick of the launch and go out on its own timer.
+ ctx,p=race_page(b)
+ try:
+  print('Spring jack rack highlight',p.evaluate("async()=>{"+RW_PRE+r"""
+   delete performance.now;
+   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+   try{
+    const road=flatRoad(straight);g.track=road;g.pickups=[];
+    const mk=(slot,x,extra={})=>Object.assign(t.makeCar(slot,{vIdx:0,id:'rk-'+slot,...extra}),{x,y:0,spIdx:Math.round(x/20),ang:0,team:null,lap:1,cp:0,progress:x/1e5});
+    const shooter=mk(0,200),target=mk(1,1000,{isMe:true});
+    const slot=()=>document.querySelector('#itemRack [data-item="jumpjack"]');
+    const lit=()=>!!document.querySelector('#itemRack [data-item="jumpjack"].counter-ready:enabled');
+    const out=[];
+    for(const kind of ['flip','stun']){
+      t.shots.splice(0);for(const c of [shooter,target])clear(c);
+      g.cars=[shooter,target];g.mySlot=1;target.bag=['jumpjack'];t.markControl();t.syncBag();
+      ok(slot()&&!lit(),kind+': idle, not highlighted');
+      const now=t.raceClock();
+      ok(t.launchItemShot(shooter,kind,target,now),kind+': launched at my truck');
+      const m=t.shots.at(-1);
+      ok(lit(),kind+': highlighted in the very tick of the launch, without waiting for the HUD');
+      const close=m.at+.75*(m.end-m.at);
+      let litBefore=false,off=null;
+      while(off===null&&t.raceClock()<close+250){
+        const c=t.raceClock(),l=lit();
+        if(l&&c>=close-60&&c<close)litBefore=true;
+        if(!l)off=c;
+        await sleep(2);
+      }
+      ok(off!==null,kind+': the highlight goes out by itself');
+      ok(litBefore,kind+': and it was still on in the last 60 ms of the window');
+      ok(off-close>=-2&&off-close<=35,kind+': it goes out within ~20 ms of the window closing ('+(off-close).toFixed(1)+' ms, limit 35; the HUD alone would take up to 110)');
+      out.push(kind+' '+(off-close).toFixed(1)+' ms after close');
+    }
+    // A shot at a rival's truck does not light my rack.
+    t.shots.splice(0);for(const c of [shooter,target])clear(c);shooter.isMe=true;target.isMe=false;g.mySlot=0;shooter.bag=['jumpjack'];t.syncBag();
+    ok(t.launchItemShot(target,'flip',shooter,t.raceClock())&&lit(),'a shot at my truck from the other side lights it');
+    t.shots.splice(0);t.syncBag();ok(!lit(),'and a cleared shot puts it out');
+    return out.join(', ');
+   }finally{restore();t.syncBag();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def oil_slick(b):
+ ctx,p=race_page(b)
+ try:
+  print('Oil slick',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    const road=flatRoad(straight);g.track=road;g.pickups=[];g.mySlot=0;
+    const mk=(slot,extra={})=>Object.assign(t.makeCar(slot,{vIdx:0,id:'oil-'+slot,...extra}),{x:1000,y:0,spIdx:50,ang:0});
+    const me=mk(0),a=mk(1),b2=mk(2),c3=mk(3);g.cars=[me,a,b2,c3];
+    let tid=900;const slick=(x,y,extra={})=>{const s={id:++tid,k:'oil',owner:'someone-else',team:null,x,y,sp:50,ang:0,arm:0,end:t.raceClock()+30000,victims:[],...extra};t.traps.push(s);return s;};
+    const reset=()=>{t.traps.length=0;for(const c of g.cars){clear(c);Object.assign(c,{x:300,y:300,spIdx:15,team:null});}elapsed+=1000;t.markControl();};
+    const caught=(dx,dy)=>{reset();const s=slick(1000,0);Object.assign(a,{x:1000+dx,y:dy,spIdx:50});t.raceTick(.016);return a.hit.oil>0;};
+    // Along its length: 64.5 px, across it: 34.5 px.
+    for(const dx of [60,-60])ok(caught(dx,0),'a truck '+dx+' px along the slick is caught');
+    for(const dy of [30,-30])ok(caught(0,dy),'a truck '+dy+' px to its side is caught');
+    for(const dx of [68,-68])ok(!caught(dx,0),'a truck '+dx+' px along the slick is not');
+    for(const dy of [37,-37])ok(!caught(0,dy),'a truck '+dy+' px to its side is not');
+    ok(caught(0,0),'the middle is');
+    // The ellipse is the old one, scaled: 43 x 23 became 64.5 x 34.5, a factor of 1.5.
+    ok(caught(45,0)&&caught(0,25)&&!caught(46,25),'the corner of its bounding box is outside');
+    // A slick turned across the road is turned in the same way.
+    {reset();const s=slick(1000,0,{ang:Math.PI/2});Object.assign(a,{x:1000,y:60,spIdx:50});t.raceTick(.016);ok(a.hit.oil>0,'a slick turned a quarter round reaches 60 px along its own length');
+     reset();slick(1000,0,{ang:Math.PI/2});Object.assign(a,{x:1000+30,y:0});t.raceTick(.016);ok(a.hit.oil>0,'and 30 px across it');
+     reset();slick(1000,0,{ang:Math.PI/2});Object.assign(a,{x:1000+37,y:0});t.raceTick(.016);ok(!a.hit.oil,'but not 37');}
+    // The effect lasts 5400 ms.
+    reset();slick(1000,0);Object.assign(a,{x:1000,y:0});const hitAt=t.raceClock();t.raceTick(.016);
+    ok(a.hit.oil-a.hit.oilAt===5400&&a.hit.oilAt===hitAt,'the slick lasts 5400 ms: '+(a.hit.oil-a.hit.oilAt));
+    ok(t.raceEffects(a,.01).grip<1,'it takes the grip while it lasts');
+    elapsed+=5399;ok(t.raceEffects(a,.01).grip<1,'to the last millisecond');
+    elapsed+=1;ok(t.raceEffects(a,.01).grip===1,'and not after it');
+    // Two victims use the slick up.
+    reset();const two=slick(1000,0);for(const c of [a,b2,c3])Object.assign(c,{x:1000,y:0,spIdx:50});t.raceTick(.016);
+    ok(!t.traps.includes(two)&&[a,b2,c3].filter(c=>c.hit.oil>0).length===2,'two victims end the slick and a third is not caught');
+    ok(two.victims.length===2,'two victims recorded');
+    // Not the owner, not a teammate.
+    reset();const own=slick(1000,0,{owner:a.id,team:'red'});a.team='red';b2.team='red';c3.team='blue';
+    for(const c of [a,b2,c3])Object.assign(c,{x:1000,y:0,spIdx:50});t.raceTick(.016);
+    ok(!a.hit.oil&&!b2.hit.oil&&c3.hit.oil>0,'the owner and teammates drive through it; a rival does not');
+    // It is drawn 1.5 times larger.
+    reset();slick(1000,0);t.drawTraps(g.track);
+    // Bots look for oil 72 px ahead, for spikes still 48.
+    const bot=Object.assign(t.makeCar(1,{isBot:true,id:'oil-bot',vIdx:0}),{x:1000,y:0,spIdx:50,ang:0});g.cars=[me,bot];
+    const botUses=(k,ahead)=>{t.traps.length=0;for(const c of g.cars){clear(c);}Object.assign(bot,{x:1000,y:0,vx:0,vy:0});elapsed+=1000;t.markControl();
+      t.traps.push({id:++tid,k,owner:'x',team:null,x:1000+ahead,y:0,sp:51,ang:0,arm:0,end:t.raceClock()+30000,victims:[]});
+      bot.bag=['jumpjack'];t.useBotGear(bot,t.raceClock());return bot.bag.length===0;};
+    ok(botUses('oil',70)&&!botUses('oil',74),'a bot sees an oil slick 70 px ahead, not 74');
+    ok(botUses('spike',46)&&!botUses('spike',52),'and spikes 46 px ahead, not 52');
+    return 'reach 64.5 x 34.5, 5400 ms, two victims, owner and team exempt, bots look 72 px';
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def shield_rules(b):
+ ctx,p=race_page(b)
+ try:
+  print('Shields hold for their whole time',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    const road=flatRoad(straight);g.track=road;g.pickups=[];g.mySlot=0;
+    const mk=(slot,x,extra={})=>Object.assign(t.makeCar(slot,{vIdx:0,id:'sh-'+slot,...extra}),{x,y:0,spIdx:Math.round(x/20),ang:0,team:null});
+    const me=mk(0,1000,{isMe:true}),rival=mk(1,1040),third=mk(2,200);g.cars=[me,rival,third];
+    let tid=700;
+    const reset=()=>{t.traps.length=0;t.shots.splice(0);for(const c of g.cars){clear(c);}Object.assign(me,{x:1000,spIdx:50});Object.assign(rival,{x:1040,spIdx:52});Object.assign(third,{x:200,spIdx:10});elapsed+=1000;t.markControl();};
+    const use=(c,k)=>{c.bag=[k];c.useAt=0;ok(t.useGear(c,0,k,-1),'use '+k);return t.raceClock();};
+    const trap=(k,x)=>{const s={id:++tid,k,owner:'someone-else',team:null,x,y:0,sp:Math.round(x/20),ang:0,arm:0,end:t.raceClock()+60000,victims:[]};t.traps.push(s);return s;};
+    const emp=(src,dst,now)=>{t.detonate({k:'stun',src,dst},now);return t.bursts.at(-1);};
+
+    // Sealant and grip pads: two sets of spikes or two slicks inside their time, none after.
+    for(const [item,hit,channel,ms] of [['seal','spike','tread',15000],['tread','oil','grip',15000]]){
+      reset();const at=use(me,item);
+      ok(me.shield[channel]===at+ms,item+' lasts '+ms+' ms: '+(me.shield[channel]-at));
+      trap(hit,me.x);t.raceTick(.016);ok(!me.hit[hit],item+': first '+hit+' is turned away');
+      elapsed+=6000;trap(hit,me.x);t.raceTick(.016);ok(!me.hit[hit]&&me.shield[channel]===at+ms,item+': and the second, with the shield still armed');
+      setClock(at+ms-1);ok(!t.impact(me,hit,t.raceClock())&&!me.hit[hit],item+': to the last millisecond');
+      setClock(at+ms);ok(t.impact(me,hit,t.raceClock())&&me.hit[hit]>0,item+': and not after');
+      // Used while the effect is on: it clears the effect and is still armed.
+      reset();ok(t.impact(me,hit,t.raceClock())&&me.hit[hit]>t.raceClock(),'the '+hit+' lands first');
+      const now=use(me,item);
+      ok(!me.hit[hit]&&me.shield[channel]===now+ms,item+' used while hit clears the '+hit+' and is still armed');
+      ok(!t.impact(me,hit,now+100)&&!t.impact(me,hit,now+8000),item+': the next ones are turned away');
+    }
+    // Grip pads: 1.25 times the cornering grip while armed.
+    {const lateral=armed=>{const c=t.makeCar(0,{vIdx:0,id:'sh-grip'});clear(c);Object.assign(c,{x:400,y:0,ang:0,spIdx:20,vx:0,vy:100});
+       if(armed)c.shield.grip=t.raceClock()+15000;g.cars=[c];t.stepCarPhysics(c,road,1/60,t.raceClock());return 100-Math.abs(c.vy);};
+     const plain=lateral(false),pads=lateral(true);g.cars=[me,rival,third];
+     ok(plain>0&&near(pads/plain,1.25,.05),'the lateral speed killed in one step is 1.25 times larger on grip pads: '+plain+' / '+pads);}
+
+    // Insulator: direct and splash EMPs for 12 s.
+    reset();{const at=use(me,'ground');
+      ok(me.shield.pulse===at+12000,'the insulator lasts 12000 ms');
+      let burst=emp(2,0,t.raceClock());
+      ok(!me.hit.stun&&me.hit.blockAt===at&&!burst.struck.includes(0),'a direct EMP is turned away');
+      elapsed+=2000;Object.assign(rival,{hit:{},guardUntil:0});burst=emp(2,1,t.raceClock());
+      ok(!me.hit.stun&&burst.struck.includes(1)&&!burst.struck.includes(0)&&me.hit.blockAt===t.raceClock(),'a splash EMP aimed at a neighbour is turned away too: '+JSON.stringify(burst));
+      ok(me.shield.pulse===at+12000,'and the shield is still armed');
+      setClock(at+11999);emp(2,0,t.raceClock());ok(!me.hit.stun,'to the last millisecond');
+      setClock(at+12000);emp(2,0,t.raceClock());ok(me.hit.stun>0,'and not after');}
+
+    // Used while an EMP has stopped the truck: it starts again with the repair kit cover and arms the shield.
+    reset();{ok(t.impact(me,'stun',t.raceClock()),'the EMP lands');ok(t.raceEffects(me,0).locked,'and stops the truck');
+      ok(t.impact(rival,'stun',t.raceClock()),'a second truck is stopped');
+      me.bag=['ground'];rival.bag=['medkit'];me.useAt=rival.useAt=0;
+      ok(t.gearReady(me,'ground',t.raceClock()),'the insulator can be used by a stopped truck');
+      const now=t.raceClock();ok(t.useGear(me,0,'ground',-1)&&t.useGear(rival,0,'medkit',-1),'both are used');
+      ok(me.hit.stun<=now&&!t.raceEffects(me,0).locked,'the truck is running again at once');
+      ok(me.guardUntil>now+1000&&me.guardUntil===rival.guardUntil,'with the same cover as a repair kit: '+(me.guardUntil-now));
+      ok(me.shield.pulse===now+12000&&!me.bag.length,'and the insulator is armed for its full time');
+      ok(me.hit.blockAt===now&&rival.hit.blockAt===undefined,'the restart sets the shield flash and block sound (hit.blockAt), a repair kit does not: '+me.hit.blockAt);
+      ok(!t.impact(me,'stun',now+100),'in the cover it cannot be stopped');
+      ok(!t.impact(me,'stun',me.guardUntil+10),'and when the cover ends the shield is still there');}
+    // Not when overturned.
+    reset();{ok(t.impact(me,'flip',t.raceClock()),'overturned');me.bag=['ground'];me.useAt=0;
+      ok(!t.gearReady(me,'ground',t.raceClock())&&!t.useGear(me,0,'ground',-1)&&me.bag.length===1&&!me.shield.pulse,'an overturned truck cannot use an insulator');
+      reset();ok(t.impact(me,'stun',t.raceClock()),'stopped');me.hit.flip=t.raceClock()+3000;me.bag=['ground'];
+      ok(!t.useGear(me,0,'ground',-1)&&me.bag.length===1,'nor one that is stopped and overturned');}
+    // Insulator in the rack: aid-ready for a stopped driver, not counter-ready.
+    reset();{me.bag=['ground','medkit'];const slot=()=>document.querySelector('#itemRack [data-item="ground"]');
+      t.syncBag();ok(!slot().classList.contains('aid-ready')&&!slot().classList.contains('counter-ready'),'idle: no highlight');
+      ok(t.impact(me,'stun',t.raceClock()),'stopped');t.syncBag();
+      ok(slot().classList.contains('aid-ready')&&!slot().classList.contains('counter-ready')&&!slot().disabled,'a stopped truck: the insulator is highlighted like the repair kit');
+      ok(document.querySelector('#itemRack [data-item="medkit"]').classList.contains('aid-ready'),'next to the kit');
+      reset();me.bag=['ground'];ok(t.impact(me,'flip',t.raceClock()),'overturned');t.syncBag();
+      ok(!slot().classList.contains('aid-ready')&&slot().disabled,'overturned: not available');}
+    // A bot holding one restarts itself.
+    reset();{const bot=Object.assign(t.makeCar(1,{isBot:true,id:'sh-bot',vIdx:0}),{x:1040,y:0,spIdx:52,ang:0});g.cars=[me,bot];clear(bot);
+      bot.bag=['ground'];ok(t.impact(bot,'stun',t.raceClock()),'the bot is stopped');
+      t.useBotGear(bot,t.raceClock());ok(!bot.bag.length&&bot.hit.stun<=t.raceClock()&&bot.shield.pulse>t.raceClock()+11000,'the bot restarts itself and arms the shield');
+      clear(bot);bot.bag=['ground'];ok(t.impact(bot,'flip',t.raceClock()),'the bot is overturned');
+      t.useBotGear(bot,t.raceClock());ok(bot.bag.length===1&&bot.hit.flip>t.raceClock(),'an overturned bot cannot');
+      g.cars=[me,rival,third];}
+    // The race notice shows the time of an armed shield, after the rally timer.
+    reset();{const notice=()=>{elapsed+=250;t.raceTick(.016);return document.getElementById('raceNotice').textContent;};
+      const left=ms=>(ms/1000).toFixed(1)+'s';
+      me.bag=['seal','ground'];me.useAt=0;t.useGear(me,0,'seal',-1);me.useAt=0;t.useGear(me,0,'ground',-1);
+      let text=notice();
+      ok(text.endsWith(' '+left(me.shield.pulse-t.raceClock()))&&text.length>6,'with two shields armed the insulator time is shown first: '+text);
+      me.shield.pulse=0;text=notice();ok(text.endsWith(' '+left(me.shield.tread-t.raceClock())),'then the sealant: '+text);
+      me.shield.tread=0;me.shield.grip=t.raceClock()+9000;text=notice();ok(text.endsWith(' '+left(me.shield.grip-t.raceClock())),'then the pads: '+text);
+      me.shield.water=t.raceClock()+4000;text=notice();ok(text.endsWith(' '+left(me.shield.water-t.raceClock())),'the defense shield before all of them: '+text);
+      me.rallyUntil=t.raceClock()+8000;text=notice();ok(text.endsWith(' '+left(me.rallyUntil-t.raceClock())),'but a rally boost is shown before any shield: '+text);
+      me.rallyUntil=0;me.shield={};text=notice();ok(!/[0-9]s$/.test(text.replace(/ .*/,''))&&!text.endsWith('s')||text.length<3,'and nothing when none is armed: '+text);}
+    // The deep-water warning and the idle countdown come before a shield's timer.
+    reset();{const notice=()=>{elapsed+=250;t.raceTick(.016);return document.getElementById('raceNotice').textContent;};
+      me.shield.pulse=t.raceClock()+90000;
+      let text=notice();ok(/\d\.\ds$/.test(text)&&!text.includes('⚠'),'a shield alone shows its timer: '+text);
+      me.flood=.5;text=notice();ok(text.includes('⚠')&&!/\d\.\ds$/.test(text),'deep water: the warning, not the shield timer: '+text);
+      me.flood=.31;text=notice();ok(text.includes('⚠'),'just over the limit: still the warning: '+text);
+      me.flood=.3;text=notice();ok(/\d\.\ds$/.test(text)&&!text.includes('⚠'),'at the limit the timer is back: '+text);
+      me.flood=0;elapsed+=16000;text=notice();
+      ok(/ \d+s$/.test(text)&&!/\.\ds$/.test(text)&&!text.includes('⚠'),'idle for 16 s: the countdown, not the shield timer: '+text);
+      me.flood=.5;text=notice();ok(text.includes('⚠'),'deep water still comes before the idle countdown: '+text);
+      me.flood=0;t.markControl();text=notice();ok(/\d\.\ds$/.test(text),'a touch of the controls brings the timer back: '+text);
+      me.shield.pulse=0;me.flood=.5;text=notice();ok(text.includes('⚠'),'and the warning shows with no shield at all: '+text);me.flood=0;}
+    // One-press shots pass over a rival whose matching shield is armed when the shot would land.
+    {const field=Array.from({length:4},(_,i)=>Object.assign(t.makeCar(i,{vIdx:0,id:'aa-'+i,isMe:i===3}),
+        {x:1600-i*300,y:0,spIdx:Math.round((1600-i*300)/20),ang:0,team:null,lap:1,cp:0,progress:.9-i*.1}));
+      const [A,B,C,D]=field;
+      const prep=(cars=field)=>{g.cars=cars;g.mySlot=cars.length-1;t.shots.splice(0);for(const c of cars){clear(c);c.bag=[];}elapsed+=1000;t.markControl();return t.raceClock();};
+      const aim=(c,k,now)=>t.autoAttackTarget(c,k,now)?.slot;
+      const flight={flip:t.shotFlight('flip'),stun:t.shotFlight('stun'),spin:t.shotFlight('spin')};
+      let now=prep();
+      ok(aim(D,'flip',now)===2&&aim(D,'stun',now)===1&&aim(D,'spin',now)===2,'with no shield: missile and water go one place up, the EMP two');
+      // EMP and the insulator.
+      B.shield.pulse=now+90000;
+      ok(aim(D,'stun',now)===0,'second place under an armed insulator: the EMP goes to first');
+      ok(aim(D,'flip',now)===2,'a missile does not care about an insulator');
+      A.shield.pulse=now+90000;
+      ok(aim(D,'stun',now)===2,'first and second both insulated: the EMP goes to the next rank, third');
+      C.shield.pulse=now+90000;
+      ok(aim(D,'stun',now)===undefined,'every rival insulated: no target');
+      D.bag=['stun'];D.useAt=0;ok(!t.useGear(D,0,'stun',-2)&&D.bag.join()==='stun'&&!t.shots.length,'the press is refused and the EMP is kept');
+      {t.syncBag();const toast=document.getElementById('toast');toast.textContent='';
+       const btn=document.querySelector('#itemRack [data-item="stun"]');ok(btn&&!btn.disabled,'the EMP slot is in the rack');btn.click();
+       ok(toast.textContent.includes('맞힐')&&D.bag.join()==='stun','the "no rival" notice is shown through the rack: '+toast.textContent);}
+      // The insulator of a rival that is not the target of an EMP three places up does not matter.
+      now=prep();A.shield.pulse=now+90000;ok(aim(D,'stun',now)===1,'an insulator on first place leaves the EMP at second');
+      // Missile and water against the defense dome.
+      now=prep();C.shield.water=now+90000;
+      ok(aim(D,'flip',now)===1&&aim(D,'spin',now)===1,'a defense dome on third: missile and water go to second');
+      ok(aim(D,'stun',now)===1,'and an EMP is not affected by a dome');
+      B.shield.water=now+90000;A.shield.water=now+90000;
+      ok(aim(D,'flip',now)===undefined&&aim(D,'spin',now)===undefined,'every rival under a dome: no target for a missile or for water');
+      ok(aim(D,'stun',now)===1,'an EMP still has one');
+      D.bag=['flip'];D.useAt=0;ok(!t.useGear(D,0,'flip',-2)&&D.bag.join()==='flip','the missile is refused and kept');
+      // Time: judged at the landing moment.
+      for(const [k,key] of [['stun','pulse'],['flip','water']]){
+        now=prep();const arrival=now+flight[k],target=k==='stun'?B:C;
+        const want=target.slot,other=k==='stun'?0:1;
+        for(const [delta,expect] of [[-1,want],[0,want],[1,other],[500,other]]){
+          for(const c of field)c.shield={};target.shield[key]=arrival+delta;
+          ok(aim(D,k,now)===expect,k+': shield ending '+delta+' ms from the landing: '+aim(D,k,now));
+        }
+        for(const c of field)c.shield={};
+      }
+      // A lone rival under a shield: nothing to aim at.
+      {const C2=Object.assign(t.makeCar(0,{vIdx:0,id:'aa-c2'}),{x:1000,y:0,spIdx:50,ang:0,team:null,lap:1,cp:0,progress:.9});
+       const D2=Object.assign(t.makeCar(1,{vIdx:0,id:'aa-d2',isMe:true}),{x:700,y:0,spIdx:35,ang:0,team:null,lap:1,cp:0,progress:.8});
+       now=prep([C2,D2]);ok(aim(D2,'stun',now)===0&&aim(D2,'flip',now)===0,'one rival and no shield: a target');
+       C2.shield.pulse=now+90000;ok(aim(D2,'stun',now)===undefined&&aim(D2,'flip',now)===0,'a lone insulated rival: no EMP target, the missile still has one');
+       D2.bag=['stun'];D2.useAt=0;ok(!t.useGear(D2,0,'stun',-2)&&D2.bag.join()==='stun','the lone shielded rival gives no target and the item stays');
+       C2.shield={};C2.shield.pulse=now+flight.stun-1;ok(aim(D2,'stun',now)===0,'once the shield will have run out by the landing the rival is a target again');
+       C2.shield={};C2.shield.water=now+90000;ok(aim(D2,'flip',now)===undefined&&aim(D2,'spin',now)===undefined,'a lone domed rival: no missile or water target');}
+      g.cars=[me,rival,third];g.mySlot=0;}
+    return 'seal, pads, insulator hold for 15/15/12 s, stopped insulator restarts, bots, rack aid, notice, auto-aim passes shielded rivals';
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def rally_boost(b):
+ ctx,p=race_page(b)
+ try:
+  print('Rally boost',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    const straightRoad={...flatRoad(straight)};
+    const me=t.makeCar(0,{vIdx:0,id:'ra-0',isMe:true});g.cars=[me];g.track=straightRoad;g.pickups=[];clear(me);elapsed+=3000;
+    me.bag=['rally','rally'];me.useAt=0;const at=t.raceClock();
+    ok(t.useGear(me,0,'rally',-1)&&me.rallyUntil===at+10000&&me.hit.rallyAt===at,'a rally lasts ten seconds');
+    me.useAt=0;ok(!t.gearReady(me,'rally',at+9999)&&!t.useGear(me,0,'rally',-1)&&me.bag.length===1,'and cannot be started again while it runs');
+    elapsed+=10000;me.useAt=0;ok(t.gearReady(me,'rally',t.raceClock())&&t.useGear(me,0,'rally',-1)&&me.rallyUntil===t.raceClock()+10000,'it can once it has run out');
+    // Speed: plain < rally < nitro < rally + nitro. Drive and top speed are both multiplied.
+    const sp=straightRoad.sp[20];
+    const run=(rally,nitro,ticks)=>{const car=t.makeCar(0,{vIdx:0});clear(car);car.inGas=true;car.ang=sp.ang;
+      car.rallyUntil=rally?t.raceClock()+10000:0;car.nitroT=nitro?.68:0;let peak=0;
+      for(let j=0;j<ticks;j++){car.x=sp.x;car.y=sp.y;car.spIdx=20;t.stepCarPhysics(car,straightRoad,1/60,j*1000/60);peak=Math.max(peak,Math.hypot(car.vx,car.vy));}
+      return {end:Math.hypot(car.vx,car.vy),peak};};
+    const early={plain:run(0,0,24),rally:run(1,0,24),nitro:run(0,1,24),both:run(1,1,24)};
+    ok(early.plain.end<early.rally.end&&early.rally.end<early.nitro.end&&early.nitro.end<early.both.end,'plain < rally < nitro < both after 24 steps: '+JSON.stringify(early));
+    ok(near(early.rally.end/early.plain.end,1.25,.05)&&near(early.both.end/early.nitro.end,1.25,.05),'the drive is multiplied by 1.25, with or without nitro: '+[early.rally.end/early.plain.end,early.both.end/early.nitro.end]);
+    const top={plain:run(0,0,180),rally:run(1,0,180),nitro:run(0,1,180),both:run(1,1,180)};
+    ok(top.plain.peak<top.rally.peak&&top.rally.peak<top.nitro.peak&&top.nitro.peak<top.both.peak,'top speed: plain < rally < nitro < both: '+JSON.stringify(top));
+    ok(top.rally.peak/top.plain.peak>1.10&&top.rally.peak/top.plain.peak<1.25,'a rally lifts the top speed by about 15%: '+top.rally.peak/top.plain.peak);
+    ok(top.both.peak/top.nitro.peak>1.12&&top.both.peak/top.nitro.peak<1.30,'and a nitro burst during a rally by as much again: '+top.both.peak/top.nitro.peak);
+    ok(top.rally.end>top.plain.end*1.10,'the speed it holds after the burst is higher too: '+top.rally.end+' / '+top.plain.end);
+    return 'ten seconds, no stacking, plain/rally/nitro/both '+[top.plain,top.rally,top.nitro,top.both].map(x=>Math.round(x.peak));
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def remote_finish(b):
+ ctx,p=race_page(b)
+ try:
+  print('Finished remote truck held by the host',p.evaluate("()=>{"+RW_PRE+r"""
+   try{
+    const road=flatRoad(straight);g.track=road;g.pickups=[];g.mySlot=0;g.lapsTotal=3;
+    const me=t.makeCar(0,{vIdx:0,id:'rf-0',isMe:true}),peer=t.makeCar(1,{vIdx:0,id:'rf-peer',isRemote:true}),other=t.makeCar(2,{vIdx:0,id:'rf-other',isRemote:true});
+    g.cars=[me,peer,other];elapsed+=3000;t.markControl();
+    for(const [c,x] of [[me,200],[peer,1000],[other,1400]]){clear(c);Object.assign(c,{x,y:0,spIdx:Math.round(x/20),ang:0,lap:3,cp:4,team:null});}
+    other.netBuf=[{t:performance.now(),x:1400,y:0,vx:0,vy:0,z:0,vz:0,ang:0,k:70,fl:0,lap:3,cp:4}];
+    const now=t.raceClock(),packet=(slot,sender,seq,x,lap)=>t.applyNetPacket([slot,seq,x*10,0,0,0,0,0,0,0,lap,0,5,Math.round(x/20),0,0,1,0],performance.now(),sender);
+    ok(t.impact(peer,'flip',now)&&peer.hit.flip>now,'the host holds the peer overturned');
+    ok(t.inRace(peer)&&!t.crossedLine(peer),'on its last lap it is still racing');
+    packet(1,'rf-peer',1,500,3);
+    ok(peer.lap===3&&peer.x===1000&&peer.netBuf.length===0,'a packet on the same lap changes nothing while it is held, and its position is not taken: '+[peer.lap,peer.x]);
+    packet(1,'rf-peer',2,500,4);
+    ok(peer.lap===4&&t.crossedLine(peer)&&!t.inRace(peer),'a packet with lap 4 of 3 puts it out of the race at once');
+    ok(peer.x===1000&&peer.netBuf.length===0&&peer.hit.flip>now,'where it was stopped, still held');
+    packet(1,'rf-peer',3,500,2);ok(peer.lap===4,'a lower lap never takes it back');
+    ok(t.autoAttackTarget(me,'flip',now)?.slot===2&&!t.canTarget(me,'flip',peer),'it is not a target any more, the other truck is');
+    ok(!t.canReceiveImpact(peer,now+8000)&&!t.impact(peer,'stun',now+8000),'and nothing lands on it');
+    // A truck whose packet reaches only its last lap is still racing.
+    ok(t.impact(other,'stun',now)&&other.hit.stun>now,'the other truck is held by an EMP');
+    other.lap=2;packet(2,'rf-other',1,100,3);
+    ok(other.lap===3&&t.inRace(other)&&other.x===1400,'a packet on the last lap lifts its lap count but not the truck out of the race');
+    // Without a hold the same packet is an ordinary one.
+    const free=t.makeCar(3,{vIdx:0,id:'rf-free',isRemote:true});clear(free);Object.assign(free,{x:1600,y:0,spIdx:80,lap:3,cp:4});g.cars=[me,peer,other,free];
+    packet(3,'rf-free',1,1700,4);ok(free.netBuf.length===1&&free.netBuf[0].x===1700,'a truck that is not held has its position buffered as usual');
+    return 'locked remote truck: lap taken, position not, out of the race at once';
+   }finally{restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
+def gold_targets(b):
+ ctx,p=race_page(b)
+ try:
+  print('Gold targets',p.evaluate("()=>{"+RW_PRE+r"""
+   const leases=t.leases();const leased=[];
+   try{
+    g.pickups=[];g.mySlot=0;
+    const full=['oil','seal','spin','baffle','stun','rally','flip','ground'];
+    const progress=[.3,.9,.8,.7];
+    // Slot 0 is this page's own truck; 1 to 3 are first to third. o = {remote,bot,age (ms since the last packet),away}
+    const build=(specs,mine=.3)=>{
+      const cars=[];elapsed+=10;
+      specs.forEach((o,i)=>{const slot=i;const c=t.makeCar(slot,{vIdx:0,id:'gt-'+slot,isMe:slot===0,isRemote:!!o.remote,isBot:!!o.bot});clear(c);
+        Object.assign(c,{x:250+450*slot,y:460,spIdx:0,progress:slot===0?mine:o.progress??progress[slot],team:o.team??null,lap:1,cp:0});
+        c.lastNetAt=performance.now()-(o.age??0);if(o.away){leases.set(c.id,{away:performance.now(),seen:performance.now(),act:performance.now()});leased.push(c.id);}
+        cars.push(c);});
+      g.cars=cars;t.shots.splice(0);return cars;};
+    const drop=()=>{for(const id of leased.splice(0))leases.delete(id);};
+    const tgt=(k='flip')=>t.goldTarget(g.cars[0],k)?.slot;
+    const me={},R={remote:true},gone={remote:true,age:2000},away={remote:true,away:true};
+    // driverGone
+    {const c=build([me,{...R,age:0},{...R,age:1499},{...R,age:1501},{...gone,bot:true},{age:5000},away]);
+     const [,a,b,d,botRemote,local,aw]=c;
+     ok(!t.driverGone(a)&&!t.driverGone(b)&&t.driverGone(d),'a remote truck is gone after 1500 ms without a packet: '+[a,b,d].map(t.driverGone));
+     ok(!t.driverGone(botRemote)&&!t.driverGone(local)&&!t.driverGone(c[0]),'never a bot, a local truck or my own');
+     ok(t.driverGone(aw),'a lease that says away is gone, whatever the last packet');
+     aw.isBot=true;ok(!t.driverGone(aw),'but not a bot with that lease');
+     leases.delete(aw.id);aw.isBot=false;ok(!t.driverGone(aw),'and a lease without the flag is not');drop();}
+    // goldTarget
+    for(const k of ['flip','stun']){
+      build([me,R,R,R].map((o,i)=>({...o,age:0})));
+      ok(tgt(k)===1,k+': everybody driving: the leader');
+      build([me,{...R,age:1000},R,R]);ok(tgt(k)===1,k+': a packet one second old is a driver who is there: the leader');
+      build([me,{...R,age:1499},R,R]);ok(tgt(k)===1,k+': 1499 ms: still the leader');
+      build([me,{...R,age:1501},R,R]);ok(tgt(k)===2,k+': 1501 ms: second place');
+      build([me,gone,R,R]);ok(tgt(k)===2,k+': a leader whose last packet is 2 s old: second place');
+      build([me,away,R,R]);ok(tgt(k)===2,k+': a leader whose lease says away: second place');drop();
+      build([me,gone,away,R]);ok(tgt(k)===3,k+': first and second gone: third');drop();
+      build([me,gone,away,gone]);ok(tgt(k)===1,k+': every candidate gone: the plain first');drop();
+      build([me,R,gone,gone]);ok(tgt(k)===1,k+': the leader driving, the others gone: the leader');drop();
+      build([me,gone]);ok(tgt(k)===1,k+': the only candidate is taken even when gone');
+      build([me,{...gone,bot:true},R,R]);ok(tgt(k)===1,k+': a bot is never skipped, whatever its packet clock');
+      build([me,{bot:true,age:9000,away:true},R,R]);ok(tgt(k)===1,k+': nor a bot with an away lease');drop();
+      build([me,{age:9000,away:true},R,R]);ok(tgt(k)===1,k+': nor a local truck');drop();
+      build([me,{...gone,team:'red'},R,R],.3);g.cars[0].team='red';ok(tgt(k)===2,k+': a teammate is no target, gone or not');
+      build([me,R,gone,R]);g.cars[1].retired=true;ok(tgt(k)===3,k+': a retired leader is passed over, then the gone second is: third');
+      build([me,R,gone,R]);g.cars[1].finished=true;g.cars[1].lap=4;ok(tgt(k)===3,k+': so is one that has finished');
+    }
+    // The leader collects the gold crate: the first rival is second place; gone, it is third.
+    build([me,gone,R],.95);g.cars[1].progress=.8;g.cars[2].progress=.7;ok(tgt()===2,'the leader collecting gold with second place gone shoots third');
+    build([me,R,R],.95);g.cars[1].progress=.8;g.cars[2].progress=.7;ok(tgt()===1,'and second place when it is driving');
+
+    // grantPickup fires the gold shot at that truck.
+    const collect=(kind)=>{const c=g.cars[0];c.bag=full.slice();c.useAt=t.raceClock()+2000;
+      const d={id:7000+Math.floor(Math.random()*999),kind,x:c.x,y:c.y,k:c.spIdx,alive:true};g.pickups=[d];t.checkPickups();t.checkPickups();return d;};
+    for(const [kind,k] of [['goldFlip','flip'],['goldStun','stun']]){
+      build([me,R,R,R]);let d=collect(kind),m=t.shots.at(-1);
+      ok(!d.alive&&m&&m.gold&&m.k===k&&m.dst===1,kind+': everybody driving: fired at the leader '+JSON.stringify(m&&[m.dst,m.k]));
+      build([me,gone,R,R]);d=collect(kind);m=t.shots.at(-1);
+      ok(!d.alive&&t.shots.length===1&&m.gold&&m.dst===2,kind+': the leader is gone: fired at the next live truck, not the empty one: '+(m&&m.dst));
+      build([me,away,gone,R]);d=collect(kind);m=t.shots.at(-1);ok(t.shots.length===1&&m.dst===3,kind+': two gone: third: '+(m&&m.dst));drop();
+      build([me,gone,R],.95);g.cars[1].progress=.8;g.cars[2].progress=.7;d=collect(kind);m=t.shots.at(-1);
+      ok(t.shots.length===1&&m.dst===2&&t.pickupEffects.at(-1).targetSlot===2,kind+': the leader collects with second place gone: third, and the receipt says so: '+(m&&m.dst));
+      build([me,gone]);d=collect(kind);m=t.shots.at(-1);ok(!d.alive&&m&&m.dst===1,kind+': the only rival is gone: still shot at, the box is not wasted');
+    }
+
+    // A gold shot whose target leaves the race goes to the next live truck by the same rule.
+    const gold=(c,dst,k='flip')=>{const now=t.raceClock();t.shots.push({k,gold:true,src:0,dst,x:c.x,y:c.y,sp:c.spIdx,at:now,end:now+t.shotFlight(k),until:now+t.shotFlight(k)});return t.shots.at(-1);};
+    {build([me,R,R,R]);let m=gold(g.cars[0],1);g.cars[1].retired=true;
+     ok(t.retargetShots(t.raceClock()+100)&&m.dst===2&&m.gold,'the target retires: the next live truck, second');
+     build([me,R,gone,R]);m=gold(g.cars[0],1);g.cars[1].retired=true;
+     ok(t.retargetShots(t.raceClock()+100)&&m.dst===3,'the next one is gone: third');
+     build([me,R,away,gone]);m=gold(g.cars[0],1);g.cars[1].retired=true;
+     ok(t.retargetShots(t.raceClock()+100)&&m.dst===2&&!m.done,'every candidate gone: the plain first of them');drop();
+     build([me,R,gone,R]);m=gold(g.cars[0],1);g.cars[1].finished=true;g.cars[1].lap=4;
+     ok(t.retargetShots(t.raceClock()+100)&&m.dst===3,'the target finishes: the same');
+     build([me,R,R,R]);m=gold(g.cars[0],1);
+     ok(!t.retargetShots(t.raceClock()+100)&&m.dst===1,'a target still racing keeps the shot, even a gone one'); g.cars[1].lastNetAt=0;
+     ok(!t.retargetShots(t.raceClock()+100)&&m.dst===1,'(a gone leader is not swapped out in flight; only the choice at launch)');}
+    return 'goldTarget skips gone drivers, never bots or local trucks; grantPickup and retargetShots use it';
+   }finally{for(const id of leased)leases.delete(id);restore();}
+  }"""),flush=True)
+ finally:ctx.close()
+
 def rooms(b):
  for access in ['public','named','hidden']:
   ch,h=visit(b,mode='multi');cg,g=visit(b,mode='multi')
@@ -2244,7 +2949,10 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   solo_opponents(b);local(b);personal_pickups(b);catchup_rally(b);missile_pressure(b);missile_homing(b);emp_following(b);finished_trucks(b);airlift_item(b);water_puddle(b);automatic_attack(b);emp_supply(b);camera_rules(b)
+   default_tests=[solo_opponents,local,personal_pickups,catchup_rally,missile_pressure,missile_homing,emp_following,finished_trucks,jack_leap,jack_answer,jack_rack_timing,oil_slick,shield_rules,rally_boost,remote_finish,gold_targets,airlift_item,water_puddle,automatic_attack,emp_supply,camera_rules]
+   wanted=[n for n in args.only.split(',') if n]
+   for test in default_tests:
+    if not wanted or test.__name__ in wanted:test(b)
   if args.hosting:hosting(b)
   if args.capacity:capacity(b)
   if args.rooms or args.live:rooms(b)
