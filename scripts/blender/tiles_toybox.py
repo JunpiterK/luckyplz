@@ -1919,6 +1919,101 @@ def yacht_toy():
 
 
 TOYS['yacht'] = yacht_toy
+
+
+def _felt(name, color):
+    """펠트 — 다른 분류 아이콘(2026-11-26 펠트 아트)과 맞추려고 보풀 있는 천 재질을 흉내 낸다.
+    높은 거칠기 + 시인(Sheen) + 고운 노이즈 범프. 코팅 광택은 없다."""
+    key = 'felt_' + name
+    if key in _MATS:
+        return _MATS[key]
+    m = mat(key, color, rough=0.92, coat=0.0)
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    for k, v in (("Sheen Weight", 0.35), ("Sheen Roughness", 0.5), ("Sheen Tint", (*color, 1))):
+        try:
+            b.inputs[k].default_value = v
+        except Exception:
+            pass
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    nz = nt.nodes.new('ShaderNodeTexNoise')
+    nz.inputs["Scale"].default_value = 70.0
+    nz.inputs["Detail"].default_value = 12.0
+    nz.inputs["Roughness"].default_value = 0.75
+    nz2 = nt.nodes.new('ShaderNodeTexNoise')
+    nz2.inputs["Scale"].default_value = 18.0
+    nz2.inputs["Detail"].default_value = 3.0
+    mix = nt.nodes.new('ShaderNodeMath')
+    mix.operation = 'MULTIPLY_ADD'
+    mix.inputs[1].default_value = 0.35
+    bump = nt.nodes.new('ShaderNodeBump')
+    bump.inputs["Strength"].default_value = 0.85
+    bump.inputs["Distance"].default_value = 0.05
+    # 색 얼룩 — 펠트는 섬유 밀도 차이로 톤이 미세하게 들쭉날쭉하다
+    ramp = nt.nodes.new('ShaderNodeMixRGB')
+    ramp.blend_type = 'MULTIPLY'
+    ramp.inputs[0].default_value = 0.22
+    ramp.inputs[1].default_value = (*color, 1)
+    nt.links.new(nz.outputs["Color"], ramp.inputs[2])
+    nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], nz2.inputs["Vector"])
+    nt.links.new(nz2.outputs["Fac"], mix.inputs[0])
+    nt.links.new(nz.outputs["Fac"], mix.inputs[2])
+    nt.links.new(mix.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def _stitch_line(a, b, n, m, parent, r=0.016):
+    """바느질 땀 — a→b 직선을 n 등분한 짧은 캡슐(빈칸을 두고)."""
+    a, b = Vector(a), Vector(b)
+    for k in range(n):
+        t0, t1 = (k + 0.18) / n, (k + 0.72) / n
+        capsule(a.lerp(b, t0), a.lerp(b, t1), r, m, parent=parent)
+
+
+def _stitch_arc(R, z, a0, a1, n, m, parent, y0=0.0, r=0.016):
+    """수평 원호(중심 x=0, y=y0, 높이 z) 위의 바느질 땀."""
+    for k in range(n):
+        t0 = a0 + (a1 - a0) * (k + 0.18) / n
+        t1 = a0 + (a1 - a0) * (k + 0.72) / n
+        capsule((math.cos(t0) * R, y0 + math.sin(t0) * R, z), (math.cos(t1) * R, y0 + math.sin(t1) * R, z), r, m, parent=parent)
+
+
+def cat_popular():
+    """인기게임 (2026-12-07 운영자: 메인 맨 왼쪽 분류) — 빨간 펠트 받침 위 머스터드 펠트 우승컵 + 앞면 별 + 위로 뜬 별.
+    다른 분류 아이콘(펠트·크림 바느질·황동 포인트)과 같은 문법."""
+    g = group("cat-popular", math.radians(-14))
+    # 펠트 아이콘에는 잉크 외곽선이 없다 — 이 장면만 Freestyle 을 끈다(땀 하나하나에 테가 생긴다)
+    bpy.context.scene.render.use_freestyle = False
+    RED = _felt('red', (0.80, 0.12, 0.09))
+    MU = _felt('mustard', (0.98, 0.64, 0.10))
+    CR = _felt('cream', (0.93, 0.85, 0.70))
+    ST = _felt('stitch', (0.97, 0.92, 0.80))
+    box((1.16, 0.8, 0.34), (0, 0, 0.17), RED, bevel=0.09, seg=4, parent=g)
+    _stitch_line((-0.5, -0.405, 0.27), (0.5, -0.405, 0.27), 9, ST, g)
+    _stitch_line((-0.5, -0.405, 0.07), (0.5, -0.405, 0.07), 9, ST, g)
+    box((0.86, 0.6, 0.14), (0, 0, 0.4), CR, bevel=0.05, seg=4, parent=g)
+    cyl(0.24, 0.09, (0, 0, 0.51), MU, bevel=0.035, parent=g)
+    cyl(0.09, 0.32, (0, 0, 0.7), MU, bevel=0.0, parent=g)
+    sph(0.14, (0, 0, 0.74), GOLD(), scale=(1, 1, 0.7), parent=g, seg=32)
+    sph(0.32, (0, 0, 1.0), MU, scale=(1, 1, 0.55), parent=g, seg=40)
+    cone(0.3, 0.66, 0.66, (0, 0, 1.3), MU, parent=g)
+    torus(0.66, 0.06, (0, 0, 1.63), GOLD(), parent=g)
+    cyl(0.6, 0.012, (0, 0, 1.637), _felt('mustard_in', (0.55, 0.30, 0.04)), bevel=0.0, parent=g)
+    _stitch_arc(0.62, 1.53, math.radians(200), math.radians(340), 11, ST, g)
+    for s in (-1, 1):
+        torus(0.22, 0.065, (s * 0.62, 0.0, 1.29), MU, rot=(math.radians(90), 0, 0), parent=g)
+    # 앞면 빨간 펠트 별 — 컵 앞 표면(반지름 ≈0.5)에 붙인다
+    prism(star_pts(0.23, 0.1), 0.07, (0, -0.5, 1.28), RED, parent=g)
+    # 위로 떠오르는 머스터드 펠트 별 셋 — 룰렛·과녁 아이콘의 별과 같은 색
+    for (x, z, ro, ri) in ((0.2, 2.12, 0.3, 0.13), (-0.64, 1.98, 0.15, 0.065), (0.82, 1.86, 0.11, 0.05)):
+        prism(star_pts(ro, ri), 0.09, (x, -0.1, z), MU, parent=g)
+    return g
+
+
+TOYS['cat-popular'] = cat_popular
 HOME_IDS =['roulette', 'car-racing', 'glory-racing', 'dice', 'ladder', 'bingo', 'team', 'retro', 'balloon']
 
 if __name__ == "__main__":
