@@ -88,6 +88,18 @@ def offroad_short_link():
     which is what lets /ops/ count these visits apart from direct ones; mirror it here."""
     return redirect('/games/offroad/?utm_source=yt-shorts', code=302)
 
+
+def gone_page(rest=''):
+    """410 Gone for the sections removed on 2026-08-18, with the 404 page as the body.
+    On Pages functions/_gone.js does this (public/_redirects cannot return 410)."""
+    response = send_file(os.path.join(PUBLIC, '404.html'), conditional=False)
+    response.status_code = 410
+    return response
+
+for _section in ('blog', 'tools', 'labs', 'all', 'unsubscribe'):
+    for _rule in ('/' + _section, '/' + _section + '/', '/' + _section + '/<path:rest>'):
+        app.add_url_rule(_rule, 'gone_page', gone_page)
+
 with (Path(__file__).parent / 'scripts/og-assets/invite-share-text.json').open(encoding='utf8') as f:
     INVITE_TEXT = json.load(f)
 

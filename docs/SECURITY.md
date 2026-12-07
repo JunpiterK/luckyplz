@@ -50,8 +50,9 @@ select policyname, cmd, roles from pg_policies where schemaname='storage' and ta
 **Cloudflare:**
 - WAF → Rate limiting rules(무료 1개): `POST /api/p` 와 `/r/*` 를 IP 당 분당 30~60회로 제한(Workers 하루 10만 건 무료 한도 보호). Bot Fight Mode 켜기
 - SSL/TLS → Edge Certificates → "Always Use HTTPS" 켜기, HSTS 는 `_headers` 와 중복되므로 켜도 무방
-- `curl -I https://luckyplz.com/blog/` 로 410 이 오는지 확인 — Pages `_redirects` 는 200/301/302/303/307/308 만 문서화돼 있어 `410` 줄이 무시될 수 있다. 404 가 오면 `noindex` 가 붙은 404 로 두거나 Functions 로 410 을 반환(단, Functions 호출은 무료 한도를 쓴다)
-- Workers 무료 한도: `/` · `/r/*` · `/api/p` 가 한도를 공유한다. 한도가 문제가 되면 Workers Paid($5/월)가 가장 싸다
+- 옛 경로 410 — 2026-12-07 확인: Pages `_redirects` 는 200/301/302/303/307/308 만 받아 `410` 줄이 넉 달 동안 무시됐다(실제 응답 404). 지금은 `functions/_gone.js` 가 410 을 낸다. 확인은 `LP_DEPLOY_URL=https://luckyplz.com node --test scripts/removed-routes.test.mjs`
+- Workers 무료 한도: `/` · `/r/*` · `/api/p` · 옛 경로 410(`/blog` `/tools` `/labs` `/all` `/unsubscribe`)이 한도를 공유한다. 옛 경로로 크롤러가 몰리면 위 Rate limiting 대상에 넣는다. 한도가 문제가 되면 Workers Paid($5/월)가 가장 싸다
+- 한도를 다 쓴 날의 동작: Workers & Pages → `luckyplz` → Settings → Runtime → **Fail open / closed**. `Fail open` 이면 함수 없이 정적 파일이 그대로 나가(홈은 뜨고, 옛 경로는 404, 방문 통계·초대 링크는 그날 멈춤) 사이트가 죽지 않는다. `Fail closed` 면 함수 경로가 전부 오류 화면이다 — 홈(`/`)도 함수 경로다
 
 **저장소 / 비밀:**
 - 저장소 `JunpiterK/luckyplz` 는 **공개**다. 보안 SQL 은 **운영 DB 에 먼저 적용하고 나서** 커밋·푸시할 것(취약점 설명 문서·마이그레이션이 먼저 공개되면 그 사이가 창이 된다). 비공개로 돌리는 것도 방법(Pages 는 비공개 저장소 배포 가능)

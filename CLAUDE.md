@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### 하지 말 것 (되돌리기 금지)
 
 - **홈·푸터·게임 페이지에 블로그/도구/랩 링크를 다시 추가하지 말 것.** 의도적으로 전부 제거했다.
-- `/blog/`·`/tools/`·`/labs/`·`/all/` 경로를 되살리지 말 것. `public/_redirects` 에서 **410 Gone** 으로 색인 제거 중이다.
+- `/blog/`·`/tools/`·`/labs/`·`/all/` 경로를 되살리지 말 것. Pages Function(`functions/_gone.js`)이 **410 Gone** 을 돌려줘 색인에서 내리는 중이다.
 - 콘텐츠가 필요하면 **게임에 대한 콘텐츠**를 만든다. 게임과 무관한 주제는 `luckyplz_blog` 쪽 일이다.
 
 ### 사이트 구조 (2026-08-19 확정 — 되돌리기 금지)
@@ -215,7 +215,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 3. **불가피하게 여러 대형 커밋이 필요하면 푸시 사이에 30분 이상** 둔다
 4. `remote: Your account is suspended` 가 보이면 루프 재시도 금지. ~30분 대기 후 작은 fetch 로 확인
 
-**Removed URLs (410 Gone).** 2026-08-18 분리로 사라진 `/blog/*`·`/tools/*`·`/labs/*`·`/all*`·`/unsubscribe/*` 는 `public/_redirects` 에서 **410 Gone** 을 반환한다. 404 로 오래 방치하면 크롤 예산과 품질 평가에 불리하므로, 의도적 제거임을 알려 색인에서 빠르게 내리기 위함이다. 콘텐츠가 다른 도메인에 다시 올라가면 그때 301 로 교체한다. 410 은 `public/404.html` 을 본문으로 쓴다.
+**Removed URLs (410 Gone).** 2026-08-18 분리로 사라진 `/blog/*`·`/tools/*`·`/labs/*`·`/all*`·`/unsubscribe/*` 는 **410 Gone** 을 반환한다. 404 로 오래 방치하면 크롤 예산과 품질 평가에 불리하므로, 의도적 제거임을 알려 색인에서 빠르게 내리기 위함이다. 콘텐츠가 다른 도메인에 다시 올라가면 그때 301 로 교체한다. 410 은 `public/404.html` 을 본문으로 쓴다.
+- **410 은 Pages Function 이 낸다** — `functions/_gone.js` + 그 옆 다섯 폴더(`blog` `tools` `labs` `all` `unsubscribe`)의 `[[path]].js`. 410 한 번이 Functions 호출 1건(무료 한도, `/api/p` 와 같은 주머니)이다. `_middleware` 로 합치지 말 것 — 모든 요청이 한도를 쓴다
+- **`public/_redirects` 의 두 함정 (2026-12-07 확인).** ① 받는 상태 코드는 200·301·302·303·307·308 뿐이고 **다른 코드 줄은 경고 없이 버려진다** — 410 줄이 2026-08 부터 넉 달 동안 무시돼 옛 경로가 그냥 404 였다. ② `/x/* /x/index.html 200` 처럼 목적지가 `/index(.html)` 로 끝나는 와일드카드 줄은 '무한 루프'로 버려진다 — 프로필 주소 `/u/<닉네임>` 이 같은 이유로 404 였다(목적지를 `/u/` 로 고침)
+- `_redirects` 나 위 함수를 고치면 `node --test scripts/removed-routes.test.mjs`, 배포 뒤에는 `LP_DEPLOY_URL=https://luckyplz.com` 을 붙여 실제 응답까지 본다. **"규칙을 적었다"와 "운영에서 그렇게 응답한다"는 다르다** — 로컬 `server.py` 는 따로 흉내 낸 것이라 운영 문제를 못 잡는다
 
 **자리 비움 처리 — 전화·앱 전환·다른 창 (2026-12-03, [docs/stability/LIFECYCLE_AUDIT_2026-12-03.md](docs/stability/LIFECYCLE_AUDIT_2026-12-03.md)).** 기준은 오프로드(1인 시계 정지·blur 감지·입력 리셋·소리 정지·멀티 자리비움 유예). 공용 장치 3개:
 - **소리 가드** — 게임 31종 `<head>` 의 `<!--lp-away-guard:start/end-->` 펜스(원천 `scripts/lp_away_guard.js`, `python scripts/inject-away-guard.py` 로 인라인, 멱등·`--check`). 숨김·일시정지 창 동안 WebAudio 는 스피커 앞 게이트 게인 0, HTMLAudio 는 멈췄다 되살림, iOS 통화 뒤 'interrupted' 문맥은 다음 터치에 resume. `ctx.suspend()` 로 바꾸지 말 것 — 숨은 동안 타이머가 예약한 소리가 재개 순간 한꺼번에 터진다. 게임 스크립트보다 먼저 실행돼야 해서 인라인이다. **새 게임은 주입 스크립트를 다시 돌린다.** 오프로드는 자체 처리라 제외
