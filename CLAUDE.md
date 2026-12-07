@@ -52,7 +52,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **메인 = 5분류 버튼 + 분류별 타일 (2026-12-07 운영자 개편 — 2026-09-25 5분류와 아래 8타일 규칙을 대체).** `public/index.html` 의 `LP_CATS`:
 인기게임(맨 왼쪽 · 운영자가 고르는 대표·인기 게임 — 지금 방구차 레이스·팀 뽑기·윷놀이·브롤런) / 랜덤뽑기(룰렛·카레이싱·브롤런·주사위·사다리·팀·풍선·제비뽑기·**빙고·로또**) / 아케이드 / 미션게임 / 보드게임.
 - **'전체' 분류와 분류 버튼 옆 돋보기(이름 검색)는 폐지** — 홈은 `lpGameSearch.js` 를 싣지 않는다(이름 검색은 `/games/` 목록에만). 추첨게임 분류는 랜덤뽑기로 합쳤다
-- 옛 주소 `#draw`·`#gamesGrid`·`?q=` 와 저장된 `lp_home_cat` = `all`/`draw` 는 `lpCatCurrent` 가 랜덤뽑기(또는 저장된 분류)로 받는다. 기본 분류는 여전히 랜덤뽑기(해시 없음)
+- 옛 주소 `#draw`·`#gamesGrid`·`?q=` 와 저장된 `lp_home_cat` = `all`/`draw` 는 `lpCatCurrent` 가 받는다(`#draw` → 랜덤뽑기, 나머지 → 저장된 분류 또는 기본). **기본 분류 = 인기게임**(해시 없음, 2026-12-07 운영자). 랜덤뽑기는 `#random`
 - 인기게임 아이콘 `toy-cat-popular.webp` 는 `tiles_toybox.py` 의 `cat_popular`(펠트 흉내 재질, Freestyle 끔)로 찍었다. 나머지 분류 아이콘은 2026-11-26 외부 펠트 아트라 스크립트로 재현되지 않는다
 분류 아이콘은 `toy-cat-<id>.webp`(PC 만 보임, 폰 ≤760px 은 숨김). 마지막 선택은 localStorage `lp_home_cat`, `#arcade` 같은 해시로 직접 연결. 랜덤뽑기·빙고만 런치 다이얼로그, 나머지는 바로 이동. 레트로 입구 타일은 폐지(아케이드 분류가 대체), `/arcade/` 페이지는 검색 유입용으로 유지.
 타일은 아이콘+이름만(설명은 PC 툴팁) — `lpFitTiles` 참조. 새 게임은 `LP_CATS` 에 id 를 넣고 `GAMES_*` 배열·I18N 이름·`LP_TINT_MORE` 를 채운다.

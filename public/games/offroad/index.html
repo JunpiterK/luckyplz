@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796630710">
+<meta name="lp-build" content="1796631546">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796630710";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796631546";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -4229,6 +4229,8 @@ function restoreStock(c,stored){
   c.bagWireIndices=bag.length!==stored.length&&!isMpHost()?indices:null;
 }
 const GOLD_UPGRADE_CHANCE=.45,MAX_PUBLIC_GOLD=1;
+// How long a station stays empty after any truck takes its crate.
+const STATION_REFILL_MS=3000;
 const CATCHUP_GAP=.08,BIG_CATCHUP_GAP=.16;
 // Gold crates are cut with the attack stations. A shared gold crate usually waits longer for a truck than its rest
 // lasts, so two at once were what set the pace: one at a time halves that. In a crowded race, where they are taken
@@ -4279,8 +4281,8 @@ function rollPickupKind(pool,live,random=rng){
 }
 function restockPublicGold(live,now,random=rng){
   if(now-Math.max(G.supply.publicAt,G.raceStartAt)<PUBLIC_GOLD_REST||publicGoldCount(live)>=MAX_PUBLIC_GOLD)return false;
-  // Personal stations stay on the track. Re-roll a clear attack station so gold still circulates on later laps.
-  const sites=live.filter(p=>isPersonalPickup(p)&&ATTACK_DROPS.includes(p.kind)&&!pickupSiteOccupied(p.x,p.y));
+  // Stations restock instead of leaving the track. Re-roll a clear, stocked attack station so gold still circulates on later laps.
+  const sites=live.filter(p=>isStationCrate(p)&&ATTACK_DROPS.includes(p.kind)&&!stationRestocking(p,now)&&!pickupSiteOccupied(p.x,p.y));
   if(!sites.length)return false;
   const site=sites[Math.floor(random()*sites.length)];
   const kind=rollPickupKind(site.kind==='flip'||site.kind==='stun'?[site.kind]:GOLD_BASE_POOL,live,random);
@@ -4381,12 +4383,16 @@ function updateCatchupRally(now){
   return dropChanged||(rallySupplyDirty&&now-rallySaveAt>=1000);
 }
 function isSupplyGate(p){return Number.isInteger(p.gate)&&p.gate>=0&&!Number.isInteger(p.catchupSlot);}
-function isPersonalPickup(p){return isSupplyGate(p)&&!p.shared&&!!ITEMS[p.kind]&&!GOLD_ITEM_BASE[p.kind];}
-function isLapPickup(p){return isPersonalPickup(p)||isRallySupply(p);}
+// A regular station crate is shared by every truck, bots included: whoever reaches it first breaks it on every screen,
+// and the station restocks STATION_REFILL_MS later. Each truck still takes a given station once per lap (pickupLaps).
+function isStationCrate(p){return isSupplyGate(p)&&!p.shared&&!!ITEMS[p.kind]&&!GOLD_ITEM_BASE[p.kind];}
+function isLapPickup(p){return isStationCrate(p)||isRallySupply(p);}
+function stationRestocking(p,now=raceClock()){return isSupplyGate(p)&&p.refillAt>now;}
 function pickupVisibleFor(p,c,lap=c?.lap){
   if(isRallySupply(p))return c?.slot===p.rallyOwnerSlot&&p.rallyLap===lap&&!c.finished&&!c.retired;
   if(Number.isInteger(p.catchupSlot))return c?.slot===p.catchupSlot&&p.catchupUntil>raceClock()&&catchupEligibleAtPickup(c);
-  return !c||!isPersonalPickup(p)||(c.pickupLaps?.[p.gate]||0)<lap;
+  if(stationRestocking(p))return false;
+  return !c||!isStationCrate(p)||(c.pickupLaps?.[p.gate]||0)<lap;
 }
 function canCollectDrop(c,p,lap=c.lap){
   if(isRallySupply(p)){
@@ -4537,23 +4543,26 @@ function grantPickup(c,p,contact=c,lap=c.lap){
       if(!target||!launchItemShot(c,weapon,target,now,contact,true))return false;
     }else if(personalRally){c.rallyUntil=now+ITEMS.rally[4];c.hit.rallyAt=now;}
     else c.bag.push(kind);
-    const personal=isPersonalPickup(p);
-    if(personal)(c.pickupLaps??={})[p.gate]=lap;
+    // A bot's pickup empties the station exactly like a player's.
+    const station=isStationCrate(p);
+    if(station){(c.pickupLaps??={})[p.gate]=lap;p.refillAt=now+STATION_REFILL_MS;}
     else p.alive=false;
     if(weapon&&isSupplyGate(p)){
       const index=G.pickups.indexOf(p);
       if(index>=0){
-        // The shared prize uses this driver's turn. Keep the normal supply open to everyone else.
+        // The gold prize uses this driver's turn at the station, which restocks with its regular crate.
         const laps=(c.pickupLaps??={}),claimLap=contact.lap??c.lap;
         laps[p.gate]=Math.max(laps[p.gate]||0,claimLap);
-        G.pickups[index]={id:G.nextPickupId++,gate:p.gate,kind:p.regularKind||weapon,k:p.k,x:p.x,y:p.y,val:p.val,alive:true};
+        G.pickups[index]={id:G.nextPickupId++,gate:p.gate,kind:p.regularKind||weapon,k:p.k,x:p.x,y:p.y,val:p.val,alive:true,
+          refillAt:now+STATION_REFILL_MS};
         if(p.alt)Object.assign(G.pickups[index],{alt:p.alt,altLap:p.altLap});
       }
     }
     const e={seq:++pickupSeq,id:p.id,at:now,x:p.x,y:p.y,sp:p.k,heading:contact.ang??c.ang,kind,slot:c.slot,rack,
       magnetic:magnetActive(c,now)&&!touchesSupplyCase(c,p,contact)&&Math.hypot(contact.x-p.x,contact.y-p.y)>=30};
     if(target)e.targetSlot=target.slot;
-    if(personal||personalRally)e.lap=lap;
+    if(station)e.gate=p.gate;
+    if(station||personalRally)e.lap=lap;
     if(personalRally)e.rallyOwnerSlot=p.rallyOwnerSlot;
     if(Number.isInteger(p.catchupSlot))e.catchupSlot=p.catchupSlot;
     if(G.online){
@@ -4823,8 +4832,11 @@ function drawPickup(p, tr, nowSec){
   const h=tr.surfaceH(p.x,p.y,p.k);
   if(ITEMS[p.kind]){
     const driver=G.cars[G.mySlot],kind=supplyKindForLap(p,driver?.lap);
-    const sh=proj(p.x,p.y,h),s=pickupCrateScale(sh[2]),gold=!!GOLD_ITEM_BASE[kind];
+    const sh=proj(p.x,p.y,h),gold=!!GOLD_ITEM_BASE[kind];
     const still=reduceMotion.matches;
+    // A restocked station pops back up from the ground instead of blinking in.
+    const back=p.refillAt!=null&&!still?(raceClock()-p.refillAt)/260:1;
+    const s=pickupCrateScale(sh[2])*(back<1?.35+.65*back*(2-back)+.14*Math.sin(Math.PI*back):1);
     ctx.save();ctx.translate(sh[0],sh[1]);ctx.scale(s,s);
     ctx.drawImage(softShadow,-23,-8,49,17);
     if(gold){
@@ -6204,7 +6216,8 @@ const CRATE_BREAK_MS=480;
 function drawCrateBreak(e,ground,age){
   const t=Math.min(1,age/CRATE_BREAK_MS),s=pickupCrateScale(ground[2]);
   const angle=cameraAngle(e.heading,viewDepth(e.x,e.y)),dx=Math.cos(angle),dy=Math.sin(angle);
-  const sprite=pickupCrateSprite(e.kind),fade=Math.min(1,(1-t)*3.2),gold=!!GOLD_ITEM_BASE[e.kind];
+  // A rival's crate breaks showing the item this viewer's lap would have found in it.
+  const kind=e.face||e.kind,sprite=pickupCrateSprite(kind),fade=Math.min(1,(1-t)*3.2),gold=!!GOLD_ITEM_BASE[kind];
   ctx.save();ctx.translate(ground[0],ground[1]);ctx.scale(s,s);
   // Low road dust and loose latches follow the sides while the lid lifts free.
   ctx.fillStyle=gold?'#ffcb63':'#c0ac88';ctx.globalAlpha=.36*(1-t);
@@ -6223,7 +6236,7 @@ function drawCrateBreak(e,ground,age){
   for(let i=0;i<(gold?7:5);i++){
     const a=i*1.26+e.seq*.71,reach=9+27*t,arc=20*4*t*(1-t);
     const x=Math.cos(a)*reach+dx*t*9,y=Math.sin(a)*reach*.5-arc;
-    ctx.strokeStyle=i%2?ITEMS[e.kind][1]:'#fff4ca';ctx.beginPath();
+    ctx.strokeStyle=i%2?ITEMS[kind][1]:'#fff4ca';ctx.beginPath();
     ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*3,y+Math.sin(a)*2);ctx.stroke();
   }
   ctx.restore();
@@ -7355,7 +7368,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796630710';
+      script.src = '/js/lpRoomsTurn.js?v=1796631546';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -8302,7 +8315,7 @@ const words={
  itemGuideTitle:['아이템 도감','Item guide','アイテム図鑑','道具手册'],
  phoneHelp:['전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.','Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.','着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。','来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'],
  supportItems:['주행·지원','Driving aids','走行・サポート','驾驶辅助'],attackItems:['공격·함정','Attacks & traps','攻撃・トラップ','攻击与陷阱'],defenseItems:['방어','Defense','防御','防御装备'],
- supportTip:['일반 보급은 차량마다 같은 지점에서 랩당 한 번씩 받습니다. 수리 키트 위치는 고정이고, 나머지 수비·지원 상자 품목은 내 랩에 따라 바뀝니다. 왼쪽 위 보관함의 아래 줄 5~8번을 사용하세요.','Each truck can collect a regular crate at each station once per lap. Repair kits stay in fixed locations. Other defense and support crates show what is available on your current lap. Use slots 5–8 on the lower row at the top left.','通常の補給は各車両が同じ地点で1周につき1回受け取れます。修理キットの場所は固定で、ほかの防御・支援の箱は自分の周回に応じて中身が変わります。左上の下段、5〜8の枠で使えます。','每辆车每圈可在同一补给点领取一次普通道具。维修包的位置固定，其他防御和辅助箱会按你的当前圈数显示道具。使用左上角下排的 5–8 号栏位。'],
+ supportTip:['보급 상자는 봇을 포함한 모든 차가 함께 씁니다. 먼저 닿은 차가 가져가면 {refill}초 뒤 다시 채워지고, 같은 지점에서는 랩당 한 번만 받습니다. 수리 키트 위치는 고정이고, 나머지 수비·지원 상자 품목은 내 랩에 따라 바뀝니다. 왼쪽 위 보관함의 아래 줄 5~8번을 사용하세요.','All trucks, bots included, share the supply crates. The first truck to reach a crate takes it, the station restocks {refill} seconds later, and each truck collects at a station once per lap. Repair kits stay in fixed locations. Other defense and support crates show what is available on your current lap. Use slots 5–8 on the lower row at the top left.','補給の箱はボットを含む全車の共用です。先に触れた車が取ると{refill}秒後に補充され、同じ地点では1周につき1回まで受け取れます。修理キットの場所は固定で、ほかの防御・支援の箱は自分の周回に応じて中身が変わります。左上の下段、5〜8の枠で使えます。','补给箱由包括机器人在内的所有车辆共用。先碰到的车拿走后，{refill} 秒后补充；每辆车每圈在同一补给点只能领取一次。维修包的位置固定，其他防御和辅助箱会按你的当前圈数显示道具。使用左上角下排的 5–8 号栏位。'],
  attackTip:['공격과 함정은 위 줄 1~4번입니다. 어느 것이든 한 번 누르면 바로 씁니다. 기름과 스파이크는 지금 달리는 자리에 설치되고, 미사일·물대포는 바로 앞 순위, EMP는 두 순위 앞(2등이면 1등)의 상대를 스스로 노립니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Attacks and traps use slots 1–4 on the top row. One tap uses any of them. Oil and spikes land where you are driving. Missiles and the water cannon aim themselves at the rival one place ahead of you, and an EMP at the rival two places ahead (the leader, from second). When you lead, all three aim one place behind.','攻撃・トラップは上段の1〜4です。どれも1回押すだけで使えます。オイルとスパイクは今走っている場所に設置され、ミサイル・放水砲は順位がすぐ上の相手を、EMPは2つ上の相手(2位なら1位)を自動で狙います。自分が1位なら、すぐ下の順位を狙います。','攻击和陷阱使用上排 1–4 号栏位，点一次即可使用。机油和路钉会放在当前车位，导弹和水炮会自动瞄准排名紧邻在前的对手，EMP 则瞄准再往前一名的对手（第二名时瞄准第一名）；自己领先时则瞄准紧随其后的对手。'],
  defenseTip:['수비 아이템은 아래 줄 5~8번을 사용합니다. 대응할 수 있는 아이템에 테두리가 켜집니다. 같은 실드가 켜져 있으면 여분은 보관됩니다.','Use the bottom row, slots 5–8, for defense. Items that can counter a current threat are highlighted. Spare shields stay in the rack while their matching shield is active.','防御アイテムは下段の5〜8で使えます。今の攻撃に対処できるアイテムの枠が光ります。同じシールドが有効な間は予備を消費しません。','防御道具使用下排 5–8 号栏位。能应对当前威胁的道具会高亮。同类护盾生效时会保留备用道具。'],
  flipGuide:['상대를 끝까지 따라가 직격하면 {s}초간 전복시킵니다. 미사일이 날아오는 동안 부스터나 점프 잭을 쓰거나 에어 호버로 떠 있으면 직격을 피합니다. 주변 상대 차량은 폭발에 가까울수록 더 밀려납니다.','Follows its target all the way in. A direct hit overturns the truck for {s} s. Fire your booster or a Spring jack while it closes, or ride an Air hover, to escape the direct hit. Nearby rivals are pushed away. Rivals closer to the blast are pushed farther.','相手を最後まで追尾し、直撃すると{s}秒間転倒させます。飛んでくる間にブースターかジャンプジャッキを使うか、エアホバーで浮いていれば直撃を避けられます。周囲の相手車両は爆心に近いほど大きく押し出されます。','会一路追踪目标，直接命中会使车辆翻覆 {s} 秒。在导弹飞来时使用加速或弹簧千斤顶，或开启气动悬浮，就能躲开直击。周围的对手车辆离爆心越近，被推得越远。'],
@@ -8847,14 +8860,21 @@ let pickupSeq=0,pickupReceipts=[],pickupEffects=[];
 function presentCratePickup(e){
   const car=G.cars[e.slot];
   if(!car||!ITEMS[e.kind]||document.hidden||G.screen!=='race')return;
+  let face=e.kind;
   if((e.lap!=null||Number.isInteger(e.catchupSlot))&&!car.isMe){
-    // Personal crates stay on my screen when someone else takes theirs, so only a small badge over that truck shows the pickup.
-    const me=G.cars[G.mySlot];
-    if(!me||Math.hypot(car.x-me.x,car.y-me.y)<560)addFloat(car.x,car.y,30,'',ITEMS[e.kind][1],car.spIdx,e.kind);
-    return;
+    // A shared station crate breaks on my screen too, showing the item my own lap would have found in it.
+    // A crate I never saw (a rival's own catch-up or rally supply, a station I already emptied this lap,
+    // or an older host's per-truck crate) only raises a small badge over that truck.
+    const me=G.cars[G.mySlot],seen=Number.isInteger(e.gate)&&(!me||(me.pickupLaps?.[e.gate]||0)<me.lap);
+    if(!seen){
+      if(!me||Math.hypot(car.x-me.x,car.y-me.y)<560)addFloat(car.x,car.y,30,'',ITEMS[e.kind][1],car.spIdx,e.kind);
+      return;
+    }
+    const station=G.pickups.find(p=>p.id===e.id);
+    if(station&&me&&ITEMS[supplyKindForLap(station,me.lap)])face=supplyKindForLap(station,me.lap);
   }
   const now=raceClock();
-  pickupEffects.push({...e,shownAt:now});
+  pickupEffects.push({...e,face,shownAt:now});
   pickupEffects=pickupEffects.filter(v=>now-v.shownAt<PICKUP_EFFECT_MS).slice(-MAX_PICKUP_RECEIPTS);
   const me=G.cars[G.mySlot],distance=me?Math.hypot(e.x-me.x,e.y-me.y):150;
   const level=car.isMe?1:Math.max(0,.45*(1-distance/430));
@@ -8906,7 +8926,7 @@ function renderItemGuide(group){
  }));
  const extra=group==='attack'?' '+L('goldCrateTip')
    .replace('{chance}',Math.round(GOLD_UPGRADE_CHANCE*1000)/10).replace('{limit}',MAX_PUBLIC_GOLD):'';
- list.scrollTop=0;$('itemGuideHint').textContent=L(group+'Tip')+extra;
+ list.scrollTop=0;$('itemGuideHint').textContent=L(group+'Tip').replace('{refill}',STATION_REFILL_MS/1000)+extra;
 }
 function setupRules(){
  for(const id of ['soloRule','nextRule','roomRule'])options(id,['clean','items']);
@@ -10644,9 +10664,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796630710"></script>
+<script src="/js/supabase-config.js?v=1796631546"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796630710" defer></script>
+<script src="/js/siteFooter.js?v=1796631546" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" data-help-page-locale aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
