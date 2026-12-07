@@ -155,8 +155,11 @@ SUPPLIES = """i=>{
    require(new Set(rotation).size===8&&!rotation.includes('cage')&&rotation.includes('baffle'),'all eight support and defense options across three laps');
    const [first,second]=g.cars;
    second.lap=2;
+   // Stations are shared: a crate one truck takes is gone for everyone until the station restocks.
    require(t.grantPickup(second,supplies[2])&&second.bag.at(-1)===t.supplyKindForLap(supplies[2],2)&&
-     t.grantPickup(first,supplies[2])&&first.bag.at(-1)==='airlift'&&!t.grantPickup(second,supplies[2]),
+     supplies[2].refillAt>0&&!t.grantPickup(first,supplies[2]),'a taken station is empty for every truck until it restocks');
+   supplies[2].refillAt=0;
+   require(t.grantPickup(first,supplies[2])&&first.bag.at(-1)==='airlift'&&(supplies[2].refillAt=0,!t.grantPickup(second,supplies[2])),
      'each driver receives the displayed supply for their own lap exactly once');
    require(t.supplyKindForLap(supplies[1],2)==='medkit'&&t.supplyKindForLap({kind:'tread'},3)==='tread',
      'repair and older supply records stay fixed');

@@ -4230,7 +4230,7 @@ function restoreStock(c,stored){
 }
 const GOLD_UPGRADE_CHANCE=.45,MAX_PUBLIC_GOLD=1;
 // How long a station stays empty after any truck takes its crate.
-const STATION_REFILL_MS=3000;
+const STATION_REFILL_MS=1500;
 const CATCHUP_GAP=.08,BIG_CATCHUP_GAP=.16;
 // Gold crates are cut with the attack stations. A shared gold crate usually waits longer for a truck than its rest
 // lasts, so two at once were what set the pace: one at a time halves that. In a crowded race, where they are taken
@@ -4835,7 +4835,7 @@ function drawPickup(p, tr, nowSec){
     const sh=proj(p.x,p.y,h),gold=!!GOLD_ITEM_BASE[kind];
     const still=reduceMotion.matches;
     // A restocked station pops back up from the ground instead of blinking in.
-    const back=p.refillAt!=null&&!still?(raceClock()-p.refillAt)/260:1;
+    const back=p.refillAt!=null&&!still?Math.max(0,raceClock()-p.refillAt)/260:1;
     const s=pickupCrateScale(sh[2])*(back<1?.35+.65*back*(2-back)+.14*Math.sin(Math.PI*back):1);
     ctx.save();ctx.translate(sh[0],sh[1]);ctx.scale(s,s);
     ctx.drawImage(softShadow,-23,-8,49,17);

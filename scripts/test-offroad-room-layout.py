@@ -118,7 +118,7 @@ def guest_kit_pickup(host, guest):
           Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','spin','spike','rally'],hit:{},guardUntil:0,useAt:0});
           const drop=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (c.pickupLaps[p.gate]||0)<c.lap&&(G.cars[0].pickupLaps[p.gate]||0)<G.cars[0].lap);
-          Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'tread'});
+          Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'tread',refillAt:0});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1].splice(0,6,c.bag,{}, {},0,0,0);
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
           return {id:drop.id,gate:drop.gate,guestLap:c.lap,rev:K.S().game.gear.rev};
@@ -134,7 +134,7 @@ def guest_kit_pickup(host, guest):
         guest.locator('#itemRack [data-slot="4"]').click()
         for page in (host,guest):
             page.wait_for_function("""({id,gate})=>{const {G,K}=__offroad,c=G.cars[1],receipts=K.S().game.gear.receipts||[];
-              return c.bag.join()==='flip,medkit,oil,seal,spin,spike,rally,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
+              return c.bag.join()==='flip,medkit,oil,seal,spin,spike,rally,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id&&p.refillAt>0)&&
                 c.pickupLaps[gate]===c.lap&&G.cars[0].pickupLaps[gate]!==G.cars[0].lap&&
                 receipts.filter(e=>e.slot===1&&e.kind==='tread'&&e.id===id).length===1;
             }""",arg=setup)
@@ -169,15 +169,21 @@ def host_collect_existing_station(host, guest, setup):
         host.wait_for_function("""id=>{const {G}=__offroad,p=G.pickups.find(v=>v.id===id),c=G.cars[1];
           return Math.hypot(c.x-p.x,c.y-p.y)>170;
         }""",arg=setup['id'])
-        host.evaluate("""id=>{const {G}=__offroad,p=G.pickups.find(v=>v.id===id),c=G.cars[0];
+        # Park the host truck on the station and hold it empty a little longer, so the truck arrives while the
+        # station the guest emptied is still restocking. The brake keeps it on the crate until the crate returns.
+        held=host.evaluate("""id=>{const {G,K}=__offroad,p=G.pickups.find(v=>v.id===id),c=G.cars[0];
           Object.assign(c,{x:p.x,y:p.y,spIdx:p.k,ang:G.track.sp[p.k].ang,bag:[],hit:{},repair:0,vx:0,vy:0,z:0});
+          p.refillAt=Math.max(p.refillAt||0,K.room.clock()+1200);
+          return p.refillAt;
         }""",setup['id'])
+        host.wait_for_timeout(400)
+        assert host.evaluate("__offroad.G.cars[0].bag.length")==0,'The host took a station the guest had just emptied'
         for page in (host,guest):
-            page.wait_for_function("""({id,gate,guestLap})=>{const {G}=__offroad,[h,g]=G.cars;
+            page.wait_for_function("""({id,gate,guestLap,held})=>{const {G}=__offroad,[h,g]=G.cars;
               return h.bag.join()==='tread'&&h.pickupLaps[gate]===h.lap&&g.pickupLaps[gate]===guestLap&&
-                G.pickups.some(p=>p.alive&&p.id===id);
-            }""",arg=setup)
-        print('Both drivers collected the same ordinary station once on their own lap.',flush=True)
+                G.pickups.some(p=>p.alive&&p.id===id&&p.refillAt>held);
+            }""",arg={**setup,'held':held})
+        print('The host found the station the guest emptied still restocking, then both drivers collected it once on their own lap.',flush=True)
     finally:
         host.keyboard.up('ArrowDown')
         guest.keyboard.up('ArrowDown')
@@ -450,7 +456,7 @@ def guest_support_items(host, guest):
           Object.assign(c,{bag:['magnet','jumpjack','airlift'],hit:{},useAt:0});
           const p=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (c.pickupLaps[p.gate]||0)<c.lap);
-          Object.assign(p,{kind:'seal',k:c.spIdx,x:c.x+s.tx*67,y:c.y+s.ty*67});
+          Object.assign(p,{kind:'seal',k:c.spIdx,x:c.x+s.tx*67,y:c.y+s.ty*67,refillAt:0});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1].splice(0,6,c.bag,c.hit,{},0,0,0);
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g;});
           return p.id;
@@ -670,7 +676,7 @@ def guest_gold_pickup(host, guest):
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
         drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive&&p.catchupSlot==null);
           c.bag=['oil','seal','spin','baffle','stun','rally','spike','magnet'];c.useAt=K.room.clock()+2000;
-          Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
+          Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx,refillAt:0});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
           return p.id;
@@ -702,7 +708,7 @@ def emp_round(pages):
           const {G,K}=__offroad,driver=G.cars[1],me=G.cars[0];
           const pk=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (driver.pickupLaps[p.gate]||0)<driver.lap);driver.bag=[];
-          Object.assign(pk,{kind:'stun',x:driver.x,y:driver.y,k:driver.spIdx});
+          Object.assign(pk,{kind:'stun',x:driver.x,y:driver.y,k:driver.spIdx,refillAt:0});
           Object.assign(me,{vx:0,vy:0,z:0,vz:0});
           if(dodge){
             const off=K.room.on('state',s=>{

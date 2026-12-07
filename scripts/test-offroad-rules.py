@@ -27,7 +27,7 @@ def visit(b,land=False,mode='solo'):
  if not args.live:
   src=(Path(args.game) if args.game else base['GAME']).read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
   src=src.replace('test:{driverVisibility','test:{markControl,netLag,RTC,goldTarget,driverGone,launchItemShot,applyJackPose,jackEscape,gearReady,blockImpact,counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,retargetShots,inRace,crossedLine,canTarget,canReceiveImpact,shotFlight,previewAim,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
-    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isPersonalPickup,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
+    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isStationCrate,stationRestocking,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
@@ -963,6 +963,8 @@ def emp_supply(b):
       const station={id:9001,gate:0,k:me.spIdx,x:me.x,y:me.y,val:1,alive:true,...emp};
       g.pickups=[station];
       ok(t.grantPickup(me,station,me,1)&&me.bag.join()==='stun','an odd lap hands out the EMP');
+      ok(!t.grantPickup(me,station,me,2)&&me.bag.join()==='stun','an emptied station waits to restock');
+      station.refillAt=t.raceClock()-1;
       ok(!t.grantPickup(me,station,me,1)&&me.bag.join()==='stun','once per lap');
       ok(t.grantPickup(me,station,me,2)&&me.bag.join()==='stun,spike','the next lap hands out the stand-in');
       ok(station.alive&&station.kind==='stun','the station itself stays an EMP station');
@@ -999,7 +1001,8 @@ def emp_supply(b):
       g.pickups=[gold];
       ok(t.grantPickup(me,gold,me,1),'the gold EMP fires on pickup');
       const back=g.pickups[0];
-      ok(back.kind==='stun'&&back.alt==='oil'&&back.altLap===1&&back.gate===3&&back.id!==gold.id,'the station returns as an EMP station with the same stand-in '+JSON.stringify(back));
+      ok(back.kind==='stun'&&back.alt==='oil'&&back.altLap===1&&back.gate===3&&back.id!==gold.id&&back.refillAt>t.raceClock(),
+        'the station restocks as an EMP station with the same stand-in '+JSON.stringify(back));
     }finally{g.cars=cars;g.pickups=pickups;t.shots.splice(0);}
   }""")
  finally:ctx.close()
@@ -1412,16 +1415,17 @@ def pickup_contact_and_locator(p):
      const toast=document.querySelector('#toast'),supportFull=toast.textContent;
      ok(c.bag.length===4&&drop.alive&&c.rackFullNotified===2&&supportFull.includes('수비·지원'),'full support row explains the missed pickup');
      drop.kind='oil';t.checkPickups();ok(c.bag.at(-1)==='oil','full support row still admits an attack');
-     c.bag.push('flip','spin','stun');c.pickupLaps={};t.checkPickups();
+     // Each pickup empties the station for everyone. Restock it between the steps below.
+     c.bag.push('flip','spin','stun');c.pickupLaps={};delete drop.refillAt;t.checkPickups();
      ok(c.bag.length===8&&c.rackFullNotified===3&&toast.textContent!==supportFull&&toast.textContent.includes('공격'),'full attack row reports its own message');
      c.bag.splice(c.bag.indexOf('rally'),1);drop.kind='seal';t.checkPickups();
      ok(c.bag.at(-1)==='seal'&&c.rackFullNotified===1,'making space in support clears only its warning and accepts the crate');
-     c.pickupLaps={};
+     c.pickupLaps={};delete drop.refillAt;
      c.bag=[];Object.assign(c,pose(39,33));c.pickupFrom=pose(-39,33);
      ok(!t.canReachPickup(c,drop,c,now)&&!t.canReachPickup(c,drop,c.pickupFrom,now),'grazing endpoints alone are outside');
      t.checkPickups();t.checkPickups();ok(c.bag.join()==='seal'&&drop.alive,'swept graze grants once');
      const packet=(seq,x)=>t.applyNetPacket([1,seq,Math.round((s.x+x)*10),Math.round((s.y+33)*10),0,0,0,0,0,0,1,0,0,k,0,0,1],performance.now(),'rival');
-     packet(1,-39);packet(2,39);t.queueGuestPickup(r,drop.id,1);t.queueGuestPickup(r,drop.id,1);
+     delete drop.refillAt;packet(1,-39);packet(2,39);t.queueGuestPickup(r,drop.id,1);t.queueGuestPickup(r,drop.id,1);
      ok(r.bag.join()==='seal','host accepts a continuous remote graze exactly once');
 
      const arc=ctx.arc,stroke=ctx.stroke,draw=ctx.drawImage,faces=[],circles=[];
@@ -1502,7 +1506,7 @@ def pickup_contact_and_locator(p):
  }""")
  print('Grounded crates, pickup contacts and the projected local marker across zoom, crowd, bridge and hover passed.',flush=True)
 
-def personal_pickups(b):
+def shared_pickups(b):
  ctx,p=visit(b)
  try:
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
@@ -1511,26 +1515,35 @@ def personal_pickups(b):
   p.evaluate("""()=>{const {G:g,test:t}=__offroad;
     const ok=(value,message)=>{if(!value)throw Error(message)};
     // An EMP station hands out another attack every other lap (emp_supply covers that). Use a station whose kind stays put.
-    const drop=g.pickups.find(p=>p.alive&&t.isPersonalPickup(p)&&p.alt===undefined);
+    const drop=g.pickups.find(p=>p.alive&&t.isStationCrate(p)&&p.alt===undefined);
     ok(drop,'ordinary supply available from the starting grid');
     const {x,y,k,gate,kind}=drop,previousSeq=Math.max(0,...t.pickupEffects.map(e=>e.seq));
     const lead=t.makeCar(0,{isMe:true}),follower=t.makeCar(1,{isBot:true}),peer=t.makeCar(2,{id:'peer',isRemote:true});
     const place=(c,offset=0)=>Object.assign(c,{x:x+offset,y,z:0,spIdx:k,vx:0,vy:0});
-    g.cars=[place(lead),place(follower,200),place(peer,200)];g.mySlot=0;g.pickups=[drop];
+    const restock=q=>{q.refillAt=t.raceClock()-1;};
+    g.cars=[place(lead,200),place(follower),place(peer,200)];g.mySlot=0;g.pickups=[drop];
     t.checkPickups();
-    ok(drop.alive&&lead.bag.join()===kind&&lead.pickupLaps[gate]===1,'leader gets a private award and the crate stays on the course');
-    ok(!t.pickupVisibleFor(drop,lead)&&t.pickupVisibleFor(drop,follower)&&t.canCollectDrop(follower,drop),'the AI still sees and seeks the same gate');
-    lead.bag=[];place(follower);t.checkPickups();t.checkPickups();
-    ok(!lead.bag.length&&follower.bag.join()===kind&&drop.alive,'follower can collect once while the leader cannot claim again');
+    ok(drop.alive&&follower.bag.join()===kind&&follower.pickupLaps[gate]===1&&drop.refillAt>t.raceClock(),
+      'a bot takes the crate like a player and empties the station');
+    ok(!t.pickupVisibleFor(drop,lead)&&!t.pickupVisibleFor(drop,follower)&&!t.pickupVisibleFor(drop,null)&&
+      !t.canCollectDrop(lead,drop),'the emptied station is gone for every truck and every screen');
+    const broke=t.pickupEffects.filter(e=>e.id===drop.id&&e.slot===follower.slot&&e.seq>previousSeq);
+    ok(broke.length===1&&broke[0].face===kind,'the crate a bot takes breaks on my screen showing what I saw');
+    place(lead);place(follower,200);t.checkPickups();t.checkPickups();
+    ok(!lead.bag.length,'the player right behind finds the station empty');
+    restock(drop);
+    ok(t.pickupVisibleFor(drop,lead)&&!t.pickupVisibleFor(drop,follower),'a restocked station returns for trucks that have not used it this lap');
+    t.checkPickups();
+    ok(lead.bag.join()===kind&&lead.pickupLaps[gate]===1&&drop.refillAt>t.raceClock(),'the player takes the restocked crate and empties it for everyone');
+    restock(drop);place(follower);lead.bag=[];follower.bag=[];t.checkPickups();t.checkPickups();
+    ok(!lead.bag.length&&!follower.bag.length,'each truck still collects at a station once per lap');
     const replacement={...drop,id:g.nextPickupId++};
     g.pickups=[replacement];t.checkPickups();
-    ok(!lead.bag.length&&follower.bag.length===1,'the lap limit belongs to the location, independent of the object ID');
+    ok(!lead.bag.length&&!follower.bag.length,'the lap limit belongs to the location, independent of the object ID');
     lead.lap=2;ok(t.pickupVisibleFor(replacement,lead),'the player sees the gate again on the next lap');
-    t.checkPickups();ok(lead.bag.join()===kind&&lead.pickupLaps[gate]===2&&follower.bag.length===1,'the next lap is independently eligible');
-    const effects=t.pickupEffects.filter(e=>e.id===drop.id&&e.lap===1&&e.seq>previousSeq);
-    ok(effects.length===1&&effects[0].slot===lead.slot,'other racers do not break your visible crate');
+    t.checkPickups();ok(lead.bag.join()===kind&&lead.pickupLaps[gate]===2&&!follower.bag.length,'the next lap is independently eligible');
 
-    g.pickups=[replacement];place(lead,200);place(follower,200);
+    restock(replacement);g.pickups=[replacement];place(lead,200);place(follower,200);
     peer.pickupLaps[gate]=1;
     const packet=(seq,lap,dx)=>t.applyNetPacket([2,seq,(x+dx)*10,y*10,0,0,0,0,0,0,lap,1,0,k,0,0,1],performance.now(),'peer');
     packet(1,1,0);
@@ -1539,11 +1552,15 @@ def personal_pickups(b):
     packet(2,2,120);t.settleGuestPickups(peer);
     ok(!peer.bag.length,'a previous lap position cannot satisfy the pending next-lap claim');
     packet(3,2,0);t.settleGuestPickups(peer);
-    ok(replacement.alive&&peer.bag.join()===kind&&peer.pickupLaps[gate]===2,'matching guest pose awards the private crate');
+    ok(replacement.alive&&peer.bag.join()===kind&&peer.pickupLaps[gate]===2&&replacement.refillAt>t.raceClock(),
+      'matching guest pose awards the crate and empties the station');
     peer.bag=[];
     for(const lap of [1,2,1,2])t.queueGuestPickup(peer,replacement.id,lap);
     ok(!peer.bag.length&&!peer.pickupClaims.size,'stale requests and duplicates leave the inventory intact');
+    restock(replacement);t.queueGuestPickup(peer,replacement.id,2);t.settleGuestPickups(peer);
+    ok(!peer.bag.length,'a restocked station still refuses a guest that used it this lap');
     const newGate={...replacement,gate:gate+1,id:g.nextPickupId++};
+    restock(newGate);
     g.pickups=[replacement,newGate];t.queueGuestPickup(peer,newGate.id);
     t.queueGuestPickup(peer,newGate.id,2);
     ok(peer.bag.join()===kind,'a client without a lap field gets one award at a different gate from its confirmed pose');
@@ -1551,21 +1568,24 @@ def personal_pickups(b):
     const gear={rev:7100,cars:g.cars.map(c=>[c.bag,c.hit,c.shield,0,0,0,0,c.pickupLaps]),traps:[],drops:g.pickups,next:g.nextPickupId,supply:schedule};
     const snapshot={gear:JSON.parse(JSON.stringify(gear))};
     peer.pickupLaps={};t.restoreGear(snapshot,true);
-    ok(!t.pickupVisibleFor(g.pickups[0],peer)&&peer.pickupLaps[gate+1]===2&&g.pickups.every(p=>p.alive),'rejoining restores the personal ledger and shared physical crates');
+    ok(!t.pickupVisibleFor(g.pickups[0],peer)&&peer.pickupLaps[gate+1]===2&&g.pickups.every(p=>p.alive),'rejoining restores the lap ledger and the stations');
+    ok(g.pickups[1].refillAt===newGate.refillAt&&!t.pickupVisibleFor(g.pickups[1],lead),'rejoining keeps an emptied station empty until it restocks');
     ok(g.supply.catchupAt===schedule.catchupAt&&g.supply.publicAt===schedule.publicAt&&g.supply.lastSlot===0,'restoring a race preserves the next supply time and rotation');
 
-    const sharedGold={...drop,kind:'goldFlip',gate:gate+2,id:g.nextPickupId++};
+    const sharedGold={...drop,kind:'goldFlip',gate:gate+2,id:g.nextPickupId++,refillAt:undefined};
     g.pickups=[sharedGold];place(lead);place(follower,300);
     lead.bag=[];follower.bag=[];peer.retired=true;
     t.checkPickups();
     const ordinary=g.pickups[0];
     ok(!sharedGold.alive&&ordinary.alive&&ordinary.id!==sharedGold.id&&ordinary.kind==='flip'&&ordinary.gate===sharedGold.gate&&
-      ordinary.x===sharedGold.x&&ordinary.y===sharedGold.y,'shared gold is replaced immediately by a new ordinary box');
-    ok(lead.pickupLaps[ordinary.gate]===lead.lap&&!t.pickupVisibleFor(ordinary,lead),'gold uses the winner’s personal turn at that gate');
+      ordinary.x===sharedGold.x&&ordinary.y===sharedGold.y&&ordinary.refillAt>t.raceClock(),'won gold leaves the station empty until its ordinary crate restocks');
+    ok(lead.pickupLaps[ordinary.gate]===lead.lap&&!t.pickupVisibleFor(ordinary,lead),'gold uses the winner’s turn at that gate');
     place(follower);t.checkPickups();
-    ok(ordinary.alive&&follower.bag.join()==='flip'&&lead.bag.length===0,'rivals inherit the normal supply after the gold is won');
+    ok(!follower.bag.length,'a rival right behind the gold winner finds the station empty');
+    restock(ordinary);t.checkPickups();
+    ok(ordinary.alive&&follower.bag.join()==='flip'&&lead.bag.length===0,'rivals collect the ordinary crate once it restocks');
   }""")
-  print('Personal supply gates stay open for each racer, restore correctly, reject stale laps and replace shared gold.',flush=True)
+  print('Shared supply stations: a bot or a player empties a crate for everyone, it restocks, laps stay limited, guests and rejoins agree, gold restocks as ordinary.',flush=True)
  finally:ctx.close()
 
 def missile_pressure(b):
@@ -2949,7 +2969,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(channel='chrome',args=['--mute-audio','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows'])
   if not (args.live or args.rooms or args.capacity or args.hosting):
-   default_tests=[solo_opponents,local,personal_pickups,catchup_rally,missile_pressure,missile_homing,emp_following,finished_trucks,jack_leap,jack_answer,jack_rack_timing,oil_slick,shield_rules,rally_boost,remote_finish,gold_targets,airlift_item,water_puddle,automatic_attack,emp_supply,camera_rules]
+   default_tests=[solo_opponents,local,shared_pickups,catchup_rally,missile_pressure,missile_homing,emp_following,finished_trucks,jack_leap,jack_answer,jack_rack_timing,oil_slick,shield_rules,rally_boost,remote_finish,gold_targets,airlift_item,water_puddle,automatic_attack,emp_supply,camera_rules]
    wanted=[n for n in args.only.split(',') if n]
    for test in default_tests:
     if not wanted or test.__name__ in wanted:test(b)
