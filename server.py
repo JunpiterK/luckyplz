@@ -4,7 +4,7 @@ import re
 import socket
 from html import escape
 from pathlib import Path
-from flask import Flask, Response, request, send_from_directory, send_file
+from flask import Flask, Response, redirect, request, send_from_directory, send_file
 
 app = Flask(__name__)
 
@@ -79,6 +79,14 @@ def user_profile(nickname):
     Cloudflare Pages handles this via public/_redirects; the local
     Flask server needs an explicit route to mirror that behaviour."""
     return send_file(os.path.join(PUBLIC, 'u', 'index.html'))
+
+
+@app.route('/offroad')
+@app.route('/offroad/')
+def offroad_short_link():
+    """Short address shown in promo videos. public/_redirects sends it to the game with utm_source,
+    which is what lets /ops/ count these visits apart from direct ones; mirror it here."""
+    return redirect('/games/offroad/?utm_source=yt-shorts', code=302)
 
 with (Path(__file__).parent / 'scripts/og-assets/invite-share-text.json').open(encoding='utf8') as f:
     INVITE_TEXT = json.load(f)
