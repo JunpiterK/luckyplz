@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796596403">
+<meta name="lp-build" content="1796605347">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796596403";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796605347";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -416,6 +416,14 @@ body.has-top-nav .ov{top:56px}
   opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 #hud:not(.off)~#toast{background:rgba(15,32,28,.62);box-shadow:0 2px 6px #09191459;text-shadow:0 1px 2px #081811}
+/* In a race the toast sits between the item rack (four slots, three gaps) and the chat button. It is centred on the
+   screen wherever the screen is wide enough for that, and to the right of the rack on a narrower phone. A browser
+   without the units the rack is sized in keeps the plain centred toast. */
+@supports (width:1dvmin) and (width:fit-content){
+  #hud:not(.off)~#toast{--rack-end:calc(var(--sal) + 28px + 4*clamp(44px,7.5dvmin,56px));
+    left:var(--rack-end);right:clamp(calc(var(--sar) + 62px),calc(100% - var(--rack-end) - 400px),var(--rack-end));
+    width:fit-content;margin-inline:auto;transform:none;overflow-wrap:anywhere}
+}
 
 .lp-game-about{position:relative;z-index:9100;width:100%;margin-top:100dvmin;background:#120b06;
   padding:32px 20px 72px;color:rgba(255,255,255,.78);font-size:14px;line-height:1.7}
@@ -910,7 +918,7 @@ html:has(#driveGuide:modal) #lpMessengerLauncher{visibility:hidden}
 .guide-halves span{display:grid;place-items:center;width:50%;height:100%;font:800 26px system-ui}
 .guide-halves span+span{border-left:2px dashed #b7cbb5}
 .guide-rack{display:grid;gap:2px;padding:3px}
-.guide-rack-row{display:grid;grid-template-columns:repeat(3,minmax(24px,36px));gap:4px;color:#ffbd91}
+.guide-rack-row{display:grid;grid-template-columns:repeat(4,minmax(24px,36px));gap:4px;color:#ffbd91}
 .guide-rack-row.support{color:#a7ebda}
 .guide-rack i{display:grid;position:relative;place-items:center;height:22px;border:1px solid currentColor;border-radius:5px;background:#344e40;
   font:700 16px/1 system-ui;font-style:normal}
@@ -924,7 +932,8 @@ html:has(#driveGuide:modal) #lpMessengerLauncher{visibility:hidden}
   .guide-halves,.guide-rack{width:76px;height:30px}
   .guide-halves span{font-size:18px}
   .guide-rack{padding:1px;gap:1px}
-  .guide-rack-row{grid-template-columns:repeat(3,21px);gap:2px}
+  .guide-rack{width:94px}
+  .guide-rack-row{grid-template-columns:repeat(4,21px);gap:2px}
   .guide-rack i{height:13px}
   .guide-rack i b{top:0;left:1px;font-size:8px}
 }
@@ -4161,7 +4170,8 @@ function spawnPickup(initial){
   }
   G.pickups=live;if(changed&&G.online&&isMpHost())gearSave();
 }
-const ITEM_ROW_CAPACITY=3,ITEM_CAPACITY=2*ITEM_ROW_CAPACITY;
+// Four attack slots and four defense or support slots. Three was the limit while weapons had to be aimed by hand.
+const ITEM_ROW_CAPACITY=4,ITEM_CAPACITY=2*ITEM_ROW_CAPACITY;
 function itemInventoryRow(kind){
   const type=ITEMS[kind]?.[2];
   if(!type||type==='instant')return -1;
@@ -4261,10 +4271,10 @@ function restockPublicGold(live,now,random=rng){
   return true;
 }
 function catchupEligibleAtPickup(c){
-  if(!c||c.retired||c.finished)return false;
+  if(!inRace(c))return false;
   let first=c;
   for(const v of G.cars){
-    if(!v.retired&&!v.finished&&(v.progress>first.progress||v.progress===first.progress&&v.slot<first.slot))first=v;
+    if(inRace(v)&&(v.progress>first.progress||v.progress===first.progress&&v.slot<first.slot))first=v;
   }
   return canTarget(c,'flip',first);
 }
@@ -4287,7 +4297,7 @@ function catchupSite(c,live){
 }
 function spawnCatchupGold(live,now){
   if(live.some(p=>p.catchupSlot!=null))return false;
-  const [leader,...field]=G.cars.filter(c=>!c.finished&&!c.retired).sort(byRacePosition);
+  const [leader,...field]=G.cars.filter(inRace).sort(byRacePosition);
   const chasers=field.filter(c=>canTarget(c,'flip',leader));
   if(!chasers.length)return false;
   const gap=leader.progress-chasers[0].progress;
@@ -4320,13 +4330,13 @@ function updateCatchupRally(now){
   const site=rallySupplyCourse();
   if(!site||now<rallySampleAt)return false;
   rallySampleAt=now+200;
-  const active=G.cars.filter(c=>!c.finished&&!c.retired),leader=active.reduce((a,c)=>!a||byRacePosition(c,a)<0?c:a,null);
+  const active=G.cars.filter(inRace),leader=active.reduce((a,c)=>!a||byRacePosition(c,a)<0?c:a,null);
   const saved=G.supply.rally||{},states={...saved};
   let changed=false,dropChanged=false;
   for(const p of G.pickups){
     if(!p.alive||!isRallySupply(p))continue;
     const owner=G.cars[p.rallyOwnerSlot];
-    if(!owner||owner.retired||owner.finished||owner.lap!==p.rallyLap||rallySiteAhead(owner,p)<-115){p.alive=false;dropChanged=true;}
+    if(!inRace(owner)||owner.lap!==p.rallyLap||rallySiteAhead(owner,p)<-115){p.alive=false;dropChanged=true;}
   }
   for(const c of active){
     const old=saved[c.slot]||{},lap=c.lap;
@@ -7318,7 +7328,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796596403';
+      script.src = '/js/lpRoomsTurn.js?v=1796605347';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -8265,13 +8275,13 @@ const words={
  itemGuideTitle:['아이템 도감','Item guide','アイテム図鑑','道具手册'],
  phoneHelp:['전화 받기·거절은 휴대폰에서 선택하세요. 갤럭시는 전화 앱 설정의 ‘앱 사용 중 수신 전화 화면’에서 작은 팝업을 선택할 수 있습니다.','Use your phone’s call banner to answer or decline. On Galaxy phones, choose a small pop-up in the Phone app settings.','着信の応答・拒否は端末側で選びます。Galaxyは電話アプリで着信をポップアップ表示に設定できます。','来电由手机接听或拒绝。Galaxy 可在电话应用中将来电设为小弹窗。'],
  supportItems:['주행·지원','Driving aids','走行・サポート','驾驶辅助'],attackItems:['공격·함정','Attacks & traps','攻撃・トラップ','攻击与陷阱'],defenseItems:['방어','Defense','防御','防御装备'],
- supportTip:['일반 보급은 차량마다 같은 지점에서 랩당 한 번씩 받습니다. 수리 키트 위치는 고정이고, 나머지 수비·지원 상자 품목은 내 랩에 따라 바뀝니다. 왼쪽 위 보관함의 아래 줄 4~6번을 사용하세요.','Each truck can collect a regular crate at each station once per lap. Repair kits stay in fixed locations. Other defense and support crates show what is available on your current lap. Use slots 4–6 on the lower row at the top left.','通常の補給は各車両が同じ地点で1周につき1回受け取れます。修理キットの場所は固定で、ほかの防御・支援の箱は自分の周回に応じて中身が変わります。左上の下段、4〜6の枠で使えます。','每辆车每圈可在同一补给点领取一次普通道具。维修包的位置固定，其他防御和辅助箱会按你的当前圈数显示道具。使用左上角下排的 4–6 号栏位。'],
- attackTip:['공격과 함정은 위 줄 1~3번입니다. 어느 것이든 한 번 누르면 바로 씁니다. 기름과 스파이크는 지금 달리는 자리에 설치되고, 미사일·물대포는 바로 앞 순위, EMP는 두 순위 앞(2등이면 1등)의 상대를 스스로 노립니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Attacks and traps use slots 1–3 on the top row. One tap uses any of them. Oil and spikes land where you are driving. Missiles and the water cannon aim themselves at the rival one place ahead of you, and an EMP at the rival two places ahead (the leader, from second). When you lead, all three aim one place behind.','攻撃・トラップは上段の1〜3です。どれも1回押すだけで使えます。オイルとスパイクは今走っている場所に設置され、ミサイル・放水砲は順位がすぐ上の相手を、EMPは2つ上の相手(2位なら1位)を自動で狙います。自分が1位なら、すぐ下の順位を狙います。','攻击和陷阱使用上排 1–3 号栏位，点一次即可使用。机油和路钉会放在当前车位，导弹和水炮会自动瞄准排名紧邻在前的对手，EMP 则瞄准再往前一名的对手（第二名时瞄准第一名）；自己领先时则瞄准紧随其后的对手。'],
- defenseTip:['수비 아이템은 아래 줄 4~6번을 사용합니다. 대응할 수 있는 아이템에 테두리가 켜집니다. 같은 실드가 켜져 있으면 여분은 보관됩니다.','Use the bottom row, slots 4–6, for defense. Items that can counter a current threat are highlighted. Spare shields stay in the rack while their matching shield is active.','防御アイテムは下段の4〜6で使えます。今の攻撃に対処できるアイテムの枠が光ります。同じシールドが有効な間は予備を消費しません。','防御道具使用下排 4–6 号栏位。能应对当前威胁的道具会高亮。同类护盾生效时会保留备用道具。'],
+ supportTip:['일반 보급은 차량마다 같은 지점에서 랩당 한 번씩 받습니다. 수리 키트 위치는 고정이고, 나머지 수비·지원 상자 품목은 내 랩에 따라 바뀝니다. 왼쪽 위 보관함의 아래 줄 5~8번을 사용하세요.','Each truck can collect a regular crate at each station once per lap. Repair kits stay in fixed locations. Other defense and support crates show what is available on your current lap. Use slots 5–8 on the lower row at the top left.','通常の補給は各車両が同じ地点で1周につき1回受け取れます。修理キットの場所は固定で、ほかの防御・支援の箱は自分の周回に応じて中身が変わります。左上の下段、5〜8の枠で使えます。','每辆车每圈可在同一补给点领取一次普通道具。维修包的位置固定，其他防御和辅助箱会按你的当前圈数显示道具。使用左上角下排的 5–8 号栏位。'],
+ attackTip:['공격과 함정은 위 줄 1~4번입니다. 어느 것이든 한 번 누르면 바로 씁니다. 기름과 스파이크는 지금 달리는 자리에 설치되고, 미사일·물대포는 바로 앞 순위, EMP는 두 순위 앞(2등이면 1등)의 상대를 스스로 노립니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Attacks and traps use slots 1–4 on the top row. One tap uses any of them. Oil and spikes land where you are driving. Missiles and the water cannon aim themselves at the rival one place ahead of you, and an EMP at the rival two places ahead (the leader, from second). When you lead, all three aim one place behind.','攻撃・トラップは上段の1〜4です。どれも1回押すだけで使えます。オイルとスパイクは今走っている場所に設置され、ミサイル・放水砲は順位がすぐ上の相手を、EMPは2つ上の相手(2位なら1位)を自動で狙います。自分が1位なら、すぐ下の順位を狙います。','攻击和陷阱使用上排 1–4 号栏位，点一次即可使用。机油和路钉会放在当前车位，导弹和水炮会自动瞄准排名紧邻在前的对手，EMP 则瞄准再往前一名的对手（第二名时瞄准第一名）；自己领先时则瞄准紧随其后的对手。'],
+ defenseTip:['수비 아이템은 아래 줄 5~8번을 사용합니다. 대응할 수 있는 아이템에 테두리가 켜집니다. 같은 실드가 켜져 있으면 여분은 보관됩니다.','Use the bottom row, slots 5–8, for defense. Items that can counter a current threat are highlighted. Spare shields stay in the rack while their matching shield is active.','防御アイテムは下段の5〜8で使えます。今の攻撃に対処できるアイテムの枠が光ります。同じシールドが有効な間は予備を消費しません。','防御道具使用下排 5–8 号栏位。能应对当前威胁的道具会高亮。同类护盾生效时会保留备用道具。'],
  flipGuide:['상대를 끝까지 따라가 직격하면 {s}초간 전복시킵니다. 미사일이 날아오는 동안 부스터를 쓰거나 에어 호버로 떠 있으면 직격을 피합니다. 주변 상대 차량은 폭발에 가까울수록 더 밀려납니다.','Follows its target all the way in. A direct hit overturns the truck for {s} s. Fire your booster while it closes, or ride an Air hover, to escape the direct hit. Nearby rivals are pushed away. Rivals closer to the blast are pushed farther.','相手を最後まで追尾し、直撃すると{s}秒間転倒させます。飛んでくる間にブースターを使うか、エアホバーで浮いていれば直撃を避けられます。周囲の相手車両は爆心に近いほど大きく押し出されます。','会一路追踪目标，直接命中会使车辆翻覆 {s} 秒。在导弹飞来时使用加速，或开启气动悬浮，就能躲开直击。周围的对手车辆离爆心越近，被推得越远。'],
  missileDodged:['회피!','Dodged!','回避！','躲开了！'],
  spinGuide:['가까운 상대를 맞히면 차가 돌고 {s}초간 운전이 어려워집니다. 노릴 상대가 사거리 밖이면 대신 내 차 뒤에 {puddle}초 동안 물웅덩이를 남깁니다.','A nearby rival spins and loses handling for {s} s. If the rival it aims at is out of range, it leaves a puddle behind you for {puddle} s instead.','近くの相手に命中するとスピンし、{s}秒間操作しづらくなります。狙う相手が射程外なら、代わりに自車の後ろへ水たまりを{puddle}秒間残します。','击中附近的对手会使其打转，并影响操控 {s} 秒。若瞄准的对手不在射程内，则改为在车后留下持续 {puddle} 秒的水坑。'],
- stunGuide:['상대를 따라가다 착탄 직전에 낙하지점이 정해집니다. 중심부는 {s}초, 넓은 폭발 범위 안은 {splash}초 멈춥니다. 부스터를 쓰면 조준이 풀리고, 에어 호버로 떠 있으면 걸리지 않습니다. 내가 쏜 EMP에 내 차는 멈추지 않지만, 아군은 폭발에 휘말릴 수 있습니다. EMP 상자는 한 랩 걸러 다른 공격 아이템으로 바뀝니다.','Follows its target and fixes its landing point just before it lands. The core stops a truck for {s} s and the wide blast around it for {splash} s. Firing your booster breaks its aim, and a truck riding an Air hover is not caught. Your own EMP never stops your truck, but it can catch teammates. An EMP crate holds another attack item every other lap.','相手を追い、着弾の直前に落下地点が決まります。中心部は{s}秒、広い爆風の範囲内は{splash}秒停止します。ブースターを使うと狙いが外れ、エアホバーで浮いていれば巻き込まれません。自分が撃ったEMPで自車が止まることはありませんが、味方は爆風に巻き込まれます。EMPの箱は1周おきに別の攻撃アイテムに変わります。','会追踪目标，在落地前一刻确定落点。中心区域使车辆停驶 {s} 秒，周围大范围爆炸内停驶 {splash} 秒。使用加速可摆脱瞄准，开启气动悬浮则不会被波及。自己发射的 EMP 不会让自己的车停下，但可能波及队友。EMP 宝箱每隔一圈会换成其他攻击道具。'],
+ stunGuide:['발사 1초 뒤 떨어집니다. 상대를 따라가다 착탄 직전에 낙하지점이 정해지고, 중심부는 {s}초, 넓은 폭발 범위 안은 {splash}초 멈춥니다. 원이 따라오는 동안 부스터를 쓰면 원이 그 자리에 멈추니, 달려서 범위를 벗어나세요. 에어 호버로 떠 있으면 걸리지 않습니다. 내가 쏜 EMP에 내 차는 멈추지 않지만, 아군은 폭발에 휘말릴 수 있습니다. EMP 상자는 한 랩 걸러 다른 공격 아이템으로 바뀝니다.','Lands one second after launch. It follows its target and fixes its landing point just before it lands. The core stops a truck for {s} s and the wide blast around it for {splash} s. Fire your booster while the circle follows you and it stays where you were, so drive out of it. A truck riding an Air hover is not caught. Your own EMP never stops your truck, but it can catch teammates. An EMP crate holds another attack item every other lap.','発射の1秒後に落ちます。相手を追い、着弾の直前に落下地点が決まります。中心部は{s}秒、広い爆風の範囲内は{splash}秒停止します。円が追ってくる間にブースターを使うと円はその場に止まるので、走って範囲の外へ出ましょう。エアホバーで浮いていれば巻き込まれません。自分が撃ったEMPで自車が止まることはありませんが、味方は爆風に巻き込まれます。EMPの箱は1周おきに別の攻撃アイテムに変わります。','发射 1 秒后落地。它会追踪目标，在落地前一刻确定落点。中心区域使车辆停驶 {s} 秒，周围大范围爆炸内停驶 {splash} 秒。圆圈跟随时使用加速，圆圈会停在原地，这时全速驶出范围即可。开启气动悬浮则不会被波及。自己发射的 EMP 不会让自己的车停下，但可能波及队友。EMP 宝箱每隔一圈会换成其他攻击道具。'],
  noAttackTarget:['지금은 맞힐 수 있는 상대가 없습니다.','No rival can be hit right now.','今は狙える相手がいません。','现在没有可以攻击的对手。'],
  spikeGuide:['한 번 누르면 내 차가 그 순간 지나던 자리에 스파이크를 놓습니다. 0.3초 뒤 펼쳐지며 처음 밟은 상대 한 대를 {s}초간 감속시킵니다.','Tap once to place spikes where your truck is. They arm after 0.3 s and slow the first rival to hit them for {s} s.','1回押すと、その瞬間に自分の車がいる場所にスパイクを設置します。0.3秒で開き、最初に踏んだ相手が{s}秒間減速します。','点一次即可在车辆当时的位置放下路钉。路钉在 0.3 秒后展开，使最先轧到的对手减速 {s} 秒。'],
   goldFlipGuide:['획득 즉시 미사일을 발사합니다. 명중하면 {s}초간 전복됩니다.','Fires a missile as soon as you collect it. A hit overturns the truck for {s} s.','拾った瞬間にミサイルを発射します。命中すると{s}秒間転倒させます。','拾取后立即发射导弹，命中可使对方翻车 {s} 秒。'],
@@ -8286,11 +8296,11 @@ const words={
  magnetGuide:['{s}초 동안 땅에 닿아 있으면 옆 차선의 아이템도 줍습니다. 해당 줄에 빈칸이 필요합니다.','For {s} s, collect pickups from the next lane while grounded. The matching row needs a free slot.','{s}秒間、接地中は隣の車線のアイテムも拾えます。該当する段に空き枠が必要です。','持续 {s} 秒。车轮着地时也能拾取相邻车道上的道具，对应一排需要有空栏。'],
  jumpjackGuide:['지면에서 짧게 뛰어오릅니다. 가시나 기름이 보이면 바로 앞에서 사용해 뛰어넘으세요.','Launch into a short hop from the ground. Trigger it just before spikes or oil to clear the trap.','接地中に短くジャンプ。スパイクやオイルの少し手前で使い、飛び越えましょう。','着地时可短暂跃起。在路钉或油污前起跳，飞越陷阱。'],
  airliftGuide:['차체 아래 네 모서리에서 흰 가스를 뿜어 {s}초간 떠서 달립니다. 물웅덩이·기름·스파이크 위에서도 조향할 수 있고, 아이템은 착지한 뒤 줍습니다.','Four white gas jets lift your truck for {s} seconds. Steer over water, oil and spikes. You can collect pickups again when you land.','車体の四隅から白いガスを噴射し、{s}秒間浮いて走れます。空中でもハンドルを切って水たまりやオイル、スパイクを越えられます。アイテムは着地してから拾えます。','车底四角喷出白色气流，让赛车悬浮 {s} 秒。悬浮时仍可转向，越过水坑、油污和路钉。落地后即可拾取道具。'],
- rackGuide:['왼쪽 위 1~3번은 공격, 4~6번은 수비·지원 칸입니다.','At the top left, slots 1–3 hold attacks and 4–6 hold defense and support items.','左上の1〜3は攻撃、4〜6は防御・支援の枠です。','左上角 1 至 3 格放攻击道具，4 至 6 格放防御与辅助道具。'],
+ rackGuide:['왼쪽 위 1~4번은 공격, 5~8번은 수비·지원 칸입니다.','At the top left, slots 1–4 hold attacks and 5–8 hold defense and support items.','左上の1〜4は攻撃、5〜8は防御・支援の枠です。','左上角 1 至 4 格放攻击道具，5 至 8 格放防御与辅助道具。'],
  trapControls:['기름통·로드 스파이크는 칸을 한 번 누르세요. 지금 내 차가 지나는 노면에 바로 설치되고 시점은 그대로입니다.','Tap the oil drum or road spikes once to place the trap on the road under your truck. Your view stays the same.','オイル缶とロードスパイクは枠を1回タップ。視点はそのままで、自車の真下の路面にすぐ設置します。','油桶和路钉只需点一下道具栏，就会立即放在车下的路面上，视角保持不变。'],
  aimControls:['미사일·물대포는 칸을 한 번 누르면 바로 앞 순위, EMP는 두 순위 앞(2등이면 1등)의 상대에게 발사됩니다. 내가 1등이면 바로 뒤 순위를 노립니다.','Tap a missile or water cannon once to fire at the rival one place ahead, or an EMP to fire at the rival two places ahead (the leader, from second). When you lead, they fire at the rival right behind you.','ミサイル・放水砲は枠を1回タップすると順位がすぐ上の相手に、EMPは2つ上の相手(2位なら1位)に発射します。自分が1位なら、すぐ下の順位を狙います。','导弹和水炮点一下道具格，就会射向排名紧邻在前的对手，EMP 则射向再往前一名的对手（第二名时射向第一名）。自己领先时，则射向紧随其后的对手。'],
  supportControls:['방어 실드를 누르면 5초간 미사일·물대포를 막습니다. 전복·EMP로 멈추면 수리 키트를 누르세요.','Tap the Defense shield to block missiles and water jets for 5 s. Tap a repair kit after a rollover or EMP hit.','防御シールドを押すと5秒間ミサイル・放水を防げます。転倒・EMPで止まったら修理キットを押しましょう。','点防护盾可在 5 秒内挡住导弹和水炮。翻车或被 EMP 击停后，点维修包即可恢复。'],
- guideKeys:['키보드로는 ← → 또는 A·D로 조향하고, ↓ 또는 S로 제동합니다. Space는 N₂O, 숫자 1~6은 아이템입니다.','Keyboard: ← → or A/D to steer, ↓ or S to brake, Space for N₂O and 1–6 for items.','キーボードは ← → または A・D で旋回、↓ または S でブレーキ。SpaceでN₂O、数字の1〜6でアイテムを使います。','键盘用 ← → 或 A、D 转向，↓ 或 S 刹车，空格使用 N₂O，数字 1 至 6 使用道具。'],
+ guideKeys:['키보드로는 ← → 또는 A·D로 조향하고, ↓ 또는 S로 제동합니다. Space는 N₂O, 숫자 1~8은 아이템입니다.','Keyboard: ← → or A/D to steer, ↓ or S to brake, Space for N₂O and 1–8 for items.','キーボードは ← → または A・D で旋回、↓ または S でブレーキ。SpaceでN₂O、数字の1〜8でアイテムを使います。','键盘用 ← → 或 A、D 转向，↓ 或 S 刹车，空格使用 N₂O，数字 1 至 8 使用道具。'],
  raceSound:['게임 소리','Game sound','ゲーム音','游戏声音'],myView:['내 시점','My view','自分の視点','我的视角'],
  specs:['차량 성능','Truck stats','車両性能','车辆性能'],homeLink:['홈','Home','ホーム','首页'],
  driverOptions:['참가자 옵션','Driver options','参加者設定','车手设置'],myVehicle:['내 차량','My truck','マイ車両','我的赛车'],
@@ -8315,8 +8325,8 @@ const words={
  draft:['슬립스트림','Slipstream','スリップストリーム','尾流加速'],
  draftGuide:['앞차 뒤에 잠시 붙으면 슬립스트림으로 가속합니다. 하늘색 바람줄기가 보일 때 옆으로 빠져 추월하세요.','Follow closely behind a fast rival to build a slipstream. Pull alongside when the cyan trails appear.','速い車の後ろにつくとスリップストリームで加速します。水色の風が見えたら横に出て追い抜きましょう。','紧跟前方快车可获得尾流加速。看到青色气流时，向侧面驶出超车。'],
  empDirect:['EMP 직격','Direct EMP hit','EMP 直撃','EMP 直接命中'],empSplash:['EMP 범위 피격','EMP blast','EMP 範囲被弾','EMP 范围命中'],
- attackRowFull:['공격 3칸이 찼습니다 · 공격 아이템을 하나 사용하세요','Attack row full · use an attack item','攻撃枠がいっぱいです · 攻撃アイテムを使ってください','攻击栏已满 · 请先使用一个攻击道具'],
- supportRowFull:['수비·지원 3칸이 찼습니다 · 아래쪽 아이템을 하나 사용하세요','Defense and support row full · use an item from the bottom row','防御・サポート枠がいっぱいです · 下段のアイテムを使ってください','防守与辅助栏已满 · 请先使用一个下排道具'],
+ attackRowFull:['공격 4칸이 찼습니다 · 공격 아이템을 하나 사용하세요','Attack row full · use an attack item','攻撃枠がいっぱいです · 攻撃アイテムを使ってください','攻击栏已满 · 请先使用一个攻击道具'],
+ supportRowFull:['수비·지원 4칸이 찼습니다 · 아래쪽 아이템을 하나 사용하세요','Defense and support row full · use an item from the bottom row','防御・サポート枠がいっぱいです · 下段のアイテムを使ってください','防守与辅助栏已满 · 请先使用一个下排道具'],
  medkitGuide:['EMP·전복으로 멈췄을 때 쓰면 즉시 복귀하고 1.8초간 보호받습니다. 평소에도 키트를 써서 아이템 한 칸을 비울 수 있습니다.','Use the kit while stunned or flipped to recover immediately and gain 1.8 s of protection. You can also use a spare kit to free a slot.','EMPや転倒で停止したときに使うと即復帰し、1.8秒間攻撃を防ぎます。走行中もキットを使ってアイテム枠を空けられます。','被 EMP 击晕或翻车时使用可立即恢复，并获得 1.8 秒保护。平时也可以用掉维修包，腾出一个道具栏位。'],
  rallyGuide:['2.5초간 가속·접지력과 최고속도가 오릅니다. 니트로와 함께 쓰면 더 큰 속도 효과만 적용됩니다.','Gain acceleration, grip and top speed for 2.5 s. With nitro, only the stronger speed boost applies.','2.5秒間、加速・グリップ・最高速が上昇。ニトロ併用時は強い方の速度効果を適用。','提升加速、抓地力和极速 2.5 秒。与氮气同时使用时，速度加成取较高值。'],
  rallySupplyGuide:['LEAPIN’ LIZARDS 개인 아이템전에서 선두와 한 바퀴의 12% 이상 떨어진 채 8초 동안 전진하면, 바깥 차선에 나만의 초록색 랠리 보급이 나타납니다. 달리며 닿으면 보관함이 꽉 차 있어도 바로 발동합니다. 랩당 한 번, 결승 직전에는 나오지 않습니다.','In solo and free-for-all item races on LEAPIN’ LIZARDS, keep making progress for eight seconds while at least 12% of a lap behind the leader to unlock a personal green rally crate on the outside line. Drive through it to boost immediately, even with a full rack. It appears once per lap, except in the final stretch.','LEAPIN’ LIZARDSの個人アイテム戦では、先頭から1周の12%以上離れた状態で8秒間前進すると、外側のラインに自分専用の緑の補給箱が出ます。走りながら触れると、枠が満杯でもすぐにラリーブーストが発動します。1周につき1回、ゴール直前を除きます。','在 LEAPIN’ LIZARDS 个人道具赛中，落后第一名至少一圈的 12% 并持续前进 8 秒后，外侧路线会出现专属绿色拉力补给。驾驶经过即可立即加速，即使道具栏已满。每圈最多出现一次，冲线前的最后路段除外。'],
@@ -8729,10 +8739,15 @@ for(const [key,base] of Object.entries(GOLD_ITEM_BASE)){
 const EMP_SPLASH_MS=1800, RECOVERY_GUARD_MS=1800;
 const MISSILE_DIRECT_RADIUS=18,MISSILE_SHOCK_RADIUS=86,MISSILE_PUSH_MS=480;
 const TARGETED_SHOT_MS=620,WATER_JET_SHOT_MS=260;
+// An EMP takes a full second, long enough to see its circle and answer it. A driver who notices and presses the
+// booster within half a second leaves the truck half a second to run, and a truck at racing speed is clear of the
+// blast in that time nine times in ten (measured: 90% past 111 px after 0.5 s, 76% after 0.4 s).
+const EMP_SHOT_MS=1000;
+const shotFlight=k=>k==='spin'?WATER_JET_SHOT_MS:k==='stun'?EMP_SHOT_MS:TARGETED_SHOT_MS;
 // An EMP follows its target until 0.25 s before it lands, then falls where that truck is heading. A truck that drives
 // on as it was ends inside the 30 px core, which stops it for the full time: 98% of them in measured bot races.
-// The blast around the core is three times wider than a truck can swerve or boost in that quarter second, so a late
-// move can take a truck out of the core but not out of the blast.
+// The blast around the core is three times wider than a truck can swerve in that quarter second, so steering can take
+// a truck out of the core but not out of the blast. Only a booster fired while the EMP still follows, or an air hover, gets a truck clear.
 const EMP_LOCK_MS=250,EMP_DIRECT_RADIUS=30,EMP_AIM_LOOK_MS=110,EMP_AIM_ACCEL=1300;
 const WATER_SPIN_SECONDS=1.2;
 const AUTO_ATTACK_TARGET=-2;
@@ -8914,7 +8929,7 @@ function groundedForGear(c,now){
  return latest.z<=0;
 }
 function gearReady(c,k,now){
- if(soloPausedAt||!ITEMS[k]||!c||c.retired||c.finished||G.rule!=='items'||G.screen!=='race')return false;
+ if(soloPausedAt||!ITEMS[k]||!inRace(c)||G.rule!=='items'||G.screen!=='race')return false;
  if(lockedUntil(c)>now)return k==='medkit';
  if((c.useAt||0)>now)return false;
  if(ITEMS[k][2]==='shield')return !(c.shield[ITEMS[k][3]]>now);
@@ -9085,8 +9100,13 @@ function holdAtImpact(c){
  c.vx=c.vy=c.vz=c.z=c.nitroT=c.wheelspin=c.collisionYaw=0;c.draftOn=false;c.draftCharge=c.draftGrace=0;
  if(c.netBuf?.length)c.netBuf.length=0;
 }
+// A truck is out of the weapons' ranking the moment it crosses the line. The host learns of a remote driver's finish
+// through a separate message that can lag or be refused for a while, so the lap count in that driver's own packets
+// counts as crossing too.
+function crossedLine(v){return !!v.finished||v.lap>(G.lapsTotal||3);}
+function inRace(v){return !!v&&!v.retired&&!crossedLine(v);}
 function canReceiveImpact(v,now){
- return !!v&&!v.retired&&!v.finished&&lockedUntil(v)<=now&&(v.guardUntil||0)<=now;
+ return inRace(v)&&lockedUntil(v)<=now&&(v.guardUntil||0)<=now;
 }
 function domeProtects(v,channel,now){
  return (channel==='roll'||channel==='water')&&v.shield.water>now;
@@ -9150,22 +9170,60 @@ function impactPosition(c){
   pos.spIdx=containTruck(pos,G.track);
   return pos;
 }
-// A booster fired while a missile or an EMP is closing breaks its aim. It lands where the truck would have been
-// without the kick. A missile shaken off cannot land a direct hit however late the booster fired, and its target
-// takes the blast wave instead. An EMP still stops whatever is inside its blast, so the booster has to carry the truck out.
+// A booster fired while a missile or an EMP is following breaks its aim. A missile lands where the truck would have
+// been without the kick, cannot land a direct hit however late the booster fired, and leaves its target the blast wave.
+// An EMP drops on the spot the truck was on when the booster fired, and still stops whatever is inside its blast: the
+// booster has to carry the truck out of that circle before it lands.
 function shakeMissiles(){
  let shaken=false;
  for(const m of missiles){
    if(m.done||(m.k!=='flip'&&m.k!=='stun')||m.tx!=null)continue;
    const v=G.cars[m.dst],from=v?.boostFrom;
    if(!from||!(v.boostAt>m.at)||v.boostAt>=m.end)continue;
-   const left=(m.end-v.boostAt)/1000;
+   const left=m.k==='flip'?(m.end-v.boostAt)/1000:0;
    m.tx=from.x+from.vx*left;m.ty=from.y+from.vy*left;
    m.tk=nearestSpline(G.track,m.tx,m.ty,from.sp).k;
    if(m.k==='flip')m.shaken=true;
    shaken=true;
  }
  return shaken;
+}
+// A missile or an EMP still following a truck that crosses the line, retires or leaves does not chase it any farther.
+// It goes on to the truck its shooter's rule picks next, with a full flight from where it is now, so that truck gets
+// the same warning as any other. With nobody left it can hit, the item goes back to its shooter's rack.
+function retargetShots(now){
+ let changed=false;
+ for(const m of missiles){
+   if(m.done||m.k==='spin'||m.tx!=null)continue;
+   const old=G.cars[m.dst];
+   if(inRace(old))continue;
+   const c=G.cars[m.src],racing=inRace(c);
+   // The same rule that chose the first target: the leader for a gold crate, a bot's own pick, or the rank order.
+   const next=!racing?null:m.gold?G.cars.filter(v=>canTarget(c,m.k,v)).sort(byRacePosition)[0]:
+     c.isBot?botShotTarget(c,m.k,now):autoAttackTarget(c,m.k,now);
+   changed=true;
+   if(!next){
+     if(racing&&!m.gold&&!inventoryRowFull(c.bag,itemInventoryRow(m.k))){c.bag.push(m.k);if(c.isMe)syncBag();}
+     m.done=true;m.until=now;
+     continue;
+   }
+   // It goes on from where it is in the air: the point and the height drawItemFlight has it at, on the way to the
+   // spot it was drawn flying to (a missile leads its target by the time left, an EMP ball by a quarter second).
+   const stun=m.k==='stun',left=Math.max(0,m.end-now)/1000,road=(x,y,k)=>G.track.surfaceH(x,y,k);
+   const share=Math.max(0,Math.min(1,(now-m.at)/Math.max(1,m.end-m.at)));
+   const to=!old?null:stun?previewAim(m,old,now,true):[old.x+(old.vx||0)*left,old.y+(old.vy||0)*left,old.spIdx];
+   if(to){
+     // Heights are taken from the road under each point: a deck or a ramp raises one end of the path and not the other.
+     // The shot started 12 above the road. An EMP ball ends at its hover height, a missile at its target's nose.
+     const [top,arc]=stun?[ItemArt.empBallHeight+1.5,22]:[10+(old.z||0),31];
+     const height=(road(m.x,m.y,m.sp)+12+(m.originZ||0))*(1-share)+(road(to[0],to[1],to[2])+top)*share+arc/VIEW.z*Math.sin(Math.PI*share);
+     m.x+=(to[0]-m.x)*share;m.y+=(to[1]-m.y)*share;
+     m.sp=nearestSpline(G.track,m.x,m.y,to[2]).k;
+     m.originZ=height-road(m.x,m.y,m.sp)-12;
+   }
+   m.dst=next.slot;m.at=now;m.end=now+shotFlight(m.k);m.until=m.end;
+ }
+ return changed;
 }
 // A remote driver's booster reaches the host a moment after it fired. The booster is dated back by that moment, and a
 // shot aimed at a remote truck lands that much later on the host, so what the driver did before the impact counts.
@@ -9211,12 +9269,12 @@ function aimAhead(v,seconds,now){
  }
  return {x,y,k:nearestSpline(G.track,x,y,pos.spIdx).k};
 }
-// Where a following EMP would land now, read the way the host will read it when it fixes the point: the truck as its
-// newest packet shows it, carried forward to the landing time.
-function previewAim(m,v,now){
+// A following EMP is shown on its target, as the newest packet has the truck: that is where it falls if the booster
+// breaks its aim now. Its ball in the air leads the truck by the quarter second the landing point will lead it.
+function previewAim(m,v,now,ahead=false){
  const pos=impactPosition(v),grace=G.online&&isMpHost()?landingGrace(m):0;
  if(!pos)return [v.x,v.y,v.spIdx];
- const lead=Math.max(0,m.end+grace-now)/1000;
+ const lead=ahead?Math.max(0,Math.min(EMP_LOCK_MS,m.end+grace-now))/1000:0;
  return [pos.x+pos.vx*lead,pos.y+pos.vy*lead,pos.spIdx];
 }
 // An EMP stops following a quarter of a second before it lands and falls on the point its target is heading for.
@@ -9244,7 +9302,7 @@ function detonate(m,now){
   // A frame arrives up to 33 ms after the landing time. An EMP is judged where each truck was when it landed.
   const late=stun&&Number.isFinite(m.end)?Math.max(0,Math.min(.1,(now-m.end-landingGrace(m))/1000)):0;
   for(const c of (r?G.cars:[v])){
-    if(c.retired||c.finished)continue;
+    if(!inRace(c))continue;
     if(stun&&m.safeOwner&&c.slot===m.src)continue;
     if(flip&&(c.slot===m.src||(source?.team&&source.team===c.team)))continue;
     // A network stall does not hide the truck an EMP was aimed at. The host last saw it where it is drawn, standing.
@@ -9283,18 +9341,20 @@ function detonate(m,now){
   bursts.push(burst);
 }
 function canTarget(c,k,v){
- return !!c&&!!v&&v!==c&&!(c.team&&c.team===v.team)&&!v.retired&&!v.finished&&(k!=='spin'||Math.hypot(c.x-v.x,c.y-v.y)<=320);
+ return !!c&&v!==c&&inRace(v)&&!(c.team&&c.team===v.team)&&(k!=='spin'||Math.hypot(c.x-v.x,c.y-v.y)<=320);
 }
 // Aimed weapons pick their own target: the nearest rank ahead, or the nearest rank behind for the leader.
 // A rival that is already stopped or still guarded when the shot lands is passed over, as is one without a fresh position.
 // A missile or an EMP also passes over a rival that will still be riding an air hover, which neither can hit.
 function autoAttackTarget(c,k,now){
- const active=G.cars.filter(v=>!v.retired&&!v.finished).sort(byRacePosition);
+ // Ranks are counted among the trucks still racing. One that has finished is neither a target nor a place in the order.
+ const active=G.cars.filter(inRace).sort(byRacePosition);
  const rank=active.indexOf(c);
  if(rank<0)return null;
- const arrival=now+(k==='spin'?WATER_JET_SHOT_MS:TARGETED_SHOT_MS);
+ const arrival=now+shotFlight(k);
  // The 0.45 s cooldown is shorter than a missile's flight. A second shot at the same rival would land on a truck the first has already stopped.
- const covered=v=>v.hit[k]>arrival||missiles.some(m=>!m.done&&m.dst===v.slot&&m.end<=arrival&&(m.k!=='spin'||k==='spin'));
+ // A missile and an EMP fly for different times, so whichever is second can land first: either way one of the two would be wasted.
+ const covered=v=>v.hit[k]>arrival||missiles.some(m=>!m.done&&m.dst===v.slot&&(m.k==='spin'?k==='spin':k!=='spin'||m.end<=arrival));
  const open=v=>canTarget(c,'flip',v)&&canReceiveImpact(v,arrival)&&!covered(v)&&!!impactPosition(v)&&!(k!=='spin'&&airliftActive(v,arrival));
  const order=[];
  if(k==='stun'){
@@ -9311,7 +9371,7 @@ function autoAttackTarget(c,k,now){
 }
 function launchItemShot(c,k,v,now,origin=c,gold=false,safeOwner=false){
  if(!canTarget(c,k,v))return false;
- const flight=k==='spin'?WATER_JET_SHOT_MS:TARGETED_SHOT_MS;
+ const flight=shotFlight(k);
  const shot={k,src:c.slot,dst:v.slot,x:origin.x,y:origin.y,sp:origin.k??origin.spIdx??c.spIdx,at:now,end:now+flight,until:now+(k==='spin'?1040:flight)};
  if(k!=='spin'){
    // A gold box must fire even between remote updates. Impacts still require a fresh target position.
@@ -9678,8 +9738,8 @@ function drawTraps(tr){
     // A missile still following its target rings the truck itself. The ring closes to blast size as the missile arrives.
     const closing=chasing?1-Math.max(0,Math.min(1,(now-m.at)/Math.max(1,m.end-m.at))):0;
     const r=shotRadius(m.k,v)*(chasing?reduceMotion.matches?1.5:1+1.6*closing:1);
-    // An EMP that is still following shows its whole blast where it would land now, ahead of the truck, with a broken
-    // edge. The edge closes when the landing point is fixed.
+    // An EMP that is still following shows its whole blast on the truck, with a broken edge. The edge closes when the
+    // landing point is fixed: just ahead of the truck, or on the spot it boosted away from.
     const aim=following&&stun?previewAim(m,v,now):[v.x,v.y,v.spIdx];
     const cx=m.tx??aim[0],cy=m.ty??aim[1],ck=m.tk??aim[2];
     ctx.save();if(following&&stun)ctx.setLineDash([11,8]);ctx.beginPath();
@@ -9960,7 +10020,7 @@ function drawItemFlight(tr,now){
    const v=G.cars[m.dst],src=G.cars[m.src];if(!v||!src||now>(m.until??m.end)+(m.k!=='spin'&&!m.done?120:0))continue;
     // A following shot leads its target, so its path does not jump when the landing point is fixed.
     const lead=m.k!=='spin'&&m.tx==null?Math.max(0,m.end-now)/1000:0,lx=v.x+v.vx*lead,ly=v.y+v.vy*lead;
-    const aim=m.k==='stun'&&m.tx==null?previewAim(m,v,now):null;
+    const aim=m.k==='stun'&&m.tx==null?previewAim(m,v,now,true):null;
     const q=m.tx!=null?proj(m.tx,m.ty,tr.surfaceH(m.tx,m.ty,m.tk)+1):
       aim?proj(aim[0],aim[1],tr.surfaceH(aim[0],aim[1],aim[2])+1):
       lead?proj(lx,ly,tr.surfaceH(lx,ly,v.spIdx)+(v.z||0)+10):gearPoint(v,10);
@@ -10120,12 +10180,13 @@ function playMissileAudio(events,blast,me,now){
 }
 
 function botShotTarget(c,k,now){
- const flight=k==='spin'?WATER_JET_SHOT_MS:TARGETED_SHOT_MS,arrival=now+flight;
+ const flight=shotFlight(k),arrival=now+flight;
  const trackLength=G.track.totalLen;
  let target, best=Infinity;
  for(const v of G.cars){
    if(!canTarget(c,k,v)||!canReceiveImpact(v,arrival)||shieldProtects(v,ITEMS[k][3],arrival)||v.hit[k]>arrival)continue;
-   if(missiles.some(m=>!m.done&&m.dst===v.slot&&m.k===k&&m.end<=arrival))continue;
+   // Another missile or EMP already on its way to this truck would stop it first, or be wasted on it.
+   if(missiles.some(m=>!m.done&&m.dst===v.slot&&(m.k===k?m.end<=arrival:k!=='spin'&&m.k!=='spin')))continue;
    const gap=(v.progress-c.progress)*trackLength;
    const distance=Math.hypot(c.x-v.x,c.y-v.y);
    if(Math.abs(gap)>740||distance>590)continue;
@@ -10186,6 +10247,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
  // Resolve the hover deadline before ground hazards, including the first frame back after a stall.
  for(const c of G.cars)if(c.airliftFlying)applyAirliftPose(c,now);
  noteMotion(now);
+ if(retargetShots(now))changed=true;
  if(shakeMissiles())changed=true;
  if(lockEmps(now))changed=true;
  for(const m of missiles)if(!m.done&&m.end+landingGrace(m)<=now){detonate(m,now);m.done=true;changed=true;}
@@ -10193,7 +10255,7 @@ function raceTick(dt){const now=raceClock();checkLeases(now);if(G.screen!=='race
  for(const t of traps){
    if(t.end<=now||t.arm>now)continue;
    for(const c of G.cars){
-     if(c.id===t.owner||(t.team&&c.team===t.team)||c.retired||c.finished||c.guardUntil>now||c.z>=16||airliftActive(c,now)||(t.victims||[]).includes(c.id))continue;
+     if(c.id===t.owner||(t.team&&c.team===t.team)||!inRace(c)||c.guardUntil>now||c.z>=16||airliftActive(c,now)||(t.victims||[]).includes(c.id))continue;
      const dx=c.x-t.x,dy=c.y-t.y,cs=Math.cos(t.ang||0),sn=Math.sin(t.ang||0);
      if(((dx*cs+dy*sn)/(t.k==='oil'?43:24))**2+((dy*cs-dx*sn)/(t.k==='oil'?23:31))**2>1)continue;
      (t.victims??=[]).push(c.id);impact(c,t.k,now);changed=true;
@@ -10391,7 +10453,7 @@ function showEntryGuide(){
   try{if(localStorage.getItem(key)==='1')return Promise.resolve();}catch(_){}
   const guide=$('driveGuide'),rack=guide.querySelector('.guide-rack');
   $('guideShieldIcon').innerHTML=ItemArt.badges.baffle;
-  const examples=['oil','spike','flip','baffle','medkit','rally'];
+  const examples=['oil','spike','flip','spin','baffle','medkit','rally','magnet'];
   for(let row=0;row<examples.length/ITEM_ROW_CAPACITY;row++){
     const div=document.createElement('div');
     div.className='guide-rack-row'+(row?' support':'');
@@ -10439,9 +10501,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796596403"></script>
+<script src="/js/supabase-config.js?v=1796605347"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796596403" defer></script>
+<script src="/js/siteFooter.js?v=1796605347" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" data-help-page-locale aria-label="About Nitro Off Road">
   <div class="lp-about-inner">

@@ -115,7 +115,7 @@ def guest_kit_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<8}',arg=position)
         setup=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1];
-          Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','spin'],hit:{},guardUntil:0,useAt:0});
+          Object.assign(c,{bag:['flip','medkit','medkit','oil','seal','spin','spike','rally'],hit:{},guardUntil:0,useAt:0});
           const drop=G.pickups.find(p=>p.alive&&Number.isInteger(p.gate)&&!p.shared&&p.catchupSlot==null&&
             (c.pickupLaps[p.gate]||0)<c.lap&&(G.cars[0].pickupLaps[p.gate]||0)<G.cars[0].lap);
           Object.assign(drop,{x:c.x,y:c.y,k:c.spIdx,kind:'tread'});
@@ -123,18 +123,18 @@ def guest_kit_pickup(host, guest):
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
           return {id:drop.id,gate:drop.gate,guestLap:c.lap,rev:K.S().game.gear.rev};
         }""")
-        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='flip,medkit,medkit,oil,seal,spin'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
+        guest.wait_for_function("id=>__offroad.G.cars[1].bag.join()==='flip,medkit,medkit,oil,seal,spin,spike,rally'&&__offroad.G.pickups.some(p=>p.id===id)",arg=setup['id'])
         assert guest.locator('#itemRack button').evaluate_all("buttons=>buttons.map(b=>b.dataset.item)")==[
-            'flip','oil','spin','medkit','medkit','seal']
+            'flip','oil','spin','spike','medkit','medkit','seal','rally']
         guest.evaluate("""()=>{const snd=__offroad.SND,play=snd.cratePickup;
           window.crateSounds=[];
           snd.cratePickup=(...args)=>{window.crateSounds.push(args);play.apply(snd,args);};
           window.restoreCrateSound=()=>{snd.cratePickup=play;};
         }""")
-        guest.locator('#itemRack [data-slot="3"]').click()
+        guest.locator('#itemRack [data-slot="4"]').click()
         for page in (host,guest):
             page.wait_for_function("""({id,gate})=>{const {G,K}=__offroad,c=G.cars[1],receipts=K.S().game.gear.receipts||[];
-              return c.bag.join()==='flip,medkit,oil,seal,spin,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
+              return c.bag.join()==='flip,medkit,oil,seal,spin,spike,rally,tread'&&!c.guardUntil&&G.pickups.some(p=>p.alive&&p.id===id)&&
                 c.pickupLaps[gate]===c.lap&&G.cars[0].pickupLaps[gate]!==G.cars[0].lap&&
                 receipts.filter(e=>e.slot===1&&e.kind==='tread'&&e.id===id).length===1;
             }""",arg=setup)
@@ -144,11 +144,11 @@ def guest_kit_pickup(host, guest):
         # Deliver an old use request after the replacement kit has moved into the same slot.
         host.evaluate("""rev=>{const {K,G}=__offroad,c=G.cars[1];
           K.spec.client.x('gearUse',{r:K.S().game.r,rev,i:1,k:'medkit',dst:-1},c.id);
-          if(c.bag.join()!=='flip,medkit,oil,seal,spin,tread')throw Error('Old request consumed the replacement kit');
+          if(c.bag.join()!=='flip,medkit,oil,seal,spin,spike,rally,tread')throw Error('Old request consumed the replacement kit');
         }""",setup['rev'])
-        guest.keyboard.press('Digit4')
+        guest.keyboard.press('Digit5')
         for page in (host,guest):
-            page.wait_for_function("__offroad.G.cars[1].bag.join()==='flip,oil,seal,spin,tread'")
+            page.wait_for_function("__offroad.G.cars[1].bag.join()==='flip,oil,seal,spin,spike,rally,tread'")
         assert guest.evaluate('window.crateSounds.filter(([level])=>level===1).length')==1,'Guest should hear its crate exactly once across gear updates'
         print('Guest freed a full slot, opened the waiting crate once and used the next kit after a stale request.',flush=True)
         return setup
@@ -518,7 +518,7 @@ def guest_gold_pickup(host, guest):
         }""")
         host.wait_for_function('([x,y])=>{const c=__offroad.G.cars[1];return Math.hypot(x-c.x,y-c.y)<12}',arg=position)
         drop_id=host.evaluate("""()=>{const {G,K}=__offroad,c=G.cars[1],p=G.pickups.find(p=>p.alive&&p.catchupSlot==null);
-          c.bag=['oil','seal','spin','baffle','stun','rally'];c.useAt=K.room.clock()+2000;
+          c.bag=['oil','seal','spin','baffle','stun','rally','spike','magnet'];c.useAt=K.room.clock()+2000;
           Object.assign(p,{kind:'goldFlip',x:c.x,y:c.y,k:c.spIdx});
           K.commit(g=>{g.gear.rev++;g.gear.cars[1][0]=c.bag.slice();g.gear.cars[1][4]=c.useAt;
             g.gear.drops=G.pickups.filter(p=>p.alive).map(p=>({...p}));return g});
@@ -528,7 +528,7 @@ def guest_gold_pickup(host, guest):
             page.wait_for_function("""id=>{const {G,K}=__offroad,s=K.S().game.gear;
               const receipt=s.receipts.filter(e=>e.id===id);
               return receipt.length===1&&receipt[0].kind==='goldFlip'&&receipt[0].slot===1&&receipt[0].targetSlot===0&&receipt[0].rack===-1&&
-                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,baffle,stun,rally'&&
+                !s.drops.some(p=>p.id===id)&&G.cars[1].bag.join()==='oil,seal,spin,baffle,stun,rally,spike,magnet'&&
                 [...s.shots,...s.bursts].some(m=>m.gold&&m.k==='flip'&&m.src===1&&m.dst===0);
             }""",arg=drop_id)
         guest.evaluate("""id=>{const {K}=__offroad;K.room.x('cl',{id,r:K.S().game.r})}""",drop_id)

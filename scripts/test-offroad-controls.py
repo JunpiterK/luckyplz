@@ -45,7 +45,7 @@ try:
         contact_labels={'en':'Contact','ja':'車両接触','zh':'车辆碰撞','ko':'차량 충돌'}
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
-        rack_ranges={'en':('1–3','4–6'),'ja':('1〜3','4〜6'),'zh':('1–3','4–6'),'ko':('1~3','4~6')}
+        rack_ranges={'en':('1–4','5–8'),'ja':('1〜4','5〜8'),'zh':('1–4','5–8'),'ko':('1~4','5~8')}
         trap_single_tap={'en':'Tap once','ja':'1回押すと','zh':'点一次','ko':'한 번 누르면'}
         trap_terms={'en':('oil','spikes','once'),'ja':('オイル','スパイク','1回'),
                     'zh':('油','路钉','点一下'),'ko':('기름','스파이크','한 번')}
@@ -105,7 +105,7 @@ try:
             assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
             assert page.locator('.guide-rack-row').evaluate_all(
                 "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
-            )==['123','456']
+            )==['1234','5678']
             assert page.locator('#itemRack .rack-row').evaluate_all(
                 "rows=>rows.map(row=>row.getAttribute('aria-label'))"
             )==rack_labels[lang]
@@ -203,26 +203,46 @@ try:
           }finally{CAM.scale=scale;G.cars=cars;}
         }"""),flush=True)
         fixture="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot];
-          Object.assign(me,{bag:['medkit','flip','baffle','spin','tread','oil'],
+          Object.assign(me,{bag:['medkit','flip','baffle','spin','tread','oil','spike','rally'],
             useAt:0,repair:0,hit:{},shield:{}});
           driveTest.syncBag();
         }"""
         page.evaluate(fixture)
         rack=page.locator('#itemRack button')
         assert rack.evaluate_all("buttons=>buttons.map(b=>b.dataset.item)") == [
-            'flip','spin','oil','medkit','baffle','tread']
-        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('123456')
-        assert rack.locator('.rack-item-name:visible').count()==6
+            'flip','spin','oil','spike','medkit','baffle','tread','rally']
+        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('12345678')
+        assert rack.locator('.rack-item-name:visible').count()==8
         for w,h in [(640,320),(390,844),(1280,720)]:
             page.set_viewport_size({'width':w,'height':h})
             page.wait_for_function("""()=>Array.from(document.querySelectorAll('#itemRack .rack-row-buttons')).every(row=>{
               const landscape=innerWidth>=innerHeight,buttons=Array.from(row.children,b=>b.getBoundingClientRect());
-              return buttons.length===3&&(landscape?buttons[0].left:buttons[0].top)<=20&&
+              return buttons.length===4&&(landscape?buttons[0].left:buttons[0].top)<=20&&
                 buttons.every(r=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&
                 r.right<=innerWidth&&r.bottom<=innerHeight&&
                 (landscape?r.y===buttons[0].y:r.x===buttons[0].x)&&
                 document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')?.parentElement===row);
             })""",timeout=5000)
+        # A race toast keeps clear of the rack, which ends one slot farther right than it did with three, and is
+        # centred on the screen wherever the screen is wide enough for that.
+        for w,h,centred in [(568,320,False),(640,360,False),(667,375,False),(360,640,False),(844,390,True),(932,430,True),(390,844,True),(1280,720,True)]:
+            page.set_viewport_size({'width':w,'height':h})
+            page.wait_for_timeout(120)
+            for text in ['Defense and support row full · use an item from the bottom row','OK']:
+                seen=page.evaluate("""text=>{const toast=document.getElementById('toast'),held=[toast.textContent,toast.className];
+                  toast.textContent=text;toast.classList.add('on');
+                  try{
+                    const a=toast.getBoundingClientRect(),r=document.getElementById('itemRack').getBoundingClientRect();
+                    // A portrait phone shows the race turned a quarter: the race's left-to-right runs down the screen.
+                    const wide=innerWidth>=innerHeight,span=wide?innerWidth:innerHeight;
+                    const start=wide?a.left:a.top,end=wide?a.right:a.bottom,rackEnd=wide?r.right:r.bottom;
+                    return {racing:!document.getElementById('hud').classList.contains('off'),gap:start-rackEnd,
+                      off:Math.abs((start+end)/2-span/2),room:span-end,
+                      inside:a.left>=0&&a.top>=0&&a.right<=innerWidth&&a.bottom<=innerHeight,lines:Math.round(a.height/(wide?1:1))};
+                  }finally{toast.textContent=held[0];toast.className=held[1];}
+                }""",text)
+                assert seen['racing'] and seen['inside'] and seen['gap']>=6 and seen['room']>=58, ('race toast covers the rack or leaves the screen',w,h,text,seen)
+                assert not centred or seen['off']<=1, ('race toast is off centre on a wide screen',w,h,text,seen)
         page.set_viewport_size({'width':844,'height':390})
         page.wait_for_function('__offroad.CAM.ready')
         assert page.evaluate("""()=>{const t=driveTest,{G:g,CAM}=__offroad,me=g.cars[g.mySlot];
@@ -248,7 +268,7 @@ try:
           try{t.presentCratePickup({slot:me.slot,kind:'tread',rack:4,x:me.x,y:me.y,sp:me.spIdx});}
           finally{for(const button of buttons)delete button.animate;}
           return slots;
-        }""")==[5]
+        }""")==[6]
         # One tap fires at once: there is no pending state, aim mode or pressed state on any rack button.
         fire_water="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot],before=me.bag.join();
           window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2'}));
@@ -261,7 +281,7 @@ try:
             page.emulate_media(reduced_motion=motion)
             page.evaluate(fixture)
             fired=page.evaluate(fire_water)
-            assert fired['before']=='medkit,flip,baffle,spin,tread,oil' and 'spin' not in fired['after'].split(','),fired
+            assert fired['before']=='medkit,flip,baffle,spin,tread,oil,spike,rally' and 'spin' not in fired['after'].split(','),fired
             assert not fired['aimed'] and not fired['pressed'] and fired['animation']=='none',fired
             page.keyboard.press('Escape')
             assert not page.locator('#itemRack .aim,#itemRack .quick-pending').count()
@@ -287,12 +307,14 @@ try:
         ready=page.locator('#itemRack .counter-ready')
         assert ready.count()==1 and ready.get_attribute('data-item')=='tread'
         assert '지금 대응 가능' in ready.get_attribute('aria-label')
-        page.keyboard.press('Digit6')
+        page.keyboard.press('Digit7')
         assert page.evaluate("""()=>{const me=__offroad.G.cars[0];
-          return !me.hit.oil&&me.bag.join()==='medkit,flip,baffle,spin,oil';
+          return !me.hit.oil&&me.bag.join()==='medkit,flip,baffle,spin,oil,spike,rally';
         }""")
-        assert not ready.count() and rack.nth(5).is_disabled()
-        assert rack.evaluate_all("buttons=>buttons.slice(0,3).map(b=>b.dataset.item)")==['flip','spin','oil']
+        # The used kit leaves the last support slot empty: the rally boost moves up into its place.
+        assert not ready.count() and rack.nth(7).is_disabled() and rack.nth(7).get_attribute('data-item')==''
+        assert rack.nth(6).get_attribute('data-item')=='rally'
+        assert rack.evaluate_all("buttons=>buttons.slice(0,4).map(b=>b.dataset.item)")==['flip','spin','oil','spike']
         page.evaluate("()=>{const me=__offroad.G.cars[0];me.bag=[];me.useAt=0;driveTest.syncBag();}")
         print('Dry dirt sample speeds from 200 world units/s:',page.evaluate("""()=>{
           const {G:g}=__offroad,{makeCar,stepCarPhysics,drivePedal:p,createBrakePedal}=driveTest;
@@ -471,7 +493,7 @@ try:
             touch('touchStart',(1,'brakeL'));page.wait_for_timeout(480)
             page.screenshot(path=str(preview));touch('touchEnd')
         assert not errors,errors
-        print('Passed four-language guide, six-slot HUD, one-tap item use (no aim mode), pickup feedback, counter highlights, multitouch item use, race options, steering, pedals and boosters.')
+        print('Passed four-language guide, eight-slot HUD, one-tap item use (no aim mode), pickup feedback, counter highlights, multitouch item use, race options, steering, pedals and boosters.')
         ctx.close();b.close()
 finally:
     server.shutdown()
