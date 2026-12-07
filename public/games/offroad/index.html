@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1796627458">
+<meta name="lp-build" content="1796628838">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796627458";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1796628838";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="theme-color" content="#120c08">
@@ -7355,7 +7355,7 @@ async function loadMultiplayer(){
   if(!window.LpRoomsTurn){
     await new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = '/js/lpRoomsTurn.js?v=1796627458';
+      script.src = '/js/lpRoomsTurn.js?v=1796628838';
       script.onload = resolve; script.onerror = reject;
       document.head.appendChild(script);
     });
@@ -8847,7 +8847,12 @@ let pickupSeq=0,pickupReceipts=[],pickupEffects=[];
 function presentCratePickup(e){
   const car=G.cars[e.slot];
   if(!car||!ITEMS[e.kind]||document.hidden||G.screen!=='race')return;
-  if((e.lap!=null||Number.isInteger(e.catchupSlot))&&!car.isMe)return;
+  if((e.lap!=null||Number.isInteger(e.catchupSlot))&&!car.isMe){
+    // Personal crates stay on my screen when someone else takes theirs, so only a small badge over that truck shows the pickup.
+    const me=G.cars[G.mySlot];
+    if(!me||Math.hypot(car.x-me.x,car.y-me.y)<560)addFloat(car.x,car.y,30,'',ITEMS[e.kind][1],car.spIdx,e.kind);
+    return;
+  }
   const now=raceClock();
   pickupEffects.push({...e,shownAt:now});
   pickupEffects=pickupEffects.filter(v=>now-v.shownAt<PICKUP_EFFECT_MS).slice(-MAX_PICKUP_RECEIPTS);
@@ -10342,8 +10347,16 @@ function useBotGear(c,now){
    if(k==='medkit'&&lockedUntil(c)<=now){spareKit=i;continue;}
    if(k==='rally'&&(c.nitroT>0||c.inBrk||Math.hypot(c.vx,c.vy)<45))continue;
    if(k==='magnet'&&!supportFull&&!G.pickups.some(p=>p.alive&&canCollectDrop(c,p)&&Math.hypot(c.x-p.x,c.y-p.y)<350))continue;
-   // A hover or a spring-jack leap is kept for a trap or for water ahead.
-   if(isGroundGear(k)&&!supportFull&&!hazard&&!wet())continue;
+   // A hover or a spring-jack leap is kept for a trap or for water ahead, even with a full rack.
+   // Spending it only to free a slot sent every bot up at once on the first lap.
+   // Every truck draws the same item from a supply gate, so only some bots save it for water,
+   // and a bot does not go up because the truck beside it just did.
+   if(isGroundGear(k)){
+     if(c.waterGear==null){const skill=(Math.max(1,Math.min(10,G.botLevel||5))-1)/9;c.waterGear=rng()<.3+.25*skill;}
+     const crowdUp=()=>G.cars.some(v=>v!==c&&v.isBot&&Math.hypot(v.x-c.x,v.y-c.y)<320&&
+       (now-(v.hit.airliftAt??-1e9)<2200||now-(v.hit.jumpjackAt??-1e9)<2200));
+     if(!hazard&&!(c.waterGear&&wet()&&!crowdUp()))continue;
+   }
    const type=ITEMS[k][2];
    if(type==='shield'&&!supportFull&&ITEMS[k][3]!==ITEMS[hazard]?.[3]&&
      !(k==='baffle'&&(c.inWater||wet()))&&!(k==='tread'&&(c.onIce||sampleZone(tr.iceZones,x,y)>.12)))continue;
@@ -10631,9 +10644,9 @@ requestAnimationFrame(loop);
 })();
 </script>
 <script src="/vendor/supabase.min.js"></script>
-<script src="/js/supabase-config.js?v=1796627458"></script>
+<script src="/js/supabase-config.js?v=1796628838"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}</script>
-<script src="/js/siteFooter.js?v=1796627458" defer></script>
+<script src="/js/siteFooter.js?v=1796628838" defer></script>
 <!--lp-game-about:start-->
 <section class="lp-game-about" data-help-page-locale aria-label="About Nitro Off Road">
   <div class="lp-about-inner">
