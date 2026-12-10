@@ -11,6 +11,7 @@
 
 수치 기준(벗어나면 WARN): 평균 밝기 0.08~0.26 · 아래 35% 평균 ≤ 0.17 · 거의 흰 화소(>0.92) ≤ 1.2% · webp ≤ 130KB
 """
+import hashlib
 import io
 import json
 import os
@@ -196,13 +197,15 @@ def cmd_manifest(args):
     have = 0
     for s in bible:
         p = os.path.join(ASSET, s['id'] + '.webp')
-        l = 0.18
+        l, mark = 0.18, '0'
         if os.path.exists(p):
             l = float(luma(Image.open(p).convert('RGB')).mean())
+            # i = 그림 파일의 지문 6자. 게임이 주소 뒤에 붙여, 그림이 바뀐 장면만 새로 받게 한다
+            mark = json.dumps(hashlib.sha1(open(p, 'rb').read()).hexdigest()[:6])
             have += 1
-        lines.append('{f:%s, n:%s, a:%s, b:%s, l:%.3f, r:%d, p:%s, i:%d},' % (
+        lines.append('{f:%s, n:%s, a:%s, b:%s, l:%.3f, r:%d, p:%s, i:%s},' % (
             json.dumps(s['id']), json.dumps(s['name'].upper(), ensure_ascii=False), json.dumps(s['accentA']), json.dumps(s['accentB']),
-            l, 1 if s['rest'] else 0, json.dumps(s['overlay']), 1 if os.path.exists(p) else 0))
+            l, 1 if s['rest'] else 0, json.dumps(s['overlay']), mark))
     lines += ['];', '']
     html = io.open(GAME, encoding='utf-8', newline='').read()
     i, j = html.index(FENCE_A), html.index(FENCE_B)
