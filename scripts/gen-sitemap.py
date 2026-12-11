@@ -35,9 +35,12 @@ LANG_HOMES = [("en", "/"), ("es", "/es/"), ("pt", "/pt/"), ("ja", "/ja/"), ("ko"
 # 도구 랜딩은 lp_clusters 에서 온다 — 6 도구 × en/es/pt/ja = 24 페이지.
 # ko 멤버는 게임 본체라 아래 GAMES_MAIN 에서 따로 등록한다.
 GAMES_MAIN = list(CLUSTERS.keys())
-GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "orbit", "dodge", "tetris",
+GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "orbit", "frontier", "dodge", "tetris",
               "starship-lander", "brick", "snake", "pacman", "burger", "quiz", "bubble",
               "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi"]
+
+# 간판 게임 - weekly / 0.8. 2026-12-02 에 sitemap.xml 에만 손으로 넣어 두어서, 다시 생성하면 빠졌다(2026-12-11 발견).
+GAMES_TOP = ["offroad"]
 
 INFO = ["/about/", "/contact/", "/terms/", "/privacy/"]
 
@@ -82,6 +85,8 @@ def main():
     parts.append(url("/games/", "0.6", "weekly"))
     for g in GAMES_REST:
         parts.append(url("/games/%s/" % g, "0.6", "monthly"))
+    for g in GAMES_TOP:
+        parts.append(url("/games/%s/" % g, "0.8", "weekly"))
     parts.append("")
 
     for slug in INFO:
@@ -94,7 +99,7 @@ def main():
     # 크롤 예산 낭비이자 품질 신호 감점이다.
     cluster_paths = [member(t, lg) for t in CLUSTERS for lg in LANGS]
     for path in ([p for _, p in LANG_HOMES] + cluster_paths + ["/arcade/", "/games/"]
-                 + ["/games/%s/" % g for g in GAMES_REST] + INFO):
+                 + ["/games/%s/" % g for g in GAMES_REST + GAMES_TOP] + INFO):
         f = ROOT / "public" / path.strip("/") / "index.html" if path != "/" else ROOT / "public" / "index.html"
         if not f.exists():
             missing.append(path)

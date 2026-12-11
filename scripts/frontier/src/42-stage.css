@@ -1,0 +1,171 @@
+/* 은하 지도 — 세로로 긴 여정(아래 = 지구). 모든 길이는 --w(지도 폭 px, JS 가 잰다)에 비례한다:
+   띠 = 폭×2, 문 = 폭×.16. 그래서 SVG(길·빔)는 폭 100 단위 좌표 하나로 그려지고 크기가 바뀌어도 다시 안 그린다. */
+.szf-st{position:absolute;inset:0;background:var(--bg);--w:390px}
+.szf-st-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.szf-st-scroll::-webkit-scrollbar{width:0;height:0}
+.szf-st-pad-t{height:calc(var(--top) + var(--safe-t) + 12px)}
+.szf-st-pad-b{height:calc(var(--tab) + var(--safe-b) + 180px)}   /* 180 = 맨 아래 목적지에서 이름 아래로 내려간 표식(좁은 폰)까지 칩 줄 위로 올릴 수 있는 여유 */
+.szf-st-stack{position:relative}
+
+/* ── 섹터 띠 ── */
+.szf-st-band{position:relative;height:calc(var(--w) * 2);background:var(--bg)}
+.szf-st-bg{position:absolute;inset:0;background:linear-gradient(180deg,var(--ca) 0%,var(--cb) 58%,#03040c 100%)}
+.szf-st-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s;pointer-events:none;-webkit-user-drag:none}
+.szf-st-img.ld{opacity:1}
+.szf-st-veil{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#03040c 0,rgba(3,4,12,.62) 5%,rgba(3,4,12,.16) 13%,rgba(3,4,12,.24) 42%,rgba(3,4,12,.40) 78%,rgba(3,4,12,.84) 93%,#03040c 100%)}
+/* 잠긴 섹터: 채도를 빼고 더 어둡게 — 그래도 그림은 보인다 */
+.szf-st-band.lk .szf-st-img{filter:grayscale(.72) brightness(.62)}
+.szf-st-band.lk .szf-st-bg{filter:saturate(.3) brightness(.55)}
+.szf-st-band.soon .szf-st-img{filter:grayscale(.85) brightness(.46)}
+.szf-st-band.soon .szf-st-bg{filter:saturate(.2) brightness(.45)}
+.szf-st-band.lk .szf-st-veil{background:linear-gradient(180deg,#03040c 0,rgba(3,4,12,.66) 5%,rgba(3,4,12,.3) 13%,rgba(3,4,12,.4) 42%,rgba(3,4,12,.54) 78%,rgba(3,4,12,.88) 93%,#03040c 100%)}
+/* 섹터를 처음 열었을 때 한 번 밝아지는 막(알파 .12 이하) */
+.szf-st-band::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,rgba(190,240,255,1),rgba(124,231,255,.6) 55%,rgba(124,231,255,0) 82%)}
+.szf-st-band.lit::after{animation:szf-st-lit 2.8s ease-in-out}
+@keyframes szf-st-lit{0%,100%{opacity:0}30%,60%{opacity:.12}}
+
+/* 띠 머리: 섹터 이름 + 별 수 */
+.szf-st-hd{position:absolute;left:0;right:0;top:0;z-index:4;padding:16px 16px 0;pointer-events:none}
+.szf-st-hr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.szf-st-kk{font-family:var(--f-mono);font-weight:700;font-size:11px;letter-spacing:.3em;color:var(--cy);text-transform:uppercase;text-shadow:0 1px 6px #000}
+.szf-st-hn{margin-top:3px;font-family:var(--f-title);font-weight:900;font-size:clamp(17px,calc(var(--w) * .056),27px);line-height:1.12;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink);text-shadow:0 2px 12px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.szf-st-hc{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px 0 8px;border-radius:999px;background:rgba(6,9,22,.72);border:1px solid var(--line2);
+  font-family:var(--f-mono);font-weight:800;font-size:12px;color:var(--ink);white-space:nowrap}
+.szf-st-hc svg{color:var(--gold)}
+.szf-st-hc.full{border-color:rgba(255,216,107,.7);color:var(--gold)}
+.szf-st-hc.dim{color:var(--dim)} .szf-st-hc.dim svg{color:var(--dim)}
+.szf-st-band.lk .szf-st-hn,.szf-st-band.soon .szf-st-hn{color:#c9d2ea}
+.szf-st-band.lk .szf-st-kk,.szf-st-band.soon .szf-st-kk{color:var(--dim)}
+
+/* ── 섹터 문 ── */
+.szf-st-gate{position:relative;height:calc(var(--w) * .16);z-index:4}
+.szf-st-gl{position:absolute;left:8%;right:8%;top:50%;height:1px;background:linear-gradient(90deg,rgba(170,195,255,0),rgba(170,195,255,.34) 22%,rgba(170,195,255,.34) 78%,rgba(170,195,255,0))}
+.szf-st-gate.open .szf-st-gl{background:linear-gradient(90deg,rgba(124,231,255,0),rgba(124,231,255,.6) 22%,rgba(124,231,255,.6) 78%,rgba(124,231,255,0));box-shadow:0 0 10px rgba(124,231,255,.4)}
+.szf-st-gate.ready .szf-st-gl{background:linear-gradient(90deg,rgba(124,231,255,0),rgba(124,231,255,.85) 22%,rgba(124,231,255,.85) 78%,rgba(124,231,255,0));box-shadow:0 0 14px rgba(124,231,255,.6)}
+.szf-st-gb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 6px;border-radius:999px;
+  background:rgba(7,11,26,.88);border:1px solid var(--line2);box-shadow:0 6px 22px rgba(0,0,0,.6);white-space:nowrap;transition:transform .12s var(--ease)}
+.szf-st-gb:active{transform:translate(-50%,-50%) scale(.95)}
+.szf-st-gr{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:rgba(170,195,255,.1);border:1px solid var(--line);color:var(--dim)}
+.szf-st-gt{display:flex;align-items:center;gap:6px;font-family:var(--f-title);font-weight:800;font-size:12px;letter-spacing:.1em;color:var(--dim)}
+.szf-st-gc{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;font-family:var(--f-mono);font-weight:800;font-size:11.5px;letter-spacing:0;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--dim)}
+.szf-st-gc.ok{color:var(--ok);border-color:rgba(110,240,166,.4)}
+.szf-st-gc.prp{color:var(--prp)} .szf-st-gc.prp.no{color:var(--dim)}
+.szf-st-gate.open .szf-st-gb{padding:0 14px 0 6px;border-color:rgba(124,231,255,.35)}
+.szf-st-gate.open .szf-st-gr{color:var(--cy);background:rgba(124,231,255,.12);border-color:rgba(124,231,255,.4)}
+.szf-st-gate.open .szf-st-gt{color:var(--cy)}
+.szf-st-gate.ready .szf-st-gb{border-color:rgba(124,231,255,.8);background:rgba(10,24,40,.94);box-shadow:0 6px 28px rgba(124,231,255,.28)}
+.szf-st-gate.ready .szf-st-gr{color:#04121a;background:linear-gradient(135deg,#9ff0ff,#7CE7FF 50%,#6aa8ff);border-color:transparent;animation:szf-pulse 1.8s ease-out infinite}
+.szf-st-gate.ready .szf-st-gt{color:var(--ink);font-size:13px}
+.szf-st-gate.soon .szf-st-gb{opacity:.82}
+
+/* ── 길·빔(SVG) ── */
+.szf-st-svg{position:absolute;left:0;top:0;width:100%;height:calc(var(--w) * var(--sth,17.12));overflow:visible;pointer-events:none;z-index:2}
+.szf-st-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.szf-st-pa{stroke:rgba(190,210,255,.34);stroke-width:2;stroke-dasharray:2 8}
+.szf-st-pdg{stroke:rgba(124,231,255,.2);stroke-width:8}
+.szf-st-pd{stroke:#7CE7FF;stroke-width:2.6;opacity:.95}
+/* 빔: 거점끼리 — 길(가는 선)보다 굵고 금→청록으로 흐른다 */
+.szf-st-bm{transition:opacity .4s}
+.szf-st-bm.hold{opacity:0}
+.szf-st-bmg{stroke-width:9;opacity:.2}
+.szf-st-bmw{stroke-width:3.2;stroke-dasharray:3 8;animation:szf-st-flow .75s linear infinite;animation-play-state:paused}
+.szf-st-bmw.run{animation-play-state:running}
+.szf-st-bm.flash .szf-st-bmg{animation:szf-st-bmflash 1.1s ease-out}
+@keyframes szf-st-flow{to{stroke-dashoffset:-11}}
+@keyframes szf-st-bmflash{0%{opacity:.85}100%{opacity:.2}}
+.szf.lo .szf-st-bmw{animation:none}
+
+/* ── 목적지 메달 ── */
+.szf-st-node{--m:58px;position:absolute;z-index:3;width:84px;height:98px;margin:-34px 0 0 -42px;display:block;text-align:center;overflow:visible}
+.szf-st-node.boss{--m:64px}
+.szf-st-mw{position:absolute;left:50%;top:calc(34px - var(--m) / 2);width:var(--m);height:var(--m);margin-left:calc(var(--m) / -2);transition:transform .14s var(--ease)}
+.szf-st-node:active .szf-st-mw{transform:scale(.93)}
+.szf-st-med{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:linear-gradient(160deg,var(--ca),var(--cb)) padding-box;
+  border:2.5px solid rgba(190,210,255,.5);box-shadow:0 4px 14px rgba(0,0,0,.65)}
+.szf-st-med img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}
+.szf-st-med::after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 12px rgba(0,0,0,.55),inset 0 2px 3px rgba(255,255,255,.18)}
+.szf-st-lk{position:absolute;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;color:rgba(214,224,250,.9);filter:drop-shadow(0 1px 4px #000)}
+.szf-st-pls{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.szf-st-halo{position:absolute;left:50%;top:34px;width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;pointer-events:none;display:none;
+  background:radial-gradient(circle,rgba(255,216,107,.5) 0,rgba(255,216,107,.28) 26%,rgba(124,231,255,.16) 46%,rgba(124,231,255,0) 68%)}
+.szf-st-node.hascol .szf-st-halo{display:block;animation:szf-st-halo 2.8s ease-in-out infinite}
+@keyframes szf-st-halo{0%,100%{opacity:.62;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
+.szf.lo .szf-st-halo{animation:none}
+/* 보스 = 붉은 바깥 고리, 마지막 = 이중 테 */
+.szf-st-mw::before,.szf-st-mw::after{content:'';position:absolute;border-radius:50%;pointer-events:none;border:2px solid transparent}
+.szf-st-node.boss .szf-st-mw::before{inset:-5px;border-color:rgba(255,90,110,.9);box-shadow:0 0 12px rgba(255,90,110,.4)}
+.szf-st-node.fin .szf-st-mw::after{inset:-5px;border:1.5px solid rgba(255,216,107,.45)}
+.szf-st-node.fin.boss .szf-st-mw::after{inset:-10px}
+.szf-st-node.fin.done .szf-st-mw::after{border-color:rgba(255,216,107,.9);box-shadow:0 0 10px rgba(255,216,107,.35)}
+.szf-st-node.lock.boss .szf-st-mw::before{border-color:rgba(255,90,110,.38);box-shadow:none}
+.szf-st-node.lock.fin .szf-st-mw::after{border-color:rgba(255,216,107,.18)}
+
+/* 상태 */
+.szf-st-node.done .szf-st-med{border-color:var(--gold);box-shadow:0 0 14px rgba(255,216,107,.4),0 4px 14px rgba(0,0,0,.65)}
+.szf-st-node.cur .szf-st-med{border-color:var(--cy);box-shadow:0 0 18px rgba(124,231,255,.6),0 4px 14px rgba(0,0,0,.65)}
+.szf-st-node.cur .szf-st-pls{animation:szf-pulse 1.8s ease-out infinite}
+.szf-st-node.lock .szf-st-med{border-color:rgba(170,195,255,.22);box-shadow:0 4px 12px rgba(0,0,0,.7)}
+.szf-st-node.lock .szf-st-med img{filter:grayscale(1) brightness(.42)}
+.szf-st-node.lock .szf-st-lk{display:flex}
+.szf-st-node.lock .szf-st-nm{color:var(--dim)}
+.szf-st-node.hascol .szf-st-med{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,216,107,.35),0 0 20px rgba(255,216,107,.65),0 4px 14px rgba(0,0,0,.65)}
+
+/* 별 3개 · 이름 */
+.szf-st-sr{position:absolute;left:0;right:0;top:calc(34px + var(--m) / 2 + 2px);display:flex;justify-content:center;pointer-events:none;line-height:0}
+.szf-st-sr .szf-stars{gap:1px}
+.szf-st-sr .szf-stars svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
+.szf-st-nm{position:absolute;left:50%;top:calc(34px + var(--m) / 2 + 14px);transform:translateX(-50%);width:max-content;max-width:108px;font-size:11px;font-weight:700;line-height:1.25;color:var(--ink);
+  text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;text-shadow:0 1px 3px #000,0 0 8px #000,0 0 14px rgba(0,0,0,.8);pointer-events:none}
+.szf-st-node:not(.done) .szf-st-sr{display:none}
+.szf-st-node:not(.done) .szf-st-nm{top:calc(34px + var(--m) / 2 + 5px)}
+
+/* 거점 배지(오른쪽 아래) + 레벨 점 */
+.szf-st-bd{position:absolute;left:calc(50% + var(--m) * .5 - 9px);top:calc(34px + var(--m) * .33 - 11px);width:22px;height:22px;display:none;align-items:center;justify-content:center;
+  border-radius:50%;background:#070b1a;border:1.5px solid var(--gold);color:var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.7)}
+.szf-st-node.hascol .szf-st-bd{display:flex}
+.szf-st-bd.k-ice{color:var(--prp);border-color:var(--prp)} .szf-st-bd.k-foundry{color:var(--aly);border-color:var(--aly)}
+.szf-st-bd.k-obs{color:var(--dat);border-color:var(--dat)} .szf-st-bd.k-relay{color:var(--gold);border-color:var(--gold)}
+.szf-st-pips{position:absolute;left:50%;top:25px;transform:translateX(-50%);display:flex;gap:2px;pointer-events:none}
+.szf-st-pips i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.28)}
+.szf-st-pips i.on{background:currentColor;box-shadow:0 0 4px currentColor}
+.szf-st-node.hold .szf-st-bd,.szf-st-node.hold .szf-st-halo{opacity:0;transform:scale(.3)}
+.szf-st-node.hold .szf-st-med{border-color:var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.65)}
+.szf-st-node.rel .szf-st-bd{animation:szf-st-pop .6s var(--ease)}
+.szf-st-node.landed .szf-st-mw{animation:szf-st-land .5s var(--ease)}
+@keyframes szf-st-pop{0%{transform:scale(.2);opacity:0}55%{transform:scale(1.35);opacity:1}100%{transform:scale(1)}}
+@keyframes szf-st-land{0%{transform:scale(1)}30%{transform:scale(.88,1.1)}60%{transform:scale(1.07,.94)}100%{transform:scale(1)}}
+
+/* 조종사 표식 — 지금 갈 곳 위에서 둥실 */
+.szf-st-mk{position:absolute;left:50%;top:-42px;margin-left:-22px;pointer-events:none;animation:szf-st-bob 1.9s ease-in-out infinite;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+.szf-st-mk.r{left:calc(50% + var(--m) / 2 + 2px);top:-4px;margin-left:0}
+.szf-st-mk.d{top:92px}
+.szf-st-mk.l{left:calc(50% - var(--m) / 2 - 46px);top:-4px;margin-left:0}
+@keyframes szf-st-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* 잠긴 곳을 눌렀을 때: 메달만 살짝 떤다(화면은 안 흔든다) */
+.szf-st-node.wig .szf-st-mw{animation:szf-st-wig .36s ease-in-out}
+@keyframes szf-st-wig{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+
+/* ── 연출 층 ── */
+.szf-st-cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.szf-st-cap{position:absolute;inset:0;pointer-events:auto}
+.szf-st-cover{position:absolute;inset:0;pointer-events:auto;overflow:hidden;background:#02030a;opacity:0}
+.szf-st-cbg{position:absolute;inset:0;background-size:cover;background-position:center;will-change:transform}
+.szf-st-cvg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(2,3,10,0) 28%,rgba(2,3,10,.62) 100%)}
+
+/* 지도가 가려져 있을 때(다른 탭)는 상시 움직임을 전부 멈춘다 — 위의 규칙들보다 뒤에 둔다 */
+.szf-st.off *{animation-play-state:paused}
+.szf-st.off .szf-st-bmw.run{animation-play-state:paused}
+
+/* 오는 빛 — 우편이 지도 위 길을 따라 내 표식으로 온다(72-traces). 위치는 1초마다 옮기고 부드러운 이동은 CSS 가 한다 */
+.szf-st-lights{pointer-events:none}
+.szf-st-lt{transition:transform 1s linear}
+.szf-st-lt .h{fill:rgba(124,231,255,.38)}
+.szf-st-lt .c{fill:#dffaff;filter:drop-shadow(0 0 3px #7CE7FF)}
+.szf-st-lt .h{animation:szf-st-ltp 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes szf-st-ltp{0%,100%{transform:scale(.8);opacity:.5}50%{transform:scale(1.25);opacity:1}}
+.szf-st.off .szf-st-lt .h{animation-play-state:paused}
+.szf-st-node.lpulse .szf-st-pls{animation:szf-pulse 1.1s ease-out 2}

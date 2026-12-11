@@ -1,0 +1,110 @@
+/* 화면 뼈대 — 층 순서(아래→위): 지도(stage) · 탭 내용(view) · 윗줄/떠 있는 버튼/탭 · 시트 · 연출(over/fx) · 비행 · 토스트 */
+.szf-h-stage{position:absolute;inset:0;z-index:var(--z-map)}
+.szf-h-view{position:absolute;inset:0;z-index:calc(var(--z-map) + 1);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:calc(var(--top) + var(--safe-t) + 10px) 14px calc(var(--tab) + var(--safe-b) + 18px);
+  background:radial-gradient(120% 60% at 50% 0%,#0b1230 0%,#050818 55%,#03040c 100%)}
+.szf-h-view::-webkit-scrollbar{width:0}
+
+/* 윗줄 */
+.szf-h-top{position:absolute;left:0;right:0;top:0;z-index:var(--z-ui);height:calc(var(--top) + var(--safe-t));padding:var(--safe-t) 10px 0;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,4,12,.96) 0%,rgba(3,4,12,.9) 58%,rgba(3,4,12,0) 100%)}   /* 지도 이름표가 자원 칩 밑으로 비쳐 글자가 겹쳐 보였다 → 칩 높이까지는 거의 불투명 */
+.szf-h-top > *{pointer-events:auto}
+.szf-top-res{display:flex;gap:6px;min-width:0}
+.szf-top-res .szf-chip{height:30px;padding:0 9px;border:1px solid var(--line);background:var(--glass)}
+.szf-top-res .szf-chip.prp{color:var(--prp)} .szf-top-res .szf-chip.aly{color:var(--aly)} .szf-top-res .szf-chip.dat{color:var(--dat)}
+.szf-top-res .szf-chip b{color:var(--ink)}
+.szf-top-slot{display:flex;gap:2px;align-items:center}
+@keyframes szf-bump{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
+.szf-chip.bump{animation:szf-bump .42s var(--ease)}
+
+/* 지도 위에 떠 있는 버튼 자리(수확·보급·오늘의 임무) — 탭 바로 위 */
+.szf-h-float{position:absolute;left:0;right:0;bottom:calc(var(--tab) + var(--safe-b) + 10px);z-index:var(--z-ui);
+  display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:0 12px;pointer-events:none;flex-wrap:wrap}
+.szf-h-float > *{pointer-events:auto}
+.szf-h-float.hush{opacity:0}.szf-h-float.hush > *{pointer-events:none}
+
+/* 아래 탭 */
+.szf-h-tabs{position:absolute;left:0;right:0;bottom:0;z-index:var(--z-ui);height:calc(var(--tab) + var(--safe-b));padding:0 6px var(--safe-b);
+  display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(6,9,22,.72),rgba(4,6,16,.96));border-top:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.szf.lo .szf-h-tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:#050816}
+.szf-tab{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute);
+  font-size:10.5px;font-weight:700;letter-spacing:.04em;transition:color .15s}
+.szf-tab .ic{display:flex;transition:transform .2s var(--ease)}
+.szf-tab .lk{display:none;position:absolute;top:9px;left:calc(50% + 8px);color:var(--dim)}
+.szf-tab.on{color:var(--cy)}
+.szf-tab.on .ic{transform:translateY(-2px);filter:drop-shadow(0 0 8px rgba(124,231,255,.6))}
+.szf-tab.on::after{content:'';position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:2px;background:var(--cy);box-shadow:0 0 10px var(--cy)}
+.szf-tab.lock{opacity:.5} .szf-tab.lock .lk{display:block}
+.szf-tab.dot::before{content:'';position:absolute;top:8px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.szf.nochrome .szf-h-top,.szf.nochrome .szf-h-tabs,.szf.nochrome .szf-h-float{opacity:0;pointer-events:none;visibility:hidden}
+.szf-h-top,.szf-h-tabs,.szf-h-float{transition:opacity .25s}
+.szf.topup .szf-h-top{opacity:1;visibility:visible;pointer-events:none;z-index:calc(var(--z-sheet) + 2);background:none}
+
+/* 층 */
+.szf-h-sheets{position:absolute;inset:0;z-index:var(--z-sheet);pointer-events:none}
+.szf-h-over,.szf-h-fx{position:absolute;inset:0;z-index:var(--z-fx);pointer-events:none;overflow:hidden}
+.szf-h-flight{position:absolute;inset:0;z-index:var(--z-flight);background:#02030a}
+.szf-h-flight iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#02030a}
+.szf-h-toast{position:absolute;left:0;right:0;bottom:calc(var(--tab) + var(--safe-b) + 64px);z-index:var(--z-toast);display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+
+.szf-layer{position:absolute;inset:0;pointer-events:auto}
+.szf-veil{position:absolute;inset:0;background:var(--veil);opacity:0;transition:opacity .26s}
+.szf-layer.in .szf-veil{opacity:1}
+.szf-sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;overscroll-behavior:contain;
+  padding:10px 16px calc(18px + var(--safe-b));border-radius:var(--r3) var(--r3) 0 0;
+  background:linear-gradient(180deg,rgba(18,25,52,.97),rgba(7,10,24,.99));border-top:1px solid var(--line2);
+  box-shadow:0 -20px 60px rgba(0,0,0,.6);transform:translateY(102%);transition:transform .3s var(--ease)}
+.szf-sheet::-webkit-scrollbar{width:0}
+.szf-layer.in .szf-sheet{transform:none}
+.szf-grab{width:44px;height:5px;border-radius:5px;background:rgba(255,255,255,.22);margin:0 auto 10px;padding:0;position:relative}
+.szf-grab::after{content:'';position:absolute;inset:-14px -40px}
+.szf-screen{position:absolute;inset:0;overflow:hidden;background:var(--bg);opacity:0;transition:opacity .28s}
+.szf-layer.in .szf-screen{opacity:1}
+/* 가운데 작은 확인 창 */
+.szf-layer.dlg .szf-sheet{left:18px;right:18px;bottom:auto;top:50%;border-radius:var(--r3);border:1px solid var(--line2);padding:20px 18px 16px;
+  transform:translateY(-46%) scale(.94);opacity:0;transition:transform .22s var(--ease),opacity .22s;text-align:center}
+.szf-layer.dlg.in .szf-sheet{transform:translateY(-50%);opacity:1}
+.szf-layer.dlg h3{font-size:1.1em;margin-bottom:8px} .szf-layer.dlg p{margin-bottom:16px;font-size:.92em}
+.szf-row{display:flex;gap:10px;justify-content:center} .szf-row > *{flex:1}
+
+/* 토스트 */
+.szf-toast{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 16px;border-radius:999px;background:rgba(14,20,42,.96);border:1px solid var(--line2);
+  font-weight:700;font-size:.9em;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:szf-in .22s var(--ease);transition:opacity .25s,transform .25s}
+.szf-toast.out{opacity:0;transform:translateY(8px)}
+.szf-toast svg{color:var(--cy)}
+
+/* 날아가는 자원 */
+.szf-fly{position:absolute;pointer-events:none;will-change:transform,opacity}
+.szf-fly.prp{color:var(--prp)} .szf-fly.aly{color:var(--aly)} .szf-fly.dat{color:var(--dat)}
+.szf-fly svg{filter:drop-shadow(0 0 6px currentColor)}
+
+/* 탭 내용 공통: 구역 제목 · 카드 */
+.szf-sec{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 8px;font-family:var(--f-title);font-size:.78em;font-weight:800;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.szf-sec:first-child{margin-top:4px}
+.szf-card{position:relative;display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r2);background:var(--glass);border:1px solid var(--line);margin-bottom:8px;text-align:left;width:100%}
+.szf-card:active{background:rgba(22,30,60,.9)}
+.szf-thumb{flex:none;width:54px;height:54px;border-radius:14px;background-size:cover;background-position:center;border:1px solid var(--line2)}
+.szf-thumb.round{border-radius:50%}
+.szf-grow{flex:1;min-width:0}
+.szf-name{display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.szf-sub{display:block;font-size:.82em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.szf-empty{padding:40px 10px;text-align:center;color:var(--dim)}
+
+/* 사이트 공용 독(전체화면·?)은 허브 내용 위에 앉는다 — 감추고, '?' 는 윗줄 오른쪽으로, 전체화면은 기지 > 설정으로 옮겼다.
+   (비행 화면은 iframe 속 스페이스-Z 가 자기 독을 따로 갖는다) */
+body > .lp-dock{display:none !important}
+.szf-top-slot .szf-ib{width:34px;height:34px;color:var(--dim);position:relative}
+.szf-top-slot .szf-ib::after{content:'';position:absolute;inset:-5px -6px -5px -4px}      /* 그린 크기는 34, 눌리는 면은 44 — 왼쪽은 사이트 메신저 버튼(4px 옆)을 침범하지 않게 4px 만 */
+
+/* 사이트 메신저 버튼: 기본 자리(오른쪽 가장자리 가운데)가 카드의 버튼을 가린다 → 윗줄 오른쪽, '?' 왼쪽에 작게 앉힌다.
+   사용자가 끌어다 놓은 자리가 있으면 그쪽이 이긴다(lpMessengerBar 가 inline inset 을 쓴다). 몰입 화면에서는 감춘다. */
+html #lpMessengerLauncher{width:36px;height:36px;
+  inset:calc(env(safe-area-inset-top,0px) + 5px) calc(max(0px,(100vw - 520px)/2) + env(safe-area-inset-right,0px) + 48px) auto auto}
+html #lpMessengerLauncher .lp-m-icon{transform:scale(.8);margin-top:2px}
+html:has(.szf.nochrome) #lpMessengerLauncher,html:has(.szf-layer.screen) #lpMessengerLauncher,html:has(#szfFlight iframe) #lpMessengerLauncher{display:none}
+.szf-h-top{padding-right:10px}
+.szf-top-slot{margin-right:0}
+html:has(#lpMessengerLauncher:not([hidden])) .szf-top-slot{padding-left:44px}
+@media (max-width:380px){ .szf-top-res{gap:4px} .szf-top-res .szf-chip{padding:0 7px;font-size:.92em} }

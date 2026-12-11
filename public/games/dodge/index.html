@@ -4,9 +4,9 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1796878056">
+<meta name="lp-build" content="1797023401">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1796878056";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1797023401";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -713,6 +713,13 @@ body::after{
         linear-gradient(180deg,rgba(5,5,24,.88),rgba(2,4,16,.94));
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
     padding:18px;text-align:center;transition:opacity .18s;z-index:2
+}
+/* 2026-12-10 천체 배경 층(sz:mod:vista)이 켜지면 대기 화면 뒤 그림이 보이게 덮개를 걷는다 — 글자 자리(가운데)는 어둡게 남긴다 */
+html.sz-vista .overlay{
+    background:
+        radial-gradient(ellipse at 50% 50%,rgba(2,4,16,.60) 0%,rgba(2,4,16,.44) 40%,rgba(2,4,16,.06) 76%),
+        linear-gradient(180deg,rgba(5,5,24,.04),rgba(2,4,16,.30));
+    backdrop-filter:none;-webkit-backdrop-filter:none
 }
 .overlay::before{
     content:'';position:absolute;inset:18px;border-radius:18px;pointer-events:none;
@@ -1851,10 +1858,10 @@ body.szm6 .score-strip.szm6-near{opacity:.28}                   /* 위험물이 
     </div>
 
 </main>
-<script src="/js/supabase-config.js?v=1796878056"></script>
-<script src="/js/lpI18n.js?v=1796878056"></script>
-<script src="/js/lpRankSheet.js?v=1796878056"></script>
-<script src="/js/lpAudio.js?v=1796878056"></script>
+<script src="/js/supabase-config.js?v=1797023401"></script>
+<script src="/js/lpI18n.js?v=1797023401"></script>
+<script src="/js/lpRankSheet.js?v=1797023401"></script>
+<script src="/js/lpAudio.js?v=1797023401"></script>
 <script>
 /* =====================================================================
    SPACE-Z 불변 목록 (2026-09-27 개편 P0) — 개편 중에도 이름·형식을 바꾸지 말 것.
@@ -3733,7 +3740,11 @@ const SZ_FLAGS = (function(){
     /* D — 재설계한 지구돋이(먼 층 시차)는 운영자 확인 전까지 끔. ?earthrise=1 로 미리 본다(표시 전용 — 결정성 무관) */
     let er = false;
     try{ er = /[?&]earthrise=1(?:&|$)/.test(location.search); }catch(_){}
-    return { fx: fx, spectate: true, earthrise: er };
+    /* 2026-12-10 천체 배경 층(sz:mod:vista) — ?vista=0 · localStorage szx_vista='0' 로 끈다. 표시 전용 */
+    let vista = fx;
+    try{ if(/[?&]vista=0(?:&|$)/.test(location.search)) vista = false; }catch(_){}
+    try{ if(localStorage.getItem('szx_vista') === '0') vista = false; }catch(_){}
+    return { fx: fx, spectate: true, earthrise: er, vista: vista };
 })();
 window.SZ_FLAGS = SZ_FLAGS;
 /* BEAM 조작 설정. szx_beam = 'hold'(기본: 누르는 동안만) | 'tap'(터치 탭 토글 — 설정 칩으로 고른 사람만).
@@ -3786,7 +3797,7 @@ const SZ_BKT = (function(){
 })();
 let _szFlagsRemote = null;
 function szFlagsResolve(kind){
-    const seeded = /^(daily|ch|race|coop|pvp)$/.test(kind || '');
+    const seeded = /^(daily|ch|race|coop|pvp|mission)$/.test(kind || '');   /* sz:mis */
     const R = _szFlagsRemote || {};
     let loc = null;
     try{ loc = JSON.parse(localStorage.getItem('lp_sz_flags') || 'null'); }catch(_){ loc = null; }
@@ -3822,6 +3833,7 @@ szFlagsResolve('ranked');
 const SZRUN = window.SZRUN = {kind: null, want: null, n: 0, warpZ: 0, warped: 0};
 function szRunKindLive(){
     try{ if(typeof szSpectating !== 'undefined' && szSpectating) return 'spectate'; }catch(_){}
+    if(SZRUN.want === 'mission') return 'mission';   /* sz:mis */
     try{ if(typeof pvpState !== 'undefined' && pvpState && pvpState.gameMode === 'pvp') return 'pvp'; }catch(_){}
     try{
         const X = window.SZX;
@@ -3839,15 +3851,15 @@ function szRunKind(){
     try{ if(typeof szSpectating !== 'undefined' && szSpectating) return 'spectate'; }catch(_){}
     return SZRUN.kind || szRunKindLive();
 }
-function szRunSeeded(k){ return /^(daily|ch|race|coop|pvp)$/.test(k == null ? szRunKind() : k); }
+function szRunSeeded(k){ return /^(daily|ch|race|coop|pvp|mission)$/.test(k == null ? szRunKind() : k); }   /* sz:mis */
 /* 기록 4곳의 거름망 — rpc(record_dodge_attempt) · best(szx_best_ms) · daily(szx_daily) · meta(szx_log 엽서·도감).
    MP0 은 지금 조건을 그대로 옮긴 것: 지금 존재하는 판 종류는 전부 통과하고, 새 종류(assist·practice)만 막는다.
    연습 비행(practice)은 엽서·막 도장은 그대로 얻는다(MP6) → meta 는 막지 않는다 */
 const SZ_REC_DENY = {
-    rpc:   {assist: 1, practice: 1, spectate: 1},
-    best:  {assist: 1, practice: 1, spectate: 1},
-    daily: {assist: 1, practice: 1, spectate: 1},
-    meta:  {spectate: 1}
+    rpc:   {assist: 1, practice: 1, spectate: 1, mission: 1},   /* sz:mis */
+    best:  {assist: 1, practice: 1, spectate: 1, mission: 1},   /* sz:mis */
+    daily: {assist: 1, practice: 1, spectate: 1, mission: 1},   /* sz:mis */
+    meta:  {spectate: 1, mission: 1}   /* sz:mis */
 };
 function szRecOk(where){ const d = SZ_REC_DENY[where]; return !(d && d[szRunKind()]); }
 /* startGame 의 resetGame() 직후 한 줄 — 판 종류·킬스위치를 정하고 runStart 를 낸다 */
@@ -4481,6 +4493,8 @@ function szBgDimStyle(){
     const f = (z) => SZ_BG_DIM[z] || 0.2;
     let a = f(currentZoneIdx);
     if(zoneTransitionT < 1) a = f(prevZoneIdx) + (a - f(prevZoneIdx)) * Math.min(1, Math.max(0, zoneTransitionT));
+    const va = SZV.dimA();   /* 천체 배경 — 장면 밝기에 맞춘 덮개(더 어두운 쪽) */
+    if(va > a) a = va;
     const k = Math.round(a * 100);
     return _szBgDimS[k] || (_szBgDimS[k] = 'rgba(3,5,18,' + (k / 100) + ')');
 }
@@ -7166,7 +7180,9 @@ function drawZonePlanet(zIdx, dt){
             if(pt >= 1 && pt < 1.25) szHero(prevZoneIdx, pt);
         }
     }
-    switch(zIdx){
+    /* 천체 배경이 이 존의 옛 판을 대신하면(준비됐을 때만) 옛 그림은 건너뛴다 — 직전 존 판만 흐려 보낸다 */
+    if(SZ_FLAGS.fx && SZV.solo(zIdx)) szVistaPrevFade(zIdx);
+    else switch(zIdx){
         case 0:  drawEarth(zoneT); break;
         case 1:  drawMoon(zoneT); break;
         case 2:  drawMars(zoneT); break;
@@ -8665,7 +8681,7 @@ function szP7(z, zoneT){
         if(z !== 19) k = kt;
         /* 직전 존 판을 이어 그리며 교차 페이드(팝 제거). 19 퇴장은 P7Z[19](prev) 의 0.6s 수축 연출 */
         const pz = prevZoneIdx, pf = P7Z[pz];
-        if(pz === z - 1 && pf){
+        if(pz === z - 1 && pf && !SZV.solo(pz)){   /* 천체 배경이 대신한 존의 옛 판은 이어 그리지 않는다 */
             const sh = (SZ_ZONE_ART[pz] || []).filter(q => (SZ_ZONE_ART[z] || []).indexOf(q) >= 0);
             if(sh.length){ _p7Skip = new Set(sh.map(szArt)); _p7Keep = _p7Skip; }
             try{ ctx.save(); pf(_szZoneTRaw(pz), 1 - kt, true); ctx.restore(); }catch(_){}
@@ -8867,6 +8883,1132 @@ window.szFinaleDraw = function(t, st){
     ctx.globalAlpha = 1;
 };
 /*</sz:mod:p7>*/
+/*<sz:mod:vista>*/
+/* 소유: 은하 개척(2026-12-10) — 천체 배경 층.
+   테트로미노 쌓기의 스테이지 그림 100장(/assets/tetris/stage/sNNN.webp, 600×1200, 코드 생성)을 존 그라디언트 바로 위·성운 아래에 깐다.
+   · 표시 전용 — 시드 난수·판정·게임 상태를 건드리지 않는다(det 동일). 끄기: ?vista=0 · localStorage szx_vista='0' · ?fx=0
+   · 같은 주소·같은 지문(?v=)을 써서 테트로미노와 브라우저 캐시를 나눠 쓴다. 빌드 스탬프(SZ_BV)를 붙이지 않는다(배포마다 다시 받게 된다)
+   · 한 번에 살아 있는 그림 ≤3장(지금·직전·다음, 장당 ≈2.9MB). 저사양(szArtLo)은 화면 폭까지 줄여 디코드
+   · 600×1200 을 폭 맞춤으로 깔면 세로 여유가 120px — 그만큼만 천천히 내려온다(이어 붙이기·회전 금지: 지평선·광원이 틀어진다)
+   · SZ_VISTA_ZONE[z] = [장면, 1 = 그 존의 옛 판 대신 / 0 = 옛 그림 밑]. 그림이 준비되기 전에는 옛 그림이 그대로 나온다(폴백)
+   · 미션(은하 개척)은 SZV.override(장면, 길이ms) 로 존과 무관하게 한 장을 고정한다
+   · 장면표는 python scripts/frontier/vista_manifest.py 가 다시 쓴다 — 손으로 고치지 말 것 */
+/*sz-vista-manifest:start*/
+const SZ_VISTA_SCN = {
+s001:['111326',118], s002:['f390dc',115], s003:['dac16c',97], s004:['952bd3',100], s005:['b5ae22',257], s006:['592097',123],
+s007:['1217a6',126], s008:['e2afc5',81], s009:['ea2120',136], s010:['cb5d29',121], s011:['bc374b',109], s012:['09c37c',122],
+s013:['399169',99], s014:['b4bf1a',159], s015:['20e855',228], s016:['e30841',104], s017:['d0a6df',125], s018:['011b4a',131],
+s019:['a225e4',119], s020:['8f492b',210], s021:['f64f4b',119], s022:['5a4dc2',98], s023:['f52d49',191], s024:['7834ec',141],
+s025:['a2692c',198], s026:['bc243d',120], s027:['9a2f09',96], s028:['b28a1f',185], s029:['5ed715',123], s030:['fd38c4',212],
+s031:['814541',123], s032:['649e72',134], s033:['458a36',103], s034:['2584c5',86], s035:['9bb028',247], s036:['a4520d',82],
+s037:['e2af3b',123], s038:['a7150f',104], s039:['81596a',87], s040:['2ddf58',239], s041:['4ed2c2',105], s042:['6e33eb',108],
+s043:['771b61',104], s044:['9cb3e9',123], s045:['456788',202], s046:['929419',123], s047:['c575a1',89], s048:['a68168',83],
+s049:['2ee832',120], s050:['d7dedc',220], s051:['d1dfc2',101], s052:['eb591e',84], s053:['45a4c3',117], s054:['71b263',101],
+s055:['1b51ef',250], s056:['f83181',123], s057:['c46e68',134], s058:['12ac3c',112], s059:['06903c',95], s060:['5e1348',151],
+s061:['b5eeea',112], s062:['ce079a',92], s063:['ca6355',100], s064:['1d7c53',150], s065:['201bf0',238], s066:['62a2d2',117],
+s067:['03ba97',105], s068:['84efd6',155], s069:['280f7c',116], s070:['5ceb7a',192], s071:['5f3e8b',137], s072:['fab00e',120],
+s073:['7e482d',108], s074:['eb147b',107], s075:['35a817',252], s076:['e3ef52',84], s077:['6c6546',104], s078:['faa891',154],
+s079:['0ab1e6',103], s080:['6d0626',248], s081:['60b26f',116], s082:['a75772',133], s083:['ca3079',90], s084:['d90e0e',83],
+s085:['6cdae5',176], s086:['82b7c5',144], s087:['d0047d',106], s088:['88b698',115], s089:['1c8864',95], s090:['024dab',185],
+s091:['dd7f90',135], s092:['b3d5a5',98], s093:['c56e41',107], s094:['6a0e18',92], s095:['657680',202], s096:['1f97bd',133],
+s097:['b2f141',92], s098:['e783ab',89], s099:['33f247',137], s100:['4495bb',126]
+};
+/*sz-vista-manifest:end*/
+const SZ_VISTA_ZONE = {
+    3:['s033',1],    /* 소행성대 — 위험물처럼 보이던 절차 다각형 대신 보석상자 성단의 어두운 별밭 */
+    9:['s059',0],    /* 태양권 경계 — 이중 성단(옛 리본·보이저는 그대로 위에) */
+    10:['s064',1],   /* 오르트 구름 — 점 구름 */
+    14:['s021',1],   /* 플레이아데스 */
+    17:['s001',1],   /* 말머리 성운 */
+    18:['s012',1],   /* 창조의 기둥 */
+    23:['s074',1],   /* 우주 거대 구조 */
+    27:['s057',1]    /* 관측 가능한 우주의 끝 — 딥 필드 */
+};
+/* 위험물 대비 — 그림 위 어둠 덮개 알파. 기본 0.12 + 0.55×밝기(0.22~0.45), 밝은 장면은 여기서 올린다 */
+const SZ_VISTA_DIM = {s001:0.36, s074:0.46, s057:0.46, s012:0.30, s002:0.36, s014:0.36, s024:0.36, s028:0.36, s052:0.36, s058:0.36,
+    s068:0.36, s040:0.38, s055:0.38, s075:0.38, s092:0.36, s039:0.45};
+const SZV = window.SZV = (function(){
+    let on = false;
+    try{ on = !!(SZ_FLAGS.fx && SZ_FLAGS.vista); }catch(_){ on = false; }
+    try{ if(on) document.documentElement.classList.add('sz-vista'); }catch(_){}
+    const pool = Object.create(null);        /* id → {st: 1 로딩 · 2 준비 · -1 실패, im, t0} */
+    let ov = null;                           /* 미션 고정 — {id, e0, dur, prev, t0, solo} */
+    let _dim = 0, _solo = 0, _top = null, _topK = -1;
+    let _vk = 0, _vt = 0;                    /* 미션 — 옛 판을 남기는 존(19)에서 그림을 어둡게 눌러 두는 정도 0~1 */
+    const TITLE = 's016';   /* 지구돋이 — 위에 지구, 아래 달 표면(가운데 버튼 자리는 검은 하늘) */
+    function scn(id){ return (typeof SZ_VISTA_SCN === 'object' && SZ_VISTA_SCN) ? SZ_VISTA_SCN[id] : null; }
+    function load(id){
+        if(!on || !id) return null;
+        let e = pool[id];
+        if(e) return e;
+        const m = scn(id);
+        if(!m) return null;
+        e = pool[id] = {st: 1, im: null, t0: 0};
+        const im = new Image();
+        im.decoding = 'async';
+        let fin = false;
+        const done = (bm) => {
+            if(fin || pool[id] !== e){ try{ bm && bm.close && bm.close(); }catch(_){} fin = true; return; }
+            fin = true;
+            e.im = bm || im; e.st = 2; e.t0 = performance.now();
+        };
+        im.onload = () => {
+            let once = false;
+            const go = () => {
+                if(once) return; once = true;
+                if(!window.createImageBitmap) return done(null);
+                let o;
+                try{
+                    const S = szArtLo() ? 1 : szBakeScale();
+                    const tw = Math.ceil(CW * 1.04 * S), nw = im.naturalWidth, nh = im.naturalHeight;
+                    if(tw < nw * 0.9) o = {resizeWidth: tw, resizeHeight: Math.max(1, Math.round(nh * tw / nw)), resizeQuality: 'high'};
+                }catch(_){}
+                try{ (o ? createImageBitmap(im, o) : createImageBitmap(im)).then(done, () => done(null)); }catch(_){ done(null); }
+            };
+            try{ const p = im.decode ? im.decode() : null; if(p && p.then) p.then(go, go); else go(); }catch(_){ go(); }
+            setTimeout(go, 400);   /* decode() 는 숨은 탭·일부 웹뷰에서 끝내 응답하지 않는다 — 0.4초 뒤 그냥 쓴다 */
+        };
+        im.onerror = () => { if(pool[id] === e) e.st = -1; };
+        im.src = '/assets/tetris/stage/' + id + '.webp?v=' + m[0];
+        return e;
+    }
+    function free(id){
+        const e = pool[id];
+        if(!e) return;
+        try{ if(e.im && e.im.close) e.im.close(); }catch(_){}
+        delete pool[id];
+    }
+    function keep(a, b, c){ for(const id in pool) if(id !== a && id !== b && id !== c) free(id); }
+    function ready(id){ const e = id ? pool[id] : null; return (e && e.st === 2) ? e : null; }
+    function zoneScene(z){ const v = SZ_VISTA_ZONE[z]; return v ? v[0] : null; }
+    function dimOf(id){
+        if(SZ_VISTA_DIM[id]) return SZ_VISTA_DIM[id];
+        const m = scn(id), l = m ? m[1] / 1000 : 0.1;
+        return Math.max(0.22, Math.min(0.45, 0.12 + 0.55 * l));
+    }
+    /* 한 장 — 폭 맞춤(+4% 넘침), 세로 여유만큼 p(0→1) 동안 위에서 내려온다. 반환 = 실제로 그린 알파 */
+    function one(id, a, p, now, px){
+        const e = ready(id);
+        if(!e || a <= 0.004) return 0;
+        const fa = (now - e.t0) / 700;                        /* 늦게 도착한 그림은 0.7초 동안 떠오른다 */
+        const al = a * (fa < 0 || fa > 1 ? 1 : fa);
+        if(al <= 0.004) return 0;
+        const im = e.im, iw = im.width || im.naturalWidth, ih = im.height || im.naturalHeight;
+        if(!iw || !ih) return 0;
+        const w = CW * 1.04;
+        let h = w * ih / iw * _szAsp();
+        if(h < CH) h = CH;
+        const q = p < 0 ? 0 : p > 1 ? 1 : p;
+        ctx.globalAlpha = al > 1 ? 1 : al;
+        ctx.drawImage(im, (CW - w) / 2 - px * 0.02, -(h - CH) * (1 - q), w, h);
+        ctx.globalAlpha = 1;
+        return al;
+    }
+    /* 위쪽(위험물이 나오는 띠·HUD 줄)을 조금 더 가라앉히는 세로 덮개 */
+    function top(k){
+        const q = Math.round(k * 50);
+        if(q <= 0) return;
+        if(_topK !== q){
+            _top = ctx.createLinearGradient(0, 0, 0, CH * 0.62);
+            _top.addColorStop(0, 'rgba(3,5,18,' + (q / 50) + ')');
+            _top.addColorStop(0.45, 'rgba(3,5,18,' + (q / 110).toFixed(3) + ')');
+            _top.addColorStop(1, 'rgba(3,5,18,0)');
+            _topK = q;
+        }
+        ctx.fillStyle = _top;
+        ctx.fillRect(0, 0, CW, CH * 0.62);
+    }
+    return {
+        on: () => on,
+        /* 판 중 — drawBackground 바로 뒤 */
+        draw(now){
+            _dim = 0; _solo = 0;
+            if(!on) return;
+            let px = 0;
+            try{ px = player.x - CW / 2; }catch(_){}
+            let c, p = null, k = 1, prog = 1, cs = 1, ps = 1, nx = null;
+            if(ov){
+                c = ov.id;
+                const t = (now - ov.t0) / 1200;
+                if(ov.prev && ov.prev !== c && t >= 0 && t < 1){ p = ov.prev; k = _p7E(t); }
+                prog = ov.dur > 0 ? (elapsedMs - ov.e0) / ov.dur : 1;
+                cs = ps = (ov.solo && currentZoneIdx !== 19) ? 1 : 0;
+                load(c);
+            } else {
+                const z = currentZoneIdx, pz = prevZoneIdx;
+                c = zoneScene(z);
+                if(zoneTransitionT < 1 && pz !== z){ p = zoneScene(pz); k = _p7E(zoneTransitionT); ps = (SZ_VISTA_ZONE[pz] || [0, 0])[1]; }
+                cs = (SZ_VISTA_ZONE[z] || [0, 0])[1];
+                prog = getZoneT(z);
+                if(c) load(c);
+                if(prog > 0.5 || !c){ nx = zoneScene(z + 1); if(nx) load(nx); }
+            }
+            keep(c, p, nx);
+            let a1 = 0, a0 = 0;
+            if(p && p !== c) a0 = one(p, 1 - k, 1, now, px);
+            if(c) a1 = one(c, (p === c) ? 1 : k, prog, now, px);
+            if(a0 + a1 <= 0.004) return;
+            _dim = (c ? dimOf(c) : 0) * a1 + ((p && p !== c) ? dimOf(p) : 0) * a0;
+            if(ov){
+                /* 미션의 옛 판 존(19) — 그림은 어둡게 눌러 블랙홀(옛 판)이 주인공이 되게. 0.4초에 걸쳐 오가고, 존 전체 덮개(szBgDimStyle)는 옛 판을 또 누르지 않게 뺀다 */
+                const dts = _vt ? Math.min(0.1, Math.max(0, (now - _vt) / 1000)) : 0; _vt = now;
+                const want = (ov.solo && currentZoneIdx === 19) ? 1 : 0;
+                _vk += (want - _vk) * Math.min(1, dts * 5);
+                if(Math.abs(want - _vk) < 0.01) _vk = want;
+                if(_vk > 0.01){
+                    ctx.fillStyle = 'rgba(3,5,18,' + (0.62 * _vk).toFixed(3) + ')';
+                    ctx.fillRect(0, 0, CW, CH);
+                    _dim *= (1 - _vk);
+                }
+            }
+            _solo = Math.min(1, a1 * (cs ? 1 : 0) + a0 * (ps ? 1 : 0));
+            top(0.16 * Math.min(1, a0 + a1) + (_dim > 0.34 ? 0.08 : 0));
+        },
+        /* 대기 화면(제목·결과) — 궤도 일출 한 장을 아주 느리게 */
+        title(now){
+            if(!on) return;
+            const e = load(ov ? ov.id : TITLE), id = ov ? ov.id : TITLE;
+            if(!e || e.st !== 2) return;
+            keep(id, null, null);
+            one(id, 1, 0.5 + 0.5 * Math.sin(now / 9000), now, 0);
+            ctx.fillStyle = 'rgba(3,5,18,0.10)';
+            ctx.fillRect(0, 0, CW, CH);
+        },
+        /* 이 존의 옛 판을 그리지 않아도 되는가 — 그림이 준비됐을 때만 참(아니면 옛 그림이 폴백) */
+        solo(z){
+            if(!on) return false;
+            if(ov){
+                /* 미션: 그림이 유일한 큰 배경 주인공 — 존의 옛 천체(히어로·성운 판)는 어느 존에서도 그리지 않는다.
+                   판정이 천체 위치에 달린 것들은 SZMIS 가 따로 푼다(중계 궤도 = 구슬 정거장 · 과제 2·5 는 끔 · 목성 소용돌이는 원래 꺼져 있다).
+                   유일한 예외 19 궁수자리 A* — 블랙홀 자체가 무대(인력·사건의 지평선·제트)라 옛 판을 그림 위에 그대로 그린다(그림은 아래에서 어둡게) */
+                if(z === 19) return false;
+                return !!ov.solo;
+            }
+            const v = SZ_VISTA_ZONE[z];
+            return !!(v && v[1] && ready(v[0]));
+        },
+        dimA: () => _dim,
+        nebK: () => 1 - 0.75 * _solo,
+        /* 미션 고정 — id 가 없으면 해제. dur = 그림이 다 내려오는 데 걸리는 판 시간(ms). solo=false 면 존 그림을 위에 그대로 둔다 */
+        override(id, dur, solo){
+            if(!on || !id || !scn(id)){ ov = null; return false; }
+            ov = {id: id, e0: (typeof elapsedMs === 'number' ? elapsedMs : 0), dur: dur || 90000, prev: ov ? ov.id : null, t0: performance.now(), solo: solo !== false};
+            load(id);
+            return true;
+        },
+        rebase(){ if(ov){ ov.e0 = (typeof elapsedMs === 'number' ? elapsedMs : 0); ov.t0 = performance.now(); ov.prev = null; } },
+        current: () => ov ? ov.id : zoneScene(currentZoneIdx),
+        preload: load,
+        stat(){ const o = {}; for(const id in pool) o[id] = pool[id].st; return o; }
+    };
+})();
+/* solo 존으로 들어올 때 직전 존의 판을 1.5초 동안 흐려 보낸다(옛 판이 한 프레임에 사라지는 것 방지) */
+function szVistaPrevFade(z){
+    if(zoneTransitionT >= 1) return;
+    const pz = prevZoneIdx, pf = P7Z[pz];
+    if(pz !== z - 1 || !pf || pz === 19 || SZV.solo(pz)) return;
+    _p7Frame();
+    try{ ctx.save(); pf(_szZoneTRaw(pz), 1 - _p7E(zoneTransitionT), true); ctx.restore(); }catch(_){}
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+/*</sz:mod:vista>*/
+/*<sz:mod:mis>*/
+/* 소유: 은하 개척(2026-12-10) — 미션 판('mission'). 허브(/games/frontier/)가 전체 화면 iframe 으로 이 페이지를 불러 쓴다.
+   · 계약: 비행→허브 szf:ready · 허브→비행 szf:start{c}/pause/resume/abort · 비행→허브 szf:result (+ localStorage szf_result). 정의서 DESIGN.md §3.
+   · 결정성: 이 펜스 밖의 줄은 전부 한 줄 가드(sz:mis 태그)이고 미션 판이 아니면 아무것도 안 한다. rand/randH/randD 는 한 번도 부르지 않는다
+     (미션 판의 수열은 시드 판과 같은 경로를 탄다). 시계는 엔진 시계(elapsedMs·performance.now)만 — Date.now·Math.random 은 게임플레이에 쓰지 않는다.
+   · 평소 페이지(?mission 없음)에서는 이 펜스가 아무 리스너·패치·DOM 도 만들지 않는다. 미션이 처음 시작될 때 install() 이 한 번 붙는다.
+   · 기록 0: triggerGameOver 맨 앞 가드가 SZMIS.over 로 돌려 szMetaRunEnd·szx_log·RPC·SZX.onGameOver 를 건너뛴다. 방어 겸 szx_* 기록 키 쓰기는 미션 동안 막는다
+   · 끝: 도착 연출(≤1.2s, 흔들림 없음·번쩍임 ≤0.12) 뒤 결과 전송. 엔진은 그 뒤 배경 위에서 쉰다(허브가 iframe 을 치운다)
+   · ?from=frontier(미션 아님): sessionStorage szf_from='1' — 이 탭에서는 홈 링크가 /games/frontier/ 로, 순위 판이 끝나면 szf_classic_q 에 한 줄 */
+const SZMIS = window.SZMIS = (function(){
+    'use strict';
+    const V = 1;
+    const GT = {tr: 1, lk: 1, gz: 1, fv: 1, cb: 1, bs: 1, pr: 1, ir: 1, al: 1};   /* 알려진 목표 */
+    const SURV = {tr: 1, pr: 1, ir: 1};                                            /* 버티기형 — capMs 도달이 승리 */
+    const BLOCK_RE = /^szx_(log|runs|best_ms|best_assist_ms|daily|codex|fuel_tip|race|coop_best|nick)$/;
+    const q = new URLSearchParams(location.search);
+    const hostId = (q.get('mission') && q.get('mv') === '1') ? String(q.get('mission')).slice(0, 16) : '';
+    const S = {on: false, host: !!hostId, id: hostId, ready: false};
+    let M = null;            /* 이번 미션 {c, T0, ...} — 끝나고 결과를 보낼 때까지 */
+    let installed = false;
+    let fbTimer = 0;
+    let hubPaused = false;   /* 일시정지를 허브가 쥐고 있다 — 엔진이 스스로 멈췄어도 같은 값(허브의 시트가 풀어 줄 때까지 엔진은 안 풀린다) */
+    const SS = (k, v) => { try{ if(v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); }catch(_){} return null; };
+
+    /* ───────── 유틸 ───────── */
+    const num = (v, lo, hi, d) => { v = +v; if(!(v === v) || v === Infinity || v === -Infinity) return d; return v < lo ? lo : v > hi ? hi : v; };
+    const int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
+    const fnv = (s) => { let h = 0x811c9dc5; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i) & 255; h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); };
+    const sigOf = (v, id, seed, won, relMs, stats) => fnv([v, id, seed, won, relMs, JSON.stringify(stats)].join('|'));
+    const zeroStats = () => ({links: 0, graze: 0, comboMax: 0, fever: 0, hits: 0, tankers: 0, fuelEnd: 1, boss: 0});
+
+    /* ───────── 계약 검사·자르기 — 허브가 자른 값을 엔진이 다시 자른다. 알 수 없는 목표·cv 불일치는 null ───────── */
+    function cleanGoal(g, depth){
+        if(!g || typeof g !== 'object' || typeof g.t !== 'string' || !Object.prototype.hasOwnProperty.call(GT, g.t)) return null;
+        const o = {t: g.t};
+        if(g.t === 'lk' || g.t === 'gz' || g.t === 'fv' || g.t === 'cb') o.n = int(g.n, 1, 999, 1);
+        else if(g.t === 'bs'){
+            let id = String(g.id || '');
+            let ok = false;
+            try{ for(let i = 0; i < SZB_BOSS.length; i++) if(SZB_BOSS[i].id === id) ok = true; }catch(_){}
+            if(!ok) return null;
+            o.id = id;
+        } else if(g.t === 'pr') o.f0 = num(g.f0, 0, 1, 1);
+        else if(g.t === 'al'){
+            if(depth || !Array.isArray(g.of) || g.of.length !== 2) return null;
+            const a = cleanGoal(g.of[0], 1), b = cleanGoal(g.of[1], 1);
+            if(!a || !b) return null;
+            o.of = [a, b];
+        }
+        return o;
+    }
+    function clean(c){
+        if(!c || typeof c !== 'object') return null;
+        if(+c.v !== V) return null;
+        let cvOk = false;
+        try{ cvOk = (+c.cv === SZ_CV); }catch(_){}
+        if(!cvOk) return null;
+        const goal = cleanGoal(c.goal, 0);
+        if(!goal) return null;
+        const f = (c.feat && typeof c.feat === 'object') ? c.feat : {};
+        const fl = (c.limits && typeof c.limits === 'object') ? c.limits : {};
+        const md = (c.mods && typeof c.mods === 'object') ? c.mods : {};
+        const tc = (c.tech && typeof c.tech === 'object') ? c.tech : {};
+        const bg = (c.bg && typeof c.bg === 'object') ? c.bg : {};
+        const items = [];
+        if(Array.isArray(tc.startItems)) for(let i = 0; i < tc.startItems.length && items.length < 1; i++) if(tc.startItems[i] === 'shield') items.push('shield');
+        const scene = /^s\d{3}$/.test(String(bg.scene || '')) ? String(bg.scene) : '';
+        const lang = /^[a-z]{2}$/.test(String(c.lang || '')) ? String(c.lang) : '';
+        /* 보이는 것만(서명·결과와 무관): 조종사 표정표 · 후원 연합 색 · 미션 이름. 형식이 안 맞으면 빈 값 */
+        const pv = /^\/assets\/frontier\/cast\/[a-z0-9-]+\.webp\?v=[0-9a-f]{6}$/.test(String(c.pv || '')) ? String(c.pv) : '';
+        const bc = /^#[0-9a-fA-F]{6}$/.test(String(c.bc || '')) ? String(c.bc) : '';
+        const mn = String(c.mn == null ? '' : c.mn).replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, 24);
+        return {
+            v: V,
+            id: String(c.id == null ? '' : c.id).replace(/[^\w.-]/g, '').slice(0, 16),
+            run: String(c.run == null ? '' : c.run).replace(/[^\w.:-]/g, '').slice(0, 48),
+            seed: int(c.seed, 1, 0x7ffffffe, 1),
+            cv: SZ_CV,
+            z0: int(c.z0, 0, 29, 0),
+            capMs: int(c.capMs, 10000, 300000, 60000),
+            goal: goal,
+            feat: {fuel: f.fuel == null ? 1 : (+f.fuel ? 1 : 0), beam: f.beam == null ? 1 : (+f.beam ? 1 : 0), items: f.items == null ? 1 : (+f.items ? 1 : 0), sat: f.sat == null ? 1 : (+f.sat ? 1 : 0)},
+            limits: {hearts: int(fl.hearts, 1, 5, 3), fuel: num(fl.fuel, 0, 1, 1)},
+            mods: {floorMs: int(md.floorMs, 0, 3000, 0), speedCap: int(md.speedCap, 0, 1000, 0), noFail: md.noFail ? 1 : 0, veil: num(md.veil, 0, 1, 0)},
+            tech: {hearts: int(tc.hearts, 0, 1, 0), fuel: num(tc.fuel, 0, 0.25, 0), iframeMs: int(tc.iframeMs, 0, 500, 0), startItems: items},
+            bg: {scene: scene},
+            mercy: c.mercy ? 1 : 0,
+            lang: lang,
+            pv: pv, bc: bc, mn: mn
+        };
+    }
+
+    /* ───────── 결과 ───────── */
+    function post(res){
+        try{ localStorage.setItem('szf_result', JSON.stringify(res)); }catch(_){}
+        try{ window.parent.postMessage(res, location.origin); }catch(_){}
+    }
+    function resultOf(c0, won, reason, relMs, goalMs, prog, hearts, zone, stats){
+        const c = c0 || {};
+        const id = String(c.id || '');
+        const seed = c.seed | 0;
+        relMs = Math.max(0, Math.round(relMs));
+        const r = {t: 'szf:result', v: V, run: String(c.run || ''), id: id, seed: seed, won: !!won, reason: reason, relMs: relMs,
+                   goalMs: Math.round(goalMs), prog: Math.round(Math.max(0, Math.min(1, prog)) * 1000) / 1000,
+                   hearts: Math.max(0, hearts | 0), zone: zone | 0, stats: stats};
+        r.sig = sigOf(V, id, seed, r.won, relMs, stats);
+        return r;
+    }
+    function cvFail(raw){
+        const c = (raw && typeof raw === 'object') ? raw : {};
+        const cc = {id: String(c.id == null ? '' : c.id).replace(/[^\w.-]/g, '').slice(0, 16), run: String(c.run == null ? '' : c.run).replace(/[^\w.:-]/g, '').slice(0, 48), seed: int(c.seed, 0, 0x7ffffffe, 0)};
+        post(resultOf(cc, false, 'cv', 0, -1, 0, 0, 0, zeroStats()));
+    }
+
+    /* ───────── 목표 평가 ───────── */
+    function subs(goal){ return goal.t === 'al' ? goal.of : [goal]; }
+    function cur(g){   /* 지금 값 — 세기형 */
+        switch(g.t){
+            case 'lk': return szLinkN | 0;
+            case 'gz': return szGrazeN | 0;
+            case 'fv': { let n = 0; try{ n = (SZFUN && SZFUN.feverN) | 0; }catch(_){} return n; }
+            case 'cb': return comboMaxThisRun | 0;
+        }
+        return 0;
+    }
+    function bossEndRel(id){
+        for(let i = 0; i < SZB_BOSS.length; i++) if(SZB_BOSS[i].id === id) return SZB_BOSS[i].end - M.T0;
+        return M.c.capMs;
+    }
+    function progOf(rel){
+        let t = 0;
+        const L = subs(M.c.goal);
+        for(let i = 0; i < L.length; i++){
+            const g = L[i];
+            let p;
+            if(M.lat[i] >= 0) p = 1;
+            else if(SURV[g.t]) p = rel / M.c.capMs;
+            else if(g.t === 'bs') p = rel / Math.max(1, bossEndRel(g.id));
+            else p = cur(g) / g.n;
+            t += Math.max(0, Math.min(1, p));
+        }
+        return t / L.length;
+    }
+    function statsNow(){
+        let fl = 1;
+        if(M.c.feat.fuel){ try{ fl = Math.round(Math.max(0, Math.min(1, szFuelLevel())) * 100) / 100; }catch(_){} }
+        let fe = 0; try{ fe = (SZFUN && SZFUN.feverN) | 0; }catch(_){}
+        let tk = 0; try{ tk = M.c.feat.fuel ? (SZP.picks | 0) : 0; }catch(_){}
+        return {links: szLinkN | 0, graze: szGrazeN | 0, comboMax: comboMaxThisRun | 0, fever: fe, hits: M.hits, tankers: tk, fuelEnd: fl, boss: M.boss};
+    }
+
+    /* ───────── 끝 ───────── */
+    function finish(why){   /* why: 'cap' | 'pod' | 'fuel' | 'quit' | 'bs' */
+        if(!M || M.ended) return;
+        M.ended = true;
+        const rel = Math.max(0, Math.min(M.c.capMs, elapsedMs - M.T0));
+        const atCap = (why === 'cap' || why === 'bs');
+        const L = subs(M.c.goal);
+        let won = true, gms = 0;
+        for(let i = 0; i < L.length; i++){
+            const sv = !!SURV[L[i].t];
+            if(sv){ if(!(why === 'cap')) won = false; else gms = Math.max(gms, M.c.capMs); }
+            else if(M.lat[i] >= 0) gms = Math.max(gms, M.lat[i]);
+            else won = false;
+        }
+        const relMs = (why === 'cap') ? M.c.capMs : rel;
+        let reason;
+        if(won) reason = (why === 'quit') ? 'quit' : 'win';
+        else reason = why === 'cap' ? 'cap' : why === 'fuel' ? 'fuel' : why === 'quit' ? 'quit' : 'pod';
+        const st = statsNow();
+        M.res = resultOf(M.c, won, reason, relMs, won ? gms : -1, won ? 1 : progOf(rel), (why === 'fuel' || why === 'pod') ? 0 : lives, currentZoneIdx, st);
+        arrive();
+    }
+
+    /* 도착 연출 — 게임 루프를 멈추고(running=false) 배경·별·기체만 1.1초. 탄 사라짐·HUD 흐려짐. 어두워지기만 한다(번쩍임 없음) */
+    function arrive(){
+        running = false; paused = false;
+        try{ BGM.stop(); }catch(_){}
+        try{ syncPauseUI(); }catch(_){}
+        try{ szResetSatPress(); }catch(_){}
+        try{ document.documentElement.classList.add('sz-mis-end'); }catch(_){}
+        try{ _hideMissionBanner(); _szLooseBannerHideAt = 0; }catch(_){}
+        try{ szBeamOff(); }catch(_){}
+        clearHazards();
+        invincibleUntil = 1e15;
+        M.e0 = performance.now(); M.eLast = M.e0; M.ending = true;
+        if(M.res.won){ try{ szZSfx('surv'); }catch(_){} }
+        try{ requestAnimationFrame(endFrame); }catch(_){}
+        M.timer = setTimeout(done, 1150);
+    }
+    function clearHazards(){
+        try{ bullets = []; asteroidClusters = []; solarFlares = []; magneticMines = []; supernovaRings = []; }catch(_){}
+        try{ comets.length = 0; splitters.length = 0; waves.length = 0; }catch(_){}
+        try{ pulsarBeam = null; }catch(_){}
+        try{ depots = []; }catch(_){}
+    }
+    function endFrame(now){
+        if(!M || !M.ending) return;
+        const t = Math.max(0, Math.min(1, (now - M.e0) / 1100));
+        const dt = Math.max(0, Math.min(0.05, (now - M.eLast) / 1000));
+        M.eLast = now;
+        elapsedMs += dt * 1000;   /* 배경 이동이 이어지게(결과는 이미 정해졌다) */
+        try{
+            updateStars(dt);
+            drawBackground();
+            SZV.draw(now);
+            szDrawNebula(dt);
+            drawStars(0, 1);
+            const e = 1 - Math.pow(1 - t, 3);
+            const a = 1 - t * t;
+            if(a > 0.01){
+                szDrawShip(player.x, player.y - 70 * e, now, a, undefined);
+            }
+            drawStars(2, 2);
+            /* 도착 — 위에서 번지는 옅은 빛(알파 ≤0.10) 뒤로 살짝 가라앉는다 */
+            const g = ctx.createRadialGradient(CW / 2, CH * 0.18, 10, CW / 2, CH * 0.18, CH * 0.7);
+            g.addColorStop(0, 'rgba(200,225,255,' + (0.10 * Math.sin(t * Math.PI)).toFixed(3) + ')');
+            g.addColorStop(1, 'rgba(200,225,255,0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+            ctx.fillStyle = 'rgba(3,5,18,' + (0.18 * t).toFixed(3) + ')'; ctx.fillRect(0, 0, CW, CH);
+        }catch(_){}
+        if(t < 1) requestAnimationFrame(endFrame);
+    }
+    function done(){
+        if(!M || M.posted) return;
+        M.posted = true; M.ending = false; M.run = false;
+        S.on = false;
+        try{ SZRUN.want = null; }catch(_){}
+        post(M.res);
+        pilotRestore();
+        try{ szKickIdle(); }catch(_){}
+    }
+
+    /* ───────── 목표 감시·칩 (SZE 'tick' — 논리 리스너, rand 금지) ───────── */
+    function onTick(){
+        if(!M || !M.run || M.ended) return;
+        const rel = elapsedMs - M.T0;
+        M.rel = rel;
+        if(M.ifPending){ M.ifPending = false; if(M.c.tech.iframeMs) invincibleUntil += M.c.tech.iframeMs; }
+        const L = subs(M.c.goal);
+        for(let i = 0; i < L.length; i++){
+            if(M.lat[i] >= 0) continue;
+            const g = L[i];
+            if(SURV[g.t] || g.t === 'bs') continue;
+            if(cur(g) >= g.n){ M.lat[i] = Math.round(rel); M.pop = performance.now(); }
+        }
+        if(M.bsAt >= 0 && rel >= M.bsAt){ finish('bs'); return; }
+        if(rel >= M.c.capMs){ finish('cap'); return; }
+    }
+    function onBoss(id, st){
+        if(!M || !M.run || M.ended || st !== 'end') return;
+        if(lives >= 1) M.boss++;
+        const L = subs(M.c.goal);
+        for(let i = 0; i < L.length; i++){
+            if(L[i].t === 'bs' && L[i].id === id && M.lat[i] < 0 && lives >= 1){
+                M.lat[i] = Math.round(elapsedMs - M.T0); M.pop = performance.now();
+                if(M.c.goal.t === 'bs') M.bsAt = (elapsedMs - M.T0) + 1500;   /* 보스 구간 끝 + 잠깐 뒤 도착 */
+            }
+        }
+    }
+    function onHit(){
+        if(!M || !M.run || M.ended) return;
+        M.hits++;
+        M.hitAt = performance.now();
+        M.ifPending = true;
+        if(M.c.mods.noFail && lives < 1){   /* 첫 비행 — 하트는 1 밑으로 안 내려간다(깜빡임·소리는 그대로) */
+            lives = 1;
+            try{ szHeartBreak.pop(); }catch(_){}
+        }
+    }
+
+    /* ───────── 칩 — 작은 알약 하나(아이콘+숫자만) ───────── */
+    const ICO = {
+        lk(x, y, col){ ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x - 4, y, 2.4, 0, 6.3); ctx.arc(x + 4, y, 2.4, 0, 6.3); ctx.moveTo(x - 1.6, y); ctx.lineTo(x + 1.6, y); ctx.stroke(); },
+        gz(x, y, col){ ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 5.4, 0, 6.3); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.3); ctx.fill(); },
+        fv(x, y, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 1.8, y - 1.8); ctx.lineTo(x + 6, y); ctx.lineTo(x + 1.8, y + 1.8); ctx.lineTo(x, y + 6); ctx.lineTo(x - 1.8, y + 1.8); ctx.lineTo(x - 6, y); ctx.lineTo(x - 1.8, y - 1.8); ctx.closePath(); ctx.fill(); },
+        cb(x, y, col){ ctx.fillStyle = col; ctx.fillRect(x - 5.5, y + 1, 3, 4.5); ctx.fillRect(x - 1.5, y - 2, 3, 7.5); ctx.fillRect(x + 2.5, y - 5.5, 3, 11); },
+        bs(x, y, col){ ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y - 5.5); ctx.lineTo(x + 5.5, y + 4.5); ctx.lineTo(x - 5.5, y + 4.5); ctx.closePath(); ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(x - 0.8, y - 2, 1.6, 4); },
+        tr(x, y, col){ ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 5.5, y + 4); ctx.lineTo(x, y - 4.5); ctx.lineTo(x + 5.5, y + 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 4, y + 5.8); ctx.lineTo(x + 4, y + 5.8); ctx.stroke(); },
+        pr(x, y, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.quadraticCurveTo(x + 6.5, y + 1, x, y + 6); ctx.quadraticCurveTo(x - 6.5, y + 1, x, y - 6); ctx.fill(); },
+        ir(x, y, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y + 5.5); ctx.bezierCurveTo(x - 8, y - 1, x - 4, y - 7, x, y - 2.4); ctx.bezierCurveTo(x + 4, y - 7, x + 8, y - 1, x, y + 5.5); ctx.fill(); }
+    };
+    const COL = {lk: '#7CE7FF', gz: '#9FF3FF', fv: '#C9A0FF', cb: '#FFD24A', bs: '#FF8A7A', tr: '#8FD0FF', pr: '#BFEAFF', ir: '#FF7FA0'};
+    function chipTxt(i, g, rel){
+        const sv = !!SURV[g.t], done = M.lat[i] >= 0;
+        if(sv) return String(Math.max(0, Math.ceil((M.c.capMs - rel) / 1000)));
+        if(g.t === 'bs') return done ? '' : String(Math.max(0, Math.ceil((bossEndRel(g.id) - rel) / 1000)));
+        return Math.min(g.n, cur(g)) + '/' + g.n;
+    }
+    const chipW = (txt) => 16 + 8 + (txt ? Math.max(14, txt.length * 7.4) : 8) + 8;
+    function chip(x, y, i, g, rel){
+        const sv = !!SURV[g.t];
+        const done = M.lat[i] >= 0;
+        const txt = chipTxt(i, g, rel);
+        const w = chipW(txt);
+        const h = 20;
+        const pop = M.pop && (performance.now() - M.pop < 420) ? 1 + 0.12 * Math.sin((performance.now() - M.pop) / 420 * Math.PI) : 1;
+        ctx.save();
+        ctx.translate(x + w / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-(x + w / 2), -(y + h / 2));
+        ctx.globalAlpha = 0.88;
+        ctx.fillStyle = done ? 'rgba(10,40,26,.72)' : 'rgba(6,10,22,.66)';
+        ctx.strokeStyle = done ? 'rgba(124,255,178,.7)' : 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(x, y, w, h, 10); else ctx.rect(x, y, w, h);
+        ctx.fill(); ctx.stroke();
+        (ICO[g.t] || ICO.tr)(x + 14, y + h / 2, done ? '#7CFFB2' : COL[g.t]);
+        ctx.fillStyle = done ? '#7CFFB2' : '#EAF6FF';
+        ctx.font = '700 11px Orbitron, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        if(done && !sv){ ctx.strokeStyle = '#7CFFB2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 27, y + h / 2 + 0.5); ctx.lineTo(x + 31, y + h / 2 + 4); ctx.lineTo(x + 38, y + h / 2 - 3.5); ctx.stroke(); }
+        else if(txt) ctx.fillText(txt, x + 25, y + h / 2 + 0.5);
+        /* 가는 항로 줄 — 칩 아래 가장자리에 남은 시간만큼(여정 느낌) */
+        const k = Math.max(0, Math.min(1, rel / M.c.capMs));
+        ctx.globalAlpha = 0.5; ctx.fillStyle = done ? '#7CFFB2' : '#8FD0FF';
+        ctx.fillRect(x + 8, y + h - 2.5, (w - 16) * k, 1.5);
+        ctx.restore();
+        return w;
+    }
+    /* 성채 항로의 '장막' — 화면 가장자리를 어둡게 눌러 시야를 좁힌다(보이는 것만, 판정·서명과 무관). mods.veil 0..1, 0 이면 아무것도 안 한다 */
+    function drawVeil(v){
+        const r0 = Math.min(CW, CH) * 0.42, r1 = Math.hypot(CW, CH) * 0.62;
+        const g = ctx.createRadialGradient(CW / 2, CH * 0.55, r0, CW / 2, CH * 0.55, r1);
+        g.addColorStop(0, 'rgba(2,4,10,0)'); g.addColorStop(1, 'rgba(2,4,10,' + (0.78 * v).toFixed(3) + ')');
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+    }
+    function drawChip(now){
+        if(!M || !M.run || M.ended || !running) return;
+        if(M.c.mods.veil > 0){ try{ drawVeil(M.c.mods.veil); }catch(_){} }
+        stripTick(now);
+        const rel = Math.max(0, Math.min(M.c.capMs, elapsedMs - M.T0));
+        /* 오른쪽 위 — 왼쪽은 위성 버튼·교신창 자리라 겹친다 */
+        const L = subs(M.c.goal);
+        let tot = -5;
+        for(let i = 0; i < L.length; i++) tot += chipW(chipTxt(i, L[i], rel)) + 5;
+        let x = CW - 12 - tot;
+        const y = 58;
+        for(let i = 0; i < L.length; i++) x += chip(x, y, i, L[i], rel) + 5;
+        ctx.globalAlpha = 1;
+    }
+
+    /* ───────── 조종사 표정표 바꿔 끼우기 — 허브가 준 pv 만 쓴다(없으면 판다로 돌아가지 않고 감춘다). 미션이 끝나면 클래식 값으로 되돌린다 ───────── */
+    let swapped = false, pv0 = '';
+    const ROOT = document.documentElement;
+    const PV = {img: null, ok: false, bake: {}};
+    function pilotSwap(pv, bc){
+        try{
+            if(!swapped) pv0 = ROOT.style.getPropertyValue('--sz-pilot-url');
+            swapped = true;
+            PV.img = null; PV.ok = false; PV.bake = {};
+            ROOT.style.setProperty('--sz-bc', bc || '#9AA6B8');
+            if(pv){
+                ROOT.classList.remove('sz-mis-nopv');
+                ROOT.style.setProperty('--sz-pilot-url', 'url(' + pv + ')');
+                const im = new Image();
+                im.onload = () => { if(PV.img === im) PV.ok = true; };
+                im.onerror = () => { if(PV.img === im){ PV.img = null; ROOT.classList.add('sz-mis-nopv'); } };
+                PV.img = im; im.src = pv;
+            } else {
+                ROOT.classList.add('sz-mis-nopv');
+            }
+        }catch(_){}
+    }
+    function pilotRestore(){
+        if(!swapped) return;
+        swapped = false;
+        try{
+            const el = document.getElementById('szMisStrip'); if(el) el.classList.remove('on');
+            ROOT.classList.remove('sz-mis-nopv');
+            ROOT.style.removeProperty('--sz-bc');
+            if(pv0) ROOT.style.setProperty('--sz-pilot-url', pv0); else ROOT.style.removeProperty('--sz-pilot-url');
+            PV.img = null; PV.ok = false; PV.bake = {};
+        }catch(_){}
+    }
+    /* 판 안 모서리 교신창 — 클래식은 엔진 안쪽의 펠트 조종사를 굽지만, 미션은 허브가 준 표정표(pv)로 같은 자리(왼쪽 아래)에 따로 그린다.
+       표정표가 없으면 그리지 않는다. 띠가 얼굴을 보여 줄 때(M.strip)는 쉰다 */
+    const PZ = 1.3;   /* 표정표 한 칸을 이만큼 키워 머리만 보이게 */
+    function pvBake(col, row){
+        const k = col + ',' + row;
+        if(PV.bake[k]) return PV.bake[k];
+        const B = 132, c = document.createElement('canvas'); c.width = B; c.height = B;
+        const x = c.getContext('2d'), h = B / 2, cell = PV.img.naturalWidth / 4, sw = cell / PZ;
+        x.beginPath(); x.arc(h, h, h, 0, Math.PI * 2); x.clip();
+        x.fillStyle = 'rgba(8,18,40,.78)'; x.fillRect(0, 0, B, B);
+        x.drawImage(PV.img, col * cell + (cell - sw) / 2, row * cell + (cell - sw) * 0.15, sw, sw, 0, 0, B, B);
+        return (PV.bake[k] = c);
+    }
+    function pvFace(){
+        if(M && M.hitAt && performance.now() - M.hitAt < 900) return [0, 1];
+        if(M && M.lat.some((v) => v >= 0)) return [1, 1];
+        return (lives <= 1) ? [0, 2] : [0, 0];
+    }
+    function drawCorner(n){
+        if(!(PV.ok && PV.img && running)) return;
+        const R = 26, x = (window.SZCTL && window.SZCTL.on && window.SZCTL.side === 'left') ? CW - (12 + R + 2) : 12 + R + 2, y = CH - 60 - R - 8;
+        let a = 0.9; try{ if(typeof szOvA === 'function') a = szOvA(0.9, x - R - 5, y - R - 5, x + R + 5, y + R + 5, 0, 0.15); }catch(_){}
+        const fr = pvFace();
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.drawImage(pvBake(fr[0], fr[1]), x - R, y - R, R * 2, R * 2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = (M && M.c.bc) || '#9AA6B8';
+        ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+
+    /* ───────── 조종석 띠 — 3:5 판 아래 남는 띠가 88px 이상일 때만: 연합 색 윗선 · 조종사 얼굴 · 미션 이름 · 목표 진행. 누를 것 없음 ───────── */
+    const SL = {
+        lk: {ko: '링크', en: 'Links', ja: 'リンク', zh: '连接', es: 'Enlaces', pt: 'Elos'},
+        gz: {ko: '스침', en: 'Graze', ja: 'かすり', zh: '擦过', es: 'Roces', pt: 'Raspões'},
+        fv: {ko: '피버', en: 'Fever', ja: 'フィーバー', zh: '狂热', es: 'Fiebre', pt: 'Febre'},
+        cb: {ko: '콤보', en: 'Combo', ja: 'コンボ', zh: '连击', es: 'Combo', pt: 'Combo'},
+        bs: {ko: '보스', en: 'Boss', ja: 'ボス', zh: '首领', es: 'Jefe', pt: 'Chefe'},
+        tm: {ko: '남은 시간', en: 'Time left', ja: '残り', zh: '剩余', es: 'Tiempo', pt: 'Tempo'}
+    };
+    const slab = (k, lang) => (SL[k][lang] || SL[k].en);
+    function pvPos(col, row){
+        return ((col * PZ + (PZ - 1) / 2) / (4 * PZ - 1) * 100).toFixed(3) + '% ' + ((row * PZ + 0.15 * (PZ - 1)) / (3 * PZ - 1) * 100).toFixed(3) + '%';
+    }
+    function stripBuild(){
+        if(document.getElementById('szMisStrip')) return;
+        const d = document.createElement('div'); d.id = 'szMisStrip'; d.setAttribute('aria-hidden', 'true');
+        const pv = document.createElement('div'); pv.className = 'pv';
+        const tx = document.createElement('div'); tx.className = 'tx';
+        const nm = document.createElement('div'); nm.className = 'nm';
+        const gl = document.createElement('div'); gl.className = 'gl';
+        const gt = document.createElement('span'); gt.className = 'gt';
+        const bar = document.createElement('div'); bar.className = 'bar'; bar.appendChild(document.createElement('i'));
+        gl.appendChild(gt); gl.appendChild(bar); tx.appendChild(nm); tx.appendChild(gl); d.appendChild(pv); d.appendChild(tx);
+        document.body.appendChild(d);
+    }
+    let stripAt = 0, stripExp = '';
+    function stripLayout(){
+        const el = document.getElementById('szMisStrip');
+        if(!el) return;
+        let band = 0;
+        try{ const w = document.getElementById('canvasWrap'); band = Math.floor(window.innerHeight - w.getBoundingClientRect().bottom); }catch(_){}
+        const on = !!(M && M.run && !M.posted && band >= 88);
+        if(M) M.strip = on;
+        el.classList.toggle('on', on);
+        if(!on) return;
+        el.style.height = band + 'px';
+        const pz = Math.max(72, Math.min(96, band - 16));
+        const pv = el.firstChild;
+        pv.style.width = pz + 'px'; pv.style.height = pz + 'px';
+        pv.style.backgroundSize = (400 * PZ) + '% ' + (300 * PZ) + '%';
+        stripExp = '';
+    }
+    function stripTick(now){
+        if(!(M && M.run)) return;
+        if(now - stripAt < 200) return;
+        stripAt = now;
+        stripLayout();
+        const el = document.getElementById('szMisStrip');
+        if(!el || !el.classList.contains('on')) return;
+        const lang = M.c.lang || 'en';
+        const rel = Math.max(0, Math.min(M.c.capMs, elapsedMs - M.T0));
+        const L = subs(M.c.goal), parts = [];
+        let anyDone = false;
+        for(let i = 0; i < L.length; i++){
+            const g = L[i], sv = !!SURV[g.t], done = M.lat[i] >= 0;
+            if(done) anyDone = true;
+            if(sv) parts.push(slab('tm', lang) + ' ' + Math.max(0, Math.ceil((M.c.capMs - rel) / 1000)) + 's');
+            else if(g.t === 'bs') parts.push(done ? slab('bs', lang) + ' ✓' : slab('bs', lang) + ' ' + Math.max(0, Math.ceil((bossEndRel(g.id) - rel) / 1000)) + 's');
+            else parts.push(slab(g.t, lang) + ' ' + Math.min(g.n, cur(g)) + '/' + g.n);
+        }
+        const nm = el.querySelector('.nm'), gt = el.querySelector('.gt'), bi = el.querySelector('.bar i');
+        const name = M.c.mn || ''; if(nm.textContent !== name) nm.textContent = name;
+        nm.style.display = name ? '' : 'none';
+        const txt = parts.join(' · '); if(gt.textContent !== txt) gt.textContent = txt;
+        bi.style.width = (Math.max(0, Math.min(1, progOf(rel))) * 100).toFixed(1) + '%';
+        const hurt = M.hitAt && performance.now() - M.hitAt < 900;
+        const ex = hurt ? 'shock' : anyDone ? 'hooray' : 'smile';
+        if(ex !== stripExp){ stripExp = ex; el.firstChild.style.backgroundPosition = ex === 'shock' ? pvPos(0, 1) : ex === 'hooray' ? pvPos(1, 1) : pvPos(0, 0); }
+    }
+
+    /* ───────── 설치 — 미션이 처음 시작될 때 한 번. 평소 페이지에는 아무것도 붙지 않는다 ───────── */
+    function css(){
+        if(document.getElementById('szMisCss')) return;
+        const s = document.createElement('style'); s.id = 'szMisCss';
+        const H = 'html.sz-mis-host ', B = 'html.sz-mis-host body ';
+        s.textContent =
+            /* ── 클래식 겉모습 걷어내기(2026-12-10 은하 개척 검수) ── */
+            H + '#overlay,' + H + '#introOverlay,' + H + '.topbar,' + H + '.hint,' + H + '.dodge-kbd-ref,' + H + '.right-col,' + H + '#gameCtrl,' + H + '#szPauseNav{display:none!important}' +
+            H + '.score-strip .ss:nth-child(n+2){display:none!important}' +   /* TIME 만 — BEST 는 미션에 없고 COMBO 는 목표 칩이 보여 준다 */
+            H + '#mbSubtitle{display:none!important}' +
+            /* 사이트 껍데기 — 미션 iframe 안에는 허브 말고 아무것도 보이지 않는다(공용 코너 독·메신저·하단 안내·푸터) */
+            H + '.lp-dock,' + H + '.lp-fs-btn,' + H + '.lp-bgm-btn,' + H + '.lp-help-fab,' + H + '.lp-rooms-btn,' + H + '.lp-game-friends,' + H + '.lp-game-about,' + H + '.lp-site-footer,' +
+            H + '#lpMessengerLauncher,' + H + '#lpMessengerSheet,' + H + '.lp-ap-ov,' + H + '.lp-sw-modal,' + H + '.szf-hexplate,' + H + 'footer{display:none!important}' +
+            'html.sz-mis-nobeam #gravBtn{visibility:hidden!important;pointer-events:none!important}' +
+            'html.sz-mis-noitems .control-row .slot-row,html.sz-mis-noitems #rewardRow{visibility:hidden!important;pointer-events:none!important}' +
+            'html.sz-mis-nosat #satBtn{visibility:hidden!important;pointer-events:none!important}' +
+            H + '.score-strip,' + H + '.control-row{transition:opacity .5s linear}' +
+            'html.sz-mis-end .score-strip,html.sz-mis-end .control-row,html.sz-mis-end #szMisPause{opacity:0!important;pointer-events:none!important}' +
+            /* ── 꽉 찬 화면 — 판은 iframe 전체(3:5 판을 폭에 맞춰 위에 붙이고, 남는 아래·옆은 같은 그림을 흐리게 깐 배경) ── */
+            H + ',' + B + '{height:100%!important;min-height:0!important;overflow:hidden!important;background:#02030a!important}' +
+            'html.sz-mis-host body{background-image:none!important}' +
+            'html.sz-mis-host body::before,html.sz-mis-host body::after{display:none!important}' +
+            B + '.wrap{position:fixed!important;left:0;top:0;right:0;bottom:0;width:auto!important;max-width:none!important;height:auto!important;padding:0!important;margin:0!important;gap:0!important;display:block!important;z-index:1}' +
+            B + '.left-col{position:absolute!important;left:0;top:0;right:0;bottom:0;width:auto!important;height:auto!important;max-width:none!important;display:block!important;gap:0!important}' +
+            B + '.canvas-wrap{position:relative!important;display:block!important;width:min(100vw,60vh)!important;width:min(100vw,60dvh)!important;max-width:none!important;max-height:none!important;height:auto!important;aspect-ratio:3/5;' +
+                'margin:0 auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}' +
+            B + '.canvas-wrap::before,' + B + '.canvas-wrap::after{display:none!important}' +
+            B + '.score-strip{left:8px!important;right:auto!important;top:6px!important;width:auto!important;display:block!important}' +
+            /* 세로로 긴 폰 — 판 아래 남는 띠로 부드럽게 녹아든다(위험물이 판 끝에서 잘리는 선이 안 보이게) */
+            '@media (max-aspect-ratio:59/100){' + B + '.canvas-wrap{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 52px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 52px),transparent)}}' +
+            '#szMisBg{display:none}' +
+            H + '#szMisBg{display:block;position:fixed;left:-24px;top:-24px;right:-24px;bottom:-24px;z-index:0;pointer-events:none;background:#02030a center 62%/cover no-repeat;filter:blur(14px) brightness(.8) saturate(1)}' +
+            /* 미션 배너는 목표 칩(오른쪽 위, 캔버스 y 58~78) 아래로 — 같은 줄에서 겹치지 않게 */
+            H + '.mission-banner{top:96px!important}' +
+            /* 조종사 표정표가 없으면 판다로 돌아가지 않고 감춘다 */
+            'html.sz-mis-nopv .sz-pilot::before{background-image:none!important}' +
+            /* 조종석 띠 — 3:5 판 아래 남는 띠(≥88px)에서만. 읽기 전용(누를 것 없음) */
+            '#szMisStrip{display:none}' +
+            H + '#szMisStrip.on{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;gap:12px;padding:6px 14px calc(6px + env(safe-area-inset-bottom,0px));pointer-events:none;' +
+                'background:linear-gradient(180deg,rgba(3,5,16,.55) 0%,rgba(3,5,16,.9) 30%,rgba(3,5,16,.96) 100%);border-top:3px solid var(--sz-bc,#9AA6B8);box-shadow:0 -2px 14px var(--sz-bc,#9AA6B8);box-sizing:border-box;opacity:1;transition:opacity .5s linear}' +
+            'html.sz-mis-end #szMisStrip{opacity:0!important}' +
+            '#szMisStrip .pv{flex:none;border-radius:50%;background-color:#0b1834;background-image:var(--sz-pilot-url,none);background-repeat:no-repeat;box-shadow:0 0 0 3px var(--sz-bc,#9AA6B8),0 4px 14px rgba(0,0,0,.6)}' +
+            'html.sz-mis-nopv #szMisStrip .pv{display:none}' +
+            '#szMisStrip .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;color:#eaf6ff;font:800 15px/1.2 "Noto Sans KR","Noto Sans JP","Noto Sans SC",system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.9)}' +
+            '#szMisStrip .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            '#szMisStrip .gl{display:flex;align-items:center;gap:10px;font:700 12px/1 "Noto Sans KR","Noto Sans JP","Noto Sans SC",system-ui,sans-serif;color:#bfeaff;white-space:nowrap}' +
+            '#szMisStrip .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}' +
+            '#szMisStrip .bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--sz-bc,#7CE7FF)}' +
+            /* 일시정지 — 허브의 시트가 유일한 정지 화면이다. 이 단추는 허브에 '멈췄다'고 알릴 뿐 */
+            '#szMisPause{display:none}' +
+            H + '#szMisPause{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:6px;z-index:60;width:44px;height:44px;align-items:center;justify-content:center;padding:0;margin:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}' +
+            '#szMisPause i{display:block;position:relative;width:30px;height:30px;border-radius:50%;background:rgba(6,10,22,.52);border:1px solid rgba(255,255,255,.3);box-shadow:0 0 10px rgba(0,0,0,.45);pointer-events:none}' +
+            '#szMisPause i::before,#szMisPause i::after{content:"";position:absolute;top:8px;width:3.5px;height:12px;border-radius:1.5px;background:#EAF6FF}' +
+            '#szMisPause i::before{left:9px}#szMisPause i::after{right:9px}' +
+            '#szMisPause:focus-visible i{outline:2px solid #7CE7FF;outline-offset:2px}';
+        document.head.appendChild(s);
+    }
+    function install(){
+        if(installed) return;
+        installed = true;
+        css();
+        SZE.on('tick', onTick);
+        SZE.on('boss', onBoss);
+        SZE.on('hit', onHit);
+        SZE.on('drawHud', drawChip);
+        SZE.on('runStart', (kind) => {   /* 미션이 아닌 판이 시작되면 배경 고정을 푼다 */
+            if(kind !== 'mission'){
+                try{ SZV.override(null); }catch(_){}
+                S.on = false; M = null;
+                pilotRestore();
+                try{ SZRUN.want = null; }catch(_){}
+                const h = document.documentElement.classList;
+                h.remove('sz-mis-host', 'sz-mis-end', 'sz-mis-nobeam', 'sz-mis-noitems', 'sz-mis-nosat');
+            }
+        });
+        /* 기록 거름 방어선 — 미션 동안 classic 기록 키는 읽기 0·쓰기 0 */
+        try{
+            const P = Storage.prototype, sI = P.setItem, gI = P.getItem, rI = P.removeItem;
+            P.setItem = function(k, v){ if(M && M.run && this === localStorage && BLOCK_RE.test(String(k))) return; return sI.call(this, k, v); };
+            P.removeItem = function(k){ if(M && M.run && this === localStorage && BLOCK_RE.test(String(k))) return; return rI.call(this, k); };
+            P.getItem = function(k){ if(M && M.run && this === localStorage){ if(k === 'szx_best_ms') return '0'; if(k === 'szx_dt_tip2' || k === 'szx_ctl_tip') return '3'; if(k === 'szx_codex') return seenAll(); } return gI.call(this, k); };   /* 신기록 부표·조작 팁 글자는 미션에 없고, 관측 기록 알림(새 관측 토스트)도 미션에 없다 */
+        }catch(_){}
+        /* 난이도 완화 — 스폰 간격 하한·탄속 상한·회수 드론(간격 ×1.15). 일반 난이도 계산이 끝난 뒤에만 */
+        const dm = szDiffMod;
+        szDiffMod = function(d, eMs){
+            const r = dm(d, eMs);
+            if(M && M.run){
+                let si = r.spawnInterval;
+                if(M.c.mercy) si = Math.round(si * 1.15);
+                if(M.c.mods.floorMs && si < M.c.mods.floorMs) si = M.c.mods.floorMs;
+                r.spawnInterval = si;
+                if(M.c.mods.speedCap && r.bulletSpeed > M.c.mods.speedCap) r.bulletSpeed = M.c.mods.speedCap;
+            }
+            return r;
+        };
+        /* 표시 전용 패치 — 존 이름 카드·항로 안내·도장·조종사 말풍선은 미션에서 숨긴다(천체 배경이 주인공) */
+        const hide = (name) => { const f = window[name] || null; };
+        const dz = drawZoneLabel, db = drawBoundaryLabel, df = drawFlightDirector;
+        drawZoneLabel = function(dt){ if(M && M.run) return; return dz(dt); };
+        drawBoundaryLabel = function(dt){ if(M && M.run) return; return db(dt); };
+        drawFlightDirector = function(n){ if(M && M.run) return; return df(n); };
+        const sk = szSayKey;
+        szSayKey = function(k, f){ if(M && M.run) return false; return sk(k, f); };
+        const ht = szHudTime;
+        szHudTime = function(ms){ return ht((M && M.run && ms != null && ms === ms) ? Math.max(0, ms - M.T0) : ms); };
+        /* 위성 미션·보급·연료 — 기능 스위치(feat) */
+        const sm = startMissionForZone;
+        startMissionForZone = function(z, now){
+            if(M && M.run && (!M.c.feat.sat || (M.c.mods.noFail && z === 0))) return;   /* 첫 비행(noFail)은 존 0 중계를 쉰다 — 달 중계(28~40s)가 첫 구슬 */
+            return sm(z, now);
+        };
+        const bo = szBeamOn;
+        szBeamOn = function(l){ if(M && M.run && !M.c.feat.beam) return false; return bo(l); };
+        const dd = szDropDepot;
+        szDropDepot = function(a, b, c, d, e){ if(M && M.run && !M.c.feat.items) return null; return dd(a, b, c, d, e); };
+        if(window.SZMP1 && SZMP1.lock){
+            const lk = SZMP1.lock;
+            SZMP1.lock = function(sys){
+                if(M && M.run){ if(sys === 'fuel') return !M.c.feat.fuel; if(sys === 'cut') return true; return false; }   /* 미션은 자기 스위치만 — 플레이어 단계(szx_runs)와 무관 */
+                return lk(sys);
+            };
+        }
+        /* SZ3.tick 의 '분 단위 도장·신기록'은 elapsedMs 를 본다 — 미션은 존 오프셋이 붙어 있으니 상대 시각(59초 한도)으로 보여 준다 */
+        if(window.SZ3 && SZ3.tick){
+            const t0 = SZ3.tick;
+            SZ3.tick = function(n, dt){
+                if(!(M && M.run)) return t0(n, dt);
+                const e = elapsedMs;
+                elapsedMs = Math.max(0, Math.min(59000, e - M.T0));
+                try{ return t0(n, dt); }finally{ elapsedMs = e; }
+            };
+        }
+        /* 미션의 교신창 — 엔진 안쪽 펠트 조종사 대신 허브가 준 얼굴(drawCorner). 띠가 얼굴을 보여 주면 쉰다(말풍선·부표 층은 그대로) */
+        if(window.SZ3 && SZ3.drawPortrait){
+            const dp = SZ3.drawPortrait;
+            SZ3.drawPortrait = function(n){
+                if(!(M && M.run)) return dp.apply(this, arguments);
+                try{ if(typeof szStoryWorld === 'function') szStoryWorld(n); }catch(_){}
+                try{ if(!M.strip && !szSpectating) drawCorner(n); }catch(_){}
+            };
+        }
+        window.addEventListener('resize', () => { try{ stripAt = 0; stripLayout(); }catch(_){} });
+        /* 캔버스 탭 일시정지는 미션에서 끈다(허브가 일시정지를 맡는다) */
+        document.addEventListener('click', (e) => { if(M && M.run && e.target && e.target.closest && e.target.closest('#canvasWrap')) e.stopImmediatePropagation(); }, true);
+        /* 배경 — 그림이 유일한 큰 주인공. 존의 히어로 천체(달·화성·목성…)는 그리지 않는다(SZV.solo 가 존별로 정한다 — 19 만 옛 판을 남긴다) */
+        const hr = szHero;
+        szHero = function(z, t){ if(M && M.run && SZV.solo(z)) return true; return hr(z, t); };
+        /* 과제 존(2 포보스·5 고리 시료)의 목표는 숨긴 천체 위에서 움직인다 — 미션에서는 끄고 보통 중계(궤도 + 구슬)로 돌린다. 19 포톤링은 블랙홀을 그대로 그리니 그대로 */
+        const ts = szTaskStart;
+        szTaskStart = function(z, now){ if(M && M.run && (z === 2 || z === 5)){ SZT = null; return; } return ts(z, now); };
+        SZE.on('drawBg', drawBead);
+        /* 일시정지 — 허브의 시트가 유일한 정지 화면. 엔진이 스스로 멈추면(⏸ 단추·Space·탭 숨김) 허브에 알리고, 허브가 쥔 동안에는 엔진이 스스로 풀리지 않는다 */
+        const sp = syncPauseUI;
+        syncPauseUI = function(){
+            const r = sp.apply(this, arguments);
+            if(M && M.run && !M.ended && running){
+                if(paused && !hubPaused){
+                    hubPaused = true;
+                    try{ window.parent.postMessage({t: 'szf:paused', v: V}, location.origin); }catch(_){}
+                } else if(!paused && hubPaused){
+                    paused = true; try{ BGM.pause(); }catch(_){}
+                    sp();
+                }
+            }
+            return r;
+        };
+        const away = () => selfPause();
+        document.addEventListener('visibilitychange', () => { if(document.hidden) away(); });
+        window.addEventListener('pagehide', away);
+        document.addEventListener('freeze', away);
+        let lastPtr = 0;
+        ['pointerdown', 'click'].forEach((t) => window.addEventListener(t, () => { lastPtr = performance.now(); }, true));
+        window.addEventListener('blur', (e) => { if(e.target === window && performance.now() - lastPtr > 300) away(); });
+    }
+    function seenAll(){ try{ return JSON.stringify(Object.keys((window.SZHEP && SZHEP.CX) || {})); }catch(_){ return '[]'; } }
+    /* 엔진이 스스로 멈춘다 — 이후는 syncPauseUI 가 허브에 알린다 */
+    function selfPause(){
+        if(!(M && M.run && !M.ended && running && !paused)) return;
+        paused = true; try{ BGM.pause(); }catch(_){}
+        try{ syncPauseUI(); }catch(_){}
+    }
+    /* 중계 구슬 — 궤도 중심의 작은 빛 매듭. 천체를 그리지 않는 미션에서 링이 빈 곳을 돌지 않게 하는 닻.
+       중심이 화면 안이면 중심에, 화면 밖(지구 호·베텔게우스 림)이면 화면 가운데 쪽에서 가장 가까운 링 위 점에 앉는다 */
+    function bead(q, now, done){
+        let x = q.cx, y = q.cy, onArc = false;
+        if(!(x > 14 && x < CW - 14 && y > 56 && y < CH - 70)){
+            const P = _szOrbitPt(q, CW * 0.5, CH * 0.38);
+            x = P.x; y = P.y; onArc = true;
+            if(!(x > -10 && x < CW + 10 && y > 30 && y < CH - 20)) return;
+        }
+        const rgb = done ? '120,255,190' : szBuoyRGB(missionZoneIdx);
+        const pl = 0.5 + 0.5 * Math.sin(now * 0.004);
+        const gr = onArc ? 22 : Math.max(20, Math.min(54, q.r * 0.2));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(x, y, 0, x, y, gr);
+        g.addColorStop(0, 'rgba(' + rgb + ',' + (0.55 + 0.15 * pl).toFixed(3) + ')');
+        g.addColorStop(0.28, 'rgba(' + rgb + ',0.2)');
+        g.addColorStop(1, 'rgba(' + rgb + ',0)');
+        ctx.fillStyle = g; ctx.fillRect(x - gr, y - gr, gr * 2, gr * 2);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = 'rgba(' + rgb + ',0.8)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.2832); ctx.stroke();
+        ctx.fillStyle = '#F2FCFF';
+        ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = 'rgba(235,250,255,0.55)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.moveTo(x, y - 14); ctx.lineTo(x, y + 14); ctx.stroke();
+        const a = now * 0.0016;
+        ctx.fillStyle = 'rgba(' + rgb + ',0.95)';
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 1.8, 0, 6.2832); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + Math.cos(a + 3.14) * 9, y + Math.sin(a + 3.14) * 9, 1.8, 0, 6.2832); ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    }
+    function drawBead(now){
+        if(M && M.run){ try{ if(SZB && SZB.survFx) SZB.survFx = null; }catch(_){} }   /* 보스 뒤 'SURVIVED' 큰 도장은 클래식 판 글자 — 미션에는 없다(경고 띠는 위험 예고라 남긴다) */
+        if(!(M && M.run && !M.ended)) return;
+        if(missionZoneIdx === 19 || (SZT && SZT.z === missionZoneIdx)) return;   /* 19 는 블랙홀이 닻 */
+        let o = null; try{ o = _missionCurrentOrbit(); }catch(_){ return; }
+        if(!o) return;
+        const L = Array.isArray(o) ? o : [o];
+        for(let i = 0; i < L.length; i++){
+            let done = false; try{ done = (missionZoneIdx === 13 && SZM2.n13 > 0 && i !== SZM2.k); }catch(_){}
+            bead(L[i], now, done);
+        }
+    }
+
+    /* ───────── 시작 ───────── */
+    function warp(z, now){   /* szWarpTo 와 같다 — 시드 판은 거절하므로 미션이 자기 워프를 쓴다 */
+        const T = ZONES[z].s * 1000;
+        const prev = currentZoneIdx;
+        startedAt = now - T - totalPausedMs;
+        lastSpawn = now;
+        elapsedMs = T;
+        prevZoneIdx = z; currentZoneIdx = z; zoneTransitionT = 1;
+        zoneLabel = {idx: -1, timer: 0};
+        try{ resetParticles(z); }catch(_){}
+        SZ_HZ = {z: -1, ev: [], firing: false, fz: -1, ft: 0};
+        _szHzEnter(z);
+        try{ szFuelReset(); }catch(_){}
+        if(missionState !== 'idle'){
+            missionState = 'idle'; missionZoneIdx = -1; missionOrbit = null;
+            try{ _szLooseBannerHideAt = 0; _hideMissionBanner(); _setSatBtnState('disabled'); }catch(_){}
+        }
+        try{ startMissionForZone(z, now); }catch(_){}
+        zoneEnteredAt = now;
+        SZRUN.warped = z;
+        SZE.emit('zone', z, prev);
+    }
+    function begin(raw){
+        if(running || _introRunning){ return false; }
+        const c = clean(raw);
+        if(!c){ cvFail(raw); return false; }
+        install();
+        if(M && M.timer) clearTimeout(M.timer);
+        document.documentElement.classList.add('sz-mis-host');
+        M = {c: c, T0: ZONES[c.z0].s * 1000, lat: subs(c.goal).map(() => -1), hits: 0, boss: 0, bsAt: -1, run: true, ended: false, posted: false, ending: false, rel: 0, ifPending: false, pop: 0};
+        S.on = true; S.id = c.id || S.id;
+        pilotSwap(c.pv, c.bc);
+        /* 이전 ?ch= 배너·오늘의 코스 무장 해제 + 시드 무장(SZX 닫힌 곳) */
+        try{ const b = document.getElementById('szxChBanner'); if(b) b.remove(); }catch(_){}
+        try{ window.SZX && SZX.armMission(c.seed); }catch(_){}
+        SZRUN.want = 'mission'; SZRUN.mission = c;
+        try{ window.SZMP1 && SZMP1.pin && SZMP1.pin(3); }catch(_){}
+        const h = document.documentElement.classList;
+        h.remove('sz-mis-end');
+        h.toggle('sz-mis-nobeam', !c.feat.beam); h.toggle('sz-mis-noitems', !c.feat.items); h.toggle('sz-mis-nosat', !c.feat.sat);
+        if(c.lang){ try{ _szLang._v = c.lang; _szLang._t = performance.now() + 1e9; }catch(_){} }
+        resetGame();
+        szRunBegin();   /* kind = 'mission' (szRunKindLive) · SZE 'runStart' */
+        $('overlay').classList.add('hidden');
+        try{ window.SZX && SZX.applySeed(); }catch(_){}
+        try{ BGM.start(); }catch(_){}
+        running = true; paused = false;
+        startedAt = performance.now();
+        totalPausedMs = 0; pausedAt = 0; gameOverSent = false;
+        warp(c.z0, startedAt);
+        if(c.z0 === 0){ /* startGame 이 존 0 에서 하는 일 — warp(0) 이 이미 startMissionForZone(0) 을 불렀다 */ }
+        try{ szZS().first = false; }catch(_){}   /* 첫 판 배려(연료 ×0.5 등)는 플레이어 기록이 아니라 미션 스위치가 정한다 */
+        /* 시작 상태 */
+        lives = Math.max(1, Math.min(MAX_LIVES, c.limits.hearts + c.tech.hearts + (c.mercy ? 1 : 0)));
+        if(c.feat.fuel){
+            const f0 = (c.goal.t === 'pr' || (c.goal.t === 'al' && (c.goal.of[0].t === 'pr' || c.goal.of[1].t === 'pr')))
+                ? (c.goal.t === 'pr' ? c.goal.f0 : (c.goal.of[0].t === 'pr' ? c.goal.of[0].f0 : c.goal.of[1].f0)) : c.limits.fuel;
+            const f = Math.max(0.05, Math.min(1, f0 + c.tech.fuel));
+            SZP.ch4 = f; SZP.lox = f;
+        }
+        if(c.feat.items && c.tech.startItems.length){
+            try{ const i = inventory.indexOf(null); if(i >= 0){ inventory[i] = ITEM.SHIELD; syncInventoryUI(); } }catch(_){}
+        }
+        /* 배경 — 한 장을 미션 길이 동안 훑는다 */
+        if(c.bg.scene){ try{ SZV.override(c.bg.scene, c.capMs, true); SZV.rebase(); }catch(_){} hostBg(c.bg.scene); } else { try{ SZV.override(null); }catch(_){} hostBg(''); }
+        try{ const pb = document.getElementById('szMisPause'); if(pb) pb.setAttribute('aria-label', PAUSE_T[c.lang] || PAUSE_T.en); }catch(_){}
+        syncPauseUI();
+        stripAt = 0; try{ stripBuild(); stripLayout(); }catch(_){}
+        /* 미션 시작 2초 보호 — 존 중간으로 워프해 들어오면 이미 날고 있는 탄막 위에 선다(하트 1개 미션이 2초 안에 끝났다) */
+        invincibleUntil = Math.max(invincibleUntil, performance.now() + 2000);
+        szRAF(gameLoop);
+        return true;
+    }
+    function abort(){
+        if(M && M.run && !M.ended && running) finish('quit');
+    }
+
+    /* ───────── 허브 통신 ───────── */
+    function onMsg(e){
+        if(e.origin !== location.origin || e.source !== window.parent) return;
+        const d = e.data;
+        if(!d || typeof d !== 'object' || typeof d.t !== 'string') return;
+        if(d.t === 'szf:start'){
+            clearTimeout(fbTimer);
+            hubPaused = false;
+            begin(d.c);
+        } else if(d.t === 'szf:pause'){
+            if(running && M && M.run && !M.ended){
+                hubPaused = true;
+                if(!paused){ paused = true; try{ BGM.pause(); }catch(_){} }
+                try{ syncPauseUI(); }catch(_){}
+            }
+        } else if(d.t === 'szf:resume'){
+            /* 허브가 쥔 정지만 허브가 푼다. 엔진이 스스로 멈춘 것도 허브가 시트를 띄워 쥐므로(szf:paused) 같은 길로 풀린다 */
+            if(hubPaused){
+                hubPaused = false;
+                if(running && paused && M && M.run){ paused = false; try{ BGM.resume(); }catch(_){} try{ syncPauseUI(); }catch(_){} }
+            }
+        } else if(d.t === 'szf:abort'){
+            abort();
+        }
+    }
+    const PAUSE_T = {ko: '일시정지', en: 'Pause', ja: '一時停止', zh: '暂停', es: 'Pausa', pt: 'Pausar'};
+    function hostChrome(){
+        if(document.getElementById('szMisBg')) return;
+        try{
+            const bg = document.createElement('div'); bg.id = 'szMisBg'; bg.setAttribute('aria-hidden', 'true');
+            document.body.insertBefore(bg, document.body.firstChild);
+            const pb = document.createElement('button'); pb.id = 'szMisPause'; pb.type = 'button';
+            pb.setAttribute('aria-label', PAUSE_T[q.get('lang')] || PAUSE_T.en);
+            pb.appendChild(document.createElement('i'));
+            ['pointerdown', 'touchstart', 'mousedown'].forEach((t) => pb.addEventListener(t, (e) => e.stopPropagation(), {passive: true}));
+            pb.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); selfPause(); });
+            document.body.appendChild(pb);
+        }catch(_){}
+    }
+    function hostBg(scene){
+        try{
+            const bg = document.getElementById('szMisBg'); if(!bg) return;
+            const m = (typeof SZ_VISTA_SCN === 'object' && SZ_VISTA_SCN) ? SZ_VISTA_SCN[scene] : null;
+            if(!m || szArtLo()){ bg.style.backgroundImage = ''; return; }
+            bg.style.backgroundImage = 'url(/assets/tetris/stage/' + scene + '.webp?v=' + m[0] + ')';
+        }catch(_){}
+    }
+    function hostInit(){
+        document.documentElement.classList.add('sz-mis-host');
+        css();
+        hostChrome();
+        window.addEventListener('message', onMsg);
+        const go = () => {
+            S.ready = true;
+            try{ window.parent.postMessage({t: 'szf:ready', mv: V, cv: SZ_CV}, location.origin); }catch(_){}
+            /* 허브가 답하지 않으면(주소창으로 직접 연 경우) 보통 시작 화면으로 */
+            fbTimer = setTimeout(() => {
+                if(running || (M && M.run)) return;
+                document.documentElement.classList.remove('sz-mis-host');
+            }, 6000);
+        };
+        if(document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', () => setTimeout(go, 0));
+    }
+
+    /* ───────── 클래식 다리 — ?from=frontier ───────── */
+    function bridge(){
+        if(q.get('from') === 'frontier' && !hostId) SS('szf_from', '1');
+        if(SS('szf_from') !== '1' || hostId) return;
+        const home = '/games/frontier/';
+        const fix = () => { try{ document.querySelectorAll('a[data-lp-site-home],a#homeLink,a.home').forEach((a) => { if(new URL(a.href, location.href).pathname === '/') a.setAttribute('href', home); }); }catch(_){} };
+        document.addEventListener('click', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if(!a) return;
+            let u; try{ u = new URL(a.href, location.href); }catch(_){ return; }
+            if(u.origin === location.origin && u.pathname === '/' && !u.search.replace(/^\?lang=\w+$/, '')){ e.preventDefault(); e.stopImmediatePropagation(); location.href = home; }
+        }, true);
+        if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
+        setTimeout(fix, 700);
+        /* 순위 판이 끝나면 한 줄 — 판 자체는 건드리지 않는다(리스너는 읽기만) */
+        const hook = () => {
+            if(!window.SZE) return;
+            SZE.on('death', () => {
+                try{
+                    if(szRunKind() !== 'ranked') return;
+                    const id = Math.round(performance.timeOrigin + performance.now()).toString(36) + '-' + (SZRUN.n | 0);
+                    let a = []; try{ a = JSON.parse(localStorage.getItem('szf_classic_q') || '[]'); if(!Array.isArray(a)) a = []; }catch(_){ a = []; }
+                    a.push({run: id, ms: Math.round(elapsedMs), zone: currentZoneIdx | 0, links: szLinkN | 0, graze: szGrazeN | 0, comboMax: comboMaxThisRun | 0});
+                    while(a.length > 5) a.shift();
+                    localStorage.setItem('szf_classic_q', JSON.stringify(a));
+                }catch(_){}
+            });
+        };
+        hook();
+    }
+
+    /* 자연 중계 창 — m01 같은 목표가 실제로 닿는지 허브·시험이 미리 본다. 반환 = [{z, on, end}] (미션 상대 ms) */
+    function windows(z0, capMs){
+        const T0 = ZONES[z0].s * 1000, out = [];
+        for(let z = z0; z < ZONES.length; z++){
+            if(!MISSION_ZONES.has(z)) continue;
+            const w = szMissionWin(z);
+            if(!w || w.end <= T0 || w.on - T0 >= capMs) continue;
+            out.push({z: z, on: Math.max(0, w.on - T0), end: Math.min(capMs, w.end - T0)});
+        }
+        return out;
+    }
+
+    S.over = function(kind){   /* triggerGameOver 맨 앞 가드 — 미션 판이면 여기서 끝낸다 */
+        if(!M || !M.run || M.ended || !running) return false;
+        finish(kind === 'fuel' ? 'fuel' : 'pod');
+        return true;
+    };
+    S.begin = begin; S.abort = abort; S.clean = clean; S.windows = windows; S.fnv = fnv; S.sigOf = sigOf; S.endFrame = endFrame;
+    S.state = () => M ? {rel: M.rel, lat: M.lat.slice(), hits: M.hits, boss: M.boss, ended: M.ended, ending: M.ending, posted: M.posted, res: M.res || null, T0: M.T0, strip: !!M.strip} : null;
+    S.V = V;
+    if(hostId) hostInit();
+    bridge();
+    return S;
+})();
+/*</sz:mod:mis>*/
 
 /* ── Blender 렌더 스프라이트 (2026-08-21) ──
    손으로 그린 캔버스 도형 대신 실제 3D 렌더를 쓴다.
@@ -18361,6 +19503,7 @@ document.addEventListener('keydown', (e) => {
 }, true);
 /*</sz:mod:meta>*/
 function triggerGameOver(kind){
+    if(window.SZMIS && SZMIS.on && SZMIS.over(kind)) return;   /* sz:mis */
     /* 2인 협동 — 파트너가 아직 날고 있으면 끝내지 않고 구조 캡슐로 (SZX.coopPod). 캡슐 중 다시 불리면(앱 이탈) 그대로 종료 흐름 */
     try{ if(window.SZX && SZX.coopPod && SZX.coopPod(kind)) return; }catch(_){}
     if(szSpectating){ szExitSpectate(); return; }   /* P5 — 관전은 판이 아니다 */
@@ -18810,7 +19953,7 @@ function szDrawNebula(dt){
     szNebulaY = (szNebulaY + (dt || 0) * 7) % H;
     const zi = currentZoneIdx || 0;
     /* 태양계 안(0~5)은 옅게, 외곽·성간·은하 구간은 짙게 */
-    const a = zi === 16 ? 0.65 : zi >= 10 ? 0.95 : zi >= 6 ? 0.6 : 0.4;   /* MP8b — 16 오리온: 마젠타 성운이 빨간 위험물 꼬리를 먹어서 낮춤 */
+    const a = (zi === 16 ? 0.65 : zi >= 10 ? 0.95 : zi >= 6 ? 0.6 : 0.4) * SZV.nebK();   /* 천체 배경이 깔리면 색 구름을 옅게 */   /* MP8b — 16 오리온: 마젠타 성운이 빨간 위험물 꼬리를 먹어서 낮춤 */
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     if(SZ_FLAGS.fx){
@@ -20260,6 +21403,7 @@ function drawFrame(now, dt){
     szOvFrame();   /* P8a — 겹침 표시 근접 비킴: 이 프레임 위험물 좌표 (필요할 때만 모음) */
     /* ---- Background ---- */
     drawBackground();
+    SZV.draw(now);   /* 천체 배경 층(sz:mod:vista) — 그라디언트 위·성운 아래 */
     /* 성운 층 — 천천히 흐르는 색 구름 (2026-09-24) */
     szDrawNebula(dt);
 
@@ -20410,7 +21554,7 @@ function drawFrame(now, dt){
     szDrawFlash(now);
 
     /* ---- Pause indicator ---- */
-    if(paused){
+    if(paused && !(window.SZMIS && SZMIS.host)){   /* sz:mis */
         ctx.fillStyle='rgba(5,5,24,.72)';
         ctx.fillRect(0,0,CW,CH);
         ctx.font='bold 28px Orbitron,sans-serif';
@@ -20447,6 +21591,7 @@ function idleLoop(now){
     } else {
         updateStars(idt);
         drawBackground();
+        SZV.title(now);   /* 천체 배경 층 — 대기 화면 */
         szDrawNebula(idt);
         drawStars();
     }
@@ -20479,7 +21624,7 @@ document.addEventListener('visibilitychange', ()=>{
 var _szApResumedAt = 0;
 (window.LpAutoPauseQ = window.LpAutoPauseQ || []).push({
     isActive: function(){
-        return !!running && !paused && !(pvpState && pvpState.gameMode === 'pvp') && !_szRacing();
+        return !!running && !paused && !(pvpState && pvpState.gameMode === 'pvp') && !_szRacing() && !(window.SZMIS && SZMIS.host);   /* sz:mis */
     },
     pause: function(){
         if(!running || paused) return;
@@ -20492,6 +21637,7 @@ var _szApResumedAt = 0;
     },
     quit: function(){
         /* 판 기록 없이 시작 화면으로 — 일시정지 메뉴의 '게임 홈' 과 같은 길 */
+        if(window.SZMIS && SZMIS.on){ SZMIS.abort(); return; }   /* sz:mis */
         if(window.LpNav && typeof LpNav.goGameHome === 'function') LpNav.goGameHome();
         else location.href = location.pathname;
     }
@@ -24579,6 +25725,7 @@ document.addEventListener('touchend',unlock,{capture:true,passive:true});
 /* ══ 2. 시드 · 도전장 · 개인 기록 ══ */
 let curSeed=0,pendingSeed=0,challenge=null,runBest=0,recShown=false;
 let dailyPending=null,dailyRun=null;   /* P5 — 오늘의 코스 {date, seed} */
+function armMission(s){challenge=null;dailyPending=null;pendingSeed=s|0}   /* sz:mis */
 const b36=n=>(n>>>0).toString(36);
 (function parseChallenge(){
     try{
@@ -25679,7 +26826,7 @@ function coopShare(){
 /*</sz:mod:coop>*/
 
 window.SZX={
-    count,unlock,applySeed,onGameOver,decorateResult,
+    count,unlock,applySeed,armMission,onGameOver,decorateResult,
     hasRoar:()=>!!SND.roar,
     mode:()=>szRunMode(),   /* P5 — 'race'|'challenge'|'daily'|'' (빠른 재시작 판단) */
     onTake,drawGhosts,
@@ -32032,7 +33179,7 @@ SZMP8.ok = true;
 })();
 /*</sz:mod:mp8>*/
 </script>
-<script src="/js/siteFooter.js?v=1796878056"></script>
+<script src="/js/siteFooter.js?v=1797023401"></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===

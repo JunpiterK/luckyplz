@@ -59,7 +59,7 @@ const EXPECT = {
     roulette: 'draw', 'car-racing': 'draw', 'glory-racing': 'draw', dice: 'draw', ladder: 'draw', team: 'draw', lots: 'draw', lotto: 'draw',
     bingo: 'bingo', balloon: 'round',
     'lucky-merge': 'race', tetris: 'race', 'starship-lander': 'race', brick: 'race', burger: 'race', 'mahjong-solitaire': 'race',
-    yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot',
+    yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot', 'frontier-war': 'takeBot',
     reversi: 'duel', omok: 'duel', janggi: 'duel',
     gummy: 'gummy', offroad: 'lobbyOnly'
 };

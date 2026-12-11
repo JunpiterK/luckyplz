@@ -1,0 +1,86 @@
+/* 은하 개척 — 공통 값·기본기. 화면 모듈은 색·반경·층(z)을 여기 변수로만 쓴다.
+   규칙: 그림(천체 배경)이 주인공, UI 는 얇은 유리. 글자는 짧게, 숫자는 크게. 화면 전체 흔들림 없음. */
+.szf{
+  --bg:#03040c; --ink:#eef3ff; --dim:#9aa6c4; --mute:#5d6886;
+  --line:rgba(170,195,255,.16); --line2:rgba(170,195,255,.30);
+  --glass:rgba(9,13,30,.72); --glass2:rgba(14,20,42,.90); --veil:rgba(2,3,10,.62);
+  --cy:#7CE7FF; --gold:#FFD86B; --red:#FF5A6E; --ok:#6EF0A6; --vio:#9C8CFF;
+  --prp:#7CE7FF; --aly:#FFB86B; --dat:#B9A4FF;
+  --r1:10px; --r2:16px; --r3:24px;
+  --tab:58px; --top:46px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --f-title:'Orbitron','Noto Sans KR',sans-serif;
+  --f-body:'Noto Sans KR',system-ui,-apple-system,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --z-map:1; --z-ui:10; --z-sheet:30; --z-fx:40; --z-flight:50; --z-toast:60;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  position:fixed; inset:0; overflow:hidden; background:var(--bg); color:var(--ink);
+  font-family:var(--f-body); font-size:15px; line-height:1.35;
+  -webkit-tap-highlight-color:transparent; -webkit-font-smoothing:antialiased;
+  user-select:none; -webkit-user-select:none; touch-action:manipulation;
+}
+/* 기본기는 :where 로 감싸 우선순위를 0 으로 둔다 — 화면 모듈의 클래스 한 개짜리 규칙이 언제나 이긴다(!important 불필요) */
+:where(.szf) *,:where(.szf) *::before,:where(.szf) *::after{box-sizing:border-box}
+:where(.szf) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+:where(.szf) :is(h1,h2,h3,h4,p,ul,ol,dl,dd){margin:0;padding:0}
+:where(.szf) svg{display:block;flex:none}
+:where(.szf) button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.szf [hidden]{display:none !important}
+
+/* PC·태블릿: 폰 폭 기둥 하나를 가운데 두고, 양옆은 같은 그림을 흐리게 깐다(허브는 세로 화면 설계) */
+.szf-col{position:absolute;top:0;bottom:0;left:50%;width:100%;max-width:520px;transform:translateX(-50%);overflow:hidden;background:var(--bg)}
+.szf-wide{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(28px) brightness(.5);opacity:0;transition:opacity .6s}
+@media (min-width:560px){ .szf-wide{opacity:1} .szf-col{box-shadow:0 0 0 1px var(--line),0 30px 120px rgba(0,0,0,.7)} }
+
+/* 버튼 — 주 버튼은 화면에 하나만 */
+.szf-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;
+  font-weight:800;letter-spacing:.02em;border:1px solid var(--line2);background:var(--glass);color:var(--ink);
+  transition:transform .12s var(--ease),filter .12s}
+.szf-btn:active{transform:scale(.96)}
+.szf-btn.pri{border-color:transparent;color:#04121a;
+  background:linear-gradient(135deg,#9ff0ff 0%,#7CE7FF 45%,#6aa8ff 100%);box-shadow:0 6px 26px rgba(124,231,255,.36)}
+.szf-btn.gold{border-color:transparent;color:#231a00;background:linear-gradient(135deg,#ffe9a6,#FFD86B 55%,#ffb347);box-shadow:0 6px 26px rgba(255,216,107,.32)}
+.szf-btn.big{min-height:58px;padding:0 34px;font-family:var(--f-title);font-size:1.12em;letter-spacing:.08em}
+.szf-btn[disabled]{opacity:.42;filter:saturate(.4);pointer-events:none}
+.szf-ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;color:var(--ink)}
+.szf-ib:active{background:rgba(255,255,255,.08)}
+
+/* 칩·숫자 */
+.szf-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:var(--glass);border:1px solid var(--line);
+  font-family:var(--f-mono);font-weight:700;font-size:.86em;white-space:nowrap}
+.szf-chip.prp{color:var(--prp)} .szf-chip.aly{color:var(--aly)} .szf-chip.dat{color:var(--dat)}
+.szf-num{font-family:var(--f-mono);font-weight:800;font-variant-numeric:tabular-nums}
+.szf-ttl{font-family:var(--f-title);font-weight:800;letter-spacing:.06em}
+.szf-dim{color:var(--dim)}
+.szf-glass{background:var(--glass);border:1px solid var(--line);border-radius:var(--r2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.szf.lo .szf-glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--glass2)}
+
+/* 별 3개 */
+.szf-stars{display:inline-flex;gap:2px;color:var(--mute)}
+.szf-stars .on{color:var(--gold);filter:drop-shadow(0 0 6px rgba(255,216,107,.55))}
+
+/* 인물 얼굴 — 표정표(4×3 정사각 칸) 한 칸. 늘이지 않는다: 가슴 위 한 칸(기본) 또는 머리만 확대한 동그란 교신 창(.head). 위치·크기는 ui.face 가 인라인으로 준다. */
+.szf-face{position:relative;display:block;flex:none;overflow:hidden;--fc:#9AA6B8}
+.szf-face-i{position:absolute;display:block;background-repeat:no-repeat;background-size:400% 300%;pointer-events:none}
+.szf-face.head{border-radius:50%;background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.10),rgba(8,12,28,.78) 72%)}
+.szf-face.ring{box-shadow:0 0 0 2px var(--rc,var(--fc)),0 4px 12px rgba(0,0,0,.55)}
+.szf-face.ring:not(.head){border-radius:14px}
+.szf-face.fb{border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid var(--fc);background:rgba(9,13,30,.6);color:var(--fc);font-family:var(--f-title)}
+.szf-face.fb b{font-weight:800;line-height:1}
+.szf-hero{display:block;flex:none;background-repeat:no-repeat;background-position:center bottom;background-size:contain;pointer-events:none}
+
+/* 맥박 — 한 화면에 하나만 */
+@keyframes szf-pulse{0%,100%{box-shadow:0 0 0 0 rgba(124,231,255,.55)}60%{box-shadow:0 0 0 14px rgba(124,231,255,0)}}
+.szf-pulse{animation:szf-pulse 1.8s ease-out infinite}
+@keyframes szf-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes szf-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){ .szf *{animation-duration:.01s !important;animation-iteration-count:1 !important;transition-duration:.01s !important} }
+.szf.calm *{animation-duration:.01s !important;animation-iteration-count:1 !important;transition-duration:.01s !important}
+
+/* 첫 그림이 뜨기 전 — 정적 HTML 로 보이는 제목(색인되는 진짜 글자) */
+.szf-boot{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:radial-gradient(ellipse at 50% 30%,#12204a 0%,#050816 55%,#02030a 100%);z-index:var(--z-toast);transition:opacity .5s}
+.szf-boot h1{font-family:var(--f-title);font-weight:900;font-size:clamp(26px,8vw,40px);letter-spacing:.1em;text-align:center;line-height:1.15;
+  background:linear-gradient(135deg,#bff6ff,#7CE7FF 40%,#9C8CFF 75%,#FFD86B);-webkit-background-clip:text;background-clip:text;color:transparent}
+.szf-boot h1 span{display:block;font-family:var(--f-body);font-size:.52em;letter-spacing:.42em;margin-top:8px;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+.szf-boot.off{opacity:0;pointer-events:none}

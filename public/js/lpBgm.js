@@ -70,7 +70,7 @@
     'mahjong-tw':true,         /* 대만 마작 — 패 소리·효과음 자체 합성(WebAudio), BGM 없음(404 방지) */
     /* 2026-10-01 QA M-7: assets/bgm/<id>/ 가 없거나 README 만 있는 게임 — 진입마다 track1 HEAD 404,
        시작 후 track1~4 를 차례로 시도해 404 가 4~5건 더 났다. 트랙을 넣으면 여기서 빼면 된다 */
-    'bubble':true,'dice':true,'glory-racing':true,'lucky-merge':true,'orbit':true,'starship-lander':true
+    'bubble':true,'dice':true,'glory-racing':true,'lucky-merge':true,'orbit':true,'starship-lander':true,'frontier':true,'frontier-war':true
   };
 
   /* Detect game from URL. Lobby + home + blog → no BGM. */

@@ -253,6 +253,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `Image.decode()` 는 숨은 탭·일부 웹뷰에서 끝내 응답하지 않는다 → 로더는 0.4초 뒤 그냥 쓴다. 이 폴백을 빼지 말 것(그림이 영영 안 뜬다)
 - 연습 시작 `?stage=N`(1~100): 그 스테이지의 속도·배경으로 시작, 기록은 남기지 않는다(`isPractice`). 폰에서 배경을 골라 볼 때 쓴다
 
+**스페이스-Z: 은하 개척 (`/games/frontier/`, id `frontier`, 2026-12-10 운영자 요청).** 스페이스-Z 를 이어 가는 허브 게임 — 은하 지도(8섹터·목적지 47곳) 미션 캠페인 + 거점(자리를 비워도 쌓이는 생산) + 혼자 하는 연합전 '링크 워'. 미션 비행은 **기존 스페이스-Z 엔진**이 한다: 허브가 `/games/dodge/?mission=<id>&mv=1&from=frontier` 를 같은 출처 전체 화면 iframe 으로 띄우고 `szf:ready → szf:start{c} → szf:result` 메시지로 주고받는다. 기존 끝없는 비행은 '클래식 비행'으로 그대로 남는다(기록·대결 불변).
+- **원천은 [docs/spacez_frontier/DESIGN.md](docs/spacez_frontier/DESIGN.md)(규칙·세계관·계약·경제)와 [UI.md](docs/spacez_frontier/UI.md)(화면·모듈 경계).** `design/*.md` 는 배경 자료다
+- 허브 코드는 `scripts/frontier/src/NN-*.js|css` 가 원천이고 `python scripts/frontier/build.py` 가 페이지 울타리(`/*szf:css*/`, `<!--szf:js-->`)에 넣는다(파일마다 `<script>` 하나 — 한 파일의 문법 오류가 나머지를 죽이지 않게). **`public/games/frontier/index.html` 의 울타리 안을 손으로 고치지 말 것.** 장면 표는 `vista_manifest.py`, 사이트 등록은 `register.py`(멱등)
+- 스페이스-Z 쪽 변경은 `public/games/dodge/index.html` 의 두 울타리뿐: `/*<sz:mod:vista>*/`(천체 배경 층, `?vista=0` 으로 끔)와 `/*<sz:mod:mis>*/`(미션 판). 울타리 밖은 `/* sz:mis */` 꼬리표가 붙은 한 줄 가드뿐이고 미션 판이 아니면 아무 일도 하지 않는다. **미션 판은 클래식 기록(최고 기록·일일·리더보드 RPC)을 한 줄도 쓰지 않는다.** 고친 뒤에는 `node scripts/gate_locked.mjs det hitpath` — 수열이 한 글자라도 달라지면 버그다
+- 결과 서명은 양쪽이 같아야 한다: `fnv1a32([v,id,seed,won,relMs,JSON.stringify(stats)].join('|'))` 8자리 16진수(허브 `10-core.js` 의 `sigOf` ↔ 엔진 `SZMIS.sigOf`). 별·보상 계산은 허브(`SZF.econ.applyResult`)만 한다 — 엔진은 사실(stats)만 보낸다
+- 연합전 규칙은 `30-rules.js`(`SZFR`, DOM 없는 순수 함수 · 같은 입력 = 같은 결과). 균형 수치는 `node scripts/frontier/war-sim.mjs` 로 재고 [war_balance.md](docs/spacez_frontier/war_balance.md) 에 적는다. 화면(`50-war.js` 의 View)은 규칙을 다시 구현하지 않는다
+- 세계관 금칙: 플레이어 글에 '연방' 대신 **연합(bloc)** · 악당 없음(전쟁의 원인은 빛의 지연이 낳은 오해) · 함대는 무인이라 `회수/소실`만 · 실존 인물·회사·연도 금지 · 빛보다 빠른 통신 없음
+- 시험: `node --test scripts/frontier/core.test.mjs scripts/frontier/data.test.mjs scripts/frontier/rules.test.mjs` · 비행 연동 `node scripts/frontier/mission-check.mjs` · 화면 캡처 `node scripts/frontier/shot.mjs <steps.mjs>`(한 번에 하나만, `?dev=map|colony|war|base` 로 탭 직행)
+- 배경 그림은 테트로미노의 `public/assets/tetris/stage/sNNN.webp` 를 함께 쓴다(새로 받지 않는다). 그 그림을 다시 구우면 `python scripts/frontier/vista_manifest.py` 와 `thumbs.py` 도 다시 돌린다
+- 사이트 메신저 버튼은 허브에서 윗줄 오른쪽에 앉히고 몰입 화면(전체 화면 층·비행)에서는 감춘다(`40-ui.css`). 구석 도크(`.lp-dock`)는 숨기고 `?` 는 윗줄, 전체 화면은 기지 > 설정에 있다
+
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
 **Auth / backend.** Supabase 가 유일한 백엔드. 공용 클라이언트는 [public/js/supabase-config.js](public/js/supabase-config.js) 에 있고 `getSupabase()`, `signUp/signIn/signOut`, `getUser`, `onAuthChange`, `getDisplayName` 를 노출한다. anon/publishable 키는 공개 설계라 의도적으로 커밋돼 있다. **핵심 게임은 로그인 없이 플레이 가능해야 한다** — 인증은 소셜/멀티플레이 전용(`public/auth/`). 기존 게임에 로그인 게이트를 추가하지 말 것.
