@@ -89,7 +89,7 @@
   const T = function (n) { return { t: 'tr' }; };
   const ROWS = [
     ['m01', 1, 's008', 'orbit', 'obs', 0, 66, { t: 'lk', n: 1 }, '첫 구슬', 'First Bead',
-      '빛나는 구슬을 지나가 봐!', 'Fly through the glowing bead!',
+      '구슬이 뜨면 위성 버튼을 두 번 눌러!', 'When the bead lights up, press the satellite button twice!',
       '첫 구슬 점등! 지구와 이어졌어.', 'First bead lit! Earth is linked.',
       { feat: { fuel: 0, beam: 0, items: 0, sat: 1 }, noFail: true, stars: [GR(8), GR(16)] }],
     ['m02', 1, 's020', 'home', null, 0, 60, { t: 'gz', n: 4 }, '구름 위 발사장', 'Cloud-Top Launch Pad',
@@ -109,7 +109,7 @@
       '저기가 우리 집이야.', 'That little dot is home.',
       { feat: { fuel: 1, beam: 1, items: 1, sat: 0 }, stars: [CO(8), CO(16)] }],
     ['m06', 1, 's085', 'colony', 'ice', 0, 66, { t: 'al', of: [{ t: 'lk', n: 2 }, { t: 'gz', n: 4 }] }, '달 기지', 'Lunar Base',
-      '달 기지까지 구슬 둘을 잇자.', 'Link two beads to the Moon base.',
+      '구슬 둘을 잇고 바위도 스쳐 봐.', 'Link two beads and graze four rocks.',
       '달 그늘의 얼음에 불이 켜졌어.', 'Lights on at the shadowed ice.',
       { last: true }],
 
@@ -146,7 +146,7 @@
       '고리 조각 사이로 콤보를 이어!', 'Chain combos through the rings!',
       '고리는 거의 물 얼음이야.', 'The rings are mostly water ice.', { stars: [CO(14), CO(24)] }],
     ['m17', 3, 's092', 'colony', 'ice', 4, 95, { t: 'al', of: [{ t: 'fv', n: 2 }, { t: 'gz', n: 6 }] }, '엔셀라두스', 'Enceladus',
-      '얼음 분수 속에서 열병을!', 'Spark the fever in the plumes!',
+      '얼음 분수를 스치며 열병을!', 'Graze the plumes and spark the fever!',
       '분수에서 물과 소금이 나와!', 'The plumes carry water and salt!', { last: true }],
 
     ['m18', 4, 's052', 'orbit', 'obs', 10, 75, { t: 'al', of: [{ t: 'gz', n: 16 }, { t: 'cb', n: 10 }] }, '천왕성', 'Uranus',
@@ -233,7 +233,7 @@
       '휘어진 빛 곁을 스쳐 가자.', 'Graze past the bent light.',
       '빛도 중력에 휘어 가.', 'Even light bends around mass.', {}],
     ['m43', 8, 's083', 'wp', null, 27, 90, { t: 'cb', n: 25 }, '우주의 끝자락', 'Observable Edge',
-      '보이는 우주의 가장자리야.', 'The edge of the observable.',
+      '우주의 가장자리, 콤보를 길게!', 'At the observable edge, chain a long combo!',
       '더 먼 곳은 아직 안 보여.', 'Anything farther is not visible yet.', {}],
     ['m44', 8, 's094', 'wp', null, 28, 90, { t: 'fv', n: 5 }, '마지막 별', 'Last Star',
       '마지막 별빛으로 열병을 다섯!', 'Five fevers by the last starlight!',

@@ -159,6 +159,17 @@ async function main(){
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await sleep(60);
     },
+    /* 진짜 마우스·키보드 입력(PC 조작 검수용) — type: mouseMoved | mousePressed | mouseReleased, keyDown | keyUp */
+    async touch(type, x, y){   /* touchStart | touchEnd */
+      await send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    },
+    async mouse(x, y, type){
+      const t = type || 'mouseMoved', btn = t === 'mouseMoved' ? 'none' : 'left';
+      await send('Input.dispatchMouseEvent', { type: t, x, y, button: btn, buttons: t === 'mousePressed' ? 1 : 0, clickCount: t === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    },
+    async key(key, code, type, vk){
+      await send('Input.dispatchKeyEvent', { type: type || 'keyDown', key, code, windowsVirtualKeyCode: vk || 0, nativeVirtualKeyCode: vk || 0 });
+    },
     async text(sel){ return p.eval(`(function(){ var e=document.querySelector(${JSON.stringify(sel)}); return e ? e.innerText : null; })()`); },
     async shot(file){
       const r = await send('Page.captureScreenshot', { format: 'png' });
