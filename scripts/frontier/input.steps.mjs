@@ -9,7 +9,12 @@
      3) 폰: 빔+위성이 다 있는 m06 — 길게 = BEAM(위성은 안 걸림), 짧게 두 번 = 위성, 일시정지 중에는 안내가 숨는다
      4) 가로로 눕힌 폰(740×360): 옆 여백 배치에서 버튼끼리 안 겹치고 위성이 눌린다
      5) 조종 방식을 '클래식'으로 저장해 둔 폰: 미션에서는 그래도 버튼이 판 위에 뜬다
-   하나라도 어긋나면 예외를 던져 shot.mjs 가 0 이 아닌 코드로 끝난다. ONLY=1,2 처럼 구간을 고른다(한 번에 4분을 넘기지 않게 1,2 와 3,4,5 로 나눠 돌린다). */
+     6) 실제 폰 크기들(360×780 · 412×892 · 390×664 · 320×568 · 393×851): 첫 미션이 시작하자마자 위성 버튼이 보이고 10초 안에 켜진다
+   하나라도 어긋나면 예외를 던져 shot.mjs 가 0 이 아닌 코드로 끝난다. ONLY=1,2 처럼 구간을 고른다(한 번에 4분을 넘기지 않게 1,2 / 3,4,5 / 6 으로 나눠 돌린다).
+
+   2026-12-12 두 번째 사고 — 운영자 폰(세로로 긴 화면)에서 "여전히 조작부가 안 보인다". 버튼은 중계 창이 열려야만 나왔고, 첫 비행은 첫 창을
+   건너뛰어 27.5초 동안 누를 것이 하나도 없었다. 이 검사는 그때까지 '창이 열린 뒤'만 봤다. 그래서 지금은 **시작 1.5초**에 먼저 본다(early):
+   위성 버튼이 대기 모습으로 화면에 있는가 · 무엇을 기다리는지 안내가 있는가 · 첫 창이 10초 안에 열리는가. */
 import { full } from './social-shot-lib.mjs';
 
 const ONLY = process.env.ONLY || '';
@@ -18,15 +23,17 @@ const IF = (js) => `(function(){var f=document.querySelector('iframe'); if(!f) r
 const STATE = `(function(){var f=document.querySelector('iframe'); if(!f) return null; var w=f.contentWindow, d=w.document, fr=f.getBoundingClientRect();
   function R(e){ if(!e) return null; var r=e.getBoundingClientRect(), c=w.getComputedStyle(e); return {x:r.left+fr.left,y:r.top+fr.top,w:r.width,h:r.height,vis:c.visibility,op:+c.opacity}; }
   var o={vw:innerWidth,vh:innerHeight}; o.sat=R(d.getElementById('satBtn')); o.beam=R(d.getElementById('gravBtn')); o.tip=R(d.getElementById('szMisTip')); o.cv=R(d.getElementById('canvasWrap'));
-  o.pause=R(d.getElementById('szMisPause')); o.rews=[].map.call(d.querySelectorAll('#rewardRow .reward-slot'),R); o.arc=d.body.classList.contains('szf-arc');
-  o.tipText=(d.getElementById('szMisTip')||{}).textContent||'';
-  try{ o.ms=w.eval('missionState'); o.armed=w.eval('szSatArmed'); o.lk=w.eval('szLinkN'); o.beamOn=w.eval('gravityFieldActive'); o.float=w.SZCTL.on; o.px=w.eval('player.x'); }catch(e){ o.err=e.message; }
+  o.pause=R(d.getElementById('szMisPause')); o.rews=[].map.call(d.querySelectorAll('#rewardRow .reward-slot'),R); o.arc=d.body.classList.contains('szf-arc'); o.arcTxt=(d.querySelector('#satBtn .szf-arc-txt.c')||{}).textContent||''; (function(){ var b=d.getElementById('satBtn'); if(!b){ o.hitSat=false; return; } var r=b.getBoundingClientRect(), e=d.elementFromPoint(r.left+r.width/2, r.top+r.height/2); o.hitSat=!!e&&b.contains(e); })();
+  o.tipText=(d.getElementById('szMisTip')||{}).textContent||''; o.chip=(d.getElementById('satChip')||{}).textContent||''; o.satCls=(d.getElementById('satBtn')||{}).className||'';
+  try{ o.ms=w.eval('missionState'); o.armed=w.eval('szSatArmed'); o.lk=w.eval('szLinkN'); o.beamOn=w.eval('gravityFieldActive'); o.float=w.SZCTL.on; o.px=w.eval('player.x'); o.el=Math.round(w.eval('SZMIS.state().rel')); }catch(e){ o.err=e.message; }
   return JSON.stringify(o); })()`;
 const WHY = `(function(){var f=document.querySelector('iframe'); if(!f) return 'iframe 없음 · 허브: '+(document.querySelector('.szf-fl-bubble')?'안내 말풍선':'')+' '+document.body.className; var w=f.contentWindow, o={}; try{ o.ready=w.document.readyState; o.html=w.document.documentElement.className; o.body=w.document.body&&w.document.body.className; }catch(e){ o.e1=e.message; } try{ o.running=w.eval('running'); o.paused=w.eval('paused'); }catch(e){ o.e2=e.message; } try{ o.mis=JSON.stringify(w.SZMIS&&w.SZMIS.state&&w.SZMIS.state()); }catch(e){ o.e3=e.message; } o.vis=document.visibilityState; o.focus=document.hasFocus(); return JSON.stringify(o); })()`;
 const ok = (c, msg) => { if (!c) throw new Error('입력 검사 실패: ' + msg); console.log('  ok  ' + msg); };
 const hit = (a, b) => !!a && !!b && a.vis === 'visible' && b.vis === 'visible' && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const HUB = (sel) => `(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; var r=e.getBoundingClientRect(); return JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height}); })()`;
-const shown = (r, st) => !!r && r.vis === 'visible' && r.op >= 0.6 && r.w >= 40 && r.x >= 0 && r.y >= 0 && r.x + r.w <= st.vw + 1 && r.y + r.h <= st.vh + 1;
+const shown = (r, st, op) => !!r && r.vis === 'visible' && r.op >= (op || 0.6) && r.w >= 40 && r.x >= 0 && r.y >= 0 && r.x + r.w <= st.vw + 1 && r.y + r.h <= st.vh + 1;
+/* BEAM 은 충전 전에는 흐리다(진하기 0.44 — 클래식과 같은 모습). 자리에 있는지만 본다 */
+const seen = (r, st) => shown(r, st, 0.3);
 
 async function state(p) { return JSON.parse(await p.eval(STATE)); }
 async function untilWindow(p, again) {
@@ -40,11 +47,30 @@ async function untilWindow(p, again) {
     console.log('  (비행 창이 늦어 허브가 닫았다 — 다시 띄운다)');
     await p.sleep(1500); await again();
   }
+  /* 시작 직후 — 창이 열리기 전의 화면(처음 온 사람이 맨 먼저 보는 것) */
+  await p.sleep(1500);
+  const early = await state(p);
   await p.waitFor(IF(`missionState === 'active'`), 60000);
+  const at = (await state(p)).el;
   await p.sleep(800);
   const st = await state(p);
+  st.early = early; st.openAt = at;
   if (process.env.DEBUG) console.log('  state', JSON.stringify(st));
   return st;
+}
+/* 위성만 있는 미션(첫 구슬)의 시작 화면: 버튼이 대기 모습으로 보이고, 안내가 무엇을 기다리는지 말해 주고, 첫 창이 곧 열린다 */
+function firstSight(st, key) {
+  const e = st.early;
+  ok(e.ms !== 'active' && e.el < 5000, '시작 직후를 봤다 (' + (e.el / 1000).toFixed(1) + '초, 창은 아직 닫힘)');
+  ok(shown(e.sat, e, 0.5) && /disabled/.test(e.satCls), '시작하자마자 위성 버튼이 화면 안에 보인다(대기 모습, 진하기 ' + e.sat.op + ')');
+  /* 원호 배치는 칩을 감추고 같은 글자를 버튼 얼굴(SVG)에 옮겨 그린다 — 사람이 보는 쪽을 읽는다 */
+  ok(/\d/.test(e.arc ? e.arcTxt : e.chip), '버튼에 남은 초가 적혀 있다: ' + (e.arc ? e.arcTxt : e.chip));
+  ok(e.tip && e.tip.vis === 'visible' && (key ? /R/ : /두 번/).test(e.tipText), '무엇을 기다리는지 안내가 있다: ' + e.tipText);
+  ok(e.sat.y + e.sat.h <= e.cv.y + e.cv.h + 1, '버튼이 판 안에 있다(아래 인물 칸에 깔리지 않는다)');
+  ok(e.tip.x >= 0 && e.tip.y >= 0 && e.tip.x + e.tip.w <= e.vw + 1 && e.tip.y + e.tip.h <= e.vh + 1 && !hit(e.tip, e.sat), '안내가 화면 안에 있고 버튼을 안 가린다');
+  ok(st.openAt <= 10000, '첫 중계 창이 10초 안에 열린다 (' + (st.openAt / 1000).toFixed(1) + '초)');
+  ok(st.sat.op >= 0.9 && st.sat.op > e.sat.op && /armed/.test(st.satCls), '창이 열리면 버튼에 불이 들어온다(대기 ' + e.sat.op + ' → ' + st.sat.op + ')');
+  ok(st.hitSat === true, '불이 들어온 버튼 한가운데가 실제로 눌리는 자리다(다른 것이 덮고 있지 않다)');
 }
 /* 저장을 심고 지도에서 그 미션을 바로 띄운 뒤, 중계 창이 열릴 때까지 */
 async function fly(p, o, id) {
@@ -65,6 +91,7 @@ async function phoneFirstBead(p) {
   await p.click('.szf-wt-go'); await p.sleep(2000);
   const st = await untilWindow(p);
   ok(st.float === true, '떠 있는 조종판이 켜져 있다');
+  firstSight(st);
   ok(shown(st.sat, st), '중계 창이 열리면 위성 버튼이 화면 안에 또렷이 보인다');
   ok(st.tip && st.tip.vis === 'visible' && /두 번/.test(st.tipText), '안내 한 줄이 뜬다: ' + st.tipText);
   const x = st.sat.x + st.sat.w / 2, y = st.sat.y + st.sat.h / 2;
@@ -85,6 +112,7 @@ async function pcFirstBead(p, how) {
   console.log('2) PC · m01 · ' + (how === 'key' ? 'R 두 번' : '위성 버튼 두 번 클릭'));
   const st = await fly(p, { w: 1280, h: 800, mobile: false }, 'm01');
   ok(st.float === true, 'PC 에서도 버튼이 판 위에 뜬다');
+  firstSight(st, true);
   ok(shown(st.sat, st), '위성 버튼이 화면 안에 보인다');
   ok(st.tip && st.tip.vis === 'visible' && /R/.test(st.tipText), '안내가 키를 알려 준다: ' + st.tipText);
   await p.mouse(st.cv.x + st.cv.w * 0.8, st.cv.y + st.cv.h * 0.5, 'mouseMoved'); await p.sleep(900);
@@ -104,6 +132,7 @@ async function pcFirstBead(p, how) {
 async function phoneBeamAndSat(p) {
   console.log('3) 폰 · m06 · 빔과 위성이 한 자리');
   const st = await fly(p, { w: 360, h: 640 }, 'm06');
+  ok(seen(st.early.beam, st.early), '시작하자마자 가운데에 BEAM 버튼이 보인다(충전 전이라 흐리다: ' + st.early.beam.op + ')');
   ok(shown(st.sat, st), '중계 창이 열리면 가운데가 위성 얼굴로 바뀐다');
   /* 조향 — 버튼이 없는 자리를 손가락으로 끌면 기체가 따라온다 */
   const dx0 = st.cv.x + st.cv.w * 0.62, dy0 = st.cv.y + st.cv.h * 0.5;
@@ -141,6 +170,7 @@ async function phoneLandscape(p) {
   console.log('4) 가로 폰(740×360) · m06 · 옆 여백 배치');
   const st = await fly(p, { w: 740, h: 360 }, 'm06');
   ok(st.float === true && st.arc === false, '옆 여백 배치를 탄다');
+  ok(shown(st.early.sat, st.early, 0.5) && seen(st.early.beam, st.early), '시작하자마자 위성(대기)·BEAM 버튼이 둘 다 보인다');
   ok(shown(st.sat, st), '위성 버튼이 화면 안에 보인다');
   ok(shown(st.beam, st), 'BEAM 버튼이 화면 안에 보인다');
   ok(!hit(st.sat, st.beam), '위성과 BEAM 이 안 겹친다');
@@ -152,6 +182,15 @@ async function phoneLandscape(p) {
   ok((await state(p)).armed === true, '위성 한 번 = 준비');
   await p.tap(x, y); await p.sleep(700);
   ok((await state(p)).lk === 1, '위성 두 번 = 구슬 이어짐');
+  /* 같은 가로 폰에서 첫 미션(위성만) — 옆 여백 배치의 대기 버튼·안내도 시작부터 보인다 */
+  console.log('4b) 가로 폰(740×360) · m01 · 옆 여백 배치');
+  const s1 = await fly(p, { w: 740, h: 360 }, 'm01');
+  ok(s1.float === true && s1.arc === false, '옆 여백 배치를 탄다');
+  firstSight(s1);
+  const x1 = s1.sat.x + s1.sat.w / 2, y1 = s1.sat.y + s1.sat.h / 2;
+  await p.tap(x1, y1); await p.sleep(420);
+  await p.tap(x1, y1); await p.sleep(700);
+  ok((await state(p)).lk === 1, '두 번 눌러 구슬 이어짐');
 }
 
 /* 클래식 비행에서 조종 방식을 '클래식'으로 저장해 둔 사람 — 미션에서는 그래도 버튼이 판 위에 뜬다 */
@@ -167,6 +206,20 @@ async function classicPref(p) {
   ok(await p.eval(`localStorage.getItem('szx_ctl')`) === 'classic', "저장된 '클래식' 설정은 그대로다(클래식 비행은 안 바뀐다)");
 }
 
+/* 실제 폰 크기들 — 세로로 긴 폰은 판(가로:세로 0.6) 아래에 인물 칸이 따로 생긴다. 거기서도 첫 미션이 시작하자마자 버튼이 보여야 한다 */
+async function realSizes(p) {
+  for (const [w, h] of [[360, 780], [412, 892], [390, 664], [320, 568], [393, 851]]) {
+    console.log('6) 폰 ' + w + '×' + h + ' · m01');
+    const st = await fly(p, { w, h }, 'm01');
+    ok(st.float === true && st.arc === true, '원호 배치의 떠 있는 조종판');
+    firstSight(st);
+    const x = st.sat.x + st.sat.w / 2, y = st.sat.y + st.sat.h / 2;
+    await p.tap(x, y); await p.sleep(420);
+    await p.tap(x, y); await p.sleep(700);
+    ok((await state(p)).lk === 1, '두 번 눌러 구슬 이어짐');
+  }
+}
+
 export default async function (p) {
   const on = (k) => !ONLY || ONLY.split(',').includes(k);
   if (on('1')) await phoneFirstBead(p);
@@ -174,6 +227,7 @@ export default async function (p) {
   if (on('3')) await phoneBeamAndSat(p);
   if (on('4')) await phoneLandscape(p);
   if (on('5')) await classicPref(p);
+  if (on('6')) await realSizes(p);
   ok(p.errors.length === 0, '페이지 오류 0건' + (p.errors.length ? ' — ' + JSON.stringify(p.errors.slice(-3)) : ''));
   console.log('입력 검사 통과');
 }

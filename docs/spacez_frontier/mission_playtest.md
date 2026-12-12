@@ -27,7 +27,7 @@ Flags: `--ids`, `--seeds`, `--pilots ideal,plain,seek`, `--save fresh,late`, `--
 
 | id | goal | capMs | ideal win / spare | plain win | seek win | star 3 |
 |---|---|---|---|---|---|---|
-| m01 | lk1 | 66000 | 5/5, goal at 29.5 s | 5/5 | 5/5 | graze 16: ideal and seek, plain 2/5 |
+| m01 | lk1 | 66000 | 5/5, goal at 29.5 s (before 2026-12-12; the first window now opens at 6.5 s, see below) | 5/5 | 5/5 | graze 16: ideal and seek, plain 2/5 |
 | m02 | gz4 | 60000 | 5/5, 11 s | 5/5 | 5/5 | graze 24: seek, plain 0/5 |
 | m03 | gz8 | 66000 | 5/5, 20 s | 5/5 | 5/5 | graze 36: seek |
 | m04 | pr .55 | 66000 | 5/5 (survive) | 4/5 | 5/5 | fuel .70: plain only (low fuel use) |
@@ -64,7 +64,8 @@ The late-game save (every tech) gives the same picture; plain loses 1 of 2 on m0
 ## What changed in `20-data.js` and why
 
 - m04: `feat.beam` 0 -> 1. A tanker is collected only by holding the BEAM gravity field on it for 1.5 s, so with beam off no tanker could ever be picked up and star 3 was unreachable. Star thresholds .25/.5 -> .45/.70 (base consumption left the old thresholds met by everyone).
-- m01: cap 50 -> 66 s. The only relay windows end near 39 s, so the old cap left about 20 s of margin; graze stars 2/5 -> 8/16 (old ones were met by everyone).
+- m01: cap 50 -> 66 s. Before 2026-12-12 the only relay windows ended near 39 s, so the old cap left about 20 s of margin; graze stars 2/5 -> 8/16 (old ones were met by everyone).
+- m01 (2026-12-12, second operator report "the control area is still not visible"): a noFail flight used to skip the zone-0 relay, so the first window opened at 27.5 s and nothing pressable was on screen until then. A noFail flight whose goal needs links no longer skips zone 0: m01's windows are now 6.5-20.5 s, 27.5-39.5 s and 50-64 s (three chances for one link). The satellite button is shown from the first frame in a dim waiting state with a countdown. Not re-flown with mission-fly; checked with real taps at five phone sizes (input.steps.mjs section 6).
 - m02, m03, m05, m10, m15, m20 and others: star thresholds raised so graze/combo stars separate pilots (plain sometimes, seek always).
 - m05 cb 8 -> 5, m06 gz 6 -> 4, m09 cap 80 -> 95, m11 cap 68 -> 88 (boss ends 64.9 s, 25% spare), m12 cap 62 -> 74, m15 gz 18 -> 16, m16 cb 12 -> 10, m17 fv3 -> fv2 and cap 90 -> 95, m18 gz10/cb6 -> gz16/cb10 (was too easy: ideal at 6 s), m19 pr .40 -> .30, m21 fv3 -> fv2 (plain-fever was out of reach), m22 cap 68 -> 85, m24 cap 92 -> 106, m25 cap 80 -> 70 -> 60, m27 cap 60 -> 64 -> 74 (see below), m28 fv4 -> fv3 with stars fever 4 / combo 80, m29 cap 75 -> 96.
 - Rewritten player text: m21 "Three fevers" -> "Two fevers", m28 "Four fevers" -> "Three fevers" (ko and en). `data.test.mjs` expectations updated for m01 cap, m04 beam, m11 cap.

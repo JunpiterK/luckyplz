@@ -315,7 +315,11 @@ async function main(){
         /* noFail — 하트 1 아래로 안 내려감 */
         await ev('lives=1;szHitApply&&0;');
         const w = await ev('JSON.stringify(SZMIS.windows(0,50000))');
-        row('m01 중계 창 ≥1 (z1 27.5~39.5s)', (JSON.parse(w) || []).length >= 1, w);
+        row('m01 중계 창 ≥1', (JSON.parse(w) || []).length >= 1, w);
+        /* 첫 비행(noFail)이라도 구슬을 이어야 하는 미션은 존 0 중계를 쉬지 않는다 — 쉬면 첫 창이 27.5초에야 열려 그때까지 누를 것이 하나도 없다
+           (2026-12-12 운영자 "조작부가 안 보여"). 지금 판(noFail + lk)은 시작하자마자 존 0 창을 기다리는 중이어야 한다 */
+        const ms0 = await ev('JSON.stringify([missionState, missionZoneIdx, Math.round(missionPendingUntil - performance.now())])');
+        { const a0 = JSON.parse(ms0); row('첫 구슬: 존 0 중계가 열린다(시작 때 pending · 7초 안)', (a0[0] === 'pending' || a0[0] === 'active') && a0[1] === 0 && a0[2] <= 7000, ms0); }
         /* 구슬을 잇는 미션은 기회가 필요한 수보다 하나 이상 많아야 한다(2026-12-12 — m27 은 기회 2번에 2번을 요구해 한 번 놓치면 끝이었다 → 64초를 74초로).
            기회 = 주 미션 창(SZMIS.windows) + 부표 창(szBuoyWins) 가운데 제한 시간 안에 4초 이상 열려 있는 것. 표는 허브 코드(20-data.js) 그대로 */
         {
@@ -335,6 +339,18 @@ async function main(){
         const sp = path.join(os.tmpdir(), 'mission_check_360x640.png');
         fs.writeFileSync(sp, Buffer.from(shot.data, 'base64'));
         console.log('  스크린샷 ' + sp);
+    }
+    /* 8a. noFail 인데 구슬 목표가 아닌 판(성채 방어 비행) — 존 0 중계는 예전대로 쉰다(성채 균형 수치가 그 위에서 맞춰졌다) */
+    {
+        await fresh('mission=k2&mv=1');
+        await waitFor('__HUB.some(function(x){return x.t==="szf:ready"})', 8000);
+        await ev(startMsg(base({ goal: { t: 'gz', n: 5 }, capMs: 30000, mods: { noFail: 1 }, feat: { fuel: 0, beam: 0, items: 0, sat: 1 }, z0: 0 })));
+        await waitFor('running===true', 5000);
+        await sleep(600);
+        const m = await ev('JSON.stringify([missionState, missionZoneIdx])');
+        row('noFail + 스침 목표: 존 0 중계는 쉰다(성채 방어 그대로)', JSON.parse(m)[0] === 'idle', m);
+        await ev('SZMIS.abort()');
+        await waitFor(lastResult(), 4000);
     }
     /* 8b. 320x568 + 모든 기능 켜짐 + 두 칩 — 스크린샷(칩이 HUD 와 안 겹치는지 눈으로) */
     {

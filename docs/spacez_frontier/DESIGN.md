@@ -101,7 +101,7 @@ iframe `src = /games/dodge/?mission=<id>&mv=1&from=frontier`. 메시지는 같�
 | `goal` | `{t:'tr'}` · `{t:'lk',n}` · `{t:'gz',n}` · `{t:'fv',n}` · `{t:'cb',n}` · `{t:'bs',id}` · `{t:'pr',f0}` · `{t:'ir'}` · `{t:'al',of:[g1,g2]}` | §4 |
 | `feat` | `{fuel,beam,items,sat}` 0/1 | 단계별 기능 켬(초반 미션은 연료·아이템 끔) |
 | `limits` | `{hearts:1..5, fuel:0..1}` | 시작 생명·연료 비율 |
-| `mods` | `{floorMs, speedCap, noFail?}` | 난이도는 **쉬워지는 쪽으로만** — 스폰 간격 하한·탄속 상한. `noFail` = 생명이 1 밑으로 안 내려감(m01) |
+| `mods` | `{floorMs, speedCap, noFail?}` | 난이도는 **쉬워지는 쪽으로만** — 스폰 간격 하한·탄속 상한. `noFail` = 생명이 1 밑으로 안 내려감(m01). 구슬 목표가 없는 `noFail` 판(성채 방어 비행)은 존 0 중계를 쉰다 — 구슬을 이어야 하는 판(m01)은 쉬지 않는다(2026-12-12: 쉬면 27.5초까지 누를 것이 없다) |
 | `tech` | `{hearts:0..1, fuel:0..0.25, iframeMs:0..500, startItems:[≤1]}` | 허브가 자르고 엔진이 다시 자른다 |
 | `bg` | `{scene:'sNNN', dim?}` | 천체 배경 고정(`SZV.override`) |
 | `mercy` | 0/1 | 회수 드론: 생명 +1, 스폰 간격 ×1.15, 별 최대 2 |
