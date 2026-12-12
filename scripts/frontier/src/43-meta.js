@@ -33,9 +33,9 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
   },
   en:{
     'mt.tab.colony':'Colony', 'mt.tab.base':'Base', 'mt.locked.colony':'Clear the first bead to unlock',
-    'mt.harvest':'Harvest', 'mt.pod':'Earth supply', 'mt.sec.mine':'My outposts', 'mt.sec.can':'Can found here',
+    'mt.harvest':'Harvest', 'mt.pod':'Earth supply', 'mt.sec.mine':'My colonies', 'mt.sec.can':'Can found here',
     'mt.more':'Show {n} more', 'mt.less':'Show less',
-    'mt.empty':'Clear a mission to found an outpost', 'mt.empty.go':'Your first outpost is free. Pick one!',
+    'mt.empty':'Clear a mission to found a colony', 'mt.empty.go':'Your first colony is free. Pick one!',
     'mt.fullIn':'Full in {t}', 'mt.isFull':'Storage full!', 'mt.perH':'+{n}/h', 'mt.max':'MAX',
     'mt.need':'Need {n} more {r}', 'mt.fit.hint':'Gold 100% = best fit for this world', 'mt.relayOnly':'Only a relay station fits here',
     'mt.t.tech':'Tech', 'mt.t.archive':'Archive', 'mt.t.classic':'Classic flight', 'mt.t.settings':'Settings',
@@ -45,7 +45,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'mt.code.copy':'Export', 'mt.code.import':'Import', 'mt.code.apply':'Apply', 'mt.code.ph':'Paste code here',
     'mt.code.copied':'Copied', 'mt.code.warn':'Clearing site data erases progress. Keep a save code', 'mt.code.manual':'Tap the code to copy it',
     'mt.code.in':'Imported', 'mt.code.cur':'Current save is further along. Merged records only', 'mt.code.err':'Invalid code ({w})', 'mt.code.newer':'This code is from a newer version. Reload and try again',
-    'mt.reset':'Start over', 'mt.reset.q1':'Start over?', 'mt.reset.t1':'Stars, outposts and resources will be erased.',
+    'mt.reset':'Start over', 'mt.reset.q1':'Start over?', 'mt.reset.t1':'Stars, colonies and resources will be erased.',
     'mt.reset.q2':'Really erase?', 'mt.reset.t2':'This cannot be undone.', 'mt.reset.yes':'Erase',
     'mt.reset.done':'Starting fresh', 'mt.owned':'Already owned', 'mt.stat.flights':'Flights', 'mt.stat.stars':'Stars'
   },
@@ -235,7 +235,10 @@ function updateFloat(){
       fl.pods.innerHTML = '<span class="ci">' + ic('pod', 20) + '</span><span class="lb">' + t('mt.pod') + '</span><b class="szf-num n">×' + pd.n + '</b>';
     }
   }
-  try{ ui.tabs.badge('colony', !!(has && p.full)); }catch(_){}
+  let opr = false;
+  try{ opr = !!(SZF.outpost && SZF.outpost.anyReady()); }catch(_){}
+  try{ ui.tabs.badge('colony', !!(has && (p.full || opr))); }catch(_){}
+  try{ SZF.outpost && SZF.outpost.hint.sync(); }catch(_){}   // 기존 거점 사람용 펄스·안내 줄(OUTPOST.md 5.5c)
 }
 
 function claimPods(fromEl){
@@ -402,6 +405,7 @@ function colonyCard(c){
       right.append(h('span', { class: 'szf-mt-maxb', text: t('mt.max') }));
     }
   }
+  if(c.b !== 'relay'){ let ob = null; try{ ob = SZF.outpost && SZF.outpost.button(c.id, { size: 'card' }); }catch(_){ ob = null; } if(ob) right.insertBefore(ob, right.firstChild); }   // 개척지 단추(OUTPOST.md 5.5a)
   card.append(th, h('div', { class: 'szf-grow' }, h('span', { class: 'szf-name', text: destName(c.id) }), sub), right);
   tap(card, () => openColony(c.id));
   return card;
@@ -518,6 +522,7 @@ function openColony(id){
     }
     box.append(chips);
     if(c.b !== 'relay'){
+      let ob = null; try{ ob = SZF.outpost && SZF.outpost.button(id, { size: 'big' }); }catch(_){ ob = null; } if(ob) box.append(ob);   // 개척지 큰 단추 — 올리기 바로 위(OUTPOST.md 5.5a)
       const cost = SZF.econ.upCost(id);
       let btn;
       if(cost){
@@ -617,6 +622,7 @@ function afterFound(id, prev){
     const b = DATA().STORY.barks.find(x => x.id === 'b06');
     if(b) ui.toast({ icon: 'colony', text: Lg(b) });
     updateFloat();
+    try{ SZF.outpost && SZF.outpost.afterFound(id); }catch(e){ console.error(e); }   // 첫 개척지가 되는 거점이면 개척지가 한 번 저절로 열린다(OUTPOST.md 5.5b)
   })().catch(e => { console.error(e); });
 }
 

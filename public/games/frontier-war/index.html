@@ -4,9 +4,9 @@
 <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1797043312">
+<meta name="lp-build" content="1797058228">
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1797043312";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1797058228";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -993,9 +993,9 @@ SZF.emblem = function(id, size){
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   };
 
-  /* ───────── 저장 szf_save v1 ───────── */
+  /* ───────── 저장 szf_save v2 (v2 = 개척지 bs 가 더해진 판 — OUTPOST.md 4절) ───────── */
   const SAVE_KEY = 'szf_save';
-  const CUR = 1;
+  const CUR = 2;
   const MAX_CODE = 120000;
   const PILOT_RE = /^[a-z][a-z0-9-]{1,15}$/;
   const BLOC_IDS = ['commons', 'league', 'assembly', 'choir'];
@@ -1027,6 +1027,32 @@ SZF.emblem = function(id, size){
     const o = isObj(x) ? plainJson(x, 5) : null;
     return o ? fill(o, SG_FALLBACK()) : SG_FALLBACK();
   }
+  /* 개척지(bs) — 규칙·정리는 36-outpostrules.js(SZFO)가 쥔다. 그 파일이 안 실린 페이지(온라인 전쟁 방·시험)에서는
+   * 모양만 보고 있는 그대로 보존한다 — 이 페이지의 저장이 허브의 개척지를 지우지 못하게. 모든 접점은 SZFO 가 없으면 통과다. */
+  function bsEmpty() {
+    const Z = root.SZFO;
+    if (Z && Z.emptyBs) { try { return Z.emptyBs(); } catch (e) { /* 아래 기본값 */ } }
+    return { v: 1, kit: 0, kc: 0, gift: 0, nb: 0, fk: 0, hv: 0, hvk: 0, ar: 1, tut: 0, b: {} };
+  }
+  function bsClean(x, strict) {
+    const Z = root.SZFO;
+    if (Z && Z.sanitize) { try { return Z.sanitize(x); } catch (e) { /* 규칙이 던지면 지우지 말고 아래 '모양만 보고 보존'으로 — 저장된 개척지는 절대 안 잃는다 */ } }
+    if (!isObj(x) || !isObj(x.b)) return bsEmpty();
+    if (strict) { const o = plainJson(x, 6); return (isObj(o) && isObj(o.b)) ? o : bsEmpty(); }   // 가져오기: 깊이·길이·__proto__ 를 걸러 통과
+    return x;   // 저장 정리: 그대로(바이트 불변)
+  }
+  // 손대지 않은 개척지인가 — 선물을 안 받았고 어느 땅에도 모듈이 없다
+  function bsUntouched(b) {
+    if (!isObj(b)) return true;
+    if (b.gift) return false;
+    if (!isObj(b.b)) return true;
+    return !Object.keys(b.b).some((k) => isObj(b.b[k]) && Array.isArray(b.b[k].m) && b.b[k].m.length > 0);
+  }
+  function bsModCount(b) {
+    let n = 0;
+    if (isObj(b) && isObj(b.b)) Object.keys(b.b).forEach((k) => { const v = b.b[k]; if (isObj(v) && Array.isArray(v.m)) n += v.m.length; });
+    return Math.min(600, n);
+  }
   function defaults(now) {
     return {
       v: CUR, rev: 0, created: now || 0, upd: now || 0, lastSeen: now || 0,
@@ -1042,6 +1068,7 @@ SZF.emblem = function(id, size){
       set: { lang: '', mute: 0, motion: 1, pilot: '' },
       bloc: { id: '', since: 0, n: 0, chg: -1, next: '', eff: 0 },
       sg: sgEmpty(),
+      bs: bsEmpty(),
       stats: { flights: 0, wins: 0, pods: 0, ms: 0 }
     };
   }
@@ -1085,6 +1112,7 @@ SZF.emblem = function(id, size){
     bl.chg = Math.max(-1, Math.floor(num(bl.chg, -1))); bl.eff = Math.max(0, Math.floor(num(bl.eff)));
     if (!bl.next || !bl.id) { bl.next = ''; bl.eff = 0; }
     s.sg = sgClean(s.sg);
+    s.bs = bsClean(s.bs);
     if (!isObj(s.war.fr)) s.war.fr = {};
     Object.keys(s.war.fr).forEach((id) => { if (badKey(id) || !isObj(s.war.fr[id])) delete s.war.fr[id]; });
     ['prp', 'aly', 'dat'].forEach((k) => { const c = s.carry[k]; s.carry[k] = (c > 0 && c < 1) ? c : 0; });
@@ -1113,6 +1141,7 @@ SZF.emblem = function(id, size){
       out.war.fr[id] = flat(w.fr[id], ['st', 'w']);
     });
     out.sg = isObj(o.sg) ? sgClean(o.sg) : sgEmpty();
+    out.bs = isObj(o.bs) ? bsClean(o.bs, true) : undefined;   // 없으면 normalize 의 fill 이 기본값을 채운다
     out.codex = Array.isArray(o.codex) ? o.codex.slice(0, 64).map((x) => (typeof x === 'number' && isFinite(x) ? Math.floor(x) : 0)) : [];
     out.seen = Array.isArray(o.seen) ? o.seen.filter((x) => typeof x === 'string' && x.length < 80).slice(-8) : [];
     return out;
@@ -1122,11 +1151,12 @@ SZF.emblem = function(id, size){
     let st = 0; Object.keys(s.mis).forEach((k) => { const m = s.mis[k].s | 0; st += (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1); });
     let tc = 0; TECH_IDS.forEach((k) => { if (s.tech[k]) tc += 1; });
     let lv = 0; s.col.forEach((c) => { lv += num(c.lv); });
-    return s.sec.open * 1e6 + Math.min(999, st) * 1e3 + Math.min(999, tc * 3 + lv);
+    return s.sec.open * 1e6 + Math.min(999, st) * 1e3 + Math.min(999, tc * 3 + lv + bsModCount(s.bs));
   }
   // 옛 판 → 새 판. 앞으로 판이 오르면 여기에 한 줄씩 붙인다.
   const MIG = {
-    0: (o) => { o.v = 1; return o; }
+    0: (o) => { o.v = 1; return o; },
+    1: (o) => { o.v = 2; return o; }   // v2 = 개척지 bs. 칸은 fill 이 기본값으로 채운다(코어 칸은 읽지도 쓰지도 않는다)
   };
   function migrate(o) {
     let g = 0;
@@ -1182,6 +1212,8 @@ SZF.emblem = function(id, size){
     }
     const fresh = !isObj(o);
     readOnly = !fresh && typeof o.v === 'number' && o.v > CUR;
+    // v1 → v2 로 올라가는 순간 옛 원본을 한 번만 사본으로 남긴다(_bad 사본과 같은 방식 — 이미 있으면 덮지 않는다)
+    if (!fresh && o.v === 1 && raw) { try { if (!store.get(SAVE_KEY + '_v1bak')) store.set(SAVE_KEY + '_v1bak', raw); } catch (e2) { /* 무시 */ } }
     cache = normalize(fresh ? {} : o, now);
     if (fresh || !cache.created) cache.created = now;
     lastRaw = raw;
@@ -1206,6 +1238,7 @@ SZF.emblem = function(id, size){
     let o = null;
     try { o = JSON.parse(raw); } catch (e) { return false; }
     lastRaw = raw;
+    if (isObj(o) && typeof o.v === 'number' && o.v > CUR) { readOnly = true; return false; }   // 다른 탭이 더 새 판으로 올렸다 — 이 탭은 이제 읽기만
     let ep = epoch;
     try { ep = store.get(EP_KEY) || ''; } catch (e) { ep = epoch; }
     const wasReset = ep !== epoch;                       // 다른 탭이 처음부터 시작했다 — rev 가 낮아도 그 저장을 받는다
@@ -1221,6 +1254,7 @@ SZF.emblem = function(id, size){
     get() { return cache || load(); },
     _reload() { cache = null; curLang = null; lastRaw = null; epoch = null; readOnly = false; saveState.failed = false; saveState.newer = false; saveState.bad = false; },
     migrate,
+    cur: CUR,   // 이 페이지가 아는 저장 판 — 개척지 쓰기 함수가 더 새 판의 저장을 건드리지 않게 본다
     state: saveState,
     // 다른 탭이 바꾼 저장을 받아들인다. 바뀌었으면 true(화면은 'save' 이벤트로 다시 그린다)
     sync() { const ch = syncFromStore(); if (ch) SZF.emit('save', cache); return ch; },
@@ -1297,6 +1331,9 @@ SZF.emblem = function(id, size){
     // 소속·조종사: 이긴 쪽에 소속이 없고 진 쪽에 있으면 통째로 넘겨받는다(변경 횟수·시즌 잠금과 함께) — 안 그러면 무료 첫 변경이 되살아난다
     if (isObj(l.bloc) && l.bloc.id && isObj(w.bloc) && !w.bloc.id) w.bloc = clone(l.bloc);
     if (isObj(l.set) && l.set.pilot && isObj(w.set) && !w.set.pilot) w.set.pilot = l.set.pilot;
+    // 개척지(bs): 코어·자원과 같이 이긴 저장의 것이 통째로 간다(합치면 이중 지급). 단 이긴 쪽이 손대지 않았고 진 쪽이 아니면 넘겨받는다 —
+    // 옛 코드(v1)를 가져와도 지은 개척지가 사라지지 않게
+    if (bsUntouched(w.bs) && !bsUntouched(l.bs)) w.bs = clone(l.bs);
     // 성채전 기록(sg): 수령 장부·보유 지도·내 점수는 이긴 저장의 것을 통째로 쓴다(합집합은 보상을 되돌리면서 장부만 남겨 잃게 한다). 시계 최고값만 큰 쪽
     if (isObj(w.sg) && isObj(l.sg)) w.sg.hw = Math.max(num(w.sg.hw), num(l.sg.hw));
     Object.keys(l.mis).forEach((id) => {
@@ -1355,9 +1392,75 @@ SZF.emblem = function(id, size){
     });
     return out;
   }
+  /* 개척지 몫 — 36-outpostrules.js(SZFO)가 실려 있고 개척지가 하나라도 있을 때만. 코어 몫의 식은 한 글자도 안 바뀐다(위의 rates()).
+   * 시계는 하나(s.claim)다: 개척지도 [claim, claim+capH] 창 안에서만 쌓이고, 수령·settle 이 코어 몫과 같이 비운다. */
+  const OP_TTL = 5000;
+  let opCache = null;   // pending() 용 미리보기 — {rev, bs, at, per, full}. 같은 저장·5초 안이면 구간 분할 계산을 다시 안 돈다
+  function hasOutposts(s) {
+    if (!(root.SZFO && isObj(s.bs) && isObj(s.bs.b) && Object.keys(s.bs.b).length)) return false;
+    try { return (s.bs.v | 0) <= root.SZFO.V; } catch (e) { return false; }   // 더 새 판의 bs 는 읽지도 쓰지도 않는다(코어 몫만)
+  }
+  // 시계가 한때 앞서 있었다면 base.t 가 미래에 남는다 — 지금 시계로 당겨 쌓기가 다시 시작되게 한다(바뀐 것이 없으면 같은 객체)
+  function clampBsClock(bs, now, claim) {
+    let out = bs;
+    Object.keys(bs.b).forEach((id) => {
+      const b = bs.b[id];
+      if (isObj(b) && (+b.t || 0) > now) {
+        if (out === bs) out = Object.assign({}, bs, { b: Object.assign({}, bs.b) });
+        out.b[id] = Object.assign({}, b, { t: Math.min(+b.t, Math.max(0, Math.min(now, +claim || now))) });   // 창의 시작(claim)으로 — 코어 몫과 같은 출발점
+      }
+    });
+    return out;
+  }
+  // 개척지 환경: 거점 목록에서 relay 를 빼고 SZFO.eligible 인 곳만. SZFO 가 없으면 {}
+  function outpostEnv(now) {
+    const Z = root.SZFO; const out = {};
+    if (!Z || !Z.eligible) return out;
+    now = (now === undefined) ? SZF.now() : now;
+    const s = S(); const cap = capH();
+    s.col.forEach((c) => {
+      if (c.b === 'relay') return;
+      const d = dest(c.id);
+      const e = d ? Z.eligible(d) : null;
+      if (!e || !e.ok) return;
+      out[c.id] = { id: c.id, lv: c.lv, kind: c.b, sec: e.sec, pal: e.pal, phi: e.phi, remote: e.remote, site: e.site, created: s.created, claim: s.claim, capH: cap, now };
+    });
+    return out;
+  }
+  // 모듈 완공처럼 시간이 지나서 생기는 변화는 rev 가 안 바뀌어 미리보기가 5초 묵는다 — 화면이 알려 주면 바로 버린다(첫 가동 선물이 눈앞에서 보이게)
+  function opPoke() { opCache = null; }
+  // 개척지가 쌓은 양(코어와 같은 승수 — 중계 보너스 · 성채전 시계). exact 면 collectAll 로 정확히(다음 bs 도 돌려준다), 아니면 캐시된 미리보기
+  function opShare(now, exact) {
+    const z = { prp: 0, aly: 0, dat: 0, full: false, bs: null, any: false };
+    const Z = root.SZFO; const s = S();
+    if (!hasOutposts(s)) return z;
+    let per; let full; let bs = null;
+    try {
+      if (exact) {
+        const r = Z.collectAll(clampBsClock(s.bs, now, s.claim), outpostEnv(now), now);
+        per = r.per; full = r.full; bs = r.bs;
+      } else {
+        const c = opCache;
+        if (c && c.rev === s.rev && c.bs === s.bs && now >= c.at && now - c.at < OP_TTL) { per = c.per; full = c.full; }
+        else {
+          const r = Z.preview(clampBsClock(s.bs, now, s.claim), outpostEnv(now), now);
+          per = r.per; full = r.full;
+          opCache = { rev: s.rev, bs: s.bs, at: now, per, full };
+        }
+      }
+      if (!Array.isArray(per)) return z;
+    } catch (e) { return z; }   // 개척지 규칙의 오류는 개척지 몫만 잃는다 — 코어 수령·거점 세우기·올리기는 막지 않는다
+    const mul = 1 + relayBonus(); const hooked = SZF.hooks.rateMul.length > 0;
+    per.forEach((p) => {
+      const m = hooked ? mul * hookMul(p.sec) : mul;
+      z.prp += num(p.add.prp) * m; z.aly += num(p.add.aly) * m; z.dat += num(p.add.dat) * m;
+    });
+    z.full = !!full; z.bs = bs; z.any = true;
+    return z;
+  }
   // 쌓인 양(소수 포함). 받고 남은 소수(carry)를 얹는다 — 자주 받을수록 버림으로 손해 보던 것을 막는다
-  function accr(now) {
-    const s = S(); const out = { prp: 0, aly: 0, dat: 0, full: false, any: false };
+  function accr(now, exact) {
+    const s = S(); const out = { prp: 0, aly: 0, dat: 0, full: false, any: false, bs: null };
     if (!s.col.length || !s.claim) return out;
     const el = now - s.claim;
     if (el <= 0) return out; // 시계 역행은 0
@@ -1367,6 +1470,8 @@ SZF.emblem = function(id, size){
     const r = rates(); const c = isObj(s.carry) ? s.carry : {};
     out.prp = r.prp * h + num(c.prp); out.aly = r.aly * h + num(c.aly); out.dat = r.dat * h + num(c.dat);
     out.any = true;
+    const op = opShare(now, !!exact);
+    if (op.any) { out.prp += op.prp; out.aly += op.aly; out.dat += op.dat; if (op.full) out.full = true; out.bs = op.bs; }
     return out;
   }
   const whole = (a) => ({ prp: Math.floor(a.prp + 1e-9), aly: Math.floor(a.aly + 1e-9), dat: Math.floor(a.dat + 1e-9) });
@@ -1377,7 +1482,7 @@ SZF.emblem = function(id, size){
   }
   function pending(now) {
     now = (now === undefined) ? SZF.now() : now;
-    const a = accr(now); const out = whole(a);
+    const a = accr(now, false); const out = whole(a);   // 개척지 몫은 5초 캐시 미리보기 — 티커가 불러도 가볍다
     out.full = a.full;
     return out;
   }
@@ -1386,20 +1491,21 @@ SZF.emblem = function(id, size){
     fresh();
     const s = S();
     if (s.claim && now < s.claim) { save.commit((x) => { x.claim = now; }); return ZERO(); } // 역행 복구
-    const a = accr(now); const got = whole(a);
+    const a = accr(now, true); const got = whole(a);
     if (!(got.prp || got.aly || got.dat)) return ZERO(); // 0 이면 시계를 밀지 않는다(소수 부분 보존)
-    save.commit((x) => { x.res.prp += got.prp; x.res.aly += got.aly; x.res.dat += got.dat; takeCarry(x, a, got); x.claim = now; });
+    save.commit((x) => { x.res.prp += got.prp; x.res.aly += got.aly; x.res.dat += got.dat; takeCarry(x, a, got); x.claim = now; if (a.bs) x.bs = a.bs; });
     return got;
   }
   // 산출이 바뀌기 전에 쌓인 몫을 먼저 받아 둔다(새 거점이 지난 시간까지 거슬러 벌지 않게)
   function settle(x, now) {
     if (!x.col.length || !x.claim) { x.claim = now; return; }
-    const a = accr(now);
+    const a = accr(now, true);   // 거점을 세우거나 올리기 직전 — 코어 몫과 개척지 몫(레벨이 바뀌면 상한이 바뀐다)을 같이 받아 둔다
     if (!a.any) { x.claim = now; return; }
     const got = whole(a);
     x.res.prp += got.prp; x.res.aly += got.aly; x.res.dat += got.dat;
     takeCarry(x, a, got);
     x.claim = now;
+    if (a.bs) x.bs = a.bs;
   }
 
   function foundCost() {
@@ -1751,6 +1857,8 @@ SZF.emblem = function(id, size){
   }
   function techEff(id, key) { const t = D().TECH.find((x) => x.id === id); return t && t.eff ? t.eff[key] : 0; }
   function clearPending(run) {
+    save.get();
+    if (readOnly) return;   // 더 새 판의 저장 — 이 판은 받은 척하며 지우지 않는다(다음 판이 받는다)
     try { const m = JSON.parse(store.get('szf_run') || 'null'); if (m && m.run === run) store.remove('szf_run'); } catch (e) { /* 무시 */ }
     try {
       const raw = store.get('szf_result');
@@ -1761,6 +1869,8 @@ SZF.emblem = function(id, size){
   }
   // 페이지가 죽는 바람에 못 받은 결과를 주워 온다
   function claimPending() {
+    save.get();   // 읽기 전용 여부는 저장을 읽어야 안다
+    if (readOnly) return null;
     let raw = null;
     try { raw = store.get('szf_result'); } catch (e) { raw = null; }
     if (!raw) return null;
@@ -1779,6 +1889,8 @@ SZF.emblem = function(id, size){
   /* 클래식 다리 */
   function drainClassic(now) {
     now = (now === undefined) ? SZF.now() : now;
+    save.get();
+    if (readOnly) return 0;
     let raw = null;
     try { raw = store.get('szf_classic_q'); } catch (e) { raw = null; }
     if (!raw) return 0;
@@ -1883,7 +1995,7 @@ SZF.emblem = function(id, size){
     grant, grantInto, podRes, contractFor, metaOf, verifySig, clearPending, rates, capH, pending, collect, canFound, found, upCost, upgrade, techState, buyTech,
     pods, claimPods, stars, totalStars, sectorInfo, sectorState, openSector,
     contract, applyResult, starsOf, daily: dailyInfo, drainClassic, mercySuggested,
-    claimPending, available, current, sigOf, sign, relayBonus
+    claimPending, available, current, sigOf, sign, relayBonus, outpostEnv, opPoke
   };
 
   /* ───────── 소리 (WebAudio 합성, 파일 없음) ───────── */
@@ -1943,6 +2055,12 @@ SZF.emblem = function(id, size){
         });
         return true;
       } catch (e) { return false; }
+    },
+    // 개척지 소리처럼 다른 파일이 소리 정의를 더한다 — 같은 이름은 덮는다. 더한 개수를 돌려준다
+    add(map) {
+      let n = 0;
+      if (isObj(map)) Object.keys(map).forEach((k) => { if (!badKey(k) && Array.isArray(map[k]) && map[k].length) { SFX[k] = map[k]; n++; } });
+      return n;
     },
     setMute(b) {
       const v = b ? 1 : 0;
@@ -5608,7 +5726,7 @@ function pubOf(st){ const p = clone(st); p.seed = 0; return p; }
 /* ───────── 방 부팅 (다른 v2 게임과 같은 방식) ───────── */
 function stamp(){ const m = D.querySelector('meta[name="lp-build"]'); return m ? m.content : ''; }
 function lpV2Load(cb){
-  const v = stamp(), L = [['LpGames', '/js/lpGames.js?v=1797043312'], ['LpRooms', '/js/lpRoomsCore.js?v=1797043312'], ['LpFair', '/js/lpFair.js?v=1797043312'], ['LpRoomsTurn', '/js/lpRoomsTurn.js?v=1797043312']];
+  const v = stamp(), L = [['LpGames', '/js/lpGames.js?v=1797058228'], ['LpRooms', '/js/lpRoomsCore.js?v=1797058228'], ['LpFair', '/js/lpFair.js?v=1797058228'], ['LpRoomsTurn', '/js/lpRoomsTurn.js?v=1797058228']];
   let i = 0;
   (function nx(){
     while(i < L.length && root[L[i][0]] && !String(root[L[i][0]].version || '').includes('stub')) i++;
@@ -6000,6 +6118,6 @@ if(navigator.serviceWorker){
   }).catch(function(){});
 }
 </script>
-<script src="/js/siteFooter.js?v=1797043312"></script>
+<script src="/js/siteFooter.js?v=1797058228"></script>
 </body>
 </html>

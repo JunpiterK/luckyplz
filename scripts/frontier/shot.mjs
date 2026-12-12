@@ -163,9 +163,9 @@ async function main(){
     async touch(type, x, y){   /* touchStart | touchEnd */
       await send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     },
-    async mouse(x, y, type){
-      const t = type || 'mouseMoved', btn = t === 'mouseMoved' ? 'none' : 'left';
-      await send('Input.dispatchMouseEvent', { type: t, x, y, button: btn, buttons: t === 'mousePressed' ? 1 : 0, clickCount: t === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    async mouse(x, y, type, held){   /* held=true: 버튼을 누른 채 움직이는 끌기(없으면 브라우저가 끌기를 끝난 것으로 본다) */
+      const t = type || 'mouseMoved', btn = (t === 'mouseMoved' && !held) ? 'none' : 'left';
+      await send('Input.dispatchMouseEvent', { type: t, x, y, button: btn, buttons: (t === 'mousePressed' || held) ? 1 : 0, clickCount: t === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
     },
     async key(key, code, type, vk){
       await send('Input.dispatchKeyEvent', { type: type || 'keyDown', key, code, windowsVirtualKeyCode: vk || 0, nativeVirtualKeyCode: vk || 0 });

@@ -30,7 +30,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
   },
   en:{
     'fl.logo':'SPACE-Z', 'fl.sub':'Galaxy Frontier', 'fl.cont':'Continue',
-    'fl.live.pods':'{n} supply pods landed', 'fl.live.full':'Storage is full', 'fl.live.harvest':'Outposts ready to harvest', 'fl.live.daily':'Daily mission is in',
+    'fl.live.pods':'{n} supply pods landed', 'fl.live.full':'Storage is full', 'fl.live.harvest':'Colonies ready to harvest', 'fl.live.daily':'Daily mission is in',
     'fl.sound':'Sound', 'fl.lang':'Language',
     'fl.g.tr':'Survive', 'fl.g.lk':'Link', 'fl.g.gz':'Graze', 'fl.g.fv':'Fever', 'fl.g.cb':'Combo', 'fl.g.bs':'Boss', 'fl.g.pr':'Fuel run', 'fl.g.ir':'Few pods', 'fl.g.al':'Both',
     'fl.c.win':'Clear', 'fl.c.hearts':'Hearts', 'fl.c.hits':'No hits', 'fl.c.hitsn':'Hits', 'fl.c.graze':'Graze', 'fl.c.links':'Links', 'fl.c.combo':'Combo', 'fl.c.fever':'Fever', 'fl.c.fuel':'Fuel',
@@ -202,6 +202,8 @@ function liveLine(){
   const pe = safe(() => E.pending(now), { prp: 0, aly: 0, dat: 0, full: false });
   if(s.col.length && pe.full) return { ic: 'colony', cls: 'gold', text: t('fl.live.full') };
   if(s.col.length && (pe.prp + pe.aly + pe.dat) > 0) return { ic: 'colony', cls: '', text: t('fl.live.harvest') };
+  const op = safe(() => SZF.outpost && SZF.outpost.live(), null);   // 개척지: 익은 작물·끝난 공사(수령·가득 안내 뒤)
+  if(op) return op;
   const dl = safe(() => E.daily(now), { id: '', done: true });
   if(dl && dl.id && !dl.done) return { ic: 'bolt', cls: 'gold', text: t('fl.live.daily') };
   return sl || null;

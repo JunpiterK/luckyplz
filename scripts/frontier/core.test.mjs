@@ -156,7 +156,7 @@ test('save defaults, unknown fields preserved, per-field fill', () => {
 test('save schema has exactly the DESIGN fields', () => {
   const { Z } = fresh();
   const k = Object.keys(Z.save.get()).sort();
-  assert.deepEqual(k, ['bloc', 'carry', 'claim', 'cl', 'codex', 'col', 'created', 'daily', 'earth', 'lastSeen', 'mis', 'res', 'rev', 'sec', 'seen', 'set', 'sg', 'stats', 'tech', 'upd', 'v', 'war'].sort());
+  assert.deepEqual(k, ['bloc', 'bs', 'carry', 'claim', 'cl', 'codex', 'col', 'created', 'daily', 'earth', 'lastSeen', 'mis', 'res', 'rev', 'sec', 'seen', 'set', 'sg', 'stats', 'tech', 'upd', 'v', 'war'].sort());
 });
 
 test('corrupt save falls back to defaults and keeps a backup', () => {
@@ -171,9 +171,9 @@ test('migrate: legacy object without version, future version preserved', () => {
   const { Z, st } = fresh();
   st.set('szf_save', JSON.stringify({ res: { aly: 9 } }));
   Z.save._reload();
-  assert.equal(Z.save.get().v, 1); assert.equal(Z.save.get().res.aly, 9);
+  assert.equal(Z.save.get().v, 2); assert.equal(Z.save.get().res.aly, 9);
   const o = Z.save.migrate({ v: 0, x: 1 });
-  assert.equal(o.v, 1); assert.equal(o.x, 1);
+  assert.equal(o.v, 2); assert.equal(o.x, 1);
   st.set('szf_save', JSON.stringify({ v: 9, rev: 3, zzz: 1, res: { dat: 4 } }));
   Z.save._reload();
   assert.equal(Z.save.get().v, 9); assert.equal(Z.save.get().zzz, 1);
@@ -279,7 +279,7 @@ test('import: a crafted code cannot pollute Object.prototype or smuggle unknown/
   assert.equal(Object.keys(Z.save.get().mis).length, 0); assert.equal(Z.save.get().x, undefined);
   assert.equal(({}).s, undefined);
   // 더 새 판의 코드는 받지 않는다(모르는 칸을 지운 채 덮어쓰지 않게)
-  assert.equal(Z.save.importCode(mkCode(Z, { v: 2, rev: 99, res: { prp: 1, aly: 1, dat: 1 } })).why, 'newer');
+  assert.equal(Z.save.importCode(mkCode(Z, { v: 3, rev: 99, res: { prp: 1, aly: 1, dat: 1 } })).why, 'newer');
 });
 
 test('a save written by a newer version is kept read-only', () => {

@@ -59,11 +59,14 @@ function boot(){
   let dev = (/[?&]dev=([a-z]+)/.exec(location.search) || [])[1];
   /* 저장·시계를 건드리는 입구(?dev=siege)는 로컬 개발 주소에서만 — 운영 주소에서는 없는 인자와 같다. 탭 건너뛰기(?dev=map 등)는 저장을 쓰지 않아 그대로 둔다 */
   if(dev === 'siege' && !SZF.util.isDevHost(location.hostname, location.protocol)) dev = undefined;
+  /* ?dev=outpost 도 일회용 프로필(첫 미션을 깬 저장)을 만들어 저장을 건드리니 로컬 개발 주소에서만 */
+  if(dev === 'outpost' && !SZF.util.isDevHost(location.hostname, location.protocol)) dev = undefined;
   if(dev === 'siege') safe(() => SZF.siege && SZF.siege.dev.boot());
+  if(dev === 'outpost') safe(() => SZF.outpost && SZF.outpost.dev.boot({ colony: true }));
   if(dev){
     ui.chrome(true);
     ui.tabs.show('map', true);
-    if(dev !== 'map' && dev !== 'siege') ui.tabs.show(dev);
+    if(dev !== 'map' && dev !== 'siege' && dev !== 'outpost') ui.tabs.show(dev);
   } else if(SZF.flow && SZF.flow.start){
     safe(() => SZF.flow.start());
   } else {
