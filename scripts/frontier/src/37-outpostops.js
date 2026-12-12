@@ -100,14 +100,17 @@
     const z = Z();
     const nbs = Object.assign({}, bs);
     nbs.b = Object.assign({}, bs.b);
-    if (c.id !== null) nbs.b[c.id] = base;
+    const wb = (c.id !== null) ? (base || c.base) : null;   // base 가 null 이어도(놀이 3종 — _play.put) 앞으로 간 base 는 bs 와 같이 쓴다 — 안 쓰면 bs.fk 만 켜지고 첫 전기분해기 선물이 사라진다
+    if (wb) nbs.b[c.id] = wb;
     let t = (nbs.tut | 0) | (bits | 0);
-    if (c.id !== null) { try { if (z.steady(base, c.env, c.now).bal) t |= 1024; } catch (e) { /* 무시 */ } }
+    if (wb) { try { if (z.steady(wb, c.env, c.now).bal) t |= 1024; } catch (e) { /* 무시 */ } }
     nbs.tut = t;
+    if (d && d.kit) nbs.kit = Math.max(0, Math.min(6, (nbs.kit | 0) + (d.kit | 0)));   // 키트 상한 6
     c.x.bs = nbs;
     if (d) {
       if (d.aly) c.x.res.aly += d.aly;
       if (d.dat) c.x.res.dat += d.dat;
+      if (d.prp) c.x.res.prp += d.prp;
     }
   }
   function done(id, kind, r) {
@@ -350,10 +353,43 @@
     return null;
   }
 
+  /* ───────── 작전판 (읽기 전용, 5초 캐시) — OUTPOST_PLAY.md 1.5·7.1·7.4절 ─────────
+   * 지층·포드·탐사차의 card(id, now) 를 늦게 찾아 모은다. 그 놀이의 ops 가 없거나 card 가 없거나 던지면 그 놀이는 '없음'(카드 null, fresh false). */
+  const PLAYS = ['daily', 'pod', 'rover'];
+  let bdcache = null;   // {rev, bs, id, at, out}
+  function board(now) {
+    now = (now === undefined || now === null) ? SZF.now() : now;
+    const s = S();
+    const id = firstEligible();
+    const c = bdcache;
+    if (c && c.rev === s.rev && c.bs === s.bs && c.id === id && now >= c.at && now - c.at < 5000) return c.out;
+    const fresh = { daily: false, pod: false, rover: false };
+    const cards = { daily: null, pod: null, rover: null };
+    let count = 0;
+    PLAYS.forEach((k) => {
+      const o = SZF.outpostOps && SZF.outpostOps[k];
+      if (!o || typeof o.card !== 'function') return;
+      let card = null;
+      try { card = o.card(id, now) || null; } catch (e) { card = null; }
+      if (!card) return;
+      cards[k] = card;
+      fresh[k] = !!card.fresh;
+      if (fresh[k]) count++;
+    });
+    const z = Z();
+    const out = { fresh, count, cards, hours: z && z.play ? z.play.hoursLeft(now) : 24 };
+    bdcache = { rev: s.rev, bs: s.bs, id, at: now, out };
+    return out;
+  }
+
+  /* 놀이 3종이 같은 거래 틀을 쓰도록 노출한다(각 38-*-logic.js). done 과 emitDone 은 같은 함수 */
+  const emitDone = (id, kind) => { try { SZF.emit('outpost', { id, kind }); } catch (e) { /* 무시 */ } };
+  const _play = { tx, put, done: emitDone, emitDone };
+
   SZF.outpostOps = {
     enabled, eligible, ids, firstEligible, view, ensure,
     place, tube, move, remove, assist, hurry, undo, plant, harvest, setAuto,
-    survey, solar, tut, tutSkip, hint, badge, anyReady, live
+    survey, solar, tut, tutSkip, hint, badge, anyReady, live, board, _play
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SZF.outpostOps;
 })();

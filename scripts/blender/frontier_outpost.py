@@ -23,7 +23,7 @@ import os
 import sys
 import json
 import random
-from mathutils import Vector
+from mathutils import Vector, Euler
 
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
@@ -63,7 +63,7 @@ _MATS = {}
 _ANCH = {}
 
 
-def studio(wide=False):
+def studio(wide=False, tilt=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -153,7 +153,8 @@ def studio(wide=False):
     # 카메라 — 정사영, 수직에서 30도 기울임. 모든 스프라이트 동일
     tz = 0.30
     R = 14.0
-    loc = Vector((0, -R * math.sin(TILT), tz + R * math.cos(TILT)))
+    TT = TILT if tilt is None else math.radians(tilt)   # 옆면 그림은 더 낮은 시점(수직에서 80도)
+    loc = Vector((0, -R * math.sin(TT), tz + R * math.cos(TT)))
     bpy.ops.object.camera_add(location=loc)
     cam = bpy.context.object
     cam.data.type = 'ORTHO'
@@ -174,7 +175,7 @@ def to_coll(name):
     vl.active_layer_collection = vl.layer_collection.children[name]
 
 
-def fit_camera(sc, wide, zmin, zmax):
+def fit_camera(sc, wide, zmin, zmax, fit=None):
     """장난감 전체의 화면 경계를 재서 칸에 ~FIT 로 꽉 차게 카메라를 줌·이동한다(정사영이라 이동만으로 가운데 맞춤)."""
     bpy.context.view_layer.update()
     cam = sc.camera
@@ -201,8 +202,9 @@ def fit_camera(sc, wide, zmin, zmax):
     y0, y1 = float(P[:, 1].min()), float(P[:, 1].max())
     y0 -= 0.03                                     # 접지 그림자 몫
     wdt, hgt = x1 - x0, y1 - y0
-    fw = 0.95 if wide else FIT
-    S = max(wdt / fw, hgt / FIT * (2.0 if wide else 1.0))
+    ft = FIT if fit is None else fit
+    fw = (0.95 if fit is None else fit + 0.05) if wide else ft
+    S = max(wdt / fw, hgt / ft * (2.0 if wide else 1.0))
     S = min(max(S, zmin), zmax)
     mw = cam.matrix_world.to_3x3()
     right = mw @ Vector((1, 0, 0))
@@ -474,10 +476,10 @@ def foot_round(r, col='graphite'):
 
 
 # ════════════ 모듈 ════════════
-def solar_mat():
-    if 'solar' in _MATS:
-        return _MATS['solar']
-    m = bpy.data.materials.new('solar')
+def solar_mat(bw=0.30, name='solar'):
+    if name in _MATS:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
@@ -489,17 +491,17 @@ def solar_mat():
     br.inputs['Color2'].default_value = (0.02, 0.085, 0.56, 1)
     br.inputs['Mortar'].default_value = (0.98, 0.78, 0.25, 1)
     br.inputs['Scale'].default_value = 1.0
-    br.inputs['Mortar Size'].default_value = 0.04
+    br.inputs['Mortar Size'].default_value = 0.04 * bw / 0.30
     br.inputs['Mortar Smooth'].default_value = 0.1
-    br.inputs['Brick Width'].default_value = 0.30
-    br.inputs['Row Height'].default_value = 0.30
+    br.inputs['Brick Width'].default_value = bw
+    br.inputs['Row Height'].default_value = bw
     nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
     nt.links.new(br.outputs['Color'], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = 0.14
     b.inputs['Metallic'].default_value = 0.35
     b.inputs['Coat Weight'].default_value = 1.0
     b.inputs['Coat Roughness'].default_value = 0.04
-    _MATS['solar'] = m
+    _MATS[name] = m
     return m
 
 
@@ -1046,6 +1048,382 @@ def tile_rock2():
     rock_sprite(2)
 
 
+# ════════════ 놀이 3종 새 칸 (OUTPOST_PLAY.md §4.4) ════════════
+# 옆면 정사영 그림(포드·데크·상자)은 카메라를 수직에서 SIDE_TILT 도 눕혀 찍는다(윗면이 14도쯤 보임).
+SIDE_TILT = 80.0                     # 포드·상자: 윗면이 10도쯤
+PAD_TILT = 85.0                      # 데크: 거의 수평(윗면 5도) — 낮은 원반 옆모습
+NEWCELLS = ('podS', 'podBent', 'podOpen', 'crAly', 'crPrp', 'crWet', 'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn')
+NEWFIT = 0.86                        # 새 칸은 가장자리 여백을 넉넉히(접지 그림자·외곽선이 칸 밖으로 잘리지 않게)
+TILTS = {'padS': 85.0, 'rvr_s': 58.0, 'rvr_p': 58.0, 'rover': 44.0}     # 이름별 카메라 기울기(없으면 기본)
+SIDE = ('podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet')
+
+
+def _setp(o, par):
+    if par is not None:
+        o.parent = par
+    return o
+
+
+def _plate_mat():
+    return mat('platedark', (0.012, 0.016, 0.04), rough=0.35, coat=0.35)
+
+
+def _pod(mode):
+    """보급 포드 — 둥근 주황 캡슐 · 다리 셋 · 위 안테나 · 빈 검은 얼굴판 · 아래 노즐. 무인 화물 캡슐(로켓 아님).
+    mode: closed(서 있음) · bent(쿵 뒤 찌그러짐: 기울고 오른 다리 꺾임, 뚜껑 떨어짐, 안테나 휨) · open(뚜껑 열려 짐칸이 보임)."""
+    name = {'closed': 'podS', 'bent': 'podBent', 'open': 'podOpen'}[mode]
+    ang = -11.0 if mode == 'bent' else 0.0
+    z0 = 0.5
+    g = group('podg', rot=(0, rad(ang), 0), loc=(0, 0, z0))
+
+    def Z(z):
+        return z - z0
+
+    def R(p):                        # 몸통 좌표 → 세계 좌표(기울임 반영)
+        v = Vector((p[0], p[1], p[2] - z0))
+        v.rotate(Euler((0, rad(ang), 0)))
+        return (v.x, v.y, v.z + z0)
+    orange = P('orange', coat=1.0, rough=0.2)
+    white = P('white', coat=0.9)
+    gr = P('graphite', coat=0.6)
+    sky = P('sky', coat=1.0, rough=0.15)
+    # 아래 몸통(모이는 부분) · 몸통 · 흰 띠 둘
+    cone(0.30, 0.52, 0.2, (0, 0, Z(0.60)), orange, parent=g)
+    cyl(0.52, 0.72, (0, 0, Z(1.06)), orange, bevel=0.04, parent=g)
+    torus(0.525, 0.04, (0, 0, Z(0.76)), white, parent=g)
+    torus(0.525, 0.04, (0, 0, Z(1.30)), white, parent=g)
+    # 얼굴판 — 흰 테두리 + 비어 있는 검은 판(눈 램프는 캔버스가 얹는다)
+    box((0.80, 0.10, 0.46), (0, -0.465, Z(1.03)), white, bevel=0.12, parent=g)
+    box((0.64, 0.08, 0.32), (0, -0.505, Z(1.03)), _plate_mat(), bevel=0.11, parent=g)
+    # 옆 작은 분사기(하늘색)
+    for sx in (-1, 1):
+        cyl(0.10, 0.16, (sx * 0.58, 0, Z(1.0)), sky, rot=(0, rad(90), 0), bevel=0.02, verts=28, parent=g)
+        cyl(0.055, 0.05, (sx * 0.66, 0, Z(1.0)), CHROME(), rot=(0, rad(90), 0), bevel=0.01, verts=20, parent=g)
+    # 노즐
+    cone(0.30, 0.16, 0.24, (0, 0, Z(0.37)), gr, parent=g)
+    cyl(0.215, 0.03, (0, 0, Z(0.255)), DARK(), bevel=0.0, verts=36, parent=g)
+    torus(0.27, 0.035, (0, 0, Z(0.275)), P('tomato', coat=0.8), parent=g)
+    # 윗부분
+    if mode == 'closed':
+        sph(0.52, (0, 0, Z(1.42)), orange, scale=(1, 1, 0.55), parent=g)
+        cyl(0.07, 0.07, (0, 0, Z(1.69)), P('graphite', coat=0.6), bevel=0.01, verts=20, parent=g)
+        capsule((0, 0, Z(1.70)), (0, 0, Z(2.02)), 0.026, CHROME(), parent=g)
+        sph(0.065, (0, 0, Z(2.04)), P('tomato', coat=1.0), parent=g, seg=20)
+        antp = (0, 0, 2.04)
+    else:
+        torus(0.50, 0.05, (0, 0, Z(1.42)), white, parent=g)
+        cyl(0.47, 0.03, (0, 0, Z(1.405)), DARK(), bevel=0.0, verts=48, parent=g)
+        if mode == 'open':
+            # 짐칸: 노란 상자 · 하늘색 상자 · 잉곳이 테두리 위로 솟음
+            box((0.34, 0.30, 0.34), (-0.16, 0.02, Z(1.58)), P('mustard', coat=0.9), rot=(0, 0, rad(12)), bevel=0.05, parent=g)
+            box((0.28, 0.26, 0.26), (0.20, -0.06, Z(1.54)), P('sky', coat=0.9), rot=(0, 0, rad(-14)), bevel=0.05, parent=g)
+            box((0.30, 0.13, 0.09), (0.02, 0.2, Z(1.50)), GOLD(), rot=(0, 0, rad(8)), bevel=0.02, parent=g)
+            # 뚜껑 — 오른쪽 경첩에서 젖혀 세운 주황 돔
+            lid = group('lid', rot=(0, rad(140), 0), loc=(0.5, 0, Z(1.42)))
+            lid.parent = g
+            sph(0.52, (-0.5, 0, 0), orange, scale=(1, 1, 0.55), parent=lid)
+            cyl(0.07, 0.07, (-0.5, 0, 0.27), P('graphite', coat=0.6), bevel=0.01, verts=20, parent=lid)
+            capsule((-0.5, 0, 0.28), (-0.5, 0, 0.52), 0.026, CHROME(), parent=lid)
+            sph(0.06, (-0.5, 0, 0.54), P('tomato', coat=1.0), parent=lid, seg=20)
+            cyl(0.06, 0.1, (0.0, 0, 0.0), CHROME(), rot=(rad(90), 0, 0), bevel=0.01, verts=20, parent=lid)   # 경첩
+            antp = (0.5 + (-0.5 * math.cos(rad(140)) + 0.54 * math.sin(rad(140))), 0, 1.42 + (0.5 * math.sin(rad(140)) + 0.54 * math.cos(rad(140))))
+        else:
+            # 안테나는 테두리에서 휘고, 뚜껑은 떨어져 땅에 뒹군다
+            capsule((-0.26, 0.06, Z(1.44)), (-0.34, 0.06, Z(1.72)), 0.026, CHROME(), parent=g)
+            capsule((-0.34, 0.06, Z(1.72)), (-0.1, 0.06, Z(1.86)), 0.026, CHROME(), parent=g)
+            sph(0.06, (-0.1, 0.06, Z(1.88)), P('tomato', coat=1.0), parent=g, seg=20)
+            antp = None
+            lidw = sph(0.40, (1.14, -0.34, H0 + 0.11), orange, scale=(1, 1, 0.5))
+            lidw.rotation_euler = (rad(8), rad(-18), rad(20))
+            torus(0.35, 0.04, (1.14, -0.34, H0 + 0.0), white, rot=(rad(8), rad(-18), rad(20)))
+    # 다리 셋(앞 왼쪽·앞 오른쪽이 보이고 뒤쪽 하나는 몸통에 가림)
+    feet = {}
+    for key, a in (('L', 210.0), ('R', 330.0), ('B', 90.0)):
+        ax, ay = 0.47 * math.cos(rad(a)), 0.47 * math.sin(rad(a))
+        fx, fy = 1.0 * math.cos(rad(a)), 1.0 * math.sin(rad(a))
+        A = R((ax, ay, 0.64))
+        F = (fx, fy, H0 + 0.07)
+        if mode == 'bent' and key == 'R':
+            K = (0.82, fy * 0.8, 0.52)                    # 무릎이 꺾여 발이 공중에 대롱
+            capsule(A, K, 0.055, gr)
+            capsule(K, (1.12, fy * 0.9, 0.30), 0.05, gr)
+            cyl(0.13, 0.05, (1.15, fy * 0.9, 0.27), CHROME(), rot=(0, rad(35), 0), bevel=0.01, verts=24)
+            feet[key] = (1.15, fy * 0.9, 0.27)
+            continue
+        capsule(A, F, 0.055, gr)
+        cyl(0.14, 0.05, (fx, fy, H0 + 0.025), CHROME(), bevel=0.01, verts=24)
+        feet[key] = (fx, fy, H0 + 0.03)
+    # 기준점
+    if name == 'podS':
+        anchor(name, 'visor', project_later(R((0, -0.5, 1.03))))
+        anchor(name, 'jet', project_later(R((0, 0, 0.26))))
+        anchor(name, 'sideL', project_later(R((-0.62, 0, 1.0))))
+        anchor(name, 'sideR', project_later(R((0.62, 0, 1.0))))
+        anchor(name, 'legL', project_later(feet['L']))
+        anchor(name, 'legR', project_later(feet['R']))
+        anchor(name, 'ant', project_later(antp))
+    elif name == 'podBent':
+        anchor(name, 'visor', project_later(R((0, -0.5, 1.03))))
+        anchor(name, 'lid', project_later(R((0, 0, 1.45))))
+    else:
+        anchor(name, 'crate', project_later(R((0, 0, 1.55))))
+
+
+def podS():
+    _pod('closed')
+
+
+def podBent():
+    _pod('bent')
+
+
+def podOpen():
+    _pod('open')
+
+
+def padS():
+    """착륙 데크 옆모습 — 낮은 원반(위험 줄무늬 옆면 · 흰 테두리 · 비어 있는 어두운 윗면) + 양 끝 비콘 기둥 + 아래 허브 지지대."""
+    gr = P('graphite', coat=0.6)
+    # 허브 지지대: 넓은 받침 + 원뿔 기둥 + 비스듬 버팀대
+    cyl(0.78, 0.08, (0, 0, 0.04), gr, bevel=0.02, verts=48)
+    cone(0.62, 0.34, 0.46, (0, 0, 0.30), P('slate', coat=0.7), parent=None)
+    torus(0.46, 0.05, (0, 0, 0.34), CHROME())
+    for sx in (-1, 1):
+        capsule((sx * 0.78, 0, 0.1), (sx * 1.18, 0, 0.5), 0.06, CHROME())
+    # 데크 원반
+    cyl(1.62, 0.12, (0, 0, 0.56), hazard_mat(scale=5.0), bevel=0.0, verts=96)
+    torus(1.62, 0.045, (0, 0, 0.62), P('white', coat=0.9))
+    cyl(1.62, 0.04, (0, 0, 0.5), gr, bevel=0.0, verts=96)
+    cyl(1.52, 0.03, (0, 0, 0.625), mat('deck', (0.10, 0.12, 0.22), rough=0.6, coat=0.1), bevel=0.0, verts=96)
+    # 비콘 기둥 둘
+    for sx in (-1, 1):
+        x = sx * 1.42
+        cyl(0.11, 0.07, (x, 0, 0.66), gr, bevel=0.01, verts=24)
+        capsule((x, 0, 0.68), (x, 0, 1.08), 0.05, CHROME())
+        sph(0.13, (x, 0, 1.16), glow('beacon', (1.0, 0.72, 0.10), 5.0), seg=24)
+        cyl(0.07, 0.05, (x, 0, 1.30), P('tomato', coat=0.9), bevel=0.01, verts=16)
+    anchor('padS', 'top', project_later((0, 0, 0.63)))
+    anchor('padS', 'beaconL', project_later((-1.42, 0, 1.16)))
+    anchor('padS', 'beaconR', project_later((1.42, 0, 1.16)))
+
+
+def crAly():
+    """합금 상자 — 강철빛 화물 상자(앞 아래 위험 줄무늬 · 금속 모서리), 위로 잉곳 셋(은 둘 · 금 하나)."""
+    body = mat('steelcrate', (0.26, 0.38, 0.64), rough=0.22, coat=0.9)
+    box((1.0, 0.72, 0.56), (0, 0, H0 + 0.28), body, bevel=0.06)
+    box((1.02, 0.05, 0.14), (0, -0.36, H0 + 0.12), hazard_mat(scale=7.0), bevel=0.01)
+    for sx in (-1, 1):
+        box((0.08, 0.78, 0.6), (sx * 0.46, 0, H0 + 0.29), CHROME(), bevel=0.02)
+    box((0.9, 0.6, 0.03), (0, 0, H0 + 0.575), DARK(), bevel=0.0)
+    box((0.52, 0.24, 0.17), (-0.2, 0.06, H0 + 0.69), CHROME(), rot=(0, 0, rad(6)), bevel=0.04)
+    box((0.52, 0.24, 0.17), (0.22, -0.08, H0 + 0.69), CHROME(), rot=(0, 0, rad(-8)), bevel=0.04)
+    box((0.5, 0.24, 0.17), (0.0, 0.0, H0 + 0.86), GOLD(), rot=(0, 0, rad(3)), bevel=0.04)
+    # 앞면 작은 라벨(흰 판 + 사선 두 줄)
+    box((0.26, 0.04, 0.16), (-0.22, -0.375, H0 + 0.36), P('white', coat=0.7), bevel=0.03)
+
+
+def crPrp():
+    """추진제 통 — 보라 원통 탱크(흰 띠 둘 · 둥근 뚜껑 · 밸브 · 앞 불꽃 표지)."""
+    vio = mat('propvio', (0.52, 0.20, 0.98), rough=0.12, coat=1.0)
+    cyl(0.40, 0.84, (0, 0, H0 + 0.42), vio, bevel=0.07)
+    for z in (0.2, 0.64):
+        torus(0.405, 0.05, (0, 0, H0 + z), P('white', coat=0.9))
+    sph(0.40, (0, 0, H0 + 0.84), vio, scale=(1, 1, 0.4))
+    cyl(0.07, 0.14, (0.0, 0.02, H0 + 1.04), CHROME(), bevel=0.01, verts=20)
+    torus(0.13, 0.026, (0.0, 0.02, H0 + 1.12), P('tomato', coat=0.8))
+    cyl(0.03, 0.12, (0.17, 0.0, H0 + 0.99), CHROME(), rot=(0, rad(90), 0), bevel=0.0, verts=12)
+    # 앞 불꽃 표지 — 흰 둥근 판 위에 주황 물방울꼴 불꽃
+    cyl(0.14, 0.03, (0, -0.395, H0 + 0.42), P('white', coat=0.8), rot=(rad(90), 0, 0), bevel=0.01, verts=32)
+    f = sph(0.075, (0, -0.415, H0 + 0.40), glow('flame', (1.0, 0.45, 0.04), 3.0), scale=(1, 0.3, 1.2), seg=20)
+    cone(0.06, 0.0, 0.17, (0, -0.415, H0 + 0.52), glow('flame', (1.0, 0.45, 0.04), 3.0))
+    # 아래 작은 발
+    for sx in (-1, 1):
+        box((0.16, 0.5, 0.05), (sx * 0.28, 0, H0 + 0.0), P('graphite', coat=0.5), bevel=0.015)
+
+
+def crWet():
+    """물·식량 상자 — 하늘색 상자 · 흰 모서리 기둥, 앞면에 흰 물방울과 초록 잎, 위로 싹 둘."""
+    aq = mat('aqua', (0.05, 0.60, 1.0), rough=0.16, coat=1.0)
+    box((1.0, 0.74, 0.62), (0, 0, H0 + 0.31), aq, bevel=0.07)
+    for sx in (-1, 1):
+        box((0.09, 0.8, 0.66), (sx * 0.47, 0, H0 + 0.32), P('white', coat=0.9), bevel=0.03)
+    box((0.92, 0.66, 0.05), (0, 0, H0 + 0.64), P('white', coat=0.8), bevel=0.02)
+    dm = glow('drop', (0.94, 0.99, 1.0), 2.6)
+    sph(0.13, (-0.16, -0.385, H0 + 0.27), dm, scale=(1, 0.28, 1), seg=24)
+    cone(0.097, 0.0, 0.24, (-0.16, -0.385, H0 + 0.455), dm)
+    leaf = P('green', coat=0.9)
+    lf = sph(0.12, (0.2, -0.385, H0 + 0.37), leaf, scale=(0.5, 0.3, 1.1), seg=24)
+    lf.rotation_euler = (0, rad(28), 0)
+    lf2 = sph(0.10, (0.28, -0.385, H0 + 0.25), leaf, scale=(0.5, 0.3, 1.0), seg=24)
+    lf2.rotation_euler = (0, rad(-40), 0)
+    capsule((0.2, -0.39, H0 + 0.16), (0.2, -0.39, H0 + 0.33), 0.015, P('lime', coat=0.8))
+    # 위로 솟은 싹 둘
+    for x, hh in ((-0.2, 0.2), (0.15, 0.28)):
+        capsule((x, 0.02, H0 + 0.64), (x, 0.02, H0 + 0.64 + hh), 0.025, P('lime', coat=0.8))
+        for sx in (-1, 1):
+            e = sph(0.085, (x + sx * 0.07, 0.02, H0 + 0.64 + hh + 0.03), P('green', coat=0.9), scale=(1, 0.3, 0.5), seg=20)
+            e.rotation_euler = (0, rad(sx * -32), 0)
+
+
+# ── 놀이 A·C : 3/4 위에서 본 장난감
+def _crystal(par, r, h, loc, mt, tip=None):
+    """육각 기둥 + 뾰족한 끝. loc 은 바닥 중심(부모 좌표)."""
+    x, y, z = loc
+    a = cyl(r, h, (x, y, z + h / 2), mt, verts=6, bevel=0.0, parent=par)
+    b = cone(r, 0.0, tip if tip else r * 1.25, (x, y, z + h + (tip if tip else r * 1.25) / 2), mt, parent=par)
+    for o in (a, b):                 # 면이 또렷이 갈리게 납작 음영
+        for pl in o.data.polygons:
+            pl.use_smooth = False
+
+
+def gem():
+    """결정 군집 — 가운데 큰 육각 기둥(보랏빛) + 양옆 작은 둘(청록), 코팅 유리 같은 면, 바닥 작은 돌판."""
+    amy = mat('amethyst', (0.30, 0.05, 0.72), rough=0.12, coat=0.5, emit=(0.25, 0.04, 0.60), estr=0.18)
+    tea = mat('tealgem', (0.02, 0.55, 0.55), rough=0.12, coat=0.5, emit=(0.02, 0.45, 0.45), estr=0.18)
+    mnt = mat('mintgem', (0.10, 0.70, 0.46), rough=0.12, coat=0.5, emit=(0.06, 0.60, 0.35), estr=0.18)
+    boulder(0.5, (0.0, 0.04, H0 - 0.06), 29, P('slate', coat=0.5), squash=0.5)
+    boulder(0.2, (-0.5, -0.2, H0 - 0.03), 31, P('slate', coat=0.5), squash=0.6)
+    g0 = group('g0', rot=(rad(4), rad(-3), 0), loc=(0.0, 0.05, H0))
+    _crystal(g0, 0.30, 1.0, (0, 0, 0), amy, tip=0.75)
+    g1 = group('g1', rot=(rad(8), rad(28), rad(10)), loc=(-0.46, -0.16, H0 + 0.02))
+    _crystal(g1, 0.15, 0.40, (0, 0, 0), tea, tip=0.26)
+    g2 = group('g2', rot=(rad(-6), rad(-26), 0), loc=(0.48, -0.18, H0 + 0.02))
+    _crystal(g2, 0.13, 0.32, (0, 0, 0), mnt, tip=0.22)
+    g3 = group('g3', rot=(rad(-18), rad(10), 0), loc=(0.16, 0.40, H0 + 0.02))
+    _crystal(g3, 0.1, 0.26, (0, 0, 0), tea, tip=0.2)
+
+
+def _rover(arm=False, front=False):
+    """무인 탐사차 — 흰 몸통 · 바퀴 여섯(노란 허브) · 작은 태양 패널 · 안테나 · 전조등 · 카메라 머리. 왼쪽을 본다(-x). front 면 카메라 쪽(-y)을 본다."""
+    root = group('rvr', rot=(0, 0, rad(90) if front else 0), loc=(0, 0, 0))
+    cream = P('cream', coat=0.9)
+    white = P('white', coat=0.9)
+    gr = P('graphite', coat=0.6)
+    rub = RUBBER()
+    hub = P('mustard', coat=0.9)
+    # 바퀴 여섯 + 흔들이 팔
+    for sy in (-1, 1):
+        y = sy * 0.43
+        capsule((-0.56, y, 0.30), (0.0, y, 0.34), 0.04, gr, parent=root)
+        capsule((0.0, y, 0.34), (0.56, y, 0.30), 0.04, gr, parent=root)
+        for x in (-0.56, 0.0, 0.56):
+            cyl(0.22, 0.14, (x, y, H0 + 0.22), rub, rot=(rad(90), 0, 0), bevel=0.03, verts=32, parent=root)
+            cyl(0.11, 0.16, (x, y + sy * 0.005, H0 + 0.22), hub, rot=(rad(90), 0, 0), bevel=0.015, verts=24, parent=root)
+    # 몸통
+    box((1.18, 0.66, 0.34), (0.0, 0, 0.50), cream, bevel=0.09, parent=root)
+    box((1.06, 0.56, 0.06), (0.0, 0, 0.70), gr, bevel=0.025, parent=root)
+    box((0.04, 0.50, 0.14), (-0.60, 0, 0.52), DARK(), bevel=0.012, parent=root)           # 앞 어두운 판
+    # 전조등(앞 가운데) 한 개
+    sph(0.075, (-0.63, 0, 0.52), glow('lamp', (1.0, 0.92, 0.45), 8.0), scale=(0.7, 1, 1), seg=20, parent=root)
+    torus(0.085, 0.02, (-0.625, 0, 0.52), P('graphite', coat=0.5), rot=(0, rad(90), 0), parent=root)
+    # 태양 패널(뒤 위에 기울여)
+    pv = group('rpv', rot=(0, rad(-14), 0), loc=(0.20, 0, 0.78))
+    pv.parent = root
+    box((0.58, 0.46, 0.04), (0, 0, 0), GOLD(), bevel=0.015, parent=pv)
+    box((0.52, 0.40, 0.03), (0, 0, 0.012), solar_mat(0.11, 'solar_s'), bevel=0.006, parent=pv)
+    capsule((0.2, 0.0, 0.70), (0.2, 0.0, 0.80), 0.03, CHROME(), parent=root)
+    # 안테나(뒤 오른쪽) — 가는 막대 + 접시 + 붉은 끝
+    capsule((0.50, 0.22, 0.72), (0.50, 0.22, 1.06), 0.022, CHROME(), parent=root)
+    sph(0.065, (0.50, 0.22, 1.08), P('tomato', coat=1.0), seg=20, parent=root)
+    cone(0.0, 0.14, 0.07, (0.47, 0.22, 0.93), P('white', coat=0.9), rot=(0, rad(-28), 0), parent=root)
+    # 카메라 머리(앞 위)
+    capsule((-0.38, 0, 0.72), (-0.38, 0, 0.88), 0.03, CHROME(), parent=root)
+    box((0.2, 0.28, 0.14), (-0.40, 0, 0.96), white, bevel=0.045, parent=root)
+    for sy in (-1, 1):
+        sph(0.05, (-0.51, sy * 0.07, 0.96), glow('lens', (0.15, 0.55, 1.0), 2.0), scale=(0.6, 1, 1), seg=16, parent=root)
+    # 접이 팔(줍기 자세)
+    if arm:
+        arm_m = P('mustard', coat=0.9)
+        capsule((-0.52, 0.0, 0.62), (-0.86, 0.0, 0.94), 0.075, arm_m, parent=root)
+        sph(0.105, (-0.86, 0.0, 0.94), gr, seg=16, parent=root)
+        capsule((-0.86, 0.0, 0.94), (-1.06, 0.0, 0.50), 0.062, arm_m, parent=root)
+        sph(0.085, (-1.06, 0.0, 0.50), gr, seg=16, parent=root)
+        for sy in (-1, 1):
+            capsule((-1.06, sy * 0.07, 0.50), (-1.10, sy * 0.13, 0.28), 0.04, CHROME(), parent=root)
+        rk = boulder(0.15, (-1.10, 0.0, 0.25), 3, _flat_rock_mat(), squash=0.9)
+        rk.parent = root
+    else:
+        # 같은 칸 위치를 쓰는 짝(rvr_p)과 화면 경계를 맞추는 보이지 않는 자리표(렌더 안 됨) — 몸통이 두 칸에서 같은 크기·자리에 선다
+        if not front:
+            ph = box((0.1, 0.1, 0.1), (-1.14, 0.0, 0.25), None, bevel=0.0, parent=root)
+            ph.hide_render = True
+    return root
+
+
+def rvr_s():
+    _rover(False)
+    anchor('rvr_s', 'ant', project_later((0.50, 0.22, 1.14)))
+
+
+def rvr_p():
+    _rover(True)
+
+
+def rover():
+    _rover(False, front=True)
+
+
+def bcn():
+    """충전 패드 — 낮은 원형 판(흰 테두리 · 위험 줄무늬 옆면) + 모서리 불빛 둘. 쉐브론·맥박 링은 캔버스가 얹는다."""
+    gr = P('graphite', coat=0.6)
+    cyl(0.84, 0.12, (0, 0, H0 + 0.0), hazard_mat(scale=5.0), bevel=0.0, verts=64)
+    cyl(0.80, 0.05, (0, 0, H0 + 0.08), mat('bcndeck', (0.05, 0.06, 0.14), rough=0.85, coat=0.0), bevel=0.0, verts=64)
+    torus(0.82, 0.04, (0, 0, H0 + 0.09), P('white', coat=0.9))
+    for a in (200, 340):
+        x, y = 0.70 * math.cos(rad(a)), 0.70 * math.sin(rad(a)) * 0.9
+        cyl(0.09, 0.16, (x, y, H0 + 0.12), gr, bevel=0.012, verts=20)
+        sph(0.10, (x, y, H0 + 0.27), glow('bcnl', (0.25, 0.95, 0.40), 2.2), seg=20)
+    anchor('bcn', 'mid', project_later((0, 0, H0 + 0.1)))
+
+
+def _flat_rock_mat(name='rockblue'):
+    return mat(name, (0.20, 0.27, 0.44), rough=0.3, coat=0.35)
+
+
+def smp_rock():
+    """청회색 결정 암석 — 각진 덩이 둘 + 연보라 육각 결정이 비죽."""
+    m = _flat_rock_mat()
+    m2 = mat('rockblue2', (0.14, 0.19, 0.33), rough=0.3, coat=0.35)
+    boulder(0.58, (0.0, 0.04, H0), 61, m, squash=0.95)
+    boulder(0.32, (0.50, -0.30, H0 - 0.02), 67, m2, squash=0.9)
+    boulder(0.2, (-0.52, -0.28, H0 - 0.02), 71, m2, squash=0.85)
+    cr = mat('rockcrys', (0.42, 0.46, 0.95), rough=0.08, coat=1.0, emit=(0.30, 0.34, 0.85), estr=0.25)
+    for (x, y, rx, ry, r, h) in ((-0.10, 0.06, 6, 14, 0.15, 0.42), (0.16, 0.12, -8, -20, 0.115, 0.30)):
+        g = group('rc', rot=(rad(rx), rad(ry), 0), loc=(x, y, H0 + 0.34))
+        _crystal(g, r, h, (0, 0, 0), cr, tip=r * 1.5)
+
+
+def smp_ice():
+    """청록 얼음 덩어리 — 반짝이는 면의 낮은 다면체 + 흰 하이라이트 + 곁에 작은 얼음 알갱이."""
+    m = mat('iceblock', (0.02, 0.52, 0.62), rough=0.03, coat=1.0, emit=(0.02, 0.45, 0.55), estr=0.3)
+    m2 = mat('iceblock2', (0.22, 0.80, 0.88), rough=0.03, coat=1.0, emit=(0.12, 0.65, 0.75), estr=0.3)
+    boulder(0.60, (0.0, 0.02, H0), 83, m, squash=1.0)
+    boulder(0.30, (0.52, -0.32, H0 - 0.02), 87, m2, squash=0.95)
+    boulder(0.2, (-0.5, -0.3, H0 - 0.02), 89, m2, squash=0.9)
+    for (x, y, rx, ry, r, h) in ((0.12, 0.10, 8, 12, 0.14, 0.34), (-0.16, 0.14, -10, -16, 0.10, 0.24)):   # 위로 솟은 서리 결정
+        g = group('ic', rot=(rad(rx), rad(ry), 0), loc=(x, y, H0 + 0.42))
+        _crystal(g, r, h, (0, 0, 0), m2, tip=r * 1.4)
+
+
+def smp_chip():
+    """반쯤 묻힌 금색 옛 기록판 — 앞으로 살짝 기운 금빛 판(점 셋 · 홈 두 줄 · 작은 표시등), 거무스름한 흙 둔덕이 뒤와 옆을 덮는다."""
+    gm = mat('plate', (1.0, 0.70, 0.16), rough=0.22, metal=0.45, coat=0.7)
+    soil = mat('dust', (0.20, 0.17, 0.19), rough=0.8, coat=0.1)
+    pg = group('plateg', rot=(rad(-16), rad(5), rad(-8)), loc=(0.0, -0.04, H0 + 0.17))
+    box((0.96, 0.68, 0.10), (0, 0, 0), gm, bevel=0.035, parent=pg)
+    dk = mat('platedk', (0.10, 0.07, 0.05), rough=0.4, coat=0.3)
+    for i in range(3):
+        sph(0.05, (-0.30 + i * 0.12, 0.18, 0.055), dk, scale=(1, 1, 0.4), seg=16, parent=pg)
+    box((0.56, 0.05, 0.03), (0.08, -0.02, 0.052), dk, bevel=0.01, parent=pg)
+    box((0.30, 0.05, 0.03), (-0.1, -0.15, 0.052), dk, bevel=0.01, parent=pg)
+    box((0.1, 0.1, 0.03), (0.34, 0.18, 0.055), glow('chipled', (0.3, 1.0, 0.6), 5.0), bevel=0.01, parent=pg)
+    boulder(0.70, (-0.05, 0.40, H0 - 0.12), 91, soil, squash=0.5)
+    boulder(0.44, (0.62, 0.04, H0 - 0.12), 93, soil, squash=0.5)
+    boulder(0.36, (-0.66, 0.0, H0 - 0.10), 95, soil, squash=0.5)
+    boulder(0.2, (0.42, -0.42, H0 - 0.06), 97, soil, squash=0.6)
+    boulder(0.12, (-0.5, -0.4, H0 - 0.02), 99, mat('dust2', (0.34, 0.30, 0.32), rough=0.7, coat=0.1), squash=0.7)
+
+
 # ════════════ 렌더 ════════════
 _PROJ = []
 
@@ -1062,9 +1440,17 @@ TOYS = {
     'gh': (gh, False), 'scaffold': (scaffold, False),
     'ground': (lambda: tile_ground(1), False), 'ground2': (lambda: tile_ground(2), False),
     'ground3': (lambda: tile_ground(3), False), 'rock': (tile_rock, False), 'rock2': (tile_rock2, False),
+    # 놀이 3종 새 칸(OUTPOST_PLAY.md §4.4) + 첫 조각이 비워 둔 예약칸 중 놀이가 쓰는 둘(rover 정면 · bcn 충전 패드)
+    'podS': (podS, False), 'podBent': (podBent, False), 'podOpen': (podOpen, False), 'padS': (padS, True),
+    'crAly': (crAly, False), 'crPrp': (crPrp, False), 'crWet': (crWet, False),
+    'gem': (gem, False), 'rvr_s': (rvr_s, False), 'rvr_p': (rvr_p, False),
+    'smp_rock': (smp_rock, False), 'smp_ice': (smp_ice, False), 'smp_chip': (smp_chip, False),
+    'rover': (rover, False), 'bcn': (bcn, False),
 }
 ORDER = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold',
-         'ground', 'ground2', 'ground3', 'rock', 'rock2']
+         'ground', 'ground2', 'ground3', 'rock', 'rock2',
+         'podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet',
+         'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn']
 TERRAIN = ('ground', 'ground2', 'ground3', 'rock', 'rock2')
 
 
@@ -1079,12 +1465,15 @@ def main():
             out_anch = {}
     for nm in names:
         fn, wide = TOYS[nm]
-        sc = studio(wide)
+        sc = studio(wide, TILTS.get(nm, SIDE_TILT if nm in SIDE else None))
         del _PROJ[:]
         fn()
         cam = sc.camera
         if nm not in TERRAIN:
-            S, fr = fit_camera(sc, wide, 3.2 if wide else 1.6, 4.2 if wide else 2.1)
+            isnew = nm in NEWCELLS or nm == 'padS'
+            S, fr = fit_camera(sc, wide, 3.2 if wide else (1.0 if isnew else 1.6), 4.2 if wide else (3.2 if isnew else 2.1),
+                               fit=NEWFIT if isnew else None)
+            bpy.context.view_layer.update()          # 카메라를 옮겼으니 행렬을 새로 — 기준점 투영이 어긋나지 않게
             print("FIT", nm, "ortho %.3f" % S, "fill w/h %.2f/%.2f" % fr, flush=True)
         if nm in _ANCH:
             res = {}

@@ -693,7 +693,10 @@ test('W-F2: a clock that was ahead once does not freeze the outpost after it is 
   // 개척지 쪽 행동(심기·수확)도 앞선 t 때문에 얼지 않는다
   Z.save.commit((s) => { s.bs.b.m01.t = T + 24 * H; });
   clock = T + H;
-  assert.ok(Z.outpostOps.view('m01', clock).base.t <= clock || true);
+  let seenT = null;                                                 // 거래(tx)는 앞선 t 를 지금으로 당겨서 본다 — 보기(view)는 저장된 값을 그대로 돌려준다
+  const txr = Z.outpostOps._play.tx('m01', true, (c) => { seenT = c.base.t; return { ok: true }; });
+  assert.ok(txr && txr.ok === true, JSON.stringify(txr));
+  assert.ok(seenT !== null && seenT <= clock, 'tx 가 본 base.t ' + seenT + ' ≤ ' + clock);
 });
 test('W-F3: a bs from a newer build is left byte-identical by pending/collect/settle', () => {
   const { Z, st } = oneOutpost();

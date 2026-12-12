@@ -214,6 +214,12 @@ function build(){
   /* 밤·새벽 빛 — 땅 위 한 겹(모듈은 그 밑이라 읽힌다) */
   E.nite = el('div', 'szf-op-nite'); E.nite.setAttribute('aria-hidden', 'true');
   E.fin.append(E.nite);
+  /* 작전판의 장식 신호 둘 — 비상호작용(pointer-events none · aria-hidden). 윗줄 양끝의 빈 구석 두 칸(0,0)·(5,0)에 앉아 칸 탭을 가로채지 않는다 */
+  E.cues = el('div', 'szf-op-cues'); E.cues.setAttribute('aria-hidden', 'true');
+  E.cuePb = el('i', 'szf-op-cue pb'); E.cuePb.hidden = true;
+  E.cueRv = el('i', 'szf-op-cue rv'); E.cueRv.hidden = true;
+  E.cues.append(E.cueRv, E.cuePb);
+  E.fin.append(E.cues);
   /* 작업 바 · 확인 바 · 트레이 */
   E.act = el('div', 'szf-op-act');
   E.stock = el('button', 'szf-op-stock', '<span class="r">' + ic('kit', 15) + '<b class="szf-num"></b></span>');
@@ -223,13 +229,15 @@ function build(){
   E.aSv = mk('survey', 'vein', openSurvey); E.aSv.setAttribute('aria-label', t('op.ui.survey'));
   E.aSo = mk('solar', 'sun', openSolar); E.aSo.setAttribute('aria-label', t('op.ui.solar'));
   E.aHv = mk('harvest', 'ripe', openHarvest); E.aHv.setAttribute('aria-label', t('op.ui.harvest'));
+  /* 작전판(OUTPOST_PLAY.md 1.1) — 첫 씨앗을 심은 뒤부터 보인다. 이름·번역은 56-opboard.js 가 낱말 표를 가진다 */
+  E.aBd = mk('board', 'chal', openBoard); E.aBd.setAttribute('aria-label', t('op.bd.open')); E.aBd.hidden = true;
   E.aCo = el('button', 'szf-op-a collect', '<span class="ci"></span><span class="cs"></span><em class="dt"></em>'); E.aCo.dataset.a = 'collect'; press(E.aCo, doCollect);
   E.aCo.setAttribute('aria-label', t('collect'));
   E.cap = el('button', 'szf-op-cap', '<b>MAX</b>'); E.cap.hidden = true; E.cap.type = 'button'; E.cap.setAttribute('aria-label', t('op.ui.capped'));
   press(E.cap, () => toast({ icon: 'flag', text: t('op.ui.capped'), ms: 1600 }));
   /* 되돌리기 칩은 작업 바 안(수령 단추 자리)에 앉는다 — 땅 칸을 덮지 않는다 */
   E.undo = el('div', 'szf-op-undo'); E.undo.hidden = true;
-  E.act.append(E.stock, E.aSv, E.aSo, E.aHv, E.undo, E.aCo, E.cap);
+  E.act.append(E.stock, E.aSv, E.aSo, E.aHv, E.aBd, E.undo, E.aCo, E.cap);
   E.cfm = el('div', 'szf-op-cfm'); E.cfm.hidden = true;
   E.cNo = el('button', 'szf-op-cno', ic('close', 24)); E.cNo.setAttribute('aria-label', t('op.ui.cancel')); press(E.cNo, cancelPend);
   E.cInfo = el('div', 'szf-op-cinfo');
@@ -298,6 +306,7 @@ function fit(force){
   S.cell = c;
   const R = S.root;
   R.style.setProperty('--op-c', c + 'px');
+  R.style.setProperty('--op-cue', (c * .84).toFixed(1) + 'px');
   R.style.setProperty('--op-st', sa.t + 'px');
   R.style.setProperty('--op-sb', sa.b + 'px');
   R.classList.toggle('tiny', c < 52);
@@ -710,6 +719,7 @@ function renderAct(v){
   E.aHv.hidden = !(S.ripeSet && (S.ripeSet.size > 0 || S.hasGh));
   E.aHv.classList.toggle('ripe', ripe > 0);
   E.aHv.querySelector('.dt').textContent = ripe > 0 ? String(ripe) : '';
+  renderBoardBtn(v);
   /* 수령: 쌓인 것이 있으면 자원 아이콘 + 수량(허브와 같은 얼굴), 없으면 다음 한 알까지의 시간 */
   let pd = { prp: 0, aly: 0, dat: 0, full: false };
   try{ pd = SZF.econ.pending(now()); }catch(_){}
@@ -723,7 +733,9 @@ function renderAct(v){
     if(cs.dataset.s !== sig){
       cs.dataset.s = sig;
       ci.innerHTML = SZF.icon('down', 22);
-      cs.innerHTML = ['prp', 'aly', 'dat'].filter(r => pd[r] > 0).map(r => '<span class="' + r + '">' + SZF.icon(r, 14) + '<b class="szf-num">' + SZF.fmt(pd[r]) + '</b></span>').join('');
+      /* 폭 ≤ 359px 에서는 가장 많은 자원 하나(.big)만 보인다 — 45-outpost.css */
+      const bigR = ['prp', 'aly', 'dat'].reduce((m, r) => (pd[r] > pd[m] ? r : m), 'prp');
+      cs.innerHTML = ['prp', 'aly', 'dat'].filter(r => pd[r] > 0).map(r => '<span class="' + r + (r === bigR ? ' big' : '') + '">' + SZF.icon(r, 14) + '<b class="szf-num">' + SZF.fmt(pd[r]) + '</b></span>').join('');
     }
   } else {
     const t0 = now(), ms = nextReadyMs(v);
@@ -741,6 +753,52 @@ function renderAct(v){
   const st = v.st || {};
   const capped = !!(st.rate && st.rateCapped && ['prp', 'aly', 'dat'].some(r => (+st.rate[r] || 0) > (+st.rateCapped[r] || 0) + 1e-6));
   E.cap.hidden = !capped;
+}
+
+/* 작전판 단추 — 비트 16(첫 씨앗)이 켜진 뒤 보이고, 보일 놀이 카드가 하나라도 있을 때만. 숫자 = 오늘 아직 안 만진 놀이 수.
+   비트 1024(균형) 전에는 조용히 있다. 맥박은 1024 뒤 이 세션에서 처음 보일 때 한 번(저장 안 함, sessionStorage) */
+function openBoard(){
+  const B = SZF.opBoard;
+  if(!S || !B || !B.open) return;
+  sfx('opSel'); hap(6);
+  B.open(S.id);
+}
+/* 포드가 오늘 아직 안 내렸으면 비콘이 깜박이고, 탐사차가 오늘 아직 안 나갔으면 작은 탐사차가 서 있다(둘 다 '오늘 안 만짐' = 카드 fresh) */
+function renderCues(on){
+  const E = S.e;
+  let f = { pod: false, rover: false };
+  try{ if(on && SZF.opBoard && SZF.opBoard.fresh) f = SZF.opBoard.fresh(); }catch(_){}
+  if(E.cuePb.hidden === !!f.pod) E.cuePb.hidden = !f.pod;
+  if(E.cueRv.hidden === !!f.rover) E.cueRv.hidden = !f.rover;
+  if(f.rover && !E.cueRv.firstChild){
+    try{ const sp = art() && art().sprite && art().sprite('rover'); if(sp) E.cueRv.append(sp); }catch(_){}
+  }
+}
+function renderBoardBtn(v){
+  const E = S.e, B = SZF.opBoard;
+  const tut = (v.bs && v.bs.tut) | 0;
+  let on = false, n = 0;
+  try{ on = !!((tut & 16) && B && B.avail && B.avail() > 0); if(on) n = B.count() | 0; }catch(_){ on = false; }
+  if(E.aBd.hidden === on) E.aBd.hidden = !on;
+  S.root.classList.toggle('bd-on', on);   // 폭 ≤419px 에서 작업 바 압축(45-outpost.css)
+  renderCues(on && !!(tut & 1024));       // 장식 신호(포드 비콘·탐사차)는 균형(1024) 전엔 없다 — 튜토리얼 손가락·건너뛰기를 가리지 않게
+  if(!on) return;
+  const dt = E.aBd.querySelector('.dt'), txt = n > 0 ? String(n) : '';
+  if(dt.textContent !== txt) dt.textContent = txt;
+  E.aBd.classList.toggle('fresh', n > 0);
+  if((tut & 1024) && !S.bdPulsed){
+    S.bdPulsed = true;
+    let seen = false;
+    try{ seen = root.sessionStorage.getItem('szf_bd_seen') === '1'; }catch(_){}
+    if(!seen){
+      try{ root.sessionStorage.setItem('szf_bd_seen', '1'); }catch(_){}
+      setTimeout(() => {
+        if(!S || E.aBd.hidden) return;
+        pulseBtn(E.aBd);
+        if(!ui.calm){ E.aBd.classList.add('ring'); setTimeout(() => E.aBd.classList.remove('ring'), 2600); }
+      }, 700);
+    }
+  }
 }
 
 /* 트레이 순서는 햇빛을 따른다 — 어두운 곳에서 패널부터 권하면 전력 0 인 기지가 된다.
@@ -1008,6 +1066,7 @@ function renderUndo(){
   if(u.hidden){
     u.hidden = false;
     u.innerHTML = ic('undo', 20) + '<b>' + t('op.ui.undo') + '</b><i class="ring"></i>';
+    u.setAttribute('aria-label', t('op.ui.undo'));
     u.onclick = () => { if(S && S.undo) doUndo(); };
     if(!u.dataset.b){ u.dataset.b = '1'; }
   }
@@ -1160,7 +1219,7 @@ function onDown(ev){
     if(kind === 'mod' && m && m.built && !m.moving){
       p.timer = setTimeout(() => { if(S && S.ptr === p && !p.moved){ startLift(p); } }, 430);
     }
-  } else if(kind === 'free'){ p.mode = 'sweep'; }
+  } else if(kind === 'free' || kind === 'rock'){ p.mode = 'sweep'; }   /* 바위 칸에서 시작한 쓸기도 수확이 된다(바위 자리는 거점마다 달라서, 온실 옆이 바위면 쓸기가 안 먹혔다). 안 움직이면 예전처럼 그 칸을 누른 것 */
 }
 function ghostPrep(){
   if(!S.arm || S.arm === 'tube') return false;

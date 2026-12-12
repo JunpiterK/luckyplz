@@ -351,7 +351,13 @@
     return o;
   }
   const cloneBs = (bs) => Object.assign({}, bs);
-  function emptyBs() { return { v: 1, kit: 0, kc: 0, gift: 0, nb: 0, fk: 0, hv: 0, hvk: 0, ar: 1, tut: 0, b: {} }; }
+  // 놀이 3종(OUTPOST_PLAY.md 2.2절)의 평평한 숫자 키 20개. 객체가 아니라 숫자인 이유: 옛 페이지의 safeExtra 가 숫자는 그대로 남긴다. bs.v 는 1 그대로.
+  function emptyBs() {
+    return { v: 1, kit: 0, kc: 0, gift: 0, nb: 0, fk: 0, hv: 0, hvk: 0, ar: 1, tut: 0,
+      pk_d: 0, dyd: 0, dyn: 0, dys: 0, dyb: 0, dym: 0, dyq: 0, dyf: 0,
+      pod_n: 0, pod_d: 0, pod_dn: 0, pod_kd: 0, pod_dd: 0, pod_st: 0, pod_tu: 0,
+      rv_d: 0, rv_f: 0, rv_0: 0, rv_1: 0, rv_2: 0, b: {} };
+  }
   function newBase(id, now) { return { t: now, n: 0, su: 0, vg: -1, w: 20, f: 20, tun: 0, tq: 0, sv: 0, acc: { prp: 0, aly: 0, dat: 0 }, m: [] }; }
   function withBs(bs, id, base) { const o = cloneBs(bs); o.b = Object.assign({}, bs.b); o.b[id] = base; return o; }
 
@@ -746,6 +752,12 @@
   /* ------------------------------------------------------------------ sanitize */
   function cleanInt(v, lo, hi, def) { return (fin(v) && Math.floor(v) === v) ? clamp(v, lo, hi) : def; }
   function cleanNum(v, lo, hi, def) { return fin(v) ? clamp(v, lo, hi) : def; }
+  // 탐사차 슬롯 24비트 기록: 정수·범위 밖이면 0, 필드가 표 범위를 넘으면(aly·prp>20, water>12, food>4) 통째로 0
+  function cleanRv(v) {
+    if (!fin(v) || Math.floor(v) !== v || v < 0 || v > 16777215) return 0;
+    if ((v & 31) > 20 || ((v >>> 5) & 31) > 20 || ((v >>> 11) & 15) > 12 || ((v >>> 15) & 7) > 4) return 0;
+    return v;
+  }
   function safeExtra(v) {
     if (typeof v === 'number') return fin(v) ? v : undefined;
     if (typeof v === 'boolean') return v;
@@ -843,6 +855,26 @@
         case 'hvk': out.hvk = cleanInt(v, 0, 15, 0); break;
         case 'ar': out.ar = v === 0 || v === false ? 0 : 1; break;
         case 'tut': out.tut = cleanInt(v, 0, 8191, 0); break;
+        case 'pk_d': out.pk_d = cleanInt(v, 0, 1e6, 0); break;
+        case 'dyd': out.dyd = cleanInt(v, 0, 4000000, 0); break;
+        case 'dyn': out.dyn = cleanInt(v, 0, 100000, 0); break;
+        case 'dys': out.dys = cleanInt(v, 0, 100000, 0); break;
+        case 'dyb': out.dyb = cleanInt(v, 0, 100000, 0); break;
+        case 'dym': out.dym = fin(v) ? (v >>> 0) : 0; break;
+        case 'dyq': out.dyq = cleanInt(v, 0, 3, 0); break;
+        case 'dyf': out.dyf = v === 1 || v === true ? 1 : 0; break;
+        case 'pod_n': out.pod_n = cleanInt(v, 0, 1e6, 0); break;
+        case 'pod_d': out.pod_d = cleanInt(v, 0, 1e6, 0); break;
+        case 'pod_dn': out.pod_dn = cleanInt(v, 0, 3, 0); break;
+        case 'pod_kd': out.pod_kd = cleanInt(v, 0, 1e6, 0); break;
+        case 'pod_dd': out.pod_dd = cleanInt(v, 0, 2, 0); break;
+        case 'pod_st': out.pod_st = cleanInt(v, 0, 9, 0); break;
+        case 'pod_tu': out.pod_tu = v === 1 || v === true ? 1 : 0; break;
+        case 'rv_d': out.rv_d = cleanInt(v, 0, 1e6, 0); break;
+        case 'rv_f': out.rv_f = cleanInt(v, 0, 1e6, 0); break;
+        case 'rv_0': out.rv_0 = cleanRv(v); break;
+        case 'rv_1': out.rv_1 = cleanRv(v); break;
+        case 'rv_2': out.rv_2 = cleanRv(v); break;
         case 'b': {
           const nb = {};
           if (isObj(v)) Object.keys(v).forEach((id) => {
@@ -857,8 +889,28 @@
     });
     const def = emptyBs();
     Object.keys(def).forEach((k) => { if (!(k in out)) out[k] = def[k]; });
+    // 지층 칸끼리의 관계: 연속 ≤ 누적, 최고 연속 ≥ 연속 · ≤ 누적 (키 순서가 어떻든 채운 뒤에 맞춘다)
+    out.dys = Math.min(out.dys, out.dyn);
+    out.dyb = Math.min(Math.max(out.dyb, out.dys), out.dyn);
     return out;
   }
+
+  /* ------------------------------------------------------------------ 놀이 3종 공용 순수 함수 (OUTPOST_PLAY.md 4.5절) */
+  const DAY_MS = 86400000;
+  const play = {
+    // 저장이 지키는 날짜 상한(1e6일 ≈ 서기 4707년)을 넘는 시계는 '날짜 없음'(-1) — 넘는 날을 저장하면 다시 읽을 때 깎여서 그날 보상을 또 받을 수 있다
+    dayOf: function (ms) { if (!(typeof ms === 'number' && isFinite(ms) && ms >= 0)) return -1; const d = Math.floor(ms / DAY_MS); return d > 1000000 ? -1 : d; },
+    clampDay: function (stored, dn) { return stored > dn + 1 ? dn + 1 : stored; },
+    untilMs: function (now) {
+      if (typeof now !== 'number' || !isFinite(now) || now < 0) return DAY_MS;
+      return DAY_MS - (now % DAY_MS);
+    },
+    hoursLeft: function (now) { return Math.max(1, Math.min(24, Math.ceil(play.untilMs(now) / 3.6e6))); },
+    kitFree: function (bs, day) { return ((bs.kit | 0) < 6) && ((bs.pk_d | 0) !== day); },
+    kitTake: function (bs, day) { const o = Object.assign({}, bs); o.kit = Math.min(6, (bs.kit | 0) + 1); o.pk_d = day; return o; },
+    mul: function (seed) { return mulberry(seed); },
+    fnv: function (str) { return fnv1a32(str); }
+  };
 
   /* ------------------------------------------------------------------ 지층 두드리기 */
   function shapeOf(frame, flip, kind) {
@@ -1080,7 +1132,7 @@
     fnv1a32: fnv1a32, eligible: eligible, site: site,
     cost: cost, canPlace: canPlace, place: place, tubePath: tubePath, move: move, remove: remove, assist: assist, hurry: hurry,
     steady: steady, advance: advance, bars: bars, deltaIf: deltaIf, preview: preview, collectAll: collectAll, badge: badge,
-    kits: kits, gift: gift, tutNext: tutNext, emptyBs: emptyBs, newBase: newBase, sanitize: sanitize,
+    kits: kits, gift: gift, tutNext: tutNext, emptyBs: emptyBs, newBase: newBase, sanitize: sanitize, play: play,
     survey: {
       seedOf: surveySeed, make: surveyMake, pre: surveyPre, ping: surveyPing, limits: surveyLimits, grade: surveyGrade,
       cost: surveyCost, finish: surveyFinish, begin: surveyBegin, hypotheses: surveyHyp

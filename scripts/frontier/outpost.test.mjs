@@ -515,7 +515,7 @@ test('sanitize: 해로운 입력', () => {
   assert.deepEqual(mk('x'), []);
   assert.deepEqual(mk(new Array(5000).fill(['so', 1, 1, 0, 0])).length, 1);
   // 멱등 · 올바른 저장은 바이트 불변
-  const good = { v: 1, kit: 2, kc: 2, gift: 1, nb: 5, fk: 3, hv: 2, hvk: 1, ar: 1, tut: 7, b: { m01: { t: 5, n: 1, su: 0, vg: 2, w: 12.5, f: 10, tun: 0, tq: 0, sv: 0, acc: { prp: 1.5, aly: 0, dat: 0 }, m: [['so', 2, 5, 0, 0], ['gh', 1, 5, 99, 0, 1, 2, 20, 0, 0, 0]] } } };
+  const good = { v: 1, kit: 2, kc: 2, gift: 1, nb: 5, fk: 3, hv: 2, hvk: 1, ar: 1, tut: 7, b: { m01: { t: 5, n: 1, su: 0, vg: 2, w: 12.5, f: 10, tun: 0, tq: 0, sv: 0, acc: { prp: 1.5, aly: 0, dat: 0 }, m: [['so', 2, 5, 0, 0], ['gh', 1, 5, 99, 0, 1, 2, 20, 0, 0, 0]] } } , pk_d: 0, dyd: 0, dyn: 0, dys: 0, dyb: 0, dym: 0, dyq: 0, dyf: 0, pod_n: 0, pod_d: 0, pod_dn: 0, pod_kd: 0, pod_dd: 0, pod_st: 0, pod_tu: 0, rv_d: 0, rv_f: 0, rv_0: 0, rv_1: 0, rv_2: 0 };
   assert.equal(J(S(good)), J(good)); assert.equal(J(S(S(evil))), J(S(evil)));
   assert.equal(J(S({ v: 1 })), J(Z.emptyBs()) );
   // 크기: 17곳 전부 모듈 34개 = MAX_CODE(120000 자, base64) 안
@@ -645,7 +645,7 @@ test('sanitize: 작물 시간·모듈 개수·조율 끝·acc 상한을 표와 �
   assert.ok(b.tun <= 1700000000000 + 60 * 24 * 3600000, 'tun ' + b.tun);
   assert.ok(b.acc.prp <= 6.4 * 5 * 12 + 1e-9 && b.acc.aly <= 4.8 * 5 * 12 + 1e-9 && b.acc.dat <= 2.4 * 5 * 12 + 1e-9, J(b.acc));
   // 정상 저장은 그대로(조율 중·작물 자람 포함)
-  const good = { v: 1, kit: 2, kc: 2, gift: 1, nb: 5, fk: 3, hv: 2, hvk: 1, ar: 1, tut: 7, b: { m01: { t: 1700000000000, n: 1, su: 0, vg: 2, w: 12.5, f: 10, tun: 1700000000000 + 12 * 3600000, tq: 2, sv: 0, acc: { prp: 1.5, aly: 0, dat: 0 }, m: [['so', 2, 5, 0, 0], ['gh', 1, 5, 99, 0, 4, 100, crop, 0, 0, 0]] } } };
+  const good = { v: 1, kit: 2, kc: 2, gift: 1, nb: 5, fk: 3, hv: 2, hvk: 1, ar: 1, tut: 7, b: { m01: { t: 1700000000000, n: 1, su: 0, vg: 2, w: 12.5, f: 10, tun: 1700000000000 + 12 * 3600000, tq: 2, sv: 0, acc: { prp: 1.5, aly: 0, dat: 0 }, m: [['so', 2, 5, 0, 0], ['gh', 1, 5, 99, 0, 4, 100, crop, 0, 0, 0]] } } , pk_d: 0, dyd: 0, dyn: 0, dys: 0, dyb: 0, dym: 0, dyq: 0, dyf: 0, pod_n: 0, pod_d: 0, pod_dn: 0, pod_kd: 0, pod_dd: 0, pod_st: 0, pod_tu: 0, rv_d: 0, rv_f: 0, rv_0: 0, rv_1: 0, rv_2: 0 };
   assert.equal(J(S(good)), J(good));
 });
 
@@ -669,12 +669,13 @@ function i18nBlocks(f) {
 }
 test('번역: ja·zh·es·pt 가 ko 의 op.* 키를 전부 갖고 {자리표시자}가 같다', () => {
   const ko = Object.assign({}, DD.TEXT.ko), en = Object.assign({}, DD.TEXT.en);
-  ['45-outpost.js', '48-opsurvey.js', '49-opsolar.js', '51-opfarm.js'].forEach((f) => {
+  ['45-outpost.js', '48-opsurvey.js', '49-opsolar.js', '51-opfarm.js', '53-opdaily.js', '54-oppod.js', '55-oprover.js', '56-opboard.js'].forEach((f) => {
     const bl = i18nBlocks(f); assert.ok(bl.length >= 1, f + ' 에 낱말 표가 있다');
     bl.forEach((b) => { Object.assign(ko, b.ko); Object.assign(en, b.en); });
   });
   const keys = Object.keys(ko).sort();
-  assert.ok(keys.length >= 142, '낱말 ' + keys.length + '개');
+  assert.ok(keys.length >= 232, '낱말 ' + keys.length + '개');
+  ['op.bd.', 'op.dy.', 'op.pd.', 'op.rv.'].forEach((ns) => assert.ok(keys.some((k) => k.indexOf(ns) === 0), ns + ' 낱말(작전판·세 놀이)이 표에 있다'));
   assert.deepEqual(Object.keys(en).sort(), keys, 'en 과 ko 의 키가 같다');
   run('23-outpostlang.js');
   const L = globalThis.SZF.outpostLang;

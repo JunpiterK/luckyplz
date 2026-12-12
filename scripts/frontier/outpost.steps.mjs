@@ -259,6 +259,8 @@ async function opening(p, o) {
   await shot(p, '09-after-farm-btn');
   ok(await p.eval(`!!document.querySelector('.szf-hs .fm-s')`), '온실 화면에 트레이가 보인다');
   ok(!(await p.eval(`[].some.call(document.querySelectorAll('.szf-toast,.szf-tst,.szf-ui-toast'),function(e){return /넓어/.test(e.innerText);})`)), '말풍선 단추를 눌렀는데 밑의 안개 칸까지 눌려 "땅이 넓어져요" 알림이 뜨지 않았다');
+  /* 작전판(작업 바의 놀이 단추) — 첫 씨앗 전에는 없다 */
+  ok(await p.eval(`(function(){var e=document.querySelector('.szf-op-a.board'); return !e || e.hidden || getComputedStyle(e).display==='none';})()`), '첫 씨앗을 심기 전에는 작전판 단추가 없다(숨어 있다)');
   await tapSel(p, '.szf-hs .fm-s', '첫 빈 트레이'); await p.sleep(900);
   await shot(p, '10-planted');
   const pl = await J(p, `JSON.stringify(SZF.save.get().bs.b.m01.m.filter(function(q){return q[0]==='gh';}))`);
@@ -267,6 +269,16 @@ async function opening(p, o) {
   await closeHs(p); await p.sleep(500);
   ok(!(await p.eval(`!!document.querySelector('.szf-hs')`)), '온실 화면을 닫으면 개척지로 돌아온다');
   await shot(p, '11-back-planted');
+  /* 첫 씨앗(비트 16) 직후 — 작전판 단추가 조용히 나타나고, 손가락 안내의 목표를 가리지 않는다 */
+  await p.waitFor(`(function(){var e=document.querySelector('.szf-op-a.board'); return e && !e.hidden && getComputedStyle(e).display!=='none';})()`, 4000);
+  const bd = await J(p, `(function(){var e=document.querySelector('.szf-op-a.board'), d=e.querySelector('.dt'); return JSON.stringify({ring:e.classList.contains('ring'), txt:d?d.textContent:'', fresh:e.classList.contains('fresh')});})()`);
+  ok(!bd.ring, '첫 씨앗 직후 작전판 단추가 보이고 맥박 고리가 없다 (' + JSON.stringify(bd) + ')');
+  ok(/^[1-9]\d*$/.test(bd.txt), '작전판 단추 배지에 숫자가 보인다 (' + bd.txt + ')');
+  const cov = await p.eval(`(function(){var t=document.querySelector('.szf-op .is-tut'); if(!t) return 'no-target'; var r=t.getBoundingClientRect(); var x=r.left+r.width/2, y=r.top+r.height/2; var h=document.elementFromPoint(x,y); if(!h) return 'null'; return (t===h||t.contains(h)) ? 'ok' : 'covered:'+(h.className||h.tagName);})()`);
+  ok(cov === 'ok', '손가락 안내의 목표 한가운데를 작전판 단추가 가리지 않는다 (' + cov + ')');
+  const fov = await p.eval(`(function(){var f=document.querySelector('.szf-op-tf'), b=document.querySelector('.szf-op-a.board').getBoundingClientRect(); if(!f||f.hidden) return 'no-finger'; var r=f.getBoundingClientRect(); return (Math.min(r.right,b.right)-Math.max(r.left,b.left)>1 && Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1) ? 'overlap' : 'ok';})()`);
+  ok(fov === 'ok' || fov === 'no-finger', '손가락 유령이 작전판 단추와 겹치지 않는다 (' + fov + ')');
+
 }
 
 /* ───────── 2) 폰 · 지층 → 시추기·분해기 → 패널 3 → 수확 → 햇빛 → 균형 ───────── */
@@ -348,7 +360,19 @@ async function rest(p) {
   await shot(p, '40-ripe');
   const hv = await rect(p, '.szf-op-a.harvest');
   ok(hv && !hv.hid && hv.disp !== 'none', '익으면 수확 단추가 보인다');
-  const a = await cellPt(p, 0, 5), b = await cellPt(p, 1, 5), c = await cellPt(p, 1, 4);
+  /* 쓸기는 바위 칸에서 시작해도 먹어야 한다(바위 자리는 거점마다 다르다 — 온실 옆 (0,5) 가 바위인 판에서 수확이 안 됐다). 바위가 있으면 일부러 거기서 시작한다 */
+  const rk = await J(p, `(function(){var best=null; [].forEach.call(document.querySelectorAll('.szf-op-c.is-rock'),function(e){var x=+e.dataset.x,y=+e.dataset.y; if(!best||y>best.y||(y===best.y&&x<best.x)) best={x:x,y:y};}); return JSON.stringify(best);})()`);
+  note('쓸기 시작 칸: ' + (rk ? '바위 (' + rk.x + ',' + rk.y + ')' : '빈 칸 (0,5) — 이 판에는 열린 땅에 바위가 없다'));
+  if (rk) {   /* 바위를 누르고 떼기만 하면 예전처럼 '바위' 안내가 뜨고 수확은 일어나지 않는다(쓸기가 누르기를 삼키지 않는다) */
+    const hv0 = (await J(p, `JSON.stringify(SZF.save.get().bs.hv)`)) | 0;
+    const rp = await cellPt(p, rk.x, rk.y);
+    await p.tap(rp[0], rp[1]);
+    let said = true; try { await p.waitFor(`[].some.call(document.querySelectorAll('.szf-toast'),function(e){return e.offsetWidth>0;})`, 1500); } catch (e) { said = false; }
+    ok(said, '바위를 누르고 떼면 안내가 뜬다');
+    ok(((await J(p, `JSON.stringify(SZF.save.get().bs.hv)`)) | 0) === hv0, '바위를 누르기만 해서는 수확되지 않는다');
+    await p.sleep(1800);
+  }
+  const a = rk ? await cellPt(p, rk.x, rk.y) : await cellPt(p, 0, 5), b = await cellPt(p, 1, 5), c = await cellPt(p, 1, 4);
   const hvBefore = (await J(p, `JSON.stringify(SZF.save.get().bs.hv)`)) | 0;
   await dragPath(p, [a, b, c]);
   await p.sleep(900);

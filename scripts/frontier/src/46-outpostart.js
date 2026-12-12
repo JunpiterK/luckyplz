@@ -12,8 +12,8 @@ const SZF = root.SZF = root.SZF || {};
 const HAS_DOM = typeof document !== 'undefined';
 
 /*szf:op-atlas:start*/
-const OP_V = '2a6a28';              /* 아틀라스 지문(파일 내용 sha1 앞 6자) — 주소 ?v= 에만 쓴다. 빌드 스탬프 금지 */
-const OP_GRID = {cols:8,rows:3,cell:64};
+const OP_V = '3d7c9a';              /* 아틀라스 지문(파일 내용 sha1 앞 6자) — 주소 ?v= 에만 쓴다. 빌드 스탬프 금지 */
+const OP_GRID = {cols:8,rows:5,cell:64};
 const OP_CELLS = {
   hub:{c:0,r:0,w:2,h:1},
   sol:{c:2,r:0,w:1,h:1},
@@ -37,15 +37,33 @@ const OP_CELLS = {
   bcn:{c:3,r:2,w:1,h:1},
   pod:{c:4,r:2,w:1,h:1},
   rover:{c:5,r:2,w:1,h:1},
-  crate:{c:6,r:2,w:1,h:1},
-  rock2:{c:6,r:2,w:1,h:1}
+  rock2:{c:6,r:2,w:1,h:1},
+  podS:{c:0,r:3,w:1,h:1},
+  podBent:{c:1,r:3,w:1,h:1},
+  podOpen:{c:2,r:3,w:1,h:1},
+  padS:{c:3,r:3,w:2,h:1},
+  crAly:{c:5,r:3,w:1,h:1},
+  crPrp:{c:6,r:3,w:1,h:1},
+  crWet:{c:7,r:3,w:1,h:1},
+  gem:{c:0,r:4,w:1,h:1},
+  rvr_s:{c:1,r:4,w:1,h:1},
+  rvr_p:{c:2,r:4,w:1,h:1},
+  smp_rock:{c:3,r:4,w:1,h:1},
+  smp_ice:{c:4,r:4,w:1,h:1},
+  smp_chip:{c:5,r:4,w:1,h:1}
 };
 const OP_ANCHORS = {            /* 스프라이트 안 기준점(가로·세로 비율 0~1) — 온실 트레이 중심 · 창문 · 허브 깃발 */
+  bcn:{mid:[0.500,0.477]},
   drill:{bore:[0.500,0.545]},
   elec:{window:[0.338,0.672]},
   gh:{tray0:[0.332,0.430],tray1:[0.668,0.430]},
   hab:{win0:[0.731,0.583],win1:[0.500,0.672],win2:[0.269,0.583]},
-  hub:{badge:[0.303,0.228],dome:[0.303,0.400]}
+  hub:{badge:[0.303,0.228],dome:[0.303,0.400]},
+  padS:{beaconL:[0.112,0.204],beaconR:[0.888,0.204],top:[0.500,0.493]},
+  podBent:{lid:[0.350,0.302],visor:[0.377,0.469]},
+  podOpen:{crate:[0.442,0.314]},
+  podS:{ant:[0.500,0.096],jet:[0.500,0.799],legL:[0.153,0.897],legR:[0.847,0.897],sideL:[0.251,0.507],sideR:[0.749,0.507],visor:[0.500,0.530]},
+  rvr_s:{ant:[0.808,0.218]}
 };
 /*szf:op-atlas:end*/
 
@@ -104,7 +122,10 @@ const ICON = {
   auto:    `<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18.5 3v4h-4M5.5 21v-4h4"/>`,
   heart:   `<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>`,
   move:    `<path d="M12 3.5v17M3.5 12h17M9 6.5l3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3"/>`,
-  trash:   `<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>`
+  trash:   `<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>`,
+  /* 보급 포드 — 다리 달린 캡슐(꼭대기에 덮개·줄 없음: 공기 없는 세계), 탐사차 — 몸통 + 바퀴 */
+  pod:     `<path d="M12 3.2c3 1.6 4.4 4.2 4.4 7.3V14H7.6v-3.5c0-3.1 1.4-5.7 4.4-7.3z"/><circle cx="12" cy="9.4" r="1.6"/><path d="M10.4 14v1.8h3.2V14"/><path d="M7.6 14.4L4.8 20.2M16.4 14.4l2.8 5.8M3.4 20.5h4.2M16.4 20.5h4.2"/>`,
+  rover:   `<rect x="3.5" y="9.5" width="14" height="5.2" rx="1.8"/><path d="M8 9.5V6.4h4.2v3.1"/><path d="M17.5 11l2.6-3.4M19 7.6h2.2"/><circle cx="7" cy="17.8" r="2.3"/><circle cx="14.2" cy="17.8" r="2.3"/>`
 };
 function icon(name, px){
   const body = ICON[name];

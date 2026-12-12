@@ -1,0 +1,122 @@
+/* 개척지 놀이 C — 탐사차 길 긋기. 뼈대(.szf-hs · .hs-btn · .hs-x · .hs-fg)는 48-opsurvey.css 가 준다. 화면 전체는 흔들지 않는다. */
+.szf-hs-rv .hs-wrap{display:grid;align-items:center;justify-items:stretch;max-width:520px;width:100%;
+  grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:44px 26px minmax(0,1fr) 52px;
+  grid-template-areas:"x name sl" "bat bat bat" "map map map" "foot foot foot";
+  row-gap:4px;column-gap:6px;padding:calc(env(safe-area-inset-top,0px) + 2px) 8px calc(env(safe-area-inset-bottom,0px) + 8px)}
+.szf-hs-rv .rv-head{display:contents}
+.szf-hs-rv .rv-x{grid-area:x;margin:0}
+.szf-hs-rv .rv-name{grid-area:name;font:800 13px var(--f-title);letter-spacing:.06em;text-align:center;color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.szf-hs-rv .rv-slots{grid-area:sl;display:flex;gap:4px}
+.szf-hs-rv .rv-sl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:44px;height:44px;border-radius:12px;padding:0;
+  border:1px solid var(--line2);background:rgba(10,14,32,.82);color:var(--ink);font:800 13px var(--f-title);transition:transform .12s,border-color .15s}
+.szf-hs-rv .rv-sl:active{transform:scale(.94)}
+.szf-hs-rv .rv-sl[disabled]{opacity:.38}
+.szf-hs-rv .rv-sl.cur{border-color:#7ce7ff;box-shadow:0 0 12px rgba(124,231,255,.45);background:rgba(20,44,70,.9)}
+.szf-hs-rv .rv-sl.done b{color:#ffd86b}
+.szf-hs-rv .rv-sl b{font-size:13px;line-height:1}
+.szf-hs-rv .rv-sl .pp{display:flex;gap:3px}
+.szf-hs-rv .rv-sl .pp i{display:block;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2)}
+.szf-hs-rv .rv-sl .pp i.on{background:#ffd86b;box-shadow:0 0 6px rgba(255,216,107,.9)}
+
+/* 전지 줄 */
+.szf-hs-rv .rv-bat{grid-area:bat;display:flex;align-items:center;gap:6px;height:26px;--bc:#7ce7ff;--p:8px;min-width:0}
+.szf-hs-rv .rv-cells{display:flex;gap:1px;align-items:center;flex:none}
+.szf-hs-rv .rv-cells i{display:block;width:calc(var(--p) - 1px);height:14px;border-radius:3px;box-sizing:border-box;border:1.5px solid rgba(255,255,255,.3);background:rgba(5,8,20,.5);transition:background .12s,border-color .12s}
+.szf-hs-rv .rv-cells i.u{background:var(--bc);border-color:var(--bc);box-shadow:0 0 6px var(--bc)}
+.szf-hs-rv .rv-cells i.r{border-color:var(--bc);background:repeating-linear-gradient(135deg,var(--bc) 0 2px,transparent 2px 4px);opacity:.8}
+.szf-hs-rv .rv-cells i.sp{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);box-shadow:none}
+.szf-hs-rv .rv-cells i.snap{animation:rvSnap .4s ease-out}
+@keyframes rvSnap{0%{background:#fff;border-color:#fff;transform:scale(1.5);box-shadow:0 0 10px #fff}100%{transform:scale(1)}}
+.szf-hs-rv .rv-left{flex:1;min-width:22px;text-align:right;font-size:18px;color:var(--bc)}
+.szf-hs-rv .rv-left.bad{color:#ff6b6b}
+.szf-hs-rv .rv-smp{display:flex;gap:3px;flex:none}
+.szf-hs-rv .rv-si{position:relative;display:block;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22)}
+.szf-hs-rv .rv-si u,.szf-hs-rv .rv-fly u{position:absolute;inset:-3px;display:block;background-image:var(--op-atlas);background-size:800% 500%;background-repeat:no-repeat;filter:grayscale(1) brightness(.5);opacity:.55}
+.szf-hs-rv .rv-si.on{box-shadow:inset 0 0 0 1.5px var(--kc,#7ce7ff),0 0 8px var(--kc,#7ce7ff);background:rgba(255,255,255,.12)}
+.szf-hs-rv .rv-si.on u{filter:none;opacity:1}
+.szf-hs-rv .rv-si[data-kind="rock"]{--kc:#9fb4d6}.szf-hs-rv .rv-si[data-kind="ice"]{--kc:#7ce7ff}.szf-hs-rv .rv-si[data-kind="chip"]{--kc:#ffd86b}
+.szf-hs-rv .rv-fly{position:absolute;z-index:30;display:block;width:34px;height:34px;pointer-events:none;border-radius:50%;box-shadow:0 0 14px rgba(255,255,255,.7)}
+.szf-hs-rv .rv-fly u{filter:none;opacity:1;inset:-4px}
+
+/* 지도 */
+.szf-hs-rv .rv-mapw{grid-area:map;position:relative;min-height:0;min-width:0;width:100%;height:100%}
+.szf-hs-rv .rv-map{position:absolute;border-radius:14px;overflow:hidden;touch-action:none;cursor:crosshair;outline:none;user-select:none;-webkit-user-select:none;
+  box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.16),inset 0 0 0 1px rgba(0,0,0,.4);background:#14182a}
+.szf-hs-rv .rv-map:focus-visible{box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 3px #7ce7ff}
+.szf-hs-rv .rv-cv{display:block;position:absolute;left:0;top:0;touch-action:none}
+.szf-hs-rv .rv-tip{position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:92%;padding:6px 12px;border-radius:14px;background:rgba(6,10,26,.82);border:1px solid var(--line2);
+  font:800 12px var(--f-body);color:#e9f6ff;text-align:center;pointer-events:none;z-index:6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.szf-hs-rv .rv-lastp{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:16px;background:rgba(6,10,26,.9);border:1px solid rgba(255,216,107,.5);
+  font:700 11px var(--f-body);color:#ffe9a6;pointer-events:none;z-index:7;white-space:nowrap}
+.szf-hs-rv .rv-lastp em{display:inline-flex;align-items:center;gap:3px;font-style:normal;color:#fff}
+
+/* 결과 띠 — 지도 윗부분에 얹힌다(탐사차가 선 패드는 가리지 않는다) */
+.szf-hs-rv .rv-ban{position:absolute;left:8px;right:8px;margin:0 auto;top:8px;width:max-content;min-width:min(240px,calc(100% - 16px));max-width:calc(100% - 16px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 10px;border-radius:18px;pointer-events:none;z-index:8;
+  background:linear-gradient(180deg,rgba(24,36,72,.92),rgba(8,12,30,.94));border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 30px rgba(255,216,107,.1)}
+.szf-hs-rv .rv-stars{display:flex;gap:8px}
+.szf-hs-rv .rv-st{display:block;color:rgba(255,255,255,.17);transition:color .2s,filter .2s}
+.szf-hs-rv .rv-st.on{color:#ffd86b;filter:drop-shadow(0 0 10px rgba(255,216,107,.95))}
+.szf-hs-rv .rv-bnm{font:800 15px var(--f-title);letter-spacing:.05em;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.szf-hs-rv .rv-bsub{font:700 11px var(--f-body);color:var(--dim)}
+.szf-hs-rv .rv-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.szf-hs-rv .rv-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px 0 8px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff}
+.szf-hs-rv .rv-chip b{font-size:15px}
+.szf-hs-rv .rv-chip.aly{color:#cfe0ff}.szf-hs-rv .rv-chip.prp{color:#ffb78a}.szf-hs-rv .rv-chip.dat{color:#7ce7ff}.szf-hs-rv .rv-chip.water{color:#7ce7ff}.szf-hs-rv .rv-chip.food{color:#8dff9a}.szf-hs-rv .rv-chip.kit{color:#ffd86b}
+
+/* 아래 단추 줄 */
+.szf-hs-rv .rv-foot{grid-area:foot;display:flex;gap:4px;align-items:stretch;min-width:0}
+.szf-hs-rv .rv-fl,.szf-hs-rv .rv-fr{display:contents}
+.szf-hs-rv .rv-foot .hs-btn{min-height:52px;height:52px;padding:0;min-width:52px;flex:none;border-radius:26px;position:relative}
+.szf-hs-rv .rv-foot .rv-go{flex:1 1 auto;min-width:96px;max-width:200px;gap:6px}
+.szf-hs-rv .rv-go .lb{font-size:16px}
+.szf-hs-rv .rv-go .lk{display:none;align-items:center}
+.szf-hs-rv .rv-go.no{filter:saturate(.35) brightness(.75);box-shadow:none}
+.szf-hs-rv .rv-go.lk{filter:saturate(.3) brightness(.7);box-shadow:none}
+.szf-hs-rv .rv-go.lk .lk{display:inline-flex}
+.szf-hs-rv .rv-go.pulse{animation:rvGold 1.1s ease-in-out infinite}
+@keyframes rvGold{0%,100%{box-shadow:0 6px 24px rgba(255,216,107,.3);transform:scale(1)}50%{box-shadow:0 0 0 4px rgba(255,216,107,.35),0 8px 30px rgba(255,216,107,.7);transform:scale(1.04)}}
+.szf-hs-rv .rv-undo.no{opacity:.5}
+.szf-hs-rv .rv-undo.hot{border-color:#ff6b6b;box-shadow:0 0 0 2px rgba(255,107,107,.4)}
+.szf-hs-rv .rv-hint.on{background:linear-gradient(180deg,rgba(150,120,20,.8),rgba(70,52,8,.9));border-color:#ffd86b;color:#fff3c2}
+.szf-hs-rv .rv-rf{display:none;grid-area:foot;gap:4px;min-width:0;flex:1}
+.szf-hs-rv.res .rv-fl,.szf-hs-rv.res .rv-fr{display:none}
+.szf-hs-rv.res .rv-rf{display:flex}
+.szf-hs-rv .rv-rf .hs-btn{height:52px;min-height:52px;padding:0 14px;gap:6px;flex:none}
+.szf-hs-rv .rv-rf .rv-next{flex:1 1 auto;max-width:240px}
+.szf-hs-rv .rv-rf .rv-x2{min-width:52px;padding:0}
+.szf-hs-rv.playing .rv-undo,.szf-hs-rv.playing .rv-hint,.szf-hs-rv.playing .rv-auto{opacity:.35;pointer-events:none}
+.szf-hs-rv.playing .rv-go{opacity:.55;pointer-events:none}
+
+/* 좁은 폭 — 320 */
+@media (max-width:339px){
+  .szf-hs-rv .hs-wrap{padding-left:6px;padding-right:6px}
+  .szf-hs-rv .rv-slots{gap:2px}
+  .szf-hs-rv .rv-sl{width:44px}
+  .szf-hs-rv .rv-name{font-size:12px}
+  .szf-hs-rv .rv-foot .rv-go{min-width:84px}
+  .szf-hs-rv .rv-rf .hs-btn{padding:0 10px}
+}
+/* 가로 폰 — 왼쪽 열 ✕ ↶ / 가운데 전지 + 지도 / 오른쪽 열 슬롯 + ▶ 💡 자동 */
+.szf-hs-rv.wide .hs-wrap{max-width:none;grid-template-columns:52px minmax(0,1fr) 146px;grid-template-rows:26px minmax(0,1fr);
+  grid-template-areas:"x bat sl" "fl map fr";row-gap:4px;column-gap:8px;padding:calc(env(safe-area-inset-top,0px) + 2px) 8px 4px}
+.szf-hs-rv.wide .rv-name{display:none}
+.szf-hs-rv.wide .rv-x{align-self:start}   /* 26px 줄보다 단추(44)가 커서 아래로 삐져나온다 — 아래 칸(fl)은 세로 맨 아래에 붙여 겹치지 않는다 */
+.szf-hs-rv.wide .rv-slots{align-self:start}
+.szf-hs-rv.wide .rv-foot{display:contents}
+.szf-hs-rv.wide .rv-fl{display:flex;grid-area:fl;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.szf-hs-rv.wide .rv-fr{display:flex;grid-area:fr;flex-direction:column;justify-content:center;gap:6px}
+.szf-hs-rv.wide .rv-fr .hs-btn{width:100%;max-width:none}
+.szf-hs-rv.wide .rv-foot .rv-go{max-width:none;flex:none}
+.szf-hs-rv.wide .rv-slots{justify-content:flex-end}
+.szf-hs-rv.wide .rv-rf{grid-area:fr;flex-direction:column;justify-content:center}
+.szf-hs-rv.wide.res .rv-fl,.szf-hs-rv.wide.res .rv-fr{display:none}
+.szf-hs-rv.wide .rv-rf .hs-btn{width:100%;max-width:none}
+.szf-hs-rv.wide .rv-ban{padding:4px 6px;gap:2px;border-radius:14px;min-width:0;left:4px;right:4px}
+.szf-hs-rv.wide .rv-chips{gap:3px}
+.szf-hs-rv.wide .rv-chip{height:22px;padding:0 6px 0 4px;gap:2px}
+.szf-hs-rv.wide .rv-chip b{font-size:12px}
+.szf-hs-rv.wide .rv-bnm{font-size:12px}
+.szf-hs-rv.wide .rv-st svg{width:22px;height:22px}
+@media (prefers-reduced-motion:reduce){
+  .szf-hs-rv .rv-go.pulse{animation:none}
+}

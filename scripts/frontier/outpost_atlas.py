@@ -8,8 +8,8 @@
 
 렌더 원본(256px/칸)은 저장소 밖 작업 폴더에 둔다(OP_ART_DIR 환경변수로 바꿈).
 산출물:
-  public/assets/frontier/outpost/atlas.webp      512x192 (칸 64, 8열x3행)
-  public/assets/frontier/outpost/atlas@2x.webp  1024x384 (칸 128)
+  public/assets/frontier/outpost/atlas.webp      512x320 (칸 64, 8열x5행)
+  public/assets/frontier/outpost/atlas@2x.webp  1024x640 (칸 128)
   scripts/frontier/src/46-outpostart.js 의 /*szf:op-atlas:start*/ ... end 펜스(좌표표 · 기준점 · 지문 6자)
   <작업 폴더>/contact.png  — 모든 칸을 56px · 112px 로, 땅 팔레트 5종 위에 + 6x7 모형판
 
@@ -48,11 +48,18 @@ CELLS = {
     'ground2': (7, 1, 1, 1), 'ground3': (7, 2, 1, 1),   # 땅 변형 — 46-outpostart.js 가 칸 번호로 섞어 쓴다
     # 다음 조각 예약(투명)
     'lab': (0, 2, 1, 1), 'fab': (1, 2, 1, 1), 'gar': (2, 2, 1, 1), 'bcn': (3, 2, 1, 1),
-    'pod': (4, 2, 1, 1), 'rover': (5, 2, 1, 1), 'crate': (6, 2, 1, 1),
-    'rock2': (6, 2, 1, 1),   # 둘째 바위 모양 — 예약칸 crate 와 같은 칸(crate 는 쓰인 적 없어 별칭으로 남김). 46-outpostart.js 가 칸 번호로 섞어 쓴다
+    'pod': (4, 2, 1, 1), 'rover': (5, 2, 1, 1),
+    'rock2': (6, 2, 1, 1),   # 둘째 바위 모양(예약칸 crate 자리를 차지했다 — crate 는 쓰인 적 없어 이름을 없앴다). 46-outpostart.js 가 칸 번호로 섞어 쓴다
+    # 놀이 3종 새 칸 (OUTPOST_PLAY.md §4.4) — 포드·데크·상자는 옆면 정사영, 나머지는 3/4 위(탐사차는 3/4 옆)
+    'podS': (0, 3, 1, 1), 'podBent': (1, 3, 1, 1), 'podOpen': (2, 3, 1, 1), 'padS': (3, 3, 2, 1),
+    'crAly': (5, 3, 1, 1), 'crPrp': (6, 3, 1, 1), 'crWet': (7, 3, 1, 1),
+    'gem': (0, 4, 1, 1), 'rvr_s': (1, 4, 1, 1), 'rvr_p': (2, 4, 1, 1),
+    'smp_rock': (3, 4, 1, 1), 'smp_ice': (4, 4, 1, 1), 'smp_chip': (5, 4, 1, 1),
 }
-COLS, ROWS = 8, 3
-RENDERED = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold', 'ground', 'ground2', 'ground3', 'rock', 'rock2']
+NEW_CELLS = ['podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet', 'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip']
+COLS, ROWS = 8, 5
+RENDERED = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold', 'ground', 'ground2', 'ground3', 'rock', 'rock2',
+            'rover', 'bcn'] + NEW_CELLS     # rover(정면)·bcn(충전 패드)은 첫 조각이 예약만 하고 비워 둔 칸 — 탐사차 놀이가 쓴다
 PALS = {  # 46-outpostart.js 의 PALETTES 와 같은 값(OUTPOST.md §2.2)
     'moon': ('#d6d4da', '#bab8c0'), 'mars': ('#e3a27f', '#c27d5d'), 'ice': ('#cde6f6', '#a3c7de'),
     'dark': ('#7f869f', '#626a85'), 'ember': ('#dc8a74', '#b86654'),
@@ -132,7 +139,7 @@ def luminance_mean(im):
     return float((0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]).mean())
 
 
-def fade_shadow_edges(im, band=18):
+def fade_shadow_edges(im, band=18, lo=0.55, hi=0.85):
     """접지 그림자(알파 낮은 부분)가 칸 가장자리에서 뚝 잘려 이웃 칸에 줄이 생기지 않게 가장자리 band px 안에서 서서히 지운다.
     모듈 본체(알파 높은 부분)는 건드리지 않는다."""
     a = np.asarray(im.convert('RGBA'), np.float32) / 255.0
@@ -143,7 +150,7 @@ def fade_shadow_edges(im, band=18):
     f = np.clip(d, 0, 1)
     f = f * f * (3 - 2 * f)
     al = a[..., 3]
-    body = np.clip((al - 0.55) / 0.3, 0, 1)             # 본체일수록 1
+    body = np.clip((al - lo) / (hi - lo), 0, 1)             # 본체일수록 1
     a[..., 3] = al * (body + (1 - body) * f)
     return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 
@@ -231,7 +238,8 @@ def load_sources():
         src[n] = Image.open(p).convert('RGBA')
         gp = RENDERS / (n + '_glass.png')
         if n not in ('ground', 'ground2', 'ground3'):
-            src[n] = fade_shadow_edges(src[n])
+            # 새 칸은 접지 그림자가 진해(알파 .55 넘음) 오른쪽 가장자리에서 잘려 보였다 — 본체 기준을 높이고 띠를 넓힌다
+            src[n] = fade_shadow_edges(src[n], 30, 0.92, 0.99) if n in NEW_CELLS + ['rover', 'bcn'] else fade_shadow_edges(src[n])
         if gp.exists() and n in GLASS_LAYERS:       # 유리 층은 외곽선·가림 밖에서 따로 찍어 위에 겹친다
             src[n].alpha_composite(Image.open(gp).convert('RGBA'))
     # 땅 밝기 보정 — (1) 조명 때문에 생긴 칸 안의 밝기 기울기를 2차 곡면으로 맞춰 나눈다(안 그러면 이어 붙인 칸 사이에 줄이 보인다)
@@ -549,6 +557,36 @@ def contact(sheets):
     print('contact:', out, sheet.size)
 
 
+def write_new_preview(sheets):
+    """새 칸(놀이 3종 + rover·bcn)을 어두운 바탕에 128px · 48px · 64px 로 — 폰 크기에서 읽히는지 눈으로 본다."""
+    names = NEW_CELLS + ['rover', 'bcn']
+    bg = (46, 50, 74)
+    f2, f1 = sheets[2], sheets[1]
+    big = Image.new('RGB', (len(names) * 134 + 134, 150), bg)
+    x = 4
+    for n in names:
+        sp = cell_img(f2, n, 128)
+        big.paste(sp, (x, 8), sp)
+        x += sp.width + 6
+    small = Image.new('RGB', (len(names) * 70 + 70, 130), bg)
+    x = 4
+    for n in names:
+        sp1 = cell_img(f1, n, 64)
+        small.paste(sp1, (x, 6), sp1)
+        s48 = resize_rgba(sp1, (sp1.width * 48 // 64, 48))
+        small.paste(s48, (x, 76), s48)
+        x += sp1.width + 6
+    sheet = Image.new('RGB', (max(big.width, small.width), big.height + small.height), bg)
+    sheet.paste(big, (0, 0))
+    sheet.paste(small, (0, big.height))
+    out = ART / 'new_cells.png'
+    sheet.save(out)
+    full = Image.new('RGB', sheets[2].size, bg)
+    full.paste(sheets[2], (0, 0), sheets[2])
+    full.save(ART / 'atlas2x_preview.png')
+    print('preview:', out, ART / 'atlas2x_preview.png')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-render', action='store_true')
@@ -561,15 +599,16 @@ def main():
         run_blender([s for s in a.only.split(',') if s], a.samples, a.size)
     src = load_sources()
     sheets = compose(src)
-    s1 = save_webp(sheets[1], OUTDIR / 'atlas.webp', 95)
-    s2 = save_webp(sheets[2], OUTDIR / 'atlas@2x.webp', 94)
-    print('atlas.webp %d KB (<=90)  atlas@2x.webp %d KB (<=260)' % (s1 // 1024, s2 // 1024))
-    if s1 > 90 * 1024 or s2 > 260 * 1024:
+    s1 = save_webp(sheets[1], OUTDIR / 'atlas.webp', 90)
+    s2 = save_webp(sheets[2], OUTDIR / 'atlas@2x.webp', 88)
+    print('atlas.webp %d KB (<=75)  atlas@2x.webp %d KB (<=180)' % (s1 / 1024, s2 / 1024))
+    if s1 > 75 * 1024 or s2 > 180 * 1024:
         print('WARNING: size budget exceeded')
     v = fingerprint([OUTDIR / 'atlas.webp', OUTDIR / 'atlas@2x.webp'])
     write_fence(v)
     contact(sheets)
     write_boards(sheets)
+    write_new_preview(sheets)
 
 
 if __name__ == '__main__':
