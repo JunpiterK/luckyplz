@@ -19,15 +19,17 @@ import { full } from './social-shot-lib.mjs';
 
 const ONLY = process.env.ONLY || '';
 /* IF = 비행 창 안에서 참인가. 창이 아직 뜨는 중이면(변수 준비 전) 오류가 나는데, 그것을 참으로 읽으면 기다림이 그냥 통과한다 — 반드시 false */
-const IF = (js) => `(function(){var f=document.querySelector('iframe'); if(!f) return false; var w=f.contentWindow; try{ return w.eval(${JSON.stringify(js)}) === true; }catch(e){ return false; } })()`;
-const STATE = `(function(){var f=document.querySelector('iframe'); if(!f) return null; var w=f.contentWindow, d=w.document, fr=f.getBoundingClientRect();
+/* 비행 창은 꼭 이름(.szf-fl-ifr)으로 찾는다 — 실제 사이트에서는 Cloudflare 가 봇 판별용 숨은 iframe 을 페이지에 끼워 넣어(cdn-cgi/challenge-platform)
+   'iframe' 만으로 찾으면 그 빈 창을 잡는다(2026-12-12, 배포 뒤 검사가 70초를 기다리다 실패했다) */
+const IF = (js) => `(function(){var f=document.querySelector('iframe.szf-fl-ifr'); if(!f) return false; var w=f.contentWindow; try{ return w.eval(${JSON.stringify(js)}) === true; }catch(e){ return false; } })()`;
+const STATE = `(function(){var f=document.querySelector('iframe.szf-fl-ifr'); if(!f) return null; var w=f.contentWindow, d=w.document, fr=f.getBoundingClientRect();
   function R(e){ if(!e) return null; var r=e.getBoundingClientRect(), c=w.getComputedStyle(e); return {x:r.left+fr.left,y:r.top+fr.top,w:r.width,h:r.height,vis:c.visibility,op:+c.opacity}; }
   var o={vw:innerWidth,vh:innerHeight}; o.sat=R(d.getElementById('satBtn')); o.beam=R(d.getElementById('gravBtn')); o.tip=R(d.getElementById('szMisTip')); o.cv=R(d.getElementById('canvasWrap'));
   o.pause=R(d.getElementById('szMisPause')); o.rews=[].map.call(d.querySelectorAll('#rewardRow .reward-slot'),R); o.arc=d.body.classList.contains('szf-arc'); o.arcTxt=(d.querySelector('#satBtn .szf-arc-txt.c')||{}).textContent||''; (function(){ var b=d.getElementById('satBtn'); if(!b){ o.hitSat=false; return; } var r=b.getBoundingClientRect(), e=d.elementFromPoint(r.left+r.width/2, r.top+r.height/2); o.hitSat=!!e&&b.contains(e); })();
   o.tipText=(d.getElementById('szMisTip')||{}).textContent||''; o.chip=(d.getElementById('satChip')||{}).textContent||''; o.satCls=(d.getElementById('satBtn')||{}).className||'';
   try{ o.ms=w.eval('missionState'); o.armed=w.eval('szSatArmed'); o.lk=w.eval('szLinkN'); o.beamOn=w.eval('gravityFieldActive'); o.float=w.SZCTL.on; o.px=w.eval('player.x'); o.el=Math.round(w.eval('SZMIS.state().rel')); }catch(e){ o.err=e.message; }
   return JSON.stringify(o); })()`;
-const WHY = `(function(){var f=document.querySelector('iframe'); if(!f) return 'iframe 없음 · 허브: '+(document.querySelector('.szf-fl-bubble')?'안내 말풍선':'')+' '+document.body.className; var w=f.contentWindow, o={}; try{ o.ready=w.document.readyState; o.html=w.document.documentElement.className; o.body=w.document.body&&w.document.body.className; }catch(e){ o.e1=e.message; } try{ o.running=w.eval('running'); o.paused=w.eval('paused'); }catch(e){ o.e2=e.message; } try{ o.mis=JSON.stringify(w.SZMIS&&w.SZMIS.state&&w.SZMIS.state()); }catch(e){ o.e3=e.message; } o.vis=document.visibilityState; o.focus=document.hasFocus(); return JSON.stringify(o); })()`;
+const WHY = `(function(){var f=document.querySelector('iframe.szf-fl-ifr'); if(!f) return 'iframe 없음 · 허브: '+(document.querySelector('.szf-fl-bubble')?'안내 말풍선':'')+' '+document.body.className; var w=f.contentWindow, o={}; try{ o.ready=w.document.readyState; o.html=w.document.documentElement.className; o.body=w.document.body&&w.document.body.className; }catch(e){ o.e1=e.message; } try{ o.running=w.eval('running'); o.paused=w.eval('paused'); }catch(e){ o.e2=e.message; } try{ o.mis=JSON.stringify(w.SZMIS&&w.SZMIS.state&&w.SZMIS.state()); }catch(e){ o.e3=e.message; } o.vis=document.visibilityState; o.focus=document.hasFocus(); return JSON.stringify(o); })()`;
 const ok = (c, msg) => { if (!c) throw new Error('입력 검사 실패: ' + msg); console.log('  ok  ' + msg); };
 const hit = (a, b) => !!a && !!b && a.vis === 'visible' && b.vis === 'visible' && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const HUB = (sel) => `(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; var r=e.getBoundingClientRect(); return JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height}); })()`;
@@ -38,11 +40,11 @@ const seen = (r, st) => shown(r, st, 0.3);
 async function state(p) { return JSON.parse(await p.eval(STATE)); }
 async function untilWindow(p, again) {
   for (let i = 0; ; i++) {
-    await p.waitFor(`!!document.querySelector('iframe')`, 30000);
+    await p.waitFor(`!!document.querySelector('iframe.szf-fl-ifr')`, 30000);
     /* 허브는 비행 창이 8초 안에 준비 신호를 못 보내면 닫고 '다시?' 를 묻는다(느린 기기 · 다른 검사와 같이 돌 때) — 그러면 처음부터 다시 띄운다 */
-    try { await p.waitFor(`!document.querySelector('iframe') || ${IF('running === true')}`, 70000); }
+    try { await p.waitFor(`!document.querySelector('iframe.szf-fl-ifr') || ${IF('running === true')}`, 70000); }
     catch (e) { console.log('  비행 창 상태', await p.eval(WHY)); throw e; }
-    if (await p.eval(`!!document.querySelector('iframe')`)) break;
+    if (await p.eval(`!!document.querySelector('iframe.szf-fl-ifr')`)) break;
     if (!again || i >= 2) throw new Error('입력 검사 실패: 비행 창이 준비 신호 전에 닫혔다(허브의 8초 제한)');
     console.log('  (비행 창이 늦어 허브가 닫았다 — 다시 띄운다)');
     await p.sleep(1500); await again();
@@ -102,7 +104,7 @@ async function phoneFirstBead(p) {
   await p.tap(x, y); await p.sleep(700);
   s2 = await state(p);
   ok(s2.lk === 1, '둘째 터치 = 구슬 이어짐');
-  await p.waitFor(`!document.querySelector('iframe') || ${IF('!!(window.SZMIS && SZMIS.state && SZMIS.state().ended)')}`, 60000);
+  await p.waitFor(`!document.querySelector('iframe.szf-fl-ifr') || ${IF('!!(window.SZMIS && SZMIS.state && SZMIS.state().ended)')}`, 60000);
   await p.sleep(4500);
   const txt = await p.eval(`(document.querySelector('.szf-screen')||document.body).innerText`);
   ok(/성공/.test(txt), '허브가 성공 화면을 띄운다');
