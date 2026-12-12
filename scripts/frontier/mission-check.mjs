@@ -316,6 +316,21 @@ async function main(){
         await ev('lives=1;szHitApply&&0;');
         const w = await ev('JSON.stringify(SZMIS.windows(0,50000))');
         row('m01 중계 창 ≥1 (z1 27.5~39.5s)', (JSON.parse(w) || []).length >= 1, w);
+        /* 구슬을 잇는 미션은 기회가 필요한 수보다 하나 이상 많아야 한다(2026-12-12 — m27 은 기회 2번에 2번을 요구해 한 번 놓치면 끝이었다 → 64초를 74초로).
+           기회 = 주 미션 창(SZMIS.windows) + 부표 창(szBuoyWins) 가운데 제한 시간 안에 4초 이상 열려 있는 것. 표는 허브 코드(20-data.js) 그대로 */
+        {
+            const D = keepHub().data, bad = [], note = [];
+            for(const id of D.ORDER){
+                const m = D.DEST[id].mission, g = m.goal;
+                const need = g.t === 'lk' ? g.n : g.t === 'al' ? ((g.of.filter(x => x.t === 'lk')[0] || {}).n || 0) : 0;
+                if(!need) continue;
+                const n = await ev('(function(z0,cap){var T0=ZONES[z0].s*1000,n=0;SZMIS.windows(z0,cap).forEach(function(w){if(w.end-w.on>=4000)n++});'
+                    + 'for(var z=z0;z<ZONES.length;z++)szBuoyWins(z).forEach(function(b){var on=Math.max(0,b.on-T0),end=Math.min(cap,b.end-T0);if(b.end>T0&&end-on>=4000)n++});return n})(' + m.z0 + ',' + m.capMs + ')');
+                note.push(id + ' ' + n + '/' + need);
+                if(!(n >= need + 1)) bad.push(id);
+            }
+            row('구슬 미션: 기회가 필요보다 1번 이상 많다', bad.length === 0 && note.length >= 5, note.join(' · ') + (bad.length ? '  ← 모자람: ' + bad.join(',') : ''));
+        }
         const shot = await send('Page.captureScreenshot', { format: 'png' });
         const sp = path.join(os.tmpdir(), 'mission_check_360x640.png');
         fs.writeFileSync(sp, Buffer.from(shot.data, 'base64'));

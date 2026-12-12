@@ -145,6 +145,8 @@ async function phoneLandscape(p) {
   ok(shown(st.beam, st), 'BEAM 버튼이 화면 안에 보인다');
   ok(!hit(st.sat, st.beam), '위성과 BEAM 이 안 겹친다');
   ok(!st.rews.some(r => hit(r, st.beam) || hit(r, st.sat) || hit(r, st.pause)), '보상 칸이 BEAM·위성·일시정지와 안 겹친다');
+  ok(st.tip && st.tip.vis === 'visible' && /두 번/.test(st.tipText), '안내 한 줄이 뜬다');
+  ok(!st.rews.some(r => hit(r, st.tip)) && !hit(st.tip, st.pause) && !hit(st.tip, st.beam), '안내 한 줄이 보상 칸·일시정지·BEAM 을 안 가린다');
   const x = st.sat.x + st.sat.w / 2, y = st.sat.y + st.sat.h / 2;
   await p.tap(x, y); await p.sleep(420);
   ok((await state(p)).armed === true, '위성 한 번 = 준비');
