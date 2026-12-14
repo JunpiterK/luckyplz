@@ -1424,6 +1424,76 @@ def smp_chip():
     boulder(0.12, (-0.5, -0.4, H0 - 0.02), 99, mat('dust2', (0.34, 0.30, 0.32), rough=0.7, coat=0.1), squash=0.7)
 
 
+# ════════════ 셋째 조각 모듈 (OUTPOST_LAB.md §5) — 옛 모듈과 같은 틀 ════════════
+def lab():
+    """분석실 — 넓고 낮은 흰 평지붕 슬래브(청록 띠) + 지붕 위 기울어진 접시 안테나(접시가 실루엣), 켜진 창 하나."""
+    foot_box(1.5, 1.1)
+    box((1.40, 0.96, 0.15), (0, 0, H0 + 0.075), P('teal', coat=0.85), bevel=0.05)
+    box((1.36, 0.92, 0.42), (0, 0, H0 + 0.36), P('white', coat=0.95), bevel=0.07)
+    box((1.46, 1.0, 0.07), (0, 0, H0 + 0.585), P('slate', coat=0.6), bevel=0.03)
+    # 켜진 창 하나 + 문
+    box((0.56, 0.05, 0.30), (-0.30, -0.47, H0 + 0.37), DARK(), bevel=0.03)
+    box((0.46, 0.06, 0.20), (-0.30, -0.49, H0 + 0.37), glow('labwin', (1.0, 0.62, 0.12), 3.4), bevel=0.02)
+    anchor('lab', 'win', project_later((-0.30, -0.5, H0 + 0.37)))
+    box((0.2, 0.05, 0.30), (0.36, -0.47, H0 + 0.31), P('teal', coat=0.7), bevel=0.03)
+    # 접시: 받침대 + 기운 접시(앞·위를 향한다) + 안쪽 청록 + 급전 뿔
+    cyl(0.17, 0.12, (0.26, 0.10, H0 + 0.65), P('graphite', coat=0.6), bevel=0.02, verts=28)
+    capsule((0.26, 0.10, H0 + 0.7), (0.26, 0.10, H0 + 0.96), 0.06, CHROME())
+    d = group("dish", rot=(rad(50), 0, rad(-22)), loc=(0.26, 0.10, H0 + 1.04))
+    cone(0.07, 0.62, 0.24, (0, 0, 0), P('white', coat=0.95), parent=d)
+    cyl(0.56, 0.02, (0, 0, 0.115), P('teal', coat=0.9), bevel=0.0, verts=48, parent=d)
+    torus(0.62, 0.035, (0, 0, 0.12), P('white', coat=0.95), parent=d)
+    capsule((0, 0, 0.1), (0, 0, 0.5), 0.028, CHROME(), parent=d)
+    sph(0.065, (0, 0, 0.52), P('mustard', coat=0.9), parent=d, seg=16)
+
+
+def fab():
+    """키트 공방 — 열린 문형 틀(갠트리): 회청색 기둥 넷 · 굵은 노란 앞 들보 · 매달린 팔과 집게 · 아래 상자 더미."""
+    foot_box(1.5, 1.1)
+    steel = mat('fabsteel', (0.20, 0.30, 0.46), rough=0.34, metal=0.35, coat=0.6)
+    hi = 1.24
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box((0.13, 0.13, hi), (sx * 0.62, sy * 0.44, H0 + hi / 2), steel, bevel=0.03)
+    for sx in (-1, 1):                                            # 옆 들보(앞뒤)
+        box((0.12, 0.96, 0.13), (sx * 0.62, 0, H0 + hi), steel, bevel=0.03)
+    box((1.37, 0.15, 0.19), (0, -0.44, H0 + hi), P('mustard', coat=0.9), bevel=0.04)       # 굵은 노란 앞 들보 — 띠는 이것 하나
+    box((1.37, 0.12, 0.13), (0, 0.44, H0 + hi), steel, bevel=0.03)
+    box((1.3, 0.11, 0.11), (0, 0.0, H0 + hi - 0.02), steel, bevel=0.025)                    # 가운데 레일
+    # 수레 + 팔 + 집게
+    box((0.3, 0.24, 0.13), (-0.05, 0, H0 + hi - 0.14), P('graphite', coat=0.6), bevel=0.03)
+    capsule((-0.05, 0, H0 + hi - 0.18), (-0.05, 0, H0 + 0.93), 0.05, CHROME())
+    for sx in (-1, 1):
+        capsule((-0.05 + sx * 0.05, 0, H0 + 0.93), (-0.05 + sx * 0.2, 0, H0 + 0.78), 0.032, CHROME())
+    # 상자 더미: 아래 둘 + 집게에 물린 하나
+    cr = P('wood', coat=0.35, rough=0.55)
+    band = P('iron', coat=0.4)
+    for x in (-0.30, 0.22):
+        box((0.46, 0.5, 0.44), (x, -0.02, H0 + 0.22), cr, bevel=0.04)
+        box((0.48, 0.1, 0.46), (x, -0.02, H0 + 0.22), band, bevel=0.02)
+    box((0.44, 0.46, 0.40), (-0.05, -0.02, H0 + 0.64), cr, bevel=0.04, rot=(0, 0, rad(4)))
+    box((0.46, 0.1, 0.42), (-0.05, -0.02, H0 + 0.64), band, bevel=0.02, rot=(0, 0, rad(4)))
+    anchor('fab', 'shelf', project_later((-0.05, -0.25, H0 + 0.84)))
+
+
+def mir():
+    """집광 거울 — 짧은 받침 위에 크게 기운 은빛 원판 + 금빛 테. 격자 없음(파란 격자의 태양 패널과 다르게)."""
+    foot_round(0.64)
+    cyl(0.22, 0.14, (0, 0.04, H0 + 0.07), P('slate', coat=0.6), bevel=0.03, verts=32)
+    capsule((0, 0.04, H0 + 0.1), (0, 0.04, H0 + 0.62), 0.085, CHROME())
+    d = group("mird", rot=(rad(54), 0, rad(-14)), loc=(0, 0.06, H0 + 0.98))
+    silver = mat('mirsil', (0.50, 0.58, 0.72), rough=0.22, metal=0.85, coat=0.9)
+    cyl(0.70, 0.05, (0, 0, 0), silver, bevel=0.012, verts=72, parent=d)
+    torus(0.71, 0.075, (0, 0, 0), GOLD(), parent=d)
+    cyl(0.40, 0.012, (0, 0, 0.03), mat('mirsil2', (0.72, 0.80, 0.92), rough=0.12, metal=0.7, coat=0.9), bevel=0.0, verts=56, parent=d)     # 안쪽 밝은 면 — 은빛 층이 보이게(격자 아님)
+    sph(0.10, (0, 0, 0.04), GOLD(), scale=(1, 1, 0.55), parent=d, seg=20)
+    cyl(0.5, 0.05, (0, 0, -0.05), P('slate', coat=0.5), bevel=0.01, verts=48, parent=d)
+    cyl(0.1, 0.12, (0, 0, -0.1), CHROME(), bevel=0.01, verts=24, parent=d)
+    # 받침 위 뒤쪽 버팀대
+    capsule((0, 0.04, H0 + 0.6), (0, 0.18, H0 + 0.86), 0.04, CHROME())
+    anchor('mir', 'face', project_later((0, 0.06, H0 + 0.98)))
+
+
 # ════════════ 렌더 ════════════
 _PROJ = []
 
@@ -1446,11 +1516,12 @@ TOYS = {
     'gem': (gem, False), 'rvr_s': (rvr_s, False), 'rvr_p': (rvr_p, False),
     'smp_rock': (smp_rock, False), 'smp_ice': (smp_ice, False), 'smp_chip': (smp_chip, False),
     'rover': (rover, False), 'bcn': (bcn, False),
+    'lab': (lab, False), 'fab': (fab, False), 'mir': (mir, False),   # 셋째 조각(OUTPOST_LAB.md) — 옛 모듈 틀(NEWCELLS 아님)
 }
 ORDER = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold',
          'ground', 'ground2', 'ground3', 'rock', 'rock2',
          'podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet',
-         'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn']
+         'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn', 'lab', 'fab', 'mir']
 TERRAIN = ('ground', 'ground2', 'ground3', 'rock', 'rock2')
 
 

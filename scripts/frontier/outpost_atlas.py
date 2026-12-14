@@ -55,11 +55,12 @@ CELLS = {
     'crAly': (5, 3, 1, 1), 'crPrp': (6, 3, 1, 1), 'crWet': (7, 3, 1, 1),
     'gem': (0, 4, 1, 1), 'rvr_s': (1, 4, 1, 1), 'rvr_p': (2, 4, 1, 1),
     'smp_rock': (3, 4, 1, 1), 'smp_ice': (4, 4, 1, 1), 'smp_chip': (5, 4, 1, 1),
+    'mir': (6, 4, 1, 1),    # 셋째 조각(OUTPOST_LAB.md §5) — lab·fab 은 위 예약칸을 쓴다
 }
 NEW_CELLS = ['podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet', 'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip']
 COLS, ROWS = 8, 5
 RENDERED = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold', 'ground', 'ground2', 'ground3', 'rock', 'rock2',
-            'rover', 'bcn'] + NEW_CELLS     # rover(정면)·bcn(충전 패드)은 첫 조각이 예약만 하고 비워 둔 칸 — 탐사차 놀이가 쓴다
+            'rover', 'bcn', 'lab', 'fab', 'mir'] + NEW_CELLS     # rover(정면)·bcn(충전 패드)은 첫 조각이 예약만 하고 비워 둔 칸 — 탐사차 놀이가 쓴다
 PALS = {  # 46-outpostart.js 의 PALETTES 와 같은 값(OUTPOST.md §2.2)
     'moon': ('#d6d4da', '#bab8c0'), 'mars': ('#e3a27f', '#c27d5d'), 'ice': ('#cde6f6', '#a3c7de'),
     'dark': ('#7f869f', '#626a85'), 'ember': ('#dc8a74', '#b86654'),
@@ -601,8 +602,8 @@ def main():
     sheets = compose(src)
     s1 = save_webp(sheets[1], OUTDIR / 'atlas.webp', 90)
     s2 = save_webp(sheets[2], OUTDIR / 'atlas@2x.webp', 88)
-    print('atlas.webp %d KB (<=75)  atlas@2x.webp %d KB (<=180)' % (s1 / 1024, s2 / 1024))
-    if s1 > 75 * 1024 or s2 > 180 * 1024:
+    print('atlas.webp %d KB (<=85)  atlas@2x.webp %d KB (<=200)' % (s1 / 1024, s2 / 1024))
+    if s1 > 85 * 1024 or s2 > 200 * 1024:
         print('WARNING: size budget exceeded')
     v = fingerprint([OUTDIR / 'atlas.webp', OUTDIR / 'atlas@2x.webp'])
     write_fence(v)

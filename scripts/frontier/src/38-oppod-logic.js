@@ -109,7 +109,7 @@
   }
 
   /* ------------------------------------------------------------------ 비행 */
-  function make(seed, id, assist) {
+  function make(seed, id, assist, fuelMul) {
     const w = world(id);
     if (!w) return null;
     const a = assistInt(assist);
@@ -119,7 +119,8 @@
     const x0 = POD.padX + sgn * (S.offMin + r() * S.offSpan);
     const sv = r() < 0.5 ? -1 : 1;
     const vx0 = sv * (S.vxMin + r() * S.vxSpan);
-    const f0 = POD.fuel * (a >= 1 ? POD.assist.fuelMul : 1);
+    const fm = (typeof fuelMul === 'number' && fuelMul > 0) ? fuelMul : 1;
+    const f0 = POD.fuel * (a >= 1 ? POD.assist.fuelMul : 1) * fm;
     return { x: x0, y: POD.D, vx: vx0, vy: 0, fuel: f0, fuel0: f0, tick: 0, done: false, ga: w.ga, aM: w.aM, assist: a, cargo: { kind: cargoKind(seed) }, bump: 0 };
   }
 
@@ -225,9 +226,9 @@
     }
     return true;
   }
-  function replay(seed, id, assist, log) {
+  function replay(seed, id, assist, log, fuelMul) {
     if (!logValid(log)) return { ok: false };
-    const ps = make(seed, id, assist);
+    const ps = make(seed, id, assist, fuelMul);
     if (!ps) return { ok: false };
     let i = 0, thr = 0, side = 0;
     while (!ps.done && ps.tick < POD.maxTicks) {
@@ -267,6 +268,12 @@
     o.pod_kd = int(o.pod_kd);
     if (o.pod_kd > dn) o.pod_kd = dn;
     return o;
+  }
+  // 정밀 노즐 연구(jet) 단계의 연료 배율. 0 단계 = 1(바이트 동일). SZFO.research 가 없으면 1
+  function fuelMul(bs) {
+    const R = root.SZFO && root.SZFO.research;
+    if (!R || !bs) return 1;
+    return 1 + R.eff(bs.ot | 0).jet;
   }
   function assistOf(st) {
     const s = int(st), at = POD.assist.streakAt;
@@ -329,7 +336,7 @@
     let g, stats;
     if (res.auto) { g = 'auto'; stats = STATS0(); }
     else {
-      const r = Array.isArray(res.log) ? replay(seed, env.id, assist, res.log) : { ok: false };
+      const r = Array.isArray(res.log) ? replay(seed, env.id, assist, res.log, fuelMul(bs)) : { ok: false };
       if (r.ok) { g = r.g; stats = { vy: r.vy, vx: r.vx, dx: r.dx, fuelLeft: r.fuelLeft }; }
       else { g = 0; stats = STATS0(); }
     }
@@ -364,7 +371,7 @@
 
   const pod = {
     TABLE: POD, dayOf: dayOf, world: world, seedOf: seedOf, seedPractice: seedPractice, make: make, step: step, grade: grade, cues: cues,
-    replay: replay, recorder: recorder, autopilot: autopilot, dayRoll: dayRoll, assistOf: assistOf, cargo: cargo, reward: reward,
+    replay: replay, fuelMul: fuelMul, recorder: recorder, autopilot: autopilot, dayRoll: dayRoll, assistOf: assistOf, cargo: cargo, reward: reward,
     view: view, land: land, emptyFields: emptyFields, timedOut: timedOut
   };
   if (root.SZFO) root.SZFO.pod = pod;

@@ -621,7 +621,7 @@
       const d = dest(c.id);
       const e = d ? Z.eligible(d) : null;
       if (!e || !e.ok) return;
-      out[c.id] = { id: c.id, lv: c.lv, kind: c.b, sec: e.sec, pal: e.pal, phi: e.phi, remote: e.remote, site: e.site, created: s.created, claim: s.claim, capH: cap, now };
+      out[c.id] = { id: c.id, lv: c.lv, kind: c.b, sec: e.sec, pal: e.pal, phi: e.phi, remote: e.remote, site: e.site, created: s.created, claim: s.claim, capH: cap, ot: (s.bs.ot | 0), now };
     });
     return out;
   }

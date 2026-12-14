@@ -700,7 +700,7 @@ test('W-F2: a clock that was ahead once does not freeze the outpost after it is 
 });
 test('W-F3: a bs from a newer build is left byte-identical by pending/collect/settle', () => {
   const { Z, st } = oneOutpost();
-  Z.save.commit((s) => { s.bs.v = 2; s.bs.b.m01.acc = { prp: 5, aly: 5, dat: 5 }; s.bs.b.m01.extra = 7; });
+  Z.save.commit((s) => { s.bs.v = 3; s.bs.b.m01.acc = { prp: 5, aly: 5, dat: 5 }; s.bs.b.m01.extra = 7; });
   const keep = JSON.stringify(Z.save.get().bs);
   const T = clock + 4 * H;
   const r = Z.econ.rates(); const c = Z.save.get().carry || {};

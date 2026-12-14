@@ -384,7 +384,7 @@ test('sanitize: 7개 키 범위 · __proto__ 거부 · 모든 값이 number · �
   const ok = S({ v: 1, pod_n: 12, pod_d: 20800, pod_dn: 2, pod_kd: 20799, pod_dd: 1, pod_st: 4, pod_tu: 1 });
   assert.deepEqual(POD_KEYS.map((k) => ok[k]), [12, 20800, 2, 20799, 1, 4, 1]);
   const old = S({ v: 1, kit: 2 }); POD_KEYS.forEach((k) => assert.equal(old[k], 0));          // 옛 저장
-  const fut = { v: 2, pod_n: 5, q: { a: 1 } }; assert.equal(S(fut), fut);
+  const fut = { v: 3, pod_n: 5, q: { a: 1 } }; assert.equal(S(fut), fut);
   // 20 개 키 구조 시험: 전부 number (옛 safeExtra 호환)
   POD_KEYS.concat(['pk_d']).forEach((k) => assert.equal(typeof S({ v: 1 })[k], 'number', k));
 });
@@ -637,7 +637,7 @@ test('ops.done 원자성: 같은 n 두 번 → stale, 지급 두 번 안 됨 · 
   clock = Date.UTC(2026, 11, 13, 0, 0, 0, 0);
   assert.equal(O.start('m01').ok, true); assert.equal(O.done('m01', bonkRes(Z, 'm01')).ok, true);
   // v>V 저장: none, 바이트 불변
-  Z.save.commit((s) => { s.bs = { v: 2, pod_n: 3, b: {} }; });
+  Z.save.commit((s) => { s.bs = { v: 3, pod_n: 3, b: {} }; });
   const raw3 = st.get('szf_save');
   assert.deepEqual(O.done('m01', { n: 3, log: [] }), { ok: false, why: 'none' }); assert.equal(st.get('szf_save'), raw3);
   assert.equal(O.view('m01'), null); assert.equal(O.card('m01'), null);
@@ -724,4 +724,86 @@ test('17곳 전부에서 거래가 돈다: 모든 사이트에서 start·done �
     const r = Z.outpostOps.pod.done(id, perfectRes(Z, id));
     assert.equal(r.ok, true, id); assert.equal(r.grade, 2, id);
   });
+});
+
+/* ═════════════════════════ 정밀 노즐(연구 jet) — OUTPOST_LAB.md 3.4 ═════════════════════════ */
+const jetOt = (lv) => globalThis.SZFO.research.set(0, 'jet', lv);
+// 연료가 다하면 떨어지는 '정지 비행'을 연료 배율 fm 으로 굴려 로그를 기록한다(연료에 결과가 달린다)
+function hoverLog(seed, id, assist, fm) {
+  const ps = PP.make(seed, id, assist, fm); const rec = PP.recorder();
+  while (!ps.done && ps.tick < 2400) { const thr = ps.vy > 0 ? 1 : 0; const e = rec.feed(ps.tick, thr, 0); PP.step(ps, e.thr, e.side8); }
+  return { ps, log: rec.log };
+}
+
+test('노즐 0단계: make 넷째 인자 없음 = 1 = undefined 와 바이트 동일, fuelMul(bs) 는 ot 없음·jet 0 모두 1', () => {
+  for (let k = 0; k < 60; k++) {
+    const id = IDS[k % IDS.length], seed = PP.seedOf(k), as = k % 4;
+    const a = J(PP.make(seed, id, as)), b = J(PP.make(seed, id, as, 1)), c = J(PP.make(seed, id, as, undefined));
+    assert.equal(a, b); assert.equal(a, c);
+  }
+  assert.equal(PP.fuelMul({}), 1); assert.equal(PP.fuelMul({ ot: 0 }), 1); assert.equal(PP.fuelMul(null), 1);
+  assert.equal(PP.fuelMul({ ot: globalThis.SZFO.research.set(globalThis.SZFO.research.set(0, 'cell', 3), 'mold', 2) }), 1, '다른 연구는 연료와 무관');
+  // 같은 로그의 재생도 4번째 인자 유무와 무관
+  const f = autoFlight(PP, PP.seedOf(5), 'm08', 0);
+  assert.equal(J(PP.replay(PP.seedOf(5), 'm08', 0, f.log)), J(PP.replay(PP.seedOf(5), 'm08', 0, f.log, 1)));
+});
+
+test('노즐 1·2단: 시작 연료 100×(1+0.1·단계), 도움 단계와 곱, 연료 이외 칸은 그대로', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' vs ' + b);
+  assert.equal(PP.fuelMul({ ot: jetOt(1) }), 1.1); near(PP.fuelMul({ ot: jetOt(2) }), 1.2);
+  const seed = PP.seedOf(3);
+  near(PP.make(seed, 'm01', 0, PP.fuelMul({ ot: jetOt(1) })).fuel, 110);
+  near(PP.make(seed, 'm01', 0, PP.fuelMul({ ot: jetOt(2) })).fuel0, 120);
+  near(PP.make(seed, 'm01', 1, 1.2).fuel, 100 * 1.2 * 1.2);       // 도움 1단 ×1.2 와 곱
+  near(PP.make(seed, 'm01', 3, 1.1).fuel0, 100 * 1.2 * 1.1);
+  const a = PP.make(seed, 'm01', 0), b = PP.make(seed, 'm01', 0, 1.2);
+  assert.equal(J(Object.assign({}, a, { fuel: 0, fuel0: 0 })), J(Object.assign({}, b, { fuel: 0, fuel0: 0 })));
+});
+
+test('노즐: 연료가 많으면 정지 비행이 더 오래 간다, replay 는 4번째 인자의 연료로 같은 궤적을 다시 만든다', () => {
+  const seed = PP.seedOf(7), id = 'm01';
+  const h1 = hoverLog(seed, id, 0, 1), h2 = hoverLog(seed, id, 0, 1.2);
+  assert.ok(h2.ps.tick > h1.ps.tick, h1.ps.tick + ' → ' + h2.ps.tick);
+  const r2 = PP.replay(seed, id, 0, h2.log, 1.2);
+  assert.equal(r2.ok, true); assert.equal(r2.ticks, h2.ps.tick); assert.equal(r2.vy, PP.grade(h2.ps, 0).vy);
+  const r1 = PP.replay(seed, id, 0, h2.log);              // 노즐 없이 재생하면 연료가 먼저 끝난다
+  assert.equal(r1.ok, true); assert.ok(r1.ticks < r2.ticks);
+});
+
+test('노즐: fuelMul(bs) 가 저장의 노즐 단계를 읽고, land 의 권위 재생이 저장의 노즐 단계로 같은 연료를 쓴다', () => {
+  const id = 'm01', seed0 = PP.seedOf(0);
+  const run = (lv) => {
+    const { Z } = boot(); withColony(Z, id);
+    Z.save.commit((s) => { s.bs.pod_tu = 1; if (lv) s.bs.ot = jetOt(lv); });
+    const O = Z.outpostOps.pod;
+    const v = O.view(id), st = O.start(id);
+    const fm = PP.fuelMul(Z.save.get().bs); assert.equal(fm, 1 + 0.1 * lv);
+    const h = hoverLog(v.seed, id, v.assist, fm);
+    const exp = PP.replay(v.seed, id, v.assist, h.log, fm);
+    const r = O.done(id, { n: v.n, log: h.log, auto: false });
+    assert.equal(r.ok, true);
+    assert.equal(r.stats.vy, exp.vy); assert.equal(r.stats.dx, exp.dx); assert.equal(r.stats.fuelLeft, exp.fuelLeft);
+    return { r, ticks: exp.ticks };
+  };
+  const r0 = run(0), r2 = run(2);
+  assert.ok(r2.ticks > r0.ticks, '노즐 2단은 더 오래 뜬다');
+  assert.equal(PP.seedOf(0), seed0);
+  // 노즐 0: 저장에 ot 가 없어도 view 의 fuelMul 은 1
+  const { Z } = boot(); withColony(Z, id);
+  assert.equal(Z.save.get().bs.ot, undefined); assert.equal(PP.fuelMul(Z.save.get().bs), 1);
+});
+
+test('노즐: 도움 단계와 곱해 land 가 재생한다(pod_st 2 → 도움 1단 × 노즐 2단)', () => {
+  const id = 'm01';
+  const { Z } = boot(); withColony(Z, id);
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_st = 2; s.bs.ot = jetOt(2); });
+  const O = Z.outpostOps.pod, v = O.view(id);
+  assert.equal(v.assist, 1);
+  const fmv = PP.fuelMul(Z.save.get().bs);
+  const ps0 = PP.make(v.seed, id, v.assist, fmv);
+  assert.ok(Math.abs(ps0.fuel - 100 * 1.2 * 1.2) < 1e-9);
+  const h = hoverLog(v.seed, id, v.assist, fmv);
+  const exp = PP.replay(v.seed, id, v.assist, h.log, fmv);
+  const r = O.done(id, { n: v.n, log: h.log, auto: false });
+  assert.equal(r.ok, true); assert.equal(r.stats.vy, exp.vy); assert.equal(r.stats.fuelLeft, exp.fuelLeft);
 });

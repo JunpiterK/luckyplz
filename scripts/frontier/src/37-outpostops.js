@@ -58,6 +58,10 @@
       st: z.steady(base, env, now), bars: z.bars(base, env, now), badge: opened ? z.badge(base0, env, now) : { ripe: 0, done: 0, dust: false, idle: 0, ready: false },
       cells: { open: z.openCells(env.lv), rocks: z.rocks(id, env.created, env.lv) },
       kit: adv.bs.kit | 0,
+      fab: z.fab.state(base, env, now),                                                         // 키트 공방 선반(OUTPOST_LAB.md 2.3)
+      lab: z.research.labState(base, env, now),                                                 // 이 땅 분석실의 가장 좋은 상태('none' 포함)
+      gate: z.tutPending(adv.bs, env),                                                          // 안내가 아직 남았다 → 세 번째 조각 카드는 잠김
+      nw: s.bs.nw | 0,                                                                          // 본 것 비트
       res: { prp: s.res.prp, aly: s.res.aly, dat: s.res.dat },
       pending: { prp: base.acc.prp, aly: base.acc.aly, dat: base.acc.dat },                       // 이 땅에 쌓인 날 값(코어 승수 전)
       cap: { prp: cph.prp * env.lv, aly: cph.aly * env.lv, dat: cph.dat * env.lv },             // 시간당 상한(§2.11)
@@ -94,7 +98,7 @@
     }
     return out;
   }
-  const cxOf = (c) => ({ base: c.base, bs: c.bs, env: c.env, res: c.x.res, now: c.now, tech: false });
+  const cxOf = (c) => ({ base: c.base, bs: c.bs, env: c.env, res: c.x.res, now: c.now, tech: Z().research.lv(c.bs.ot | 0, 'thump') > 0 });
   // 결과를 저장에 적는다: base·bs 교체, 전역 자원 증감, 튜토리얼 비트(+균형이면 1024)
   function put(c, base, bs, d, bits) {
     const z = Z();
@@ -305,6 +309,71 @@
     }
   };
 
+  /* ───────── 연구 · 키트 공방 · 본 것 (OUTPOST_LAB.md 3.3) ───────── */
+  const RES_PCT = { cell: 1, jet: 1, mold: 1 };   // 화면 값이 퍼센트인 연구
+  function researchView(id, now) {
+    const z = Z();
+    if (!z || !z.research) return null;
+    now = (now === undefined || now === null) ? SZF.now() : now;
+    const s = S();
+    if (!isObj(s.bs) || (s.bs.v | 0) > z.V) return null;
+    const v = view(id, now);
+    if (!v) return null;
+    const R = z.research;
+    const ot = v.bs.ot | 0;
+    const rows = R.ids().map((rid) => {
+      const lv = R.lv(ot, rid), max = R.max(rid);
+      const p = R.canBuy({ base: v.base, bs: v.bs, env: v.env, res: s.res, now }, rid);
+      const e = R.eff(R.set(ot, rid, Math.min(max, lv + 1)))[rid];
+      return { id: rid, lv, max, cost: R.cost(rid, lv), ok: p.ok, why: p.why, v: RES_PCT[rid] ? Math.round(e * 100) : e };
+    });
+    return { dat: s.res.dat, lab: v.lab, rows };
+  }
+  // 연구는 계정 것이라 다른 땅의 산출식도 바꾼다 — commit 한 번 안에서 모든 개척지를 먼저 now 까지 굴려 지나간 시간을 옛 배율로 굳힌 뒤 산다
+  function researchBuy(id, tech) {
+    const z = Z();
+    if (!z || !z.research || typeof tech !== 'string') return { ok: false, why: 'none' };
+    const r = tx(id, true, (c) => {
+      const bs1 = z.advanceAll(c.x.bs, SZF.econ.outpostEnv(c.now), c.now);
+      const base = bs1.b && bs1.b[id];
+      if (!base) throw fail('none');
+      const p = z.research.buy({ base, bs: bs1, env: c.env, res: c.x.res, now: c.now }, tech);
+      if (!p.ok) throw fail(p.why);
+      c.x.bs = p.bs;
+      c.x.res.dat += p.d.dat;
+      return { ok: true, lv: p.lv, cost: -p.d.dat };
+    });
+    return done(id, 'research', r);
+  }
+  const research = { view: researchView, buy: researchBuy };
+  // 공방 선반의 온전한 키트를 재고(상한 6)로 꺼낸다. {ok, n} / {ok:false, why:'none'|'empty'|'kit'}
+  const fab = {
+    take(id) {
+      const r = tx(id, true, (c) => {
+        const p = must(Z().fab.take({ base: c.base, bs: c.bs, env: c.env, now: c.now }));
+        put(c, p.base, p.bs, null, 0);
+        return { ok: true, n: p.n };
+      });
+      return done(id, 'fab', r);
+    }
+  };
+  // 본 것 비트(1 분석실 카드 · 2 공방 카드 · 4 거울 카드 · 8 연구 시트). 이미 켜졌으면 쓰지 않는다. 쓸 수 없는 저장이면 조용히 {ok:false}
+  function seen(bit) {
+    bit = Number(bit);
+    if (!Number.isInteger(bit) || bit < 1 || bit > 8 || (bit & (bit - 1)) !== 0) return { ok: false, why: 'none' };
+    const z = Z();
+    if (!z) return { ok: false, why: 'none' };
+    if (((S().bs.nw | 0) & bit) === bit) return { ok: true };
+    const r = tx(null, false, (c) => {
+      const cur = c.bs.nw | 0;
+      if ((cur & bit) === bit) return { ok: true, same: true };
+      const bs = Object.assign({}, c.bs); bs.nw = cur | bit;
+      c.x.bs = bs;
+      return { ok: true };
+    });
+    return (r && r.ok && !r.same) ? done(null, 'seen', r) : r;
+  }
+
   /* ───────── 튜토리얼 · 안내 ───────── */
   function setBits(bits, kind) {
     const r = tx(null, false, (c) => {
@@ -389,7 +458,7 @@
   SZF.outpostOps = {
     enabled, eligible, ids, firstEligible, view, ensure,
     place, tube, move, remove, assist, hurry, undo, plant, harvest, setAuto,
-    survey, solar, tut, tutSkip, hint, badge, anyReady, live, board, _play
+    survey, solar, research, fab, seen, tut, tutSkip, hint, badge, anyReady, live, board, _play
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SZF.outpostOps;
 })();

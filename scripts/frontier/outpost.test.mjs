@@ -32,7 +32,7 @@ test('상수: 격자 6x7, 허브 두 칸, 고리·바위 표', () => {
   assert.equal(Z.HUB.w, 2); assert.deepEqual(Z.HUB.cells, [[2, 6], [3, 6]]);
   assert.deepEqual(Z.RING, [3, 4, 5, 6, 7]);
   assert.deepEqual(Z.ROCKS_BY_LV, [1, 2, 3, 4, 4]);
-  assert.equal(Z.V, 1);
+  assert.equal(Z.V, 2);
   assert.equal(Z.CODE.smelt, 'sm'); assert.equal(Z.ID.sm, 'smelt');
 });
 
@@ -669,12 +669,12 @@ function i18nBlocks(f) {
 }
 test('번역: ja·zh·es·pt 가 ko 의 op.* 키를 전부 갖고 {자리표시자}가 같다', () => {
   const ko = Object.assign({}, DD.TEXT.ko), en = Object.assign({}, DD.TEXT.en);
-  ['45-outpost.js', '48-opsurvey.js', '49-opsolar.js', '51-opfarm.js', '53-opdaily.js', '54-oppod.js', '55-oprover.js', '56-opboard.js'].forEach((f) => {
+  ['45-outpost.js', '48-opsurvey.js', '49-opsolar.js', '51-opfarm.js', '53-opdaily.js', '54-oppod.js', '55-oprover.js', '56-opboard.js', '57-oplab.js'].forEach((f) => {
     const bl = i18nBlocks(f); assert.ok(bl.length >= 1, f + ' 에 낱말 표가 있다');
     bl.forEach((b) => { Object.assign(ko, b.ko); Object.assign(en, b.en); });
   });
   const keys = Object.keys(ko).sort();
-  assert.ok(keys.length >= 232, '낱말 ' + keys.length + '개');
+  assert.ok(keys.length >= 268, '낱말 ' + keys.length + '개');
   ['op.bd.', 'op.dy.', 'op.pd.', 'op.rv.'].forEach((ns) => assert.ok(keys.some((k) => k.indexOf(ns) === 0), ns + ' 낱말(작전판·세 놀이)이 표에 있다'));
   assert.deepEqual(Object.keys(en).sort(), keys, 'en 과 ko 의 키가 같다');
   run('23-outpostlang.js');

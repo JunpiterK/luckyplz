@@ -217,6 +217,7 @@
     const cm = ms.filter((m) => m.built && path.has(K(m.x, m.y)) && conn.has(K(m.x, m.y)));
     const byId = (id) => cm.filter((m) => m.id === id);
     const habs = byId('hab'), tanks = byId('tank'), bats = byId('bat'), panels = byId('sol'), rtgs = byId('rtg');
+    const R = researchEff(env.ot | 0);     // 연구 효과(계정 것 — 모든 개척지). ot 가 0 이면 전부 0 이라 아래 식은 옛 값과 비트까지 같다
     const tallK = [];
     const tallSet = new Set();
     path.forEach((m, k) => { if (m.id === 'hab' || m.id === 'tank') { tallK.push(k); tallSet.add(k); } });
@@ -231,11 +232,21 @@
       const tc = (tallSet.has(K(m.x - 1, m.y)) ? 1 : 0) + (tallSet.has(K(m.x + 1, m.y)) ? 1 : 0);
       shade[k] = Math.max(E.shadeMin, 1 - E.shadeEach * tc);
     });
-    panels.forEach((m) => { gen += O.solPower * phi * kDay * tune * shade[K(m.x, m.y)]; });
+    // 집광 거울: 변이 닿은 패널은 거울이 몇 개든 한 번만 +50% (그늘과 곱한다). 거울은 키가 크지 않아 그늘을 만들지 않는다
+    const mirSet = new Set(byId('mir').map((m) => K(m.x, m.y)));
+    const boost = {}, glints = [];
+    panels.forEach((m) => {
+      const k = K(m.x, m.y);
+      let b = 1;
+      if (mirSet.size) neighbors(m.x, m.y).forEach((n) => { const nk = K(n[0], n[1]); if (mirSet.has(nk)) { b = 1 + E.mirBoost; glints.push([k, nk]); } });
+      boost[k] = b;
+      gen += O.solPower * phi * kDay * tune * shade[k] * (1 + R.cell) * b;
+    });
     gen += rtgs.length * O.rtgPower;
 
     // 인원
-    const supply = E.hubCrew + E.habCrew * habs.length;
+    const humans = E.hubCrew + E.habCrew * habs.length;     // 먹는 사람
+    const supply = humans + R.auto;                          // 일꾼 = 사람 + 작업 로봇(먹지 않는다)
     const need = cm.filter((m) => M[m.id].crew).sort(sortKey);
     const crewed = new Set();
     need.forEach((m, i) => { if (i < supply) crewed.add(K(m.x, m.y)); });
@@ -268,7 +279,7 @@
     // 식량
     const capF = E.foodBase ? (DD.ECON.foodBase + E.foodHab * habs.length) : 0;
     const f = clamp(+base.f || 0, 0, capF);
-    const use = O.crewFood * supply;
+    const use = O.crewFood * humans;
     const ration = f > EPS ? 1 : 0;
     const netF = ration ? -use : 0;
 
@@ -316,11 +327,14 @@
     // 산출
     const rate = { prp: 0, aly: 0, dat: 0 };
     const mulA = (1 + O.ration * ration) * (1 + O.bal * (bal ? 1 : 0));
+    let labN = 0, fabRate = 0;
     ms.forEach((m) => {
       const k = K(m.x, m.y);
       if (!workSet.has(k)) return;
       if (m.id === 'elec') rate.prp += O.elecPrp * eta * omega * mulA * (env.kind === 'ice' ? O.iceElec : 1);
       else if (m.id === 'smelt') rate.aly += O.smeltAly * eta * mulA * (env.kind === 'foundry' ? O.foundrySmelt : 1);
+      else if (m.id === 'lab') { labN++; rate.dat += O.labDat * eta * mulA * (env.kind === 'obs' ? O.obsLab : 1); }
+      else if (m.id === 'fab') fabRate += eta * (1 + R.mold) / O.fabHours;     // 키트/시간. 활기·균형은 안 곱한다
     });
     const capR = DD.CAP_PER_LV, lv = lvOf(env);
     const rateCapped = { prp: Math.min(rate.prp, capR.prp * lv), aly: Math.min(rate.aly, capR.aly * lv), dat: Math.min(rate.dat, capR.dat * lv) };
@@ -332,11 +346,135 @@
       water: { stock: w, cap: capW, sup: sup, dem: dem, net: netW },
       food: { stock: f, cap: capF, use: use, net: netF },
       ration: ration, bal: bal, rate: rate, rateCapped: rateCapped,
-      tiles: tiles, grow: grow, hearts: hearts
+      tiles: tiles, grow: grow, hearts: hearts,
+      boost: boost, glints: glints, fabRate: fabRate, lab: labN, labRate: rate.dat
     };
     return { St: St, growTr: growTr, idle: idle, work: work, ms: ms, conn: conn, cm: cm, habs: habs.length };
   }
   function steady(base, env, t) { return calc(base, env, t).St; }
+
+  /* ------------------------------------------------------------------ 연구 (OUTPOST_LAB.md 3.1) */
+  // 단계 묶음 ot: id 마다 2비트(ORDER 순서). 규칙은 전부 22 의 RESEARCH 표에서 읽는다
+  function RT() { return D().RESEARCH; }
+  function rIdx(id) { return (typeof id === 'string' && hasOwn(RT().T, id)) ? RT().ORDER.indexOf(id) : -1; }
+  function researchMax(id) { return rIdx(id) < 0 ? 0 : RT().T[id].max; }
+  function researchLv(ot, id) {
+    const i = rIdx(id);
+    if (i < 0) return 0;
+    return Math.min(((ot | 0) >> (2 * i)) & 3, RT().T[id].max);
+  }
+  function researchSet(ot, id, lv) {
+    const i = rIdx(id);
+    ot = ot | 0;
+    if (i < 0) return ot;
+    const v = clamp(lv | 0, 0, RT().T[id].max);
+    return (ot & ~(3 << (2 * i))) | (v << (2 * i));
+  }
+  function researchClean(ot) {
+    if (!fin(ot) || Math.floor(ot) !== ot || ot < 0 || ot > 1023) return 0;
+    let o = 0;
+    RT().ORDER.forEach((id, i) => { o |= researchLv(ot, id) << (2 * i); });
+    return o;
+  }
+  function researchCost(id, lv) {
+    const i = rIdx(id);
+    if (i < 0) return null;
+    const T = RT().T[id];
+    lv = lv | 0;
+    return (lv >= 0 && lv < T.max) ? T.cost[lv] : null;
+  }
+  function researchEff(ot) {
+    ot = ot | 0;
+    const T = RT().T;
+    return {
+      cell: T.cell.per * researchLv(ot, 'cell'), auto: T.auto.per * researchLv(ot, 'auto'), thump: T.thump.per * researchLv(ot, 'thump'),
+      jet: T.jet.per * researchLv(ot, 'jet'), mold: T.mold.per * researchLv(ot, 'mold')
+    };
+  }
+  // 이 땅 분석실들 중 가장 좋은 상태. 분석실이 없으면 'none'
+  const LAB_RANK = ['work', 'idle:power', 'idle:crew', 'link', 'off', 'build'];
+  function labState(base, env, now) {
+    if (!base) return 'none';
+    const labs = mods(base, now).filter((m) => m.id === 'lab');
+    if (!labs.length) return 'none';
+    const tiles = calc(base, env || {}, now).St.tiles;
+    let best = LAB_RANK.length + 1, name = 'off';
+    labs.forEach((m) => {
+      const st = tiles[K(m.x, m.y)], r = LAB_RANK.indexOf(st);
+      const rr = r < 0 ? LAB_RANK.length : r;
+      if (rr < best) { best = rr; name = r < 0 ? 'off' : st; }
+    });
+    return name;
+  }
+  function researchCanBuy(cx, id) {
+    const bs = cx.bs || {};
+    if (rIdx(id) < 0) return { ok: false, why: 'none', cost: null, lv: 0 };
+    const lv = researchLv(bs.ot | 0, id), c = researchCost(id, lv);
+    if (c === null) return { ok: false, why: 'max', cost: null, lv: lv };
+    if (labState(cx.base, cx.env, cx.now) !== 'work') return { ok: false, why: 'lab', cost: c, lv: lv };
+    if ((+(cx.res || {}).dat || 0) < c) return { ok: false, why: 'dat', cost: c, lv: lv };
+    return { ok: true, why: null, cost: c, lv: lv };
+  }
+  function researchBuy(cx, id) {
+    const p = researchCanBuy(cx, id);
+    if (!p.ok) return { ok: false, why: p.why, cost: p.cost, lv: p.lv };
+    const bs = cloneBs(cx.bs);
+    bs.ot = researchSet(bs.ot | 0, id, p.lv + 1);
+    return { ok: true, bs: bs, d: { dat: 0 - p.cost }, lv: p.lv + 1 };
+  }
+
+  /* ------------------------------------------------------------------ 키트 공방 (OUTPOST_LAB.md 2.3) */
+  const readyOf = (kq) => Math.floor(kq + 1e-6);
+  const kqOf = (base) => clamp(+(base && base.kq) || 0, 0, D().OUT.fabShelf);
+  function fabState(base, env, now) {
+    const O = D().OUT, ms = mods(base, now), fabs = ms.filter((m) => m.id === 'fab');
+    const out = { has: fabs.length > 0, built: fabs.some((m) => m.built), work: false, ready: 0, kq: kqOf(base), rate: 0, nextMs: null, full: false, stalled: false, prog: 0 };
+    out.ready = readyOf(out.kq);
+    out.full = out.kq >= O.fabShelf - 1e-6;
+    if (!out.has) return out;
+    const A = calc(base, env, now);
+    out.work = fabs.some((m) => A.St.tiles[K(m.x, m.y)] === 'work');
+    out.rate = out.work ? A.St.fabRate : 0;
+    out.prog = clamp(out.kq - Math.floor(out.kq + 1e-6), 0, 1);   // 다음 온전한 키트까지 차오른 정도 0..1
+    // stalled = 일할 수 있는데(rate>0·선반 여유) 수령 창이 지금 닫혀 있다. 일하는 중인데 이 창 안에 다음 키트가 안 끝나면 stalled 아님·nextMs null
+    if (out.rate > 0 && !out.full) {
+      const claim = +env.claim || 0, winEnd = claim + (+env.capH || 8) * H;
+      if (!(claim > 0) || now >= winEnd) out.stalled = true;
+      else {
+        const need = readyOf(out.kq) + 1 - out.kq;                 // 다음 온전한 키트까지 남은 양
+        const ms2 = need / out.rate * H;
+        if (now + ms2 <= winEnd + 1e-6) out.nextMs = ms2;
+      }
+    }
+    return out;
+  }
+  // cx = {base, bs, env, now}. 선반의 온전한 키트를 재고(상한 6)로 옮긴다
+  function fabTake(cx) {
+    const DD = D(), base = cx.base;
+    const has = mods(base, cx.now).some((m) => m.id === 'fab' && m.built);
+    if (!has) return { ok: false, why: 'none' };
+    const kq = kqOf(base), ready = readyOf(kq);
+    if (ready < 1) return { ok: false, why: 'empty' };
+    const n = Math.min(ready, DD.BUILD.kitMax - ((cx.bs && cx.bs.kit) | 0));
+    if (n < 1) return { ok: false, why: 'kit' };
+    const nb = cloneBase(base);
+    nb.kq = Math.max(0, kq - n);
+    const bs = cloneBs(cx.bs);
+    bs.kit = (bs.kit | 0) + n;
+    return { ok: true, base: nb, bs: bs, n: n };
+  }
+  // 수령 없이 모든 개척지를 now 까지 굴린다(acc 유지). 연구를 살 때 지나간 시간을 옛 배율로 굳히려고 쓴다
+  function advanceAll(bs, envs, now) {
+    let cur = bs;
+    Object.keys(envs || {}).forEach((id) => {
+      const base = cur.b && cur.b[id], env = envs[id];
+      if (!base || !env) return;
+      const b0 = (+base.t || 0) > now ? Object.assign({}, base, { t: Math.min(+base.t, Math.max(0, Math.min(now, +env.claim || now))) }) : base;
+      const r = advanceRaw(b0, cur, env, now);
+      cur = withBs(r.bs, id, r.base);
+    });
+    return cur;
+  }
 
   /* ------------------------------------------------------------------ base 복제 · 새로 만들기 */
   function cloneBase(b) {
@@ -395,9 +533,21 @@
     if (id === 'drill') return D().OUT.drillMax[clamp(base.vg | 0, 0, 3)];
     return M.max;
   }
-  function isLocked(id, base, env, ms) {
+  // 손가락 안내가 아직 남았는가 — 안내는 햇빛 넉넉한 곳(phi >= rtgPhiBelow)에서만 돈다(tutNext 와 같은 조건). 비트 2..1024 가 다 켜지면 끝
+  function tutPending(bs, env) {
+    const DD = D();
+    if (!((+(env && env.phi) || 0) >= DD.ECON.rtgPhiBelow)) return false;
+    let need = 0;
+    Object.keys(DD.TUT_BITS).forEach((k) => { if (k !== 'open') need |= DD.TUT_BITS[k]; });
+    return (((bs && bs.tut) | 0) & need) !== need;
+  }
+  function isLocked(id, base, env, ms, bs) {
     const builtN = (i) => ms.filter((m) => m.id === i && m.built).length;
     switch (id) {
+      // 세 번째 조각 건물은 안내가 끝나야 열린다(대본의 합금 150 과 마지막 '균형' 단계를 깨지 않게). bs 가 없으면 안내 중으로 본다
+      case 'lab': return tutPending(bs, env) || builtN('hab') < 1;
+      case 'fab': return tutPending(bs, env) || builtN('smelt') < 1;
+      case 'mir': return tutPending(bs, env) || builtN('sol') < D().ECON.mirNeedSol || (+env.phi || 0) < D().ECON.mirPhiMin;
       case 'bat': return builtN('sol') < 1;
       // 거주 모듈은 '발전기 하나' 뒤에 열린다 — 햇빛이 없는 먼 곳에서는 패널이 아니라 전지가 그 발전기다
       case 'hab': return builtN('sol') + builtN('rtg') < 1;
@@ -420,7 +570,7 @@
     if (rockSet(env).has(K(x, y))) return fail('rock');
     if (modAt(base, x, y)) return fail('occupied');
     const ms = mods(base, now);
-    if (isLocked(id, base, env, ms)) return fail('locked');
+    if (isLocked(id, base, env, ms, cx.bs)) return fail('locked');
     if (ms.filter((m) => m.id === id).length >= maxFor(id, base) || base.m.length >= DD.MAX_MODS) return fail('max');
     const lim = slotLimit(ms, now), used = constructing(ms).length;
     if (id !== 'tube' && used >= lim) return fail('slots');
@@ -590,6 +740,8 @@
         if (dt < 1e-3) dt = Math.min(1e-3, end - cur);
         const hrs = dt / H;
         ['prp', 'aly', 'dat'].forEach((r) => { base.acc[r] += S.rateCapped[r] * hrs; });
+        // 공방 선반: 같은 수령 창 안에서만 쌓이고 선반(fabShelf)에서 멈춘다. 깎는 덧셈이라 쪼개 굴려도 같다. bs 는 건드리지 않는다
+        if (S.fabRate > 0) base.kq = Math.min(DD.OUT.fabShelf, (+base.kq || 0) + S.fabRate * hrs);
         base.w = clamp(w.stock + w.net * hrs, 0, w.cap);
         if (base.w < 1e-7) base.w = 0;
         if (base.w > w.cap - 1e-7) base.w = w.cap;
@@ -631,7 +783,7 @@
     const DD = D();
     const before = bars(cx.base, cx.env, cx.now);
     const st0 = steady(cx.base, cx.env, cx.now);
-    const zero = { pw: { gen: 0, draw: 0 }, wt: { net: 0 }, fd: { net: 0 }, cw: { used: 0, supply: 0 }, prp: 0, aly: 0, after: before };
+    const zero = { pw: { gen: 0, draw: 0 }, wt: { net: 0 }, fd: { net: 0 }, cw: { used: 0, supply: 0 }, prp: 0, aly: 0, dat: 0, fab: 0, after: before };
     if (!hasOwn(DD.MODS, id) || cellState(cx.base, cx.env, x, y) !== 'free') return zero;
     const b2 = cloneBase(cx.base);
     b2.m.push(newModArr(id, x, y, cx.now));   // 막 끝난 것으로 본다 = 인원 줄(완공 순)의 맨 뒤
@@ -641,7 +793,8 @@
       pw: { gen: after.pw.gen - before.pw.gen, draw: after.pw.draw - before.pw.draw },
       wt: { net: after.wt.net - before.wt.net }, fd: { net: after.fd.net - before.fd.net },
       cw: { used: after.cw.used - before.cw.used, supply: after.cw.supply - before.cw.supply },
-      prp: st1.rateCapped.prp - st0.rateCapped.prp, aly: st1.rateCapped.aly - st0.rateCapped.aly, after: after
+      prp: st1.rateCapped.prp - st0.rateCapped.prp, aly: st1.rateCapped.aly - st0.rateCapped.aly,
+      dat: st1.rateCapped.dat - st0.rateCapped.dat, fab: st1.fabRate - st0.fabRate, after: after
     };
   }
 
@@ -822,6 +975,7 @@
         case 'tun': out.tun = cleanNum(v, 0, 1e16, 0); break;
         case 'tq': out.tq = cleanInt(v, 0, 2, 0); break;
         case 'sv': out.sv = cleanInt(v, 0, 3, 0); break;
+        case 'kq': out.kq = cleanNum(v, 0, D().OUT.fabShelf, 0); break;   // 공방 선반(있을 때만 — newBase 에는 없다)
         case 'acc': {
           // 가능한 가장 큰 통: 상한/h x 5레벨 x 12시간
           const a = isObj(v) ? v : {}, cp = D().CAP_PER_LV;
@@ -845,7 +999,7 @@
       if (UNSAFE[k] || k.length > 16) return;
       const v = bs[k];
       switch (k) {
-        case 'v': out.v = 1; break;
+        case 'v': out.v = 1; break;     // 자리만 잡는다 — 아래에서 새 모듈이 있으면 2 로 올린다(키 순서를 지키려고)
         case 'kit': out.kit = cleanInt(v, 0, 6, 0); break;
         case 'kc': out.kc = cleanInt(v, 0, 1e6, 0); break;
         case 'gift': out.gift = v === 1 || v === true ? 1 : 0; break;
@@ -855,6 +1009,8 @@
         case 'hvk': out.hvk = cleanInt(v, 0, 15, 0); break;
         case 'ar': out.ar = v === 0 || v === false ? 0 : 1; break;
         case 'tut': out.tut = cleanInt(v, 0, 8191, 0); break;
+        case 'ot': out.ot = researchClean(v); break;
+        case 'nw': out.nw = cleanInt(v, 0, 15, 0); break;
         case 'pk_d': out.pk_d = cleanInt(v, 0, 1e6, 0); break;
         case 'dyd': out.dyd = cleanInt(v, 0, 4000000, 0); break;
         case 'dyn': out.dyn = cleanInt(v, 0, 100000, 0); break;
@@ -892,6 +1048,9 @@
     // 지층 칸끼리의 관계: 연속 ≤ 누적, 최고 연속 ≥ 연속 · ≤ 누적 (키 순서가 어떻든 채운 뒤에 맞춘다)
     out.dys = Math.min(out.dys, out.dyn);
     out.dyb = Math.min(Math.max(out.dyb, out.dys), out.dyn);
+    // 게으른 판 올림: 새 모듈(공사 중·옮기는 중 포함)이 하나라도 있으면 2, 없으면 1. 안 지은 저장은 옛 페이지에서도 그대로 쓴다
+    const v2 = DD.V2_CODES || [];
+    out.v = Object.keys(out.b).some((id) => out.b[id].m.some((r) => v2.indexOf(r[0]) >= 0)) ? 2 : 1;
     return out;
   }
 
@@ -1132,13 +1291,18 @@
     fnv1a32: fnv1a32, eligible: eligible, site: site,
     cost: cost, canPlace: canPlace, place: place, tubePath: tubePath, move: move, remove: remove, assist: assist, hurry: hurry,
     steady: steady, advance: advance, bars: bars, deltaIf: deltaIf, preview: preview, collectAll: collectAll, badge: badge,
-    kits: kits, gift: gift, tutNext: tutNext, emptyBs: emptyBs, newBase: newBase, sanitize: sanitize, play: play,
+    kits: kits, gift: gift, tutNext: tutNext, tutPending: tutPending, isLocked: isLocked, advanceAll: advanceAll, emptyBs: emptyBs, newBase: newBase, sanitize: sanitize, play: play,
     survey: {
       seedOf: surveySeed, make: surveyMake, pre: surveyPre, ping: surveyPing, limits: surveyLimits, grade: surveyGrade,
       cost: surveyCost, finish: surveyFinish, begin: surveyBegin, hypotheses: surveyHyp
     },
     solar: { seedOf: solarSeed, sun: solarSun, align: solarAlign, score: solarScore, tune: solarTune, auto: solarAuto, apply: solarApply },
-    farm: { unlocked: farmUnlocked, plant: farmPlant, ripe: farmRipe, harvest: farmHarvest }
+    farm: { unlocked: farmUnlocked, plant: farmPlant, ripe: farmRipe, harvest: farmHarvest },
+    research: {
+      ids: function () { return RT().ORDER.slice(); }, max: researchMax, lv: researchLv, set: researchSet, clean: researchClean,
+      cost: researchCost, eff: researchEff, labState: labState, canBuy: researchCanBuy, buy: researchBuy
+    },
+    fab: { state: fabState, take: fabTake }
   };
   const getters = {
     V: () => D().V, GRID: () => D().GRID, HUB: () => D().HUB, RING: () => D().RING, ROCKS_BY_LV: () => D().ROCKS_BY_LV,

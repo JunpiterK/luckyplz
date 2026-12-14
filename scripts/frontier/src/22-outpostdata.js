@@ -8,7 +8,8 @@
   const root = (typeof window !== 'undefined') ? window : globalThis;
   const SZF = root.SZF = root.SZF || {};
 
-  const V = 1;
+  const V = 2;                           // 저장 판. 새 모듈(분석실·공방·거울)을 가진 저장만 bs.v 가 2 가 된다(게으른 올림 — 36 sanitize)
+  const V2_CODES = ['lb', 'fb', 'mi'];     // 판 2 에서 생긴 모듈 코드. 옛 페이지(V=1)는 이 코드를 모른다
   const GRID = { w: 6, h: 7 };
   const HUB = { x: 2, y: 6, w: 2, h: 1, cells: [[2, 6], [3, 6]] };
   const RING = [3, 4, 5, 6, 7];          // 코어 레벨 1..5 -> 열린 고리 d <=
@@ -18,7 +19,7 @@
   const MAX_MODS = 34;                   // bs.m 모듈 수 상한 = 레벨 5 쓸 수 있는 칸
 
   // id -> 저장 코드
-  const CODE = { tube: 'tu', sol: 'so', bat: 'ba', rtg: 'rt', hab: 'ha', drill: 'dr', tank: 'tk', elec: 'el', smelt: 'sm', gh: 'gh' };
+  const CODE = { tube: 'tu', sol: 'so', bat: 'ba', rtg: 'rt', hab: 'ha', drill: 'dr', tank: 'tk', elec: 'el', smelt: 'sm', gh: 'gh', lab: 'lb', fab: 'fb', mir: 'mi' };
 
   // 모듈 표. aly/dat = 섹터 1 기준 비용, secs = 공사 시간(초), kit = 키트를 쓰는가,
   // draw = 쓰는 전력(+는 쓴다), gen = 발전(전지), crew = 일꾼 필요, max = 최대 개수, tall = 키 큼
@@ -33,7 +34,11 @@
     elec: { aly: 30, dat: 0, kit: 1, secs: 120, max: 6, crew: 1, tall: 0, draw: 4 },
     // smelt 비용 28 -> 42 (같은 이유)
     smelt: { aly: 42, dat: 0, kit: 0, secs: 90, max: 4, crew: 1, tall: 0, draw: 5 },
-    gh: { aly: 30, dat: 0, kit: 1, secs: 180, max: 3, crew: 1, tall: 0, draw: 2 }
+    gh: { aly: 30, dat: 0, kit: 1, secs: 180, max: 3, crew: 1, tall: 0, draw: 2 },
+    // 세 번째 조각(OUTPOST_LAB.md 2.1): 분석실 = 자료 + 연구 · 공방 = 키트 선반 · 거울 = 옆 패널 +50%
+    lab: { aly: 60, dat: 0, kit: 0, secs: 180, max: 3, crew: 1, tall: 0, draw: 4 },
+    fab: { aly: 80, dat: 0, kit: 0, secs: 300, max: 1, crew: 1, tall: 0, draw: 5 },
+    mir: { aly: 16, dat: 0, kit: 0, secs: 30, max: 4, crew: 0, tall: 0, draw: 0 }
   };
 
   // 개척지 시간당 산출 (모듈 하나, 보너스 전)
@@ -49,7 +54,11 @@
     ration: 0.2,
     bal: 0.1,
     iceElec: 1.25,
-    foundrySmelt: 1.25
+    foundrySmelt: 1.25,
+    labDat: 1.6,       // 분석실 한 채의 자료/h (보너스 전)
+    obsLab: 1.25,      // 관측 코어 땅의 분석실 배율
+    fabHours: 8,       // 공방이 키트 1개를 만드는 시간(h) — 수령 창 안에서만 흐른다
+    fabShelf: 2        // 공방 선반 칸 수(키트)
   };
 
   // 수지 상수
@@ -62,7 +71,20 @@
     tuneHand: 1.25, tuneAuto: 1.10,
     heartGrow: 0.25, heartMax: 2,
     balMinWork: 3, balEta: 0.95,
-    rtgPhiBelow: 0.5, solarPhiMin: 0.1
+    rtgPhiBelow: 0.5, solarPhiMin: 0.1,
+    mirBoost: 0.5, mirNeedSol: 1, mirPhiMin: 0.4
+  };
+
+  // 연구 5종(OUTPOST_LAB.md 3.1). 단계 묶음 bs.ot = id 마다 2비트(ORDER 순서). cost[i] = (i)단계에서 (i+1)단계로 가는 자료 값
+  const RESEARCH = {
+    ORDER: ['cell', 'auto', 'thump', 'jet', 'mold'],
+    T: {
+      cell: { max: 3, cost: [30, 70, 150], per: 0.05 },
+      auto: { max: 2, cost: [60, 160], per: 1 },
+      thump: { max: 1, cost: [40], per: 1 },
+      jet: { max: 2, cost: [35, 90], per: 0.10 },
+      mold: { max: 2, cost: [45, 110], per: 0.20 }
+    }
   };
 
   // 시간당 상한 = 0.8 x 같은 종류 코어 기본 산출 x lv (OUTPOST.md 2.11)
@@ -165,7 +187,8 @@
   function add(key, ko, en) { T.ko[key] = ko; T.en[key] = en; }
   [['hub', '허브', 'Hub'], ['tube', '연결관', 'Link Tube'], ['sol', '태양 패널', 'Solar Panel'], ['bat', '축전기', 'Battery'],
     ['rtg', '동위원소 전지', 'Isotope Cell'], ['hab', '거주 모듈', 'Habitat'], ['drill', '시추기', 'Borehole Rig'],
-    ['tank', '물탱크', 'Water Tank'], ['elec', '전기분해기', 'Electrolyzer'], ['smelt', '제련로', 'Smelter'], ['gh', '온실', 'Greenhouse']
+    ['tank', '물탱크', 'Water Tank'], ['elec', '전기분해기', 'Electrolyzer'], ['smelt', '제련로', 'Smelter'], ['gh', '온실', 'Greenhouse'],
+    ['lab', '분석실', 'Analysis Lab'], ['fab', '키트 공방', 'Kit Workshop'], ['mir', '집광 거울', 'Sun Mirror']
   ].forEach(function (r) { add('op.mod.' + r[0], r[1], r[2]); });
   [['싹채소', 'Cress'], ['잎채소', 'Leaf'], ['열매', 'Fruit'], ['뿌리', 'Root']].forEach(function (r, i) { add('op.crop.' + (i + 1), r[0], r[1]); });
   [['range', '땅 밖이에요', 'Out of range'], ['hub', '허브는 못 건드려요', 'The hub stays put'], ['void', '여긴 닫힌 땅이에요', 'That ground is closed'],
@@ -185,8 +208,8 @@
   if (SZF.i18n && typeof SZF.i18n.add === 'function') SZF.i18n.add(T);
 
   SZF.outpostData = {
-    V: V, GRID: GRID, HUB: HUB, RING: RING, ROCKS_BY_LV: ROCKS_BY_LV, ROCK_RINGS: ROCK_RINGS, VOID_CELLS: VOID_CELLS, MAX_MODS: MAX_MODS,
-    CODE: CODE, MODS: MODS, OUT: OUT, ECON: ECON, CAP_PER_LV: CAP_PER_LV, BUILD: BUILD, CROPS: CROPS,
+    V: V, V2_CODES: V2_CODES, GRID: GRID, HUB: HUB, RING: RING, ROCKS_BY_LV: ROCKS_BY_LV, ROCK_RINGS: ROCK_RINGS, VOID_CELLS: VOID_CELLS, MAX_MODS: MAX_MODS,
+    CODE: CODE, MODS: MODS, OUT: OUT, ECON: ECON, RESEARCH: RESEARCH, CAP_PER_LV: CAP_PER_LV, BUILD: BUILD, CROPS: CROPS,
     SURVEY: SURVEY, SOLAR: SOLAR, TUT_CELLS: TUT_CELLS, TUT_BITS: TUT_BITS, SITES: SITES, PALETTES: PALETTES, TEXT: T
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SZF.outpostData;

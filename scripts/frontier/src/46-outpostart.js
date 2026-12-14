@@ -12,7 +12,7 @@ const SZF = root.SZF = root.SZF || {};
 const HAS_DOM = typeof document !== 'undefined';
 
 /*szf:op-atlas:start*/
-const OP_V = '3d7c9a';              /* 아틀라스 지문(파일 내용 sha1 앞 6자) — 주소 ?v= 에만 쓴다. 빌드 스탬프 금지 */
+const OP_V = 'a4e2d9';              /* 아틀라스 지문(파일 내용 sha1 앞 6자) — 주소 ?v= 에만 쓴다. 빌드 스탬프 금지 */
 const OP_GRID = {cols:8,rows:5,cell:64};
 const OP_CELLS = {
   hub:{c:0,r:0,w:2,h:1},
@@ -50,15 +50,19 @@ const OP_CELLS = {
   rvr_p:{c:2,r:4,w:1,h:1},
   smp_rock:{c:3,r:4,w:1,h:1},
   smp_ice:{c:4,r:4,w:1,h:1},
-  smp_chip:{c:5,r:4,w:1,h:1}
+  smp_chip:{c:5,r:4,w:1,h:1},
+  mir:{c:6,r:4,w:1,h:1}
 };
 const OP_ANCHORS = {            /* 스프라이트 안 기준점(가로·세로 비율 0~1) — 온실 트레이 중심 · 창문 · 허브 깃발 */
   bcn:{mid:[0.500,0.477]},
   drill:{bore:[0.500,0.545]},
   elec:{window:[0.338,0.672]},
+  fab:{shelf:[0.472,0.538]},
   gh:{tray0:[0.332,0.430],tray1:[0.668,0.430]},
   hab:{win0:[0.731,0.583],win1:[0.500,0.672],win2:[0.269,0.583]},
   hub:{badge:[0.303,0.228],dome:[0.303,0.400]},
+  lab:{win:[0.317,0.803]},
+  mir:{face:[0.500,0.399]},
   padS:{beaconL:[0.112,0.204],beaconR:[0.888,0.204],top:[0.500,0.493]},
   podBent:{lid:[0.350,0.302],visor:[0.377,0.469]},
   podOpen:{crate:[0.442,0.314]},
@@ -84,9 +88,10 @@ const FB = {
   hub:      ['#3fd3c8', '#177f86'], sol:   ['#4f78ff', '#1b2f9c'], bat:  ['#7fdc4a', '#2f8a2b'],
   rtg:      ['#ffa14a', '#a1470d'], hab:   ['#ff9a4d', '#b8541d'], drill:['#ffc94a', '#b9780b'],
   tank:     ['#3f86ff', '#1a3f9c'], elec:  ['#a98bff', '#5a3bbd'], smelt:['#e4673f', '#8d2a14'],
-  gh:       ['#b6e65a', '#4f9a2a'], scaffold: ['#ffb02e', '#6b4a10']
+  gh:       ['#b6e65a', '#4f9a2a'], scaffold: ['#ffb02e', '#6b4a10'],
+  lab:      ['#4fd8cf', '#1d6f78'], fab:   ['#5b7fb0', '#243a5c'], mir:  ['#c9d3e6', '#6d7a96']
 };
-const MOD_IDS = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold'];
+const MOD_IDS = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold', 'lab', 'fab', 'mir'];
 
 /* ───────────── 아이콘 (24칸 · 선 1.8 · 둥근 끝 — SZF.icon 과 같은 규격) ───────────── */
 const D = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
@@ -123,6 +128,19 @@ const ICON = {
   heart:   `<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>`,
   move:    `<path d="M12 3.5v17M3.5 12h17M9 6.5l3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3"/>`,
   trash:   `<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>`,
+  /* 셋째 조각 — 분석실(접시 안테나) · 키트 공방(문형 틀+상자) · 집광 거울(기운 원판+빛줄기) */
+  lab:     `<path d="M4.6 5.2c-.9 5.4 3.9 10 9.6 9.6"/><path d="M4.6 5.2l9.6 9.6"/><path d="M9.4 9.9l4.4-4.4"/>${D(14.6, 5.1, 1.3)}<path d="M9.6 14.2v6.3M3.5 20.5h17"/>`,
+  fab:     `<path d="M4.2 20.5V5M19.8 20.5V5M3 5.5h18"/><path d="M12 5.5v5.6M9.6 11.4h4.8"/><rect x="8.2" y="13.4" width="7.6" height="7.1" rx="1.2"/><path d="M8.2 16.8h7.6"/>`,
+  mir:     `<ellipse cx="9.6" cy="12.4" rx="6.8" ry="3.7" transform="rotate(-42 9.6 12.4)"/><path d="M9.6 17.2v3.3M6.4 20.5h6.4"/><path d="M15.6 3.6l-.9 2.3M19.8 6.4l-2.3.8M19.6 2.8l-2.3 2.3"/>`,
+  /* 연구 줄 — 셀(패널+불꽃) · 로봇 팔 · 탐침(땅울림) · 노즐(짧은 분사) · 금형 */
+  r_cell:  `<path d="M3.5 16.5l3-8h10.5l-3 8z"/><path d="M10.2 8.5l-1.5 8M5 12.5h10.8"/><path d="M10 16.5v3.4M7 20.5h6"/><path d="M19 3.2l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/>`,
+  r_auto:  `<path d="M3.5 20.5h8M7.5 20.5v-6"/><circle cx="7.5" cy="14" r="1.4"/><path d="M8.5 13l3.6-3.6"/><circle cx="12.8" cy="9" r="1.4"/><path d="M14.2 9.2l4.2 1.2M18.4 10.4l1.8 2.4M18.4 10.4l1.2-2.6"/>`,
+  r_thump: `<path d="M12 3.5v10.5M9.4 14h5.2L12 17.6z"/><path d="M7.4 19.2a6 2.4 0 0 0 9.2 0M4 21a9.4 3.2 0 0 0 16 0"/>`,
+  r_jet:   `<path d="M9.4 3.8h5.2v3.4l2.6 5.2H6.8l2.6-5.2z"/><path d="M12 15.2v2.6M9.2 15.4l-1 2.2M14.8 15.4l1 2.2"/><path d="M3.5 20.5h17"/>`,
+  r_mold:  `<path d="M3.5 4.5h17v6H15a3 3 0 0 1-6 0H3.5z"/><path d="M3.5 19.5h17v-6H15a3 3 0 0 0-6 0H3.5z"/>`,
+  flask:   `<path d="M9.4 3.5h5.2M10.4 3.5v6L5.2 18.2a1.8 1.8 0 0 0 1.6 2.8h10.4a1.8 1.8 0 0 0 1.6-2.8L13.6 9.5v-6"/><path d="M7.6 15h8.8"/>`,
+  /* 가리키는 손 — 잠금 줄의 '먼저 안내부터' 표시 */
+  guide:   `<path d="M9 13V5.5a1.7 1.7 0 0 1 3.4 0v6"/><path d="M12.4 11.5a1.6 1.6 0 0 1 3.2.2v.8a1.6 1.6 0 0 1 3.2.3v2.2c0 3.6-2 5.5-5 5.5h-1.8c-2 0-3-.8-4-2.2L5 15.2a1.6 1.6 0 0 1 2.4-2.1L9 14.8"/>`,
   /* 보급 포드 — 다리 달린 캡슐(꼭대기에 덮개·줄 없음: 공기 없는 세계), 탐사차 — 몸통 + 바퀴 */
   pod:     `<path d="M12 3.2c3 1.6 4.4 4.2 4.4 7.3V14H7.6v-3.5c0-3.1 1.4-5.7 4.4-7.3z"/><circle cx="12" cy="9.4" r="1.6"/><path d="M10.4 14v1.8h3.2V14"/><path d="M7.6 14.4L4.8 20.2M16.4 14.4l2.8 5.8M3.4 20.5h4.2M16.4 20.5h4.2"/>`,
   rover:   `<rect x="3.5" y="9.5" width="14" height="5.2" rx="1.8"/><path d="M8 9.5V6.4h4.2v3.1"/><path d="M17.5 11l2.6-3.4M19 7.6h2.2"/><circle cx="7" cy="17.8" r="2.3"/><circle cx="14.2" cy="17.8" r="2.3"/>`

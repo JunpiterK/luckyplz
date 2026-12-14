@@ -135,6 +135,12 @@ function candidates(base, env, id) {
     if (id === 'sol') s -= ew * 2;
     if (id === 'hab' || id === 'tank') { const pw = [[-1, 0], [1, 0]].some(([dx]) => { const m = Z.modAt(base, c.x + dx, c.y); return m && m[0] === 'so'; }); if (pw) s -= 2; }
     if (id === 'gh') { const nh = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const m = Z.modAt(base, c.x + dx, c.y + dy); return m && m[0] === 'ha'; }).length; s += nh * 1.5; }
+    // 거울: 패널이 많이 닿는 칸(옆에 패널 3장 이상이면 가장 좋다). 거울끼리 붙지 않게 한다
+    if (id === 'mir') {
+      const np = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const m = Z.modAt(base, c.x + dx, c.y + dy); return m && m[0] === 'so'; }).length;
+      const nm = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const m = Z.modAt(base, c.x + dx, c.y + dy); return m && m[0] === 'mi'; }).length;
+      s += np * 3 - nm * 4;
+    }
     out.push({ x: c.x, y: c.y, s });
   }
   out.sort((a, b) => b.s - a.s || a.y - b.y || a.x - b.x);
@@ -149,7 +155,7 @@ export function nextModule(base, env, bs, res, opts) {
   const phi = env.phi;
   const nSol = n('so'), nHab = n('ha'), nDr = n('dr');
   const maxDr = DATA.OUT.drillMax[Math.max(0, base.vg)];
-  const crewNeed = (base.m.filter((m) => ['dr', 'el', 'sm', 'gh'].includes(m[0]))).length;
+  const crewNeed = (base.m.filter((m) => ['dr', 'el', 'sm', 'gh', 'lb', 'fb'].includes(m[0]))).length;
   const supply = 1 + 2 * nHab;
   // 1) 첫 전력
   if (nSol === 0) return 'sol';                         // 거주·축전기가 패널 1개 완공을 요구한다(먼 곳에선 장식)
@@ -158,6 +164,12 @@ export function nextModule(base, env, bs, res, opts) {
   if (o.food && n('gh') === 0 && nHab >= 1) return 'gh';
   if (base.vg < 0) return null;                         // 지층 분석 먼저
   if (nDr === 0) return 'drill';
+  // 1b) 세 번째 조각(opts.ext = {lab, fab, mir} 개수): 안내를 끝낸 저장(tut 2047)에서만 열린다. 공방은 제련로 뒤, 거울은 패널 3장 뒤
+  if (o.ext) {
+    if (o.ext.lab && n('lb') < o.ext.lab && nHab >= 1) return 'lab';
+    if (o.ext.fab && n('fb') < 1 && n('sm') >= 1) return 'fab';
+    if (o.ext.mir && n('mi') < o.ext.mir && nSol >= 3 && phi >= DATA.ECON.mirPhiMin) return 'mir';
+  }
   // 2) 전력이 모자라면 전력
   if (S.eta < 0.99) {
     if (phi >= 0.3 && n('ba') < 2 && nSol >= 3) return 'bat';
@@ -185,6 +197,7 @@ export function nextModule(base, env, bs, res, opts) {
 export function buildOut(env, opts) {
   opts = opts || {};
   let bs = Z.emptyBs(); bs.kit = 6; bs.nb = 99; bs.fk = 31;
+  if (opts.ext) bs.tut = 2047;
   let base = Z.newBase(env.id, 1000);
   base.vg = opts.vg === undefined ? 2 : opts.vg;
   let res = { aly: 1e9, dat: 1e9 }, spent = { aly: 0, dat: 0 }, kitsUsed = 0;
@@ -203,6 +216,7 @@ export function buildOut(env, opts) {
     function apply(r) {
       base = r.base; bs = r.bs; spent.aly -= r.d.aly; spent.dat -= r.d.dat; if (r.cost.kit) kitsUsed++;
       bs.kit = 6; bs.nb = 99; bs.fk = 31;
+      if (opts.ext) bs.tut = 2047;
       base.m.forEach((m) => { m[3] = 0; });
       base.f = 60; base.w = 40;
     }
@@ -252,7 +266,9 @@ function steadyReport(lv, kind, phi, opts) {
     lv, kind, phi, mods: base.m.length, free: Z.openCells(lv).length - 2 - Z.rocks(env.id, env.created, lv).length, spent: b.spent.aly,
     prp: S.rateCapped.prp, aly: S.rateCapped.aly, rawPrp: mine.prp, rawAly: mine.aly, ownRes: S.rateCapped[coreRes],
     coreRes, coreRate, ratio: S.rateCapped[coreRes] / coreRate, capped: mine[coreRes] > capR + 1e-9,
-    eta: S.eta, etaNoTune: S0.eta, bal: S.bal, crew: S.crew
+    eta: S.eta, etaNoTune: S0.eta, bal: S.bal, crew: S.crew,
+    dat: S.rateCapped.dat, rawDat: S.rate.dat, labs: S.lab, fabRate: S.fabRate, boost: Object.keys(S.boost).filter((k) => S.boost[k] > 1).length,
+    nLb: countCode(base, 'lb'), nFb: countCode(base, 'fb'), nMi: countCode(base, 'mi'), nSo: countCode(base, 'so')
   };
 }
 
@@ -383,7 +399,7 @@ export function fuzzOne(seed) {
   const lv = 1 + ri(5), kinds = ['ice', 'foundry', 'obs'], phis = [1, 0.43, 0.13, 0.037, 0.0011, 0.63];
   const env = mkEnv({ lv, kind: kinds[ri(3)], phi: phis[ri(6)], sec: 1 + ri(5), capH: 8 + ri(5), claim: 1e6, created: 1000 + ri(5000) });
   const cells = Z.openCells(lv).filter((c) => Z.cellState({ m: [] }, env, c.x, c.y) === 'free');
-  const codes = ['tu', 'so', 'so', 'so', 'ba', 'rt', 'ha', 'ha', 'dr', 'tk', 'el', 'sm', 'gh'];
+  const codes = ['tu', 'so', 'so', 'so', 'ba', 'rt', 'ha', 'ha', 'dr', 'tk', 'el', 'sm', 'gh', 'lb', 'fb', 'mi', 'mi'];
   const m = [];
   const used = new Set();
   const nm = 4 + ri(18);
@@ -397,7 +413,67 @@ export function fuzzOne(seed) {
   }
   const base = { t: 1e6 + ri(3 * H), n: 0, su: 0, vg: ri(4) - 1, w: r() * 60, f: r() * 40, tun: r() < 0.5 ? 1e6 + ri(14 * H) : 0, tq: ri(3), sv: 0, acc: { prp: 0, aly: 0, dat: 0 }, m };
   const bs = Object.assign(Z.emptyBs(), { fk: ri(2) ? 31 : ri(32), hv: ri(12) });
+  env.ot = Z.research.clean(ri(1024));            // 연구 단계(계정 것 — env 로 들어온다)
+  if (ri(2)) base.kq = r() * DATA.OUT.fabShelf;   // 공방 선반(공방이 없어도 있을 수 있다 — 안 바뀌어야 한다)
   return { env, base, bs };
+}
+
+/* ================================================================ 세 번째 조각: 분석실 · 공방 · 거울 (OUTPOST_LAB.md 7절) */
+const ALY_PER_DAT = 2;     // 코어 환산: 관측 3 dat ≈ 제련 6 aly (OUTPOST_LAB.md 3.2)
+// 손으로 만든 균형 땅: 거주 1 · 전지 2 · 분석실 · 제련로 · 공방. 일하는 일꾼 3(= 허브 1 + 거주 2), 전력 16 = 쓰는 16, 균형(+10%)이 켜진다
+export function labLayout(extra, withFab) {
+  const list = [['ha', 1, 6], ['rt', 2, 5], ['rt', 3, 5], ['lb', 1, 5], ['sm', 4, 5]].concat(withFab === false ? [] : [['fb', 4, 6]]).concat(extra || []);
+  const b = Z.newBase('m01', 1000);
+  b.m = list.map((r) => [r[0], r[1], r[2], r[3] || 0, 0]);
+  return b;
+}
+// 하루에 n 번 수령하는 사람: 수령 사이 간격 24/n 시간, 창은 8시간. 7일 평균 하루 키트 · 자료
+export function dayRun(n, days) {
+  days = days || 7;
+  const env0 = mkEnv({ lv: 2, kind: 'ice', phi: 1, claim: 1000, capH: 8 });
+  let bs = Object.assign(Z.emptyBs(), { fk: 31, tut: 2047 });
+  bs.b = { m01: labLayout() };
+  let claim = 1000, kits = 0, dat = 0, taken = 0;
+  const gap = 24 / n * H;
+  for (let k = 1; k <= days * n; k++) {
+    const now = 1000 + k * gap;
+    const env = Object.assign({}, env0, { claim, now });
+    bs.b = Object.assign({}, bs.b, { m01: Object.assign({}, bs.b.m01, { f: 90 }) });   // 온실이 식량을 대는 땅으로 본다(배급 +20% 유지)
+    const col = Z.collectAll(bs, { m01: env }, now);
+    bs = col.bs; dat += col.add.dat; claim = now;
+    bs.kit = 0;
+    const t = Z.fab.take({ base: bs.b.m01, bs, env, now });
+    if (t.ok) { bs = Object.assign({}, bs, { b: Object.assign({}, bs.b, { m01: t.base }), kit: t.bs.kit }); taken += t.n; }
+  }
+  return { kitsPerDay: taken / days, datPerDay: dat / days };
+}
+// 먼 곳(트리톤 m19, phi 0.0011, 섹터 4)에서 분석실을 먼저 지은 사람: 수령 간격 gapH 마다 들를 때, 첫 연구(cell 30 dat)를 살 수 있게 되는 시각(분석실 완공 뒤 h)
+export function farFirstResearch(gapH, lv, fed) {
+  const env0 = mkEnv({ id: 'm19', lv: lv || 1, kind: 'ice', phi: 0.0011, sec: 4, pal: 'dark', claim: 1000, capH: 8 });
+  const b = Z.newBase('m19', 1000);
+  b.m = [['rt', 2, 5, 0, 0], ['ha', 1, 6, 0, 0], ['lb', 1, 5, 0, 0]];
+  let bs = Object.assign(Z.emptyBs(), { fk: 31 }); bs.b = { m19: b };
+  let claim = 1000, dat = 0;
+  const first = Z.research.cost('cell', 0);
+  for (let k = 1; k <= 40; k++) {
+    const now = 1000 + k * gapH * H;
+    const env = Object.assign({}, env0, { claim, now });
+    if (fed) bs.b = Object.assign({}, bs.b, { m19: Object.assign({}, bs.b.m19, { f: 90 }) });   // fed: 온실이 식량을 댄다고 본다
+    const col = Z.collectAll(bs, { m19: env }, now);
+    bs = col.bs; dat += col.add.dat; claim = now;
+    if (dat >= first - 1e-9) return { hours: k * gapH, visits: k, dat: dat };
+  }
+  return null;
+}
+// 분석실 한 채의 회수 시간(합금 환산): 지은 뒤 늘어난 자료/h x ALY_PER_DAT 로 비용을 나눈다
+export function labPayback(kind, sec) {
+  const env = mkEnv({ lv: 2, kind: kind, phi: 1, sec: sec || 1 });
+  const base = labLayout([], true);
+  base.m = base.m.filter((m) => m[0] !== 'lb');            // 분석실만 뺀 땅
+  const r = Z.deltaIf({ base, bs: Object.assign(Z.emptyBs(), { tut: 2047 }), env, res: {}, now: 5000 }, 'lab', 1, 5);
+  const c = Z.cost('lab', env, Object.assign(Z.emptyBs(), { nb: 99, tut: 2047 }));
+  const power = r.pw.draw;                                  // 쓰는 전력(전지 8 = 합금 ~50 이므로 1 전력 ~ 6 aly)
+  return { dat: r.dat, aly: c.aly, bare: c.aly / (r.dat * ALY_PER_DAT), withPower: (c.aly + power * 50 / 8) / (r.dat * ALY_PER_DAT) };
 }
 
 /* ================================================================ 보고서 */
@@ -497,6 +573,49 @@ function main() {
     p('');
   }
 
+  if (want('lab')) {
+    p('## 세 번째 조각 (분석실 · 키트 공방 · 집광 거울 · 연구)');
+    // 1) 관측 코어 줄 + 상한 접촉 (욕심 많은 봇, 안내 끝난 저장, 즉시 완공)
+    const rows1 = [];
+    for (const kind of ['obs', 'ice']) for (let lv = 1; lv <= 5; lv++) for (const nl of [1, 3]) {
+      const rp = steadyReport(lv, kind, 1.0, { wantKinds: kind === 'obs' ? ['foundry', 'ice'] : [kind], ext: { lab: nl, fab: 1, mir: 4 } });
+      const coreDat = 3 * lv;
+      rows1.push([kind, lv, nl, rp.nLb + '/' + rp.nFb + '/' + rp.nMi, fmt(rp.rawDat), fmt(rp.dat), fmt(DATA.CAP_PER_LV.dat * lv, 1), rp.rawDat > DATA.CAP_PER_LV.dat * lv + 1e-9 ? '닿음' : '-',
+        kind === 'obs' ? '+' + pct(rp.dat / coreDat) : '-', fmt(rp.eta, 3), rp.bal ? '균형' : '-']);
+    }
+    p('### 분석실 자료와 상한 접촉 (phi 1.0, 봇이 지은 땅, 관측 코어 줄 = 개척지 자료 / 코어 자료 3 x Lv)');
+    p(table(['코어', 'Lv', '분석실 목표', '분석실/공방/거울', '자료 raw/h', '자료 상한 뒤/h', '상한', '상한 접촉', '관측 코어 대비', 'eta', '균형'], rows1));
+    // 2) 손으로 만든 균형 땅
+    const L = labLayout();
+    const envI = mkEnv({ lv: 2, kind: 'ice', phi: 1 }), envO = mkEnv({ lv: 1, kind: 'obs', phi: 1 }), envO2 = mkEnv({ lv: 2, kind: 'obs', phi: 1 });
+    const sI = Z.steady(L, envI, 5000), sO = Z.steady(L, envO, 5000), sO2 = Z.steady(L, envO2, 5000);
+    p('\n### 균형 잡힌 한 채 (거주 1 · 전지 2 · 분석실 · 제련로 · 공방, 일꾼 3, eta ' + fmt(sI.eta, 3) + ', 균형 ' + sI.bal + ')');
+    p(table(['코어/Lv', '자료 raw/h', '상한 뒤/h', '상한', '공방 키트/h'], [
+      ['ice Lv2', fmt(sI.rate.dat, 3), fmt(sI.rateCapped.dat, 3), fmt(DATA.CAP_PER_LV.dat * 2, 1), fmt(sI.fabRate, 4)],
+      ['obs Lv1', fmt(sO.rate.dat, 3), fmt(sO.rateCapped.dat, 3), fmt(DATA.CAP_PER_LV.dat * 1, 1) + (sO.rate.dat > 2.4 + 1e-9 ? ' (닿음)' : ''), '-'],
+      ['obs Lv2', fmt(sO2.rate.dat, 3), fmt(sO2.rateCapped.dat, 3), fmt(DATA.CAP_PER_LV.dat * 2, 1), '-']
+    ]));
+    // 3) 회수 시간
+    const pbI = labPayback('ice'), pbO = labPayback('obs'), pbI3 = labPayback('ice', 3);
+    p('\n### 분석실 회수 시간 (자료 1 = 합금 ' + ALY_PER_DAT + ' 환산, 균형 땅에 한 채 더했을 때)');
+    p(table(['코어/섹터', '비용 aly', '늘어난 자료/h', '회수 시간(분석실만)', '회수 시간(전력 몫 포함)'], [
+      ['ice 섹터 1', pbI.aly, fmt(pbI.dat, 3), fmt(pbI.bare, 1) + ' 시간', fmt(pbI.withPower, 1) + ' 시간'],
+      ['obs 섹터 1', pbO.aly, fmt(pbO.dat, 3), fmt(pbO.bare, 1) + ' 시간', fmt(pbO.withPower, 1) + ' 시간'],
+      ['ice 섹터 3', pbI3.aly, fmt(pbI3.dat, 3), fmt(pbI3.bare, 1) + ' 시간', fmt(pbI3.withPower, 1) + ' 시간']
+    ]));
+    // 4) 하루 수령 횟수별 키트·자료
+    const RS = DATA.RESEARCH.ORDER.reduce((a, id) => a + DATA.RESEARCH.T[id].cost.reduce((x, y) => x + y, 0), 0);
+    const dr = [1, 2, 3].map((n) => { const d = dayRun(n, 7); return [n + ' 번', fmt(d.kitsPerDay, 2), fmt(d.datPerDay, 1), fmt(RS / d.datPerDay, 0) + ' 일']; });
+    p('\n### 하루 수령 횟수별 (균형 한 채, ice Lv2, 창 8시간, 7일 평균 — 꺼내기는 수령마다)');
+    p(table(['하루 수령', '키트/일', '자료/일', '연구 전부(' + RS + ' dat)까지'], dr));
+    // 5) 먼 곳: 트리톤에서 분석실을 먼저
+    const fr = [];
+    for (const g of [8, 12, 24]) for (const fed of [false, true]) { const r = farFirstResearch(g, 1, fed); fr.push([g + ' 시간마다', fed ? '식량 있음(온실)' : '식량 20 뿐(분석실 먼저)', r ? r.visits + ' 번째 수령(' + r.hours + ' 시간 뒤)' : '못 삼', r ? fmt(r.dat, 1) : '-']); }
+    p('\n### 먼 곳(트리톤, phi 0.0011, 섹터 4)에서 전지 + 거주 + 분석실만 있을 때 첫 연구(고효율 셀 30 dat)');
+    p(table(['수령 간격', '식량', '첫 연구를 살 수 있는 때', '그때까지 쌓인 자료'], fr));
+    p('');
+  }
+
   if (want('fuzz')) {
     const n = Math.min(N, 10000);
     let bad = 0, worst = 0;
@@ -508,7 +627,7 @@ function main() {
       const x2 = Z.advance({ base: x1.base, bs: x1.bs, env, res: {}, now: c });
       let e = 0;
       ['prp', 'aly', 'dat'].forEach((k) => { e = Math.max(e, Math.abs(one.base.acc[k] - x2.base.acc[k])); });
-      e = Math.max(e, Math.abs(one.base.w - x2.base.w), Math.abs(one.base.f - x2.base.f));
+      e = Math.max(e, Math.abs(one.base.w - x2.base.w), Math.abs(one.base.f - x2.base.f), Math.abs((one.base.kq || 0) - (x2.base.kq || 0)));
       worst = Math.max(worst, e);
       if (e > 1e-5) bad++;
     }

@@ -22,7 +22,11 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'op.ui.gift':'첫 선물! 합금 {a} · 키트 {k}', 'op.ui.skip':'건너뛰기', 'op.ui.hint':'개척지가 열렸어요 — 땅에 기지를 지어요', 'op.ui.close':'닫기',
     'op.ui.needSurvey':'지층 분석 먼저', 'op.ui.plot':'빈 땅', 'op.ui.next':'다음 칸', 'op.ui.sprout':'싹이 자라는 중',
     'op.live.ripe':'개척지에서 수확할 수 있어요', 'op.live.done':'개척지 공사가 끝났어요',
-    'op.help.title':'도움말', 'op.help.link':'이어 붙이기', 'op.help.shade':'그늘 피하기', 'op.help.bars':'막대 초록'
+    'op.help.title':'도움말', 'op.help.link':'이어 붙이기', 'op.help.shade':'그늘 피하기', 'op.help.bars':'막대 초록',
+    'op.ui.labRate':'자료 +{n}/h', 'op.ui.capChip':'상한', 'op.ui.research':'연구', 'op.ui.fabNext':'다음 키트 {t}', 'op.ui.fabShelf':'선반에 키트 {n}개',
+    'op.ui.fabStall':'수령하면 다시 만들어요', 'op.ui.fabTake':'키트 꺼내기', 'op.ui.kitFull':'키트가 가득이에요', 'op.ui.kitGot':'키트 +{n}',
+    'op.ui.mirOn':'패널 {n}장 전력 +50%', 'op.ui.mirNone':'옆에 패널이 없어요', 'op.ui.newCards':'새 건물이 열렸어요', 'op.ui.needGuide':'안내를 마치면 열려요',
+    'op.help.lab':'자료·연구', 'op.help.fab':'키트', 'op.help.mir':'옆 패널 +50%'
   },
   en:{
     'op.ui.open':'Outpost', 'op.ui.remote':'Builder drones run from orbit. Signals arrive late', 'op.ui.power':'Power', 'op.ui.water':'Water', 'op.ui.food':'Food',
@@ -33,7 +37,11 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'op.ui.gift':'First gift! Alloy {a} · {k} kits', 'op.ui.skip':'Skip', 'op.ui.hint':'Outposts are open — build on the ground', 'op.ui.close':'Close',
     'op.ui.needSurvey':'Survey first', 'op.ui.plot':'Empty plot', 'op.ui.next':'Next plots', 'op.ui.sprout':'Sprout growing',
     'op.live.ripe':'Outpost crops are ready', 'op.live.done':'Outpost builds are done',
-    'op.help.title':'Help', 'op.help.link':'Link up', 'op.help.shade':'Dodge shade', 'op.help.bars':'Bars green'
+    'op.help.title':'Help', 'op.help.link':'Link up', 'op.help.shade':'Dodge shade', 'op.help.bars':'Bars green',
+    'op.ui.labRate':'Data +{n}/h', 'op.ui.capChip':'cap', 'op.ui.research':'Research', 'op.ui.fabNext':'Next kit {t}', 'op.ui.fabShelf':'{n} on the shelf',
+    'op.ui.fabStall':'Collect to resume', 'op.ui.fabTake':'Take kits', 'op.ui.kitFull':'Kits are full', 'op.ui.kitGot':'Kits +{n}',
+    'op.ui.mirOn':'{n} panels: power +50%', 'op.ui.mirNone':'No panel next to it', 'op.ui.newCards':'New buildings unlocked', 'op.ui.needGuide':'Opens after the guide',
+    'op.help.lab':'Data · Research', 'op.help.fab':'Kits', 'op.help.mir':'Panel +50%'
   }
 });
 
@@ -77,8 +85,17 @@ function closeBub(){
   if(S.bub){ S.bub = null; renderBubble(); }
 }
 
-const TRAY = ['sol', 'tube', 'bat', 'hab', 'gh', 'drill', 'tank', 'elec', 'smelt', 'rtg'];
-const PRE = { bat: 'sol', hab: 'sol', drill: 'vein', tank: 'drill', elec: 'drill', smelt: 'hab', gh: 'hab', rtg: 'sol' };
+const TRAY = ['sol', 'tube', 'bat', 'hab', 'gh', 'drill', 'tank', 'elec', 'smelt', 'lab', 'fab', 'mir', 'rtg'];
+const PRE = { bat: 'sol', hab: 'sol', drill: 'vein', tank: 'drill', elec: 'drill', smelt: 'hab', gh: 'hab', rtg: 'sol', lab: 'hab', fab: 'smelt', mir: 'sol' };
+/* 세 번째 조각 카드 — nw(본 것) 비트. 안내가 끝나기 전에는 잠겨 있고, 열린 뒤 처음 무장하면 점이 꺼진다 */
+const NEWBIT = { lab: 1, fab: 2, mir: 4 };
+const NEWIDS = ['lab', 'fab', 'mir'];
+const NUDGED = new Set();   /* 이번 페이지에서 알려 준 카드 — 알림 자체는 계정에 한 번(nw 비트)이고, 이 집합은 다시 읽기 전까지 되풀이를 막는다 */
+const NEWDOT = new Set();   /* 알림을 기록(seen)한 카드 — 새로 읽기 전까지 무장할 때까지 NEW 점을 남긴다 */
+const kitMax = () => ((OD().BUILD && OD().BUILD.kitMax) | 0) || 6;
+const SPARK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1l1.6 5.4L15 8l-5.4 1.6L8 15l-1.6-5.4L1 8l5.4-1.6z" fill="currentColor"/></svg>';
+/* 남은 시간: 1시간 넘으면 '5h 20m', 아니면 '45m' — 단위 글자는 어느 언어에서나 같다 */
+const hm = ms => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; };
 
 let S = null;          /* 열려 있는 동안의 화면 상태. 닫히면 null */
 
@@ -98,9 +115,12 @@ function open(id, o){
   const L = ui.screen({ cls: 'szf-op-layer', onClose: () => closed() });
   S = { id, L, from: o.from || '', prevChrome, v: null, cell: 56, arm: null, sel: null, pend: null, lift: null, moveFrom: null, bub: null,
     undo: null, total: {}, cells: {}, list: [], prev: new Map(), tray: {}, ptr: null, timers: [], offs: [], trayKey: '', first: true, bal: false,
-    drone: null, ghost: null, hubCs: null, lastNight: -1, pvKey: '', hearts: '', nq: -1, wq: -1, tq: [], insets: null, cinfoKey: '', fitKey: '' };
+    drone: null, ghost: null, hubCs: null, lastNight: -1, pvKey: '', hearts: '', nq: -1, wq: -1, tq: [], insets: null, cinfoKey: '', fitKey: '', nudged: [], hbLang: '' };
   S.handle = { close(){ L.close(); return L.closed.then(() => {}); } };
   build();
+  /* 트레이를 손가락·휠로 만졌거나 밀었다면 1.5초 동안은 새 카드 알림이 트레이를 끌어가지 않는다(알림 자신의 부드러운 밀림은 빼고) */
+  ['pointerdown', 'touchstart', 'wheel'].forEach(n => S.e.tray.addEventListener(n, () => { if(S) S.trayTouch = performance.now(); }, { passive: true }));
+  S.e.tray.addEventListener('scroll', () => { if(S && performance.now() - (S.trayScrollAt || 0) > 900) S.trayTouch = performance.now(); }, { passive: true });
   fit();
   render();
   S.first = false;
@@ -209,7 +229,8 @@ function build(){
   E.lk = el('button', 'szf-op-lk', ic('lock', 12) + '<b></b>'); E.lk.hidden = true; E.lk.type = 'button';
   E.lk.setAttribute('aria-label', t('op.ui.fog'));
   press(E.lk, () => { fx().pop(E.lk, 1.15); pulseBtn(E.up); sfx('opSel'); hap(6); });
-  E.ov.append(E.hearts, E.pv, E.lk);
+  E.glints = el('div', 'szf-op-glints');
+  E.ov.append(E.hearts, E.glints, E.pv, E.lk);
   E.grid.append(E.ov);
   /* 밤·새벽 빛 — 땅 위 한 겹(모듈은 그 밑이라 읽힌다) */
   E.nite = el('div', 'szf-op-nite'); E.nite.setAttribute('aria-hidden', 'true');
@@ -249,6 +270,10 @@ function build(){
   E.helpbox = el('div', 'szf-op-helpbox'); E.helpbox.hidden = true;
   E.helpbox.setAttribute('role', 'dialog'); E.helpbox.setAttribute('aria-label', t('op.help.title'));
   E.helpbox.append(...[['link', 'op.help.link'], ['sun', 'op.help.shade'], ['bal', 'op.help.bars']].map(a => el('div', 'it', ic(a[0], 20) + '<b>' + t(a[1]) + '</b>')));
+  /* 둘째 줄 — 세 번째 조각의 키워드 셋(글자는 render 가 언어에 맞춰 채운다) */
+  E.hbNew = el('div', 'it2');
+  NEWIDS.forEach(id => { const k = el('span', 'k', ic(id, 16) + '<b></b>'); k.dataset.id = id; E.hbNew.append(k); });
+  E.helpbox.append(E.hbNew);
   E.hbRemote = el('div', 'it rem', ic('outpost', 20) + '<b></b>'); E.hbRemote.hidden = true;
   E.helpbox.append(E.hbRemote);
   E.tf = el('div', 'szf-op-tf', '<svg viewBox="0 0 40 56" width="40" height="56" aria-hidden="true"><path d="M15 4.5a5 5 0 0 1 10 0V24l8.2 2.1a6 6 0 0 1 4.3 7.2L34.4 52H16.3L8.5 37.6a4 4 0 0 1 5.9-5.1L15 33z" fill="rgba(255,255,255,.88)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="rp"></span>');
@@ -453,7 +478,7 @@ function render(){
       if(cs.spr){ cs.spr.remove(); cs.spr = null; }
       if(cs.ovr){ cs.ovr.remove(); cs.ovr = null; }
       if(!first){ const c = cellCenter(cs.x, cs.y), f = fx(); if(f){ f.burst(c.x, c.y, 'dust', 6, { v0: 15, v1: 60 }); } }
-      cs.mid = ''; cs.built = null; cs.tile = ''; cs.sig = '';
+      cs.mid = ''; cs.built = null; cs.tile = ''; cs.sig = ''; cs.el.classList.remove('has-kit');
       delete S.total[k];
     }
     if(kind === 'hub') paintHub(cs, v, night);
@@ -471,6 +496,23 @@ function render(){
       E.hearts.append(hh);
     });
   }
+  /* 집광 거울: 거울과 덕을 보는 패널 사이의 금색 반짝임(하트와 같은 방식) */
+  const gs = JSON.stringify((v.st && v.st.glints) || []);
+  if(gs !== S.glintsKey){
+    S.glintsKey = gs; E.glints.innerHTML = '';
+    ((v.st && v.st.glints) || []).forEach(pr => {
+      const a = pr[0].split(',').map(Number), b2 = pr[1].split(',').map(Number);
+      const gl = el('i', 'szf-op-glint', SPARK);
+      gl.style.left = (((a[0] + b2[0]) / 2 + .5) / 6 * 100) + '%'; gl.style.top = (((a[1] + b2[1]) / 2 + .5) / 7 * 100) + '%';
+      E.glints.append(gl);
+    });
+  }
+  /* 도움말 둘째 줄 — 안내가 끝난 뒤에만 */
+  if(S.hbLang !== SZF.lang){
+    S.hbLang = SZF.lang;
+    E.hbNew.querySelectorAll('.k').forEach(k => { k.querySelector('b').textContent = t('op.help.' + k.dataset.id); });
+  }
+  E.hbNew.hidden = !!v.gate;
   /* 다음 코어 레벨이 여는 고리: 점선 가장자리(CSS is-next) + 한가운데의 자물쇠 칩 */
   {
     const nx = S.list.filter(cs => cs.kind === 'fog' && cs.el.classList.contains('is-next'));
@@ -578,13 +620,40 @@ function paintMod(cs, p, tile, t0, modMap, shadeF, night, first, dones, powered,
     const dusty = !!(S.v.badge && S.v.badge.dust) && ((S.v.bs.tut | 0) & 512) !== 0 && state === '';
     if(dusty && !ds){ ds = el('i', 'film'); o.append(ds); } else if(!dusty && ds) ds.remove();
   } else cs.el.classList.remove('is-shade');
-  /* 거주·분해기: 밤 창 불빛 */
-  if((id === 'hab' || id === 'elec') && !state){
+  /* 패널: 거울 덕을 보면 모서리에 금색 점 하나(밝기는 건드리지 않는다) */
+  if(id === 'sol'){
+    const bp = o.querySelector('.bp'), boosted = !!(p.built && ((S.v.st && S.v.st.boost) || {})[k] > 1);
+    if(boosted && !bp) o.append(el('i', 'bp')); else if(!boosted && bp) bp.remove();
+  }
+  /* 분석실: 일하는 중이고 연구 시트를 아직 안 열어 봤으면 칸에 작은 점 */
+  if(id === 'lab'){
+    const ld = o.querySelector('.ld'), on = !!(p.built && !p.moving && tile === 'work' && !((S.v.nw | 0) & 8));
+    if(on && !ld) o.append(el('i', 'ld')); else if(!on && ld) ld.remove();
+  }
+  /* 키트 공방: 선반에 온전한 키트가 있으면 상자 배지(누르면 바로 꺼낸다) */
+  if(id === 'fab'){
+    const f = S.v.fab || {}, ready = (p.built && !p.moving) ? (f.ready | 0) : 0;
+    let kb = o.querySelector('.kb');
+    cs.el.classList.toggle('has-kit', ready > 0);
+    if(ready > 0){
+      const full = (S.v.kit | 0) >= kitMax(), sig = ready + '|' + (full ? 1 : 0);
+      if(!kb){
+        kb = el('b', 'kb');
+        const sh = (A.ANCHORS && A.ANCHORS.fab && A.ANCHORS.fab.shelf) || [.5, .54];
+        kb.style.left = (sh[0] * 100) + '%'; kb.style.top = Math.max(8, sh[1] * 100 - 30) + '%';
+        o.append(kb);
+      }
+      if(kb.dataset.s !== sig){ kb.dataset.s = sig; kb.innerHTML = ic('kit', 12) + '<span class="szf-num">' + ready + '</span>'; }
+      kb.classList.toggle('cap', full);
+    } else if(kb) kb.remove();
+  } else cs.el.classList.remove('has-kit');
+  /* 거주·분해기·분석실: 밤 창 불빛 */
+  if((id === 'hab' || id === 'elec' || id === 'lab') && !state){
     let wl = o.querySelector('.win');
     if(!wl){
       wl = el('div', 'win');
       const an = (A.ANCHORS && A.ANCHORS[id]) || {};
-      const pts = id === 'hab' ? [an.win0, an.win1, an.win2] : [an.window];
+      const pts = id === 'hab' ? [an.win0, an.win1, an.win2] : id === 'lab' ? [an.win] : [an.window];
       pts.forEach(q => { if(!q) return; const d = el('i'); d.style.left = (q[0] * 100) + '%'; d.style.top = (q[1] * 100) + '%'; wl.append(d); });
       o.append(wl);
     }
@@ -681,7 +750,7 @@ function renderBars(){
   setB(E.b_pw, fmtN(gen) + '/' + fmtN(draw), draw <= .0001 ? 1 : eta, eta >= .95 ? 'ok' : eta >= .5 ? 'mid' : 'bad', d ? sgn(d.pw.gen - d.pw.draw) : '', null);
   const wsock = st.water.stock, wcap = Math.max(1, st.water.cap);
   const wnet = st.water.net + (d ? d.wt.net : 0);
-  setB(E.b_wt, String(Math.round(wsock)), wsock / wcap, wsock <= .01 ? 'bad' : (wnet < -.01 ? 'mid' : 'ok'), (d || Math.abs(st.water.net) >= .05) ? sgn(wnet) : '', null);
+  setB(E.b_wt, String(Math.round(wsock)), wsock / wcap, wsock <= .01 ? 'bad' : (wnet < -.01 ? 'mid' : 'ok'), (Math.abs(wnet) >= .05 || (d && Math.abs(d.wt.net) >= .05)) ? sgn(wnet) : '', null);
   const fsock = st.food.stock, fcap = Math.max(1, st.food.cap);
   const fnet = st.food.net + (d ? d.fd.net : 0);
   setB(E.b_fd, String(Math.round(fsock)), fsock / fcap, fsock <= .01 ? 'bad' : 'ok', (d && Math.abs(d.fd.net) >= .05) ? sgn(fnet) : '', null);
@@ -810,13 +879,18 @@ function sunTier(env){
 function trayIds(env){
   const tier = sunTier(env);
   /* 세 순서 모두 TRAY 한 줄에서 나온다 — 모듈을 더하면 TRAY 만 고친다 */
-  const base = TRAY.filter(id => id !== 'rtg');
+  /* 집광 거울은 햇빛이 모자란 땅(φ < mirPhiMin)에서 값을 못 하므로 카드를 숨긴다 */
+  const mirMin = (OD().ECON && OD().ECON.mirPhiMin) || .4;
+  const base = TRAY.filter(id => id !== 'rtg' && !(id === 'mir' && (+(env && env.phi) || 0) < mirMin));
   if(tier === 2) return ['rtg'].concat(base.filter(id => id !== 'sol' && id !== 'bat'), ['sol', 'bat']);
   if(tier === 1){ base.splice(base.indexOf('sol') + 1, 0, 'rtg'); return base; }
   return base;
 }
 /* 잠긴 카드가 '먼저 지을 것'으로 보여 줄 모듈 — 먼 곳의 거주 모듈은 패널이 아니라 전지가 연다 */
-function preOf(id){ return (id === 'hab' && S.v && sunTier(S.v.env) === 2) ? 'rtg' : PRE[id]; }
+function preOf(id){
+  if(NEWBIT[id] && S.v && S.v.gate) return 'guide';   /* 안내(손가락)가 진행 중이면 먼저 할 것은 건물이 아니라 안내다 */
+  return (id === 'hab' && S.v && sunTier(S.v.env) === 2) ? 'rtg' : PRE[id];
+}
 /* 트레이 */
 function renderTray(v){
   const E = S.e;
@@ -836,6 +910,7 @@ function renderTray(v){
       if(sp) ico.append(sp);
       c.append(ico, el('span', 'cs', '<span class="al">' + SZF.icon('aly', 12) + '<b class="szf-num"></b></span><i class="kt">' + ic('kit', 11) + '</i>'),
         el('span', 'lk', ic('lock', 16) + '<span class="pr"></span>'), el('span', 'ct'));
+      if(NEWBIT[id]) c.append(el('i', 'nw'));
       press(c, () => onCard(id));
       c.dataset.quiet = '';
       E.tray.append(c);
@@ -847,7 +922,9 @@ function renderTray(v){
     let why = null, cost = null;
     try{ cost = Z().cost(id, v.env, v.bs); }catch(_){ cost = { aly: 0, kit: 0 }; }
     if(probe){ try{ const cp = Z().canPlace(cx, id, probe.x, probe.y); if(!cp.ok) why = cp.why; }catch(_){} }
-    const locked = why === 'locked', maxed = why === 'max';
+    let locked = why === 'locked';
+    const maxed = why === 'max';
+    if(NEWBIT[id] && !probe){ try{ locked = !!(Z().isLocked && Z().isLocked(id, v.base, v.env, Array.from(S.modMap.values()), v.bs)); }catch(_){} }
     c.classList.toggle('is-lock', locked);
     c.classList.toggle('is-max', maxed);
     c.classList.toggle('is-poor', why === 'aly' || why === 'dat');
@@ -859,10 +936,48 @@ function renderTray(v){
     c.querySelector('.kt').hidden = !cost.kit;
     const pre = preOf(id);
     const pr = c.querySelector('.pr');
-    if(locked && pre && pr.dataset.p !== pre){ pr.dataset.p = pre; pr.innerHTML = (pre === 'vein' || !art()) ? ic(pre === 'vein' ? 'vein' : 'lock', 14) : ''; if(pre !== 'vein'){ const s2 = art().module(pre, {}); if(s2){ pr.innerHTML = ''; pr.append(s2); } } }
+    if(locked && pre && pr.dataset.p !== pre){ pr.dataset.p = pre; const line = pre === 'vein' || pre === 'guide'; pr.innerHTML = (line || !art()) ? ic(line ? pre : 'lock', 14) : ''; if(!line){ const s2 = art().module(pre, {}); if(s2){ pr.innerHTML = ''; pr.append(s2); } } }
+    if(NEWBIT[id]){
+      const isNew = !locked && !v.gate && !maxed && (NEWDOT.has(id) || (!((v.nw | 0) & NEWBIT[id]) && !NUDGED.has(id)));
+      c.classList.toggle('has-new', isNew);
+      c.dataset.new = isNew ? '1' : '';
+    }
     const cnt = c.querySelector('.ct');
     if(maxed && v.base){ cnt.textContent = '×'; } else cnt.textContent = '';
   });
+  nudgeNew(v, ids);
+}
+/* 새 카드가 열린 순간 한 번(계정에 한 번 — 알릴 때 바로 seen 을 기록해 새로 읽으면 점도 알림도 없다): 토스트 한 줄 + 트레이를 새 카드들이 보이게 부드럽게 민다.
+   무장 중·옮기는 중·말풍선·손가락을 대고 있는 동안·안내 중·다른 층이 위에 떠 있는 동안·트레이를 방금(1.5초) 만졌거나 밀었을 때는
+   이번 그리기를 건너뛴다(표시도 안 한다 — 조건이 풀린 다음 그리기에 한다) */
+function layerAbove(){
+  let n = S.L && S.L.el ? S.L.el.nextElementSibling : null;
+  for(; n; n = n.nextElementSibling){ if(!n.classList.contains('out') && !n.hasAttribute('data-closing')) return true; }
+  return !!D.querySelector('.szf-hs-layer, .szf-lab-layer, .szf-bd-layer');
+}
+function nudgeNew(v, ids){
+  if(v.gate) return;
+  const fresh = ids.filter(id => NEWBIT[id] && S.tray[id] && S.tray[id].dataset.new === '1' && !NUDGED.has(id));
+  if(!fresh.length) return;
+  if(S.arm || S.moveFrom || S.bub || S.pend || S.ptr || S.lift) return;
+  if(layerAbove() || performance.now() - (S.trayTouch || 0) < 1500) return;
+  fresh.forEach(id => {
+    NUDGED.add(id);
+    try{ ops().seen(NEWBIT[id]); }catch(_){}
+    NEWDOT.add(id);     /* 읽기 전용 저장(seen 이 ok:false)이어도 점은 남긴다 — 안 그러면 알림 한 번 뒤 다음 그리기에서 사라진다 */
+  });
+  S.nudged.push.apply(S.nudged, fresh);
+  S.e.tray.dataset.nudged = S.nudged.join(',');
+  toast({ icon: 'outpost', text: t('op.ui.newCards'), ms: 2200 });
+  const tr = S.e.tray, a = S.tray[fresh[0]], z = S.tray[fresh[fresh.length - 1]];
+  if(a && z && tr.clientWidth){
+    const left = a.offsetLeft, rw = z.offsetLeft + z.offsetWidth - left, cw = tr.clientWidth;
+    /* 다 들어가면 묶음을 가운데로, 아니면 첫 카드를 왼쪽에 온전히(다음 카드가 빼꼼) */
+    let ts = rw <= cw ? left - (cw - rw) / 2 : left - 6;
+    ts = Math.max(0, Math.min(ts, Math.max(0, tr.scrollWidth - cw)));
+    S.trayScrollAt = performance.now();
+    try{ tr.scrollTo({ left: ts, behavior: ui.calm ? 'auto' : 'smooth' }); }catch(_){ tr.scrollLeft = ts; }
+  }
 }
 
 /* 확인 바 */
@@ -883,7 +998,12 @@ function renderConfirm(){
   const cost = cp.cost || Z().cost(p.mod, S.v.env, S.v.bs);
   S.pendOk = !!cp.ok; S.pendWhy = cp.why; S.pendLinked = cp.linked;
   const need = cost.aly > (S.v.res.aly || 0);
-  const ck = [p.mod, cost.aly, cost.dat, cost.kit, cost.secs, need ? 1 : 0, cp.ok ? 1 : 0, cp.why, cp.linked ? 1 : 0, SZF.lang].join('|');
+  /* 분석실·공방은 막대에 없는 이득(자료/h · 키트 주기)을 미리 보여 준다 — deltaIf 가 말한 값 그대로 */
+  let pdat = 0, pfab = 0;
+  if(p.mod === 'lab' || p.mod === 'fab'){
+    try{ const dd = Z().deltaIf(cxOf(), p.mod, p.x, p.y); pdat = Math.round((+dd.dat || 0) * 10) / 10; pfab = (+dd.fab || 0) > .0001 ? Math.round(10 / dd.fab) / 10 : 0; }catch(_){}
+  }
+  const ck = [p.mod, cost.aly, cost.dat, cost.kit, cost.secs, need ? 1 : 0, cp.ok ? 1 : 0, cp.why, cp.linked ? 1 : 0, pdat, pfab, SZF.lang].join('|');
   if(S.cinfoKey !== ck){
   S.cinfoKey = ck;
   E.cInfo.innerHTML = '<span class="mi"></span><span class="cc">' +
@@ -891,6 +1011,8 @@ function renderConfirm(){
     (cost.dat ? '<span class="dt">' + SZF.icon('dat', 15) + '<b class="szf-num">' + (cost.dat | 0) + '</b></span>' : '') +
     (cost.kit ? '<span class="kit">' + ic('kit', 15) + '<b class="szf-num">1</b></span>' : '') +
     (p.mod !== 'tube' ? '<span class="tm">' + ic('clock', 14) + '<b class="szf-num">' + mmss(cost.secs * 1000) + '</b></span>' : '') +
+    (pdat > 0 ? '<span class="pd" aria-label="' + t('op.ui.labRate', { n: fmtN(pdat) }) + '">' + SZF.icon('dat', 14) + '<b class="szf-num">+' + fmtN(pdat) + '/h</b></span>' : '') +
+    (pfab > 0 ? '<span class="pf" aria-label="' + t('op.ui.fabNext', { t: fmtN(pfab) + 'h' }) + '">' + ic('kit', 14) + '<b class="szf-num">' + fmtN(pfab) + 'h</b></span>' : '') +
     (cp.ok && !cp.linked && p.mod !== 'tube' ? '<span class="lnk">' + ic('link', 16) + '</span>' : '') +
     (!cp.ok ? '<span class="why">' + ic(cp.why === 'aly' || cp.why === 'dat' ? 'aly' : 'lock', 15) + '</span>' : '') + '</span>';
   const mi = E.cInfo.querySelector('.mi');
@@ -993,6 +1115,8 @@ function tapCell(x, y){
   } else if(kind === 'mod'){
     const p = S.modMap.get(cs.k);
     if(!p) return;
+    /* 키트 공방: 상자 배지가 떠 있고 재고에 자리가 있으면 칸을 누르는 것만으로 전부 꺼낸다(그다음 누름부터 말풍선) */
+    if(p.id === 'fab' && p.built && !p.moving && cs.el.classList.contains('has-kit') && (S.v.kit | 0) < kitMax() && takeKits(x, y)) return;
     S.sel = null; syncPend();
     if(S.arm === 'tube'){ fx().wiggle(cs.el); return; }
     if(!p.built && !p.moving){ doAssist(x, y); S.bub = { x, y }; render(); return; }
@@ -1007,6 +1131,42 @@ function tapCell(x, y){
   } else if(kind === 'rock'){ closeBub(); deny('rock'); fx().wiggle(cs.el); }
   else { closeBub(); deny('void'); }
 }
+/* 공방 선반의 키트를 모두 꺼낸다 — 상자 아이콘이 칸에서 키트 칩으로 날아간다(flowTo 와 같은 결: 칸에서 출발해 목적지로) */
+function takeKits(x, y){
+  const cs = S.cells[K(x, y)];
+  let r = null;
+  try{ r = ops().fab.take(S.id); }catch(e){ console.error(e); }
+  if(!r || !r.ok){ deny(null); if(cs) fx().wiggle(cs.el); return false; }
+  closeBub();
+  sfx('opKit'); hap(12);
+  const c = cellCenter(x, y);
+  popText(c, ic('kit', 12) + '<span>' + t('op.ui.kitGot', { n: r.n }) + '</span>', 'pos');
+  flyKit(cs, r.n);
+  render();
+  return true;
+}
+function flyKit(cs, n){
+  const E = S.e;
+  if(!cs || !E.stock.offsetParent) return;
+  const rr = S.root.getBoundingClientRect(), a = cs.el.getBoundingClientRect(), b = E.stock.getBoundingClientRect();
+  if(!b.width) return;
+  const x0 = a.left + a.width / 2 - rr.left, y0 = a.top + a.height * .4 - rr.top, dx = b.left + b.width / 2 - rr.left - x0, dy = b.top + b.height / 2 - rr.top - y0;
+  const cnt = Math.max(1, Math.min(3, n | 0));
+  for(let i = 0; i < cnt; i++){
+    const q = el('i', 'szf-op-kitfly', ic('kit', 20));
+    q.style.left = x0 + 'px'; q.style.top = y0 + 'px';
+    S.root.append(q);
+    const fin = () => { q.remove(); if(i === cnt - 1 && S) fx().pop(S.e.stock, 1.22); };
+    setTimeout(() => q.remove(), 1600);
+    if(!q.animate || ui.calm){ setTimeout(fin, 60); continue; }
+    const an = q.animate([
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+      { transform: 'translate(calc(-50% + ' + (dx * .45) + 'px),calc(-50% + ' + (dy * .45 - 36) + 'px)) scale(1.25)', opacity: 1, offset: .45 },
+      { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.7)', opacity: .9 }
+    ], { duration: 560, delay: i * 90, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' });
+    an.onfinish = fin;
+  }
+}
 function pulseCell(cs){ const f = fx(); if(f && cs.spr) f.pop(cs.spr, 1.1); else if(f) f.pop(cs.el, 1.05); }
 
 function syncPend(){
@@ -1018,15 +1178,28 @@ function onCard(id){
   sfx('opSel'); hap(6);
   const c = S.tray[id];
   /* 잠김·최대·부족을 먼저 알려 준다 */
-  if(c && c.classList.contains('is-lock')){ deny('locked', preOf(id) === 'vein' ? t('op.ui.needSurvey') : t('op.ui.need', { m: t('op.mod.' + (preOf(id) || id)) })); fx().wiggle(c); if(preOf(id) === 'vein') pulseBtn(S.e.aSv); return; }
+  if(c && c.classList.contains('is-lock')){
+    const pre0 = preOf(id);
+    deny('locked', pre0 === 'vein' ? t('op.ui.needSurvey') : pre0 === 'guide' ? t('op.ui.needGuide') : t('op.ui.need', { m: t('op.mod.' + (pre0 || id)) }));
+    fx().wiggle(c); if(pre0 === 'vein') pulseBtn(S.e.aSv); return;
+  }
   if(c && c.classList.contains('is-max')){ deny('max'); fx().wiggle(c); return; }
   S.bub = null; S.moveFrom = null;
   if(S.arm === id){ S.arm = null; S.pend = null; hideGhost(); render(); return; }
   S.arm = id;
+  markSeen(id);
   if(id === 'tube'){ S.sel = null; S.pend = null; hideGhost(); }
   else syncPend();
   fx().pop(c, 1.06);
   render();
+}
+/* 새 카드를 처음 무장하면 NEW 점을 끈다(잠긴 카드를 눌러서는 꺼지지 않는다 — 열리는 순간이 신호) */
+function markSeen(id){
+  const bit = NEWBIT[id];
+  if(!bit) return;
+  NEWDOT.delete(id); NUDGED.add(id);
+  if(!S.v || ((S.v.nw | 0) & bit)) return;
+  try{ ops().seen(bit); }catch(_){}
 }
 function pulseBtn(b){ if(b && !b.hidden) fx().pop(b, 1.12); }
 function cancelPend(){
@@ -1157,24 +1330,29 @@ function renderBubble(){
   const left = Math.max(0, p.doneMs - now());
   let hk = 0;
   if(building && left > 8000){ const cut = Math.floor(left / 2); hk = Math.ceil(cut / 30000 - 1e-9); }
-  const key = [b.x, b.y, p.id, building ? 'b' : 'd', hk, tile, S.rmArm ? 1 : 0, SZF.lang].join('|');
+  const xt = bubExtra(p, tile);
+  const key = [b.x, b.y, p.id, building ? 'b' : 'd', hk, tile, S.rmArm ? 1 : 0, SZF.lang, xt.key].join('|');
   if(!bub){ bub = S.bubEl = el('div', 'szf-op-bub'); E.ov.append(bub); bub.addEventListener('pointerdown', bubTouch); }
-  const c = S.cell, gx = (b.x + .5) * c, gy = b.y * c;
   const below = b.y <= 1;
-  bub.style.left = clamp(gx, 76, c * 6 - 76) + 'px';
-  bub.style.top = (below ? (b.y + 1) * c + 6 : gy - 6) + 'px';
   bub.classList.toggle('below', below);
-  bub.style.setProperty('--ax', (gx - clamp(gx, 76, c * 6 - 76)) + 'px');
-  if(S.bubKey === key) return;
+  if(S.bubKey === key){ placeBub(bub, b, below); return; }
   S.bubKey = key;
   bubTouch();
   bub.innerHTML = '';
-  const nm = el('div', 'nm', '<b>' + t('op.mod.' + p.id) + '</b>');
+  const nm = el('div', 'nm' + (NEWBIT[p.id] ? ' wr' : ''), '<b>' + t('op.mod.' + p.id) + '</b>');
   if(p.built && tile.indexOf('idle') === 0) nm.append(el('i', 'st', t('op.st.' + tile.split(':')[1])));
   else if(p.built && (tile === 'link')) nm.append(el('i', 'st', t('op.st.link')));
   bub.append(nm);
+  /* 새 건물의 한 줄(분석실 자료/h · 공방 선반 · 거울 닿은 패널) — 이름 밑에 따로, 줄바꿈 허용 */
+  if(xt.ln.length){
+    const ln = el('div', 'ln');
+    xt.ln.forEach((s2, i) => { if(i) ln.append(D.createTextNode(' · ')); ln.append(s2 && s2.nodeType ? s2 : D.createTextNode(s2)); });
+    bub.append(ln);
+  }
   const row = el('div', 'rw');
   const bt = (cls, icn, label, fn, extra) => { const x = el('button', 'bt ' + cls, ic(icn, 22) + (extra || '')); x.setAttribute('aria-label', label); press(x, fn); row.append(x); return x; };
+  if(!building && p.built && xt.lab) bt('lab', 'flask', t('op.ui.research'), openLab, xt.labDot ? '<i class="dtp"></i>' : '');
+  if(!building && p.built && xt.take > 0) bt('take', 'kit', t('op.ui.fabTake'), () => { takeKits(b.x, b.y); if(S) bubTouch(); }, '<i class="cn szf-num">' + xt.take + '</i>');
   if(building){
     if(left > 8000) bt('hurry', 'hurry', t('op.ui.hurry'), () => doHurry(b.x, b.y), '<span class="szf-chip dat">' + SZF.icon('dat', 12) + '<b class="szf-num">' + hk + '</b></span>');
     bt('assist', 'assist', t('op.ui.assist'), () => doAssist(b.x, b.y));
@@ -1188,6 +1366,57 @@ function renderBubble(){
     });
   }
   bub.append(row);
+  placeBub(bub, b, below);
+}
+/* 말풍선 자리 — 좌우 물림은 잰 폭의 절반(글줄이 길어져도 땅 밖으로 안 나간다) */
+function placeBub(bub, b, below){
+  const c = S.cell, gx = (b.x + .5) * c, gy = b.y * c;
+  const half = Math.min(c * 3, Math.max(76, Math.ceil((bub.offsetWidth || 152) / 2) + 2));
+  const lx = clamp(gx, half, c * 6 - half);
+  bub.style.left = lx + 'px';
+  bub.style.top = (below ? (b.y + 1) * c + 6 : gy - 6) + 'px';
+  bub.style.setProperty('--ax', clamp(gx - lx, -half + 14, half - 14) + 'px');
+}
+/* 새 건물 셋의 말풍선 내용(OUTPOST_LAB.md 4.2) — 값·상태는 모두 view() 가 준 것 그대로 읽는다. key 는 다시 그릴 때를 정한다 */
+function bubExtra(p, tile){
+  const o = { key: '', ln: [], lab: false, labDot: false, take: 0 };
+  const v = S.v;
+  if(!p.built || p.moving || !NEWBIT[p.id]) return o;
+  if(p.id === 'lab'){
+    const st = v.st || {}, rate = +((st.rateCapped || {}).dat) || 0, raw = +((st.rate || {}).dat) || 0;
+    const cap = raw > rate + 1e-6, work = tile === 'work';
+    o.lab = true; o.labDot = !((v.nw | 0) & 8);
+    if(work){
+      o.ln.push(t('op.ui.labRate', { n: fmtN(rate) }));
+      if(cap) o.ln.push(el('i', 'cp', t('op.ui.capChip')));
+    }
+    o.key = 'L' + Math.round(rate * 10) + (cap ? 'c' : '') + (o.labDot ? 'd' : '') + (work ? 'w' : '');
+  } else if(p.id === 'fab'){
+    const f = v.fab || {}, ready = f.ready | 0, kfull = (v.kit | 0) >= kitMax();
+    const pct = Math.floor((+f.prog || 0) * 100);
+    if(!f.work){ if(ready >= 1) o.ln.push(t('op.ui.fabShelf', { n: ready })); }   /* 멈춘 작업장: 예전 그대로 */
+    else if(f.stalled) o.ln.push(t('op.ui.fabStall'));
+    else if(ready >= 1) o.ln.push(t('op.ui.fabShelf', { n: ready }));
+    else if(f.nextMs != null) o.ln.push(t('op.ui.fabNext', { t: hm(f.nextMs) }));
+    else o.ln.push(t('op.ui.fabNext', { t: pct + '%' }));
+    if(ready >= 1 && kfull) o.ln.push(t('op.ui.kitFull'));
+    if(ready >= 1 && !kfull) o.take = Math.min(ready, kitMax() - (v.kit | 0));
+    o.key = 'F' + ready + (f.full ? 'f' : '') + (f.stalled ? 's' : '') + (kfull ? 'k' : '') + (f.nextMs != null ? Math.floor(f.nextMs / 60000) : 'x') + (f.work ? 'w' : '') + 'p' + pct;
+  } else if(p.id === 'mir'){
+    const mk = K(p.x, p.y);
+    const n = ((v.st && v.st.glints) || []).filter(g => g[1] === mk).length;
+    o.ln.push(n > 0 ? t('op.ui.mirOn', { n }) : t('op.ui.mirNone'));
+    o.key = 'M' + n;
+  }
+  return o;
+}
+function openLab(){
+  const L = SZF.opLab;
+  closeBub();
+  if(L && typeof L.open === 'function'){
+    L.open(S.id);
+    if(typeof L.isOpen !== 'function' || L.isOpen()){ sfx('opSel'); hap(6); }     /* 시트가 정말 열렸을 때만 소리·진동 */
+  }
 }
 
 /* ═════════════════════════════════ 제스처 ═════════════════════════════════ */

@@ -25,6 +25,7 @@ function same(A, B, msg) {
   near(A.base.w, B.base.w, 1e-6, msg + ' w'); near(A.base.f, B.base.f, 1e-6, msg + ' f');
   assert.equal(A.base.t, B.base.t, msg + ' t');
   assert.equal(A.bs.fk, B.bs.fk, msg + ' fk');
+  near(A.base.kq || 0, B.base.kq || 0, 1e-9, msg + ' kq');      // 공방 선반(세 번째 조각) — 쪼개 굴려도 같다
   A.base.m.forEach((m, i) => { if (m[0] === 'gh') [6, 9].forEach((k) => near(m[k], B.base.m[i][k], 1e-6, msg + ' tray')); });
 }
 
@@ -52,6 +53,8 @@ test('불변식: 산출은 줄지 않고 NaN·음수 없고, 재고는 0..창고
       const S = Z.steady(r.base, env, r.base.t);
       assert.ok(r.base.w >= 0 && r.base.w <= S.water.cap + 1e-9, 'w ' + r.base.w); assert.ok(r.base.f >= 0 && r.base.f <= S.food.cap + 1e-9);
       r.base.m.forEach((m) => { if (m[0] === 'gh') { assert.ok(m[6] <= m[7] + 1e-9 && m[9] <= m[10] + 1e-9 && m[6] >= 0); } });
+      assert.ok(!('kq' in r.base) || (Number.isFinite(r.base.kq) && r.base.kq >= 0 && r.base.kq <= DD.OUT.fabShelf + 1e-9), '선반 0..2');
+      assert.ok(('kq' in r.base) === ('kq' in cur) || r.base.m.some((m) => m[0] === 'fb'), 'kq 키는 공방이 일할 때만 새로 생긴다');
       cur = r.base; curBs = r.bs; prev = cur.acc;
     }
   }

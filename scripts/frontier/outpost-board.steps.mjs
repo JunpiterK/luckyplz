@@ -87,7 +87,7 @@ async function boot(p, w, h, o) {
   await p.waitFor(`!!document.querySelector('.szf-op-c.is-open')`, 9000);
   await p.sleep(500);
   await p.eval(`SZF.outpost.close()`); await p.sleep(700);
-  if (o.tut != null) await p.eval(`SZF.save.commit(function(x){ x.bs.tut = ${o.tut}; })`);
+  if (o.tut != null) await p.eval(`SZF.save.commit(function(x){ x.bs.tut = ${o.tut}; x.bs.nw = 7; })`);   /* nw 7: 세 번째 조각의 새 카드 알림이 트레이를 밀지 않게(이 묶음은 새 카드가 아니라 작전판을 본다) */
   if (o.mods) await p.eval(`SZF.save.commit(function(x){ x.bs.b.m01.m = ${JSON.stringify(o.mods)}; })`);
   if (o.stage) await p.eval(`window.__st && (window.__st.stage = 1)`);
   await p.eval(`SZF.outpost.open('m01')`);

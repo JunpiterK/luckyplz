@@ -141,7 +141,9 @@ function eyes(g, kind, look){
   g.restore();
 }
 /* 기지 실루엣 높이(논리 px) */
-const SIL = { sol: 14, hab: 26, tank: 22, gh: 22, drill: 34, elec: 24, smelt: 28, rtg: 14, bat: 12, tube: 4, tu: 4 };
+const SIL = { sol: 14, hab: 26, tank: 22, gh: 22, drill: 34, elec: 24, smelt: 28, rtg: 14, bat: 12, lab: 18, fab: 24, mir: 14, tube: 4, tu: 4 };
+/* 정밀 노즐(연구 jet) 연료 배율 — 저장에서 직접 읽는다(연습 비행은 start() 결과가 없다). 노즐이 없으면 1 */
+const fuelMulNow = () => { try { return (root.SZFO && root.SZFO.pod && root.SZFO.pod.fuelMul) ? root.SZFO.pod.fuelMul(SZF.save.get().bs) : 1; } catch(e){ return 1; } };
 function silhouette(g, kind, cx, by, col){
   g.fillStyle = col;
   switch(kind){
@@ -154,6 +156,9 @@ function silhouette(g, kind, cx, by, col){
     case 'smelt': g.fillRect(cx - 16, by - 15, 32, 15); g.fillRect(cx - 9, by - 28, 6, 14); g.fillRect(cx + 4, by - 22, 6, 8); break;
     case 'rtg': rr(g, cx - 7, by - 14, 14, 14, 3); g.fill(); break;
     case 'bat': g.fillRect(cx - 10, by - 12, 20, 12); break;
+    case 'lab': g.fillRect(cx - 16, by - 10, 32, 10); g.beginPath(); g.moveTo(cx - 2, by - 10); g.lineTo(cx + 8, by - 18); g.lineTo(cx + 11, by - 14); g.lineTo(cx + 3, by - 10); g.closePath(); g.fill(); break;
+    case 'fab': g.fillRect(cx - 15, by - 22, 4, 22); g.fillRect(cx + 11, by - 22, 4, 22); g.fillRect(cx - 15, by - 24, 30, 4); g.fillRect(cx - 6, by - 8, 12, 8); break;
+    case 'mir': g.fillRect(cx - 1, by - 6, 2, 6); g.beginPath(); g.moveTo(cx - 10, by - 8); g.lineTo(cx + 6, by - 14); g.lineTo(cx + 10, by - 10); g.lineTo(cx - 6, by - 4); g.closePath(); g.fill(); break;
     default: g.fillRect(cx - 14, by - 3, 28, 3);
   }
 }
@@ -227,7 +232,7 @@ function open(id, o){
   const sil = [];                                                    /* 열(0~5)마다 하나 — 키 큰 것 우선 */
   { const nowT = SZF.now(), cols = {};
     ((v0.base && v0.base.m) || []).forEach(m => {
-      const k = m[0], x = m[1] | 0; if(x < 0 || x > 5 || SIL[k] == null) return;
+      const k = (Z.ID && Z.ID[m[0]]) || m[0], x = m[1] | 0; if(x < 0 || x > 5 || SIL[k] == null) return;   /* m[0] 은 두 글자 코드 → 모듈 id 로 */
       const built = (+m[3] || 0) <= nowT, h = SIL[k] * (built ? 1 : .8);
       if(!cols[x] || h > cols[x].h) cols[x] = { k, h, built };
     });
@@ -287,21 +292,27 @@ function open(id, o){
     }
     Q.dayOut = !(rv && rv.ok);
     if(kind === 'prac'){ Q.pk++; seed = Z.pod.seedPractice(id, Q.pk); n = -1; assist = 0; }
-    const ps = Z.pod.make(seed, id, assist);
+    const fm = fuelMulNow();
+    const ps = Z.pod.make(seed, id, assist, fm);
     if(!ps){ L.close(); return; }
     const G = Q.G = { kind, seed, n, assist, tut, left, ps, rec: Z.pod.recorder(), phase: 'hold', hold: 0, lamps: 0, auto: false, acc: 0, thrOn: false, side: 0,
       fl: 0, tilt: 0, sx: 1, sy: 1, bump1: false, bumpW: false, bumpAt: -9, burnT: 0, warnT: 0, lowT: 0, lowFlag: false, sput: false, goldPrev: false, goldFlash: 0,
       t: 0, guide: kind === 'prac' || tut, land: null, demoThr: false, demoSide: 0, gThr: false, gSide: 0, clampOpen: 0, eyeBlink: 0, grade: null, done: null,
       cargo: (rv && rv.ok && rv.cargo && rv.cargo.kind) || ps.cargo.kind, fz: 0 };   /* 실제 짐 = 규칙이 정한 것(창고가 가득이면 물·식량 포드가 합금 상자) */
     if(G.guide){                                                     /* 대기 중에도 '여기서 눌러요' 높이를 미리 보여 준다 — 입력 없는 낙하가 점선과 만나는 높이 */
-      const c = Z.pod.make(seed, id, assist);
+      const c = Z.pod.make(seed, id, assist, fm);
       for(let i = 0; i < 1500 && !c.done; i++){ const cu = Z.pod.cues(c, { guide: true }); if(c.vy > 0 && cu.guideY != null && cu.guideY >= c.y){ G.holdGuide = c.y; break; } Z.pod.step(c, 0, 0); }
     }
     chip.classList.toggle('prac', kind === 'prac');
     paintChip(rv && rv.ok ? left : 0);
     asst.hidden = !(assist > 0);
-    const bl = assist >= 1 ? TAB.assist.fuelMul : 1;
+    const bl = Math.min(1.3, (assist >= 1 ? TAB.assist.fuelMul : 1) * fm);   /* 막대 그림은 1.3 에서 멈춘다(320px 발치 줄이 안 넘치게) — 규칙 숫자는 그대로 */
     fuel.style.setProperty('--fw', bl.toFixed(2));
+    /* 폭이 막혀 막대가 더 길어질 수 없는 곳(320px)에서도 보이는 표: 보너스(보조 ×·연구 ×)가 탱크에서 차지하는 몫을 막대 끝의 금빛 토막으로 */
+    const bm = (assist >= 1 ? TAB.assist.fuelMul : 1) * fm, bshare = bm > 1.0001 ? 1 - 1 / bm : 0;
+    fuel.style.setProperty('--fb', (bshare * 100).toFixed(1) + '%');
+    fuel.querySelector('.tr').classList.toggle('bon', bshare > 0);
+    G.fbp = bshare * 100;                                            /* 보너스 몫(%) — fuelPaint 가 '아직 탱크에 남은 보너스' 폭(--bw)을 낸다 */
     autoB.disabled = false; autoB.style.visibility = '';
     fuelPaint(true);
     tip.style.visibility = tut || !Q.tipGone ? '' : 'hidden';
@@ -408,7 +419,7 @@ function open(id, o){
      진짜 ps·입력 로그·저장은 건드리지 않는다. 첫 누름(release)에서 사라지고, 그 전에는 끝나면 다시 처음부터 돈다.
      움직임 줄이기(ui.calm)에서는 움직이지 않고 두 장면(떨어지는 중 · 누를 높이)만 정지 화면으로 보여 준다. */
   function ghostPlan(G){
-    const gp = Z.pod.make(G.seed, id, G.assist), fr = [];
+    const gp = Z.pod.make(G.seed, id, G.assist, fuelMulNow()), fr = [];
     const snap = (a, cu) => ({ x: gp.x, y: gp.y, vx: gp.vx, vy: gp.vy, thr: a.thr, side: a.side8, c: cu.vy });
     for(let i = 0; i < 1800 && !gp.done; i++){
       const a = Z.pod.autopilot(gp);
@@ -650,7 +661,11 @@ function open(id, o){
     const G = Q.G; if(!G) return;
     const f = G.ps.fuel / G.ps.fuel0;
     const pct = Math.round(clamp(f, 0, 1) * 1000) / 10;
-    if(force || G.fp !== pct){ G.fp = pct; fuel.style.setProperty('--f', pct + '%'); }
+    if(force || G.fp !== pct){
+      G.fp = pct; fuel.style.setProperty('--f', pct + '%');
+      /* 보너스 토막 = 아직 탱크에 남은 보너스 연료만: 오른쪽 끝은 채움의 오른쪽 끝, 폭은 max(0, f − (1 − fb)). 보너스가 먼저 타므로 줄어들다 연료 ≤ 1 − fb 에서 사라진다 */
+      fuel.style.setProperty('--bw', Math.max(0, pct - (100 - (G.fbp || 0))).toFixed(1) + '%');
+    }
     const low = G.ps.fuel > 0 && G.ps.fuel < 20;
     fuel.classList.toggle('low', low);
     fuel.classList.toggle('dry', G.ps.fuel <= 0);

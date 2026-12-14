@@ -23,11 +23,13 @@ const SND = {
   opHarvest: [{ f: 784, d: 0.06, ty: 'square', v: 0.22 }, { f: 1047, t: 0.06, d: 0.1, ty: 'square', v: 0.22 }, { f: 1568, t: 0.12, d: 0.18, v: 0.28 }],
   opBal:     [{ f: 523, d: 0.1 }, { f: 659, t: 0.09, d: 0.1 }, { f: 784, t: 0.18, d: 0.1 }, { f: 1047, t: 0.27, d: 0.4 }],
   opLift:    [{ f: 440, f2: 620, d: 0.08, v: 0.4 }],
-  opWet:     [{ f: 520, f2: 760, d: 0.14, ty: 'sine', v: 0.3 }]
+  opWet:     [{ f: 520, f2: 760, d: 0.14, ty: 'sine', v: 0.3 }],
+  opLab:     [{ f: 440, d: 0.07, v: 0.3 }, { f: 660, t: 0.07, d: 0.07, v: 0.3 }, { f: 990, t: 0.14, d: 0.07, v: 0.3 }, { f: 1320, t: 0.21, d: 0.22, v: 0.34 }],
+  opKit:     [{ f: 190, f2: 120, d: 0.07, ty: 'triangle', v: 0.7 }, { f: 880, t: 0.06, d: 0.06, ty: 'square', v: 0.16 }, { f: 1320, t: 0.11, d: 0.1, v: 0.24 }]
 };
 /* 소리표에 더하는 길이 아직 없을 때(연결 담당의 audio.add 가 들어오기 전) 쓸 대용 */
 const FALL = { opSel: 'tap', opPlace: 'tap', opAssist: 'tap', opDone: 'found', opLink: 'coin', opOn: 'star2', opUndo: 'open', opRemove: 'deny',
-  opHarvest: 'coin', opBal: 'star3', opLift: 'open', opWet: 'coin' };
+  opHarvest: 'coin', opBal: 'star3', opLift: 'open', opWet: 'coin', opLab: 'star2', opKit: 'coin' };
 let registered = false;
 function register(){
   if(registered) return true;
