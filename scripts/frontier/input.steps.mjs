@@ -41,11 +41,12 @@ async function state(p) { return JSON.parse(await p.eval(STATE)); }
 async function untilWindow(p, again) {
   for (let i = 0; ; i++) {
     await p.waitFor(`!!document.querySelector('iframe.szf-fl-ifr')`, 30000);
-    /* 허브는 비행 창이 8초 안에 준비 신호를 못 보내면 닫고 '다시?' 를 묻는다(느린 기기 · 다른 검사와 같이 돌 때) — 그러면 처음부터 다시 띄운다 */
-    try { await p.waitFor(`!document.querySelector('iframe.szf-fl-ifr') || ${IF('running === true')}`, 70000); }
+    /* 허브는 준비 신호가 한도(받는 동안 60초 · 다 받은 뒤 8초) 안에 안 오면 창을 닫고 '다시?' 를 묻는다 — 그러면 처음부터 다시 띄운다.
+       2026-12-15 전에는 창을 만든 때부터 8초여서 회선이 느린 순간 여기서 떨어졌다(flight-wait.steps.mjs 가 그 경우를 따로 본다) */
+    try { await p.waitFor(`!document.querySelector('iframe.szf-fl-ifr') || ${IF('running === true')}`, 85000); }
     catch (e) { console.log('  비행 창 상태', await p.eval(WHY)); throw e; }
     if (await p.eval(`!!document.querySelector('iframe.szf-fl-ifr')`)) break;
-    if (!again || i >= 2) throw new Error('입력 검사 실패: 비행 창이 준비 신호 전에 닫혔다(허브의 8초 제한)');
+    if (!again || i >= 2) throw new Error('입력 검사 실패: 비행 창이 준비 신호 전에 닫혔다(허브의 준비 한도)');
     console.log('  (비행 창이 늦어 허브가 닫았다 — 다시 띄운다)');
     await p.sleep(1500); await again();
   }

@@ -674,7 +674,7 @@ function drawSparks(cx, parts, dt, rgb){
 }
 
 /* ── 워프 ── */
-function ensureCover(sceneId){
+function ensureCover(sceneId, hold){
   if(S.cover){
     S.cover.getAnimations({ subtree: true }).forEach(a => a.cancel());
     S.cover.remove(); S.cover = null;
@@ -690,13 +690,14 @@ function ensureCover(sceneId){
   fxHost().append(c);
   S.cover = c; c.bg = bg;
   clearTimeout(S.coverTimer);
-  S.coverTimer = setTimeout(() => { if(S.cover === c) stage.fx('warpOff'); }, 20000);   /* 덮개가 영영 남아 화면을 막는 일이 없게 */
+  /* 덮개가 영영 남아 화면을 막는 일이 없게. hold = 부른 쪽이 더 오래 붙들 때(느린 회선에서 비행을 받는 동안 — 20초에 걷히면 잠긴 지도 위에 고리만 남는다) */
+  S.coverTimer = setTimeout(() => { if(S.cover === c) stage.fx('warpOff'); }, Math.max(20000, +hold || 0));
   return c;
 }
 function fxWarp(o){
   if(!fxHost()) return Promise.resolve();
   const dur = Math.max(.3, +o.dur || 1.2);
-  const c = ensureCover(o.scene);
+  const c = ensureCover(o.scene, o.hold);
   if(calm()){
     c.style.opacity = '1';
     c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });

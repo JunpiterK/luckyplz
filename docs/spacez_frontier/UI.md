@@ -94,7 +94,7 @@ SZF.war.open(opts) → Promise<{won, rank, stars}|null>
 - 보상 칩(첫 클리어 / 다시 = 35%) · 오늘의 임무면 `×1.5` 칩 · `SZF.econ.mercySuggested(id)` 면 `회수 드론` 토글 칩(기본 켬, 3번째 별에 자물쇠).
 - 주 버튼 `출격`. 이미 깼고 거점을 세울 수 있으면 보조 버튼 `거점 세우기`(→ `SZF.meta.foundSheet`). 잠긴 목적지는 자물쇠와 필요한 것 한 줄.
 
-**출격·비행** `SZF.flight.launch` — `stage.fx('warp',{scene})`(약 1.2초) 동안 `ui.hosts.flight` 에 iframe(`/games/dodge/?mission=<id>&mv=1&from=frontier`, `allow="autoplay; fullscreen"`)을 만든다. 덮개 = 그 장면 + 둥근 진행 고리. `szf:ready` 를 받으면 `SZF.econ.contract(id,{cv, mercy, daily})` 를 `szf:start` 로 보내고 덮개를 걷는다(`stage.fx('warpOff')`). 8초 안에 준비가 안 되면 오류 창(다시 / 돌아가기 — 미션은 소모되지 않는다).
+**출격·비행** `SZF.flight.launch` — `stage.fx('warp',{scene})`(약 1.2초) 동안 `ui.hosts.flight` 에 iframe(`/games/dodge/?mission=<id>&mv=1&from=frontier`, `allow="autoplay; fullscreen"`)을 만든다. 덮개 = 그 장면 + 둥근 진행 고리. `szf:ready` 를 받으면 `SZF.econ.contract(id,{cv, mercy, daily})` 를 `szf:start` 로 보내고 덮개를 걷는다(`stage.fx('warpOff')`). 준비 신호는 비행 페이지를 **다 받은 뒤**(그 창의 `load`)에야 온다 — 그래서 받는 동안은 60초까지, 다 받은 뒤에는 8초를 기다리고(`SZF.flight._t` = `{load, after, hint}`), 넘기면 오류 창(다시 / 돌아가기 — 미션은 소모되지 않는다). 5초가 넘도록 준비가 안 되면 고리 아래에 '불러오는 중' 한 줄과 뒤로 단추(`.szf-fl-wait`)가 뜬다 — 빠른 회선에서는 한 번도 안 보인다. 받는 동안에는 장면 덮개도 붙든다(`stage.fx('warp',{scene,dur,hold})` — `hold` 가 없으면 덮개는 20초 안전장치에 걷힌다). 옛 방식(창을 만든 때부터 8초)은 느린 회선에서 받는 도중에 닫혔다(2026-12-15). 검사 `flight-wait.steps.mjs`(16.x).
 - 비행 중: `ui.chrome(false)`, `ui.immersive(true)`, 뒤로가기 = `szf:pause` + 일시정지 시트(`계속` / `포기` → `szf:abort`). 탭이 숨겨지면 엔진이 스스로 멈춘다.
 - `szf:result`(같은 출처·`e.source === iframe.contentWindow` 만 인정)를 받으면 `SZF.econ.applyResult(result)` → iframe 제거 → 결과 화면. 메시지를 못 받고 iframe 이 죽으면 `SZF.econ.claimPending()` 을 본다.
 - 첫 출격 때 `window.LpTrack && LpTrack('game_start',{gameId:'frontier'})` 한 번.

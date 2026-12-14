@@ -270,6 +270,8 @@ function syncInert(){
   const live = Array.prototype.filter.call(Hs.sheets.children, n => !n.classList.contains('out') && !n.hasAttribute('data-closing'));
   const any = live.length > 0 || !!ui.flying;   // 비행 중에는 허브 전체가 잠긴다(키보드 포커스가 가려진 지도 위를 걷지 않게)
   [Hs.stage, Hs.view, Hs.top, Hs.float, Hs.tabs].forEach(n => { if(n){ if(any) n.setAttribute('inert', ''); else n.removeAttribute('inert'); } });
+  /* 호스트 밖(col 직속)에 떠 있는 지도 층 조각도 같이 잠근다 — 시트 아래에 가려진 채 Tab 으로 닿으면 안 된다(개척지 안내 줄) */
+  if(ui.col) Array.prototype.forEach.call(ui.col.children, n => { if(n.classList.contains('szf-op-hint')){ if(any) n.setAttribute('inert', ''); else n.removeAttribute('inert'); } });
   live.forEach((n, i) => { if(i < live.length - 1) n.setAttribute('inert', ''); else n.removeAttribute('inert'); });
   /* 사이트 메신저 단추는 허브 밖(body)에 있어 inert 가 안 닿는다 — 층이 떠 있는 동안 Tab 순서에서만 뺀다(누르는 것은 그대로) */
   const ml = D.getElementById('lpMessengerLauncher');

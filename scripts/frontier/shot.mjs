@@ -8,6 +8,7 @@
      await p.eval('식 또는 여러 문장')   → 값(JSON 으로 돌아올 수 있는 것)        await p.waitFor('식', 5000)
      await p.click('.css 선택자')         await p.tap(x, y)        await p.sleep(ms)
      await p.shot('out.png')              await p.text('.선택자')   p.errors (페이지 예외·console.error 목록)
+     await p.cdp('도메인.명령', {…})      p.on('도메인.이벤트', fn)   ← 브라우저 조종 명령을 직접(느린 회선 흉내 · 요청 가로채기)
 
    한 번에 한 대만 돈다(잠금) — 여러 에이전트가 동시에 Edge 를 띄우면 PC 가 멎는다(2026-10-08 사고).
    끝나면 자기 Edge 프로세스 트리와 프로필 폴더를 지운다. 개발 서버가 안 떠 있으면 python server.py 를 잠깐 띄운다. */
@@ -103,7 +104,7 @@ async function main(){
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let seq = 0;
-  const pend = new Map(), errors = [];
+  const pend = new Map(), errors = [], subs = new Map();
   let loadFired = null;
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
@@ -111,12 +112,15 @@ async function main(){
     if(m.method === 'Runtime.exceptionThrown'){ const d = m.params.exceptionDetails; errors.push('EXC ' + ((d.exception && d.exception.description) || d.text) + ' @' + (d.url || '') + ':' + d.lineNumber); }
     if(m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error'){ errors.push('ERR ' + m.params.args.map(a => a.value || a.description || '').join(' ')); }
     if(m.method === 'Page.loadEventFired' && loadFired){ loadFired(); loadFired = null; }
+    if(m.method && subs.has(m.method)) subs.get(m.method).forEach(fn => { try{ fn(m.params); }catch(e){ console.error(e); } });
   };
   const send = (method, params) => new Promise((res, rej) => { const id = ++seq; pend.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
   await send('Page.enable'); await send('Runtime.enable');
 
   const p = {
     errors, base: BASE, sleep,
+    cdp: (method, params) => send(method, params),
+    on(method, fn){ if(!subs.has(method)) subs.set(method, []); subs.get(method).push(fn); },
     async open(url, o){
       o = o || {};
       const w = o.w || 390, hgt = o.h || 844;

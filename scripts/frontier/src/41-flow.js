@@ -22,7 +22,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'생명', 'fl.time':'시간', 'fl.fuel':'시작 연료', 'fl.mut.dust':'먼지', 'fl.mut.cold':'차가운 연료',
     'fl.best':'최고 기록', 'fl.first':'첫 클리어', 'fl.replay':'다시 {p}%', 'fl.mercy':'회수 드론', 'fl.fict':'가상의 세계', 'fl.daily':'오늘의 임무', 'fl.boss':'보스',
     'fl.lock.soon':'곧 열려요', 'fl.lock.sec':'섹터 {n}로 도약해야 해요', 'fl.lock.prev':'먼저 ‘{name}’ 클리어',
-    'fl.pause':'일시정지', 'fl.resume':'계속', 'fl.giveup':'포기',
+    'fl.pause':'일시정지', 'fl.resume':'계속', 'fl.giveup':'포기', 'fl.wait':'비행을 불러오는 중…',
     'fl.err.title':'출격 준비가 늦어요', 'fl.err.text':'다시 해 볼까요? 미션은 그대로예요.',
     'fl.rec.title':'기록하지 못했어요', 'fl.rec.text':'이 비행은 저장되지 않았어요. 다시 해 볼까요?',
     'fl.res.fail':'캡슐 회수 완료', 'fl.next':'다음', 'fl.map':'지도', 'fl.mercy.next':'다음엔 회수 드론이 도와요',
@@ -37,7 +37,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'Hearts', 'fl.time':'Time', 'fl.fuel':'Start fuel', 'fl.mut.dust':'Dust', 'fl.mut.cold':'Cold fuel',
     'fl.best':'Best', 'fl.first':'First clear', 'fl.replay':'Replay {p}%', 'fl.mercy':'Tow drone', 'fl.fict':'Fictional world', 'fl.daily':'Daily mission', 'fl.boss':'Boss',
     'fl.lock.soon':'Opens soon', 'fl.lock.sec':'Jump to sector {n} first', 'fl.lock.prev':'Clear "{name}" first',
-    'fl.pause':'Paused', 'fl.resume':'Resume', 'fl.giveup':'Give up',
+    'fl.pause':'Paused', 'fl.resume':'Resume', 'fl.giveup':'Give up', 'fl.wait':'Loading the flight…',
     'fl.err.title':'Launch is slow', 'fl.err.text':'Try again? Your mission is untouched.',
     'fl.rec.title':'Could not record this', 'fl.rec.text':'This flight was not saved. Try again?',
     'fl.res.fail':'Capsule recovered', 'fl.next':'Next', 'fl.map':'Map', 'fl.mercy.next':'Next try, a tow drone helps',
@@ -52,7 +52,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'ライフ', 'fl.time':'時間', 'fl.fuel':'開始燃料', 'fl.mut.dust':'塵', 'fl.mut.cold':'冷えた燃料',
     'fl.best':'ベスト', 'fl.first':'初クリア', 'fl.replay':'再挑戦 {p}%', 'fl.mercy':'回収ドローン', 'fl.fict':'架空の世界', 'fl.daily':'今日のミッション', 'fl.boss':'ボス',
     'fl.lock.soon':'近日公開', 'fl.lock.sec':'先にセクター{n}へ', 'fl.lock.prev':'先に「{name}」をクリア',
-    'fl.pause':'一時停止', 'fl.resume':'再開', 'fl.giveup':'あきらめる',
+    'fl.pause':'一時停止', 'fl.resume':'再開', 'fl.giveup':'あきらめる', 'fl.wait':'飛行を読み込み中…',
     'fl.err.title':'出撃の準備が遅れています', 'fl.err.text':'もう一度？ミッションは消費されません。',
     'fl.rec.title':'記録できませんでした', 'fl.rec.text':'この飛行は保存されませんでした。',
     'fl.res.fail':'カプセル回収完了', 'fl.next':'次へ', 'fl.map':'マップ', 'fl.mercy.next':'次は回収ドローンが助けます',
@@ -67,7 +67,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'生命', 'fl.time':'时间', 'fl.fuel':'初始燃料', 'fl.mut.dust':'尘埃', 'fl.mut.cold':'冷燃料',
     'fl.best':'最佳', 'fl.first':'首次通关', 'fl.replay':'重玩 {p}%', 'fl.mercy':'回收无人机', 'fl.fict':'虚构世界', 'fl.daily':'今日任务', 'fl.boss':'首领',
     'fl.lock.soon':'即将开放', 'fl.lock.sec':'先跃迁到星区 {n}', 'fl.lock.prev':'先通关“{name}”',
-    'fl.pause':'已暂停', 'fl.resume':'继续', 'fl.giveup':'放弃',
+    'fl.pause':'已暂停', 'fl.resume':'继续', 'fl.giveup':'放弃', 'fl.wait':'正在加载飞行…',
     'fl.err.title':'出击准备较慢', 'fl.err.text':'再试一次？任务不会被消耗。',
     'fl.rec.title':'未能记录', 'fl.rec.text':'这次飞行没有保存。',
     'fl.res.fail':'胶囊已回收', 'fl.next':'下一步', 'fl.map':'星图', 'fl.mercy.next':'下次有回收无人机帮忙',
@@ -82,7 +82,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'Vidas', 'fl.time':'Tiempo', 'fl.fuel':'Combustible inicial', 'fl.mut.dust':'Polvo', 'fl.mut.cold':'Combustible frío',
     'fl.best':'Mejor', 'fl.first':'Primera vez', 'fl.replay':'Repetir {p}%', 'fl.mercy':'Dron de rescate', 'fl.fict':'Mundo ficticio', 'fl.daily':'Misión diaria', 'fl.boss':'Jefe',
     'fl.lock.soon':'Próximamente', 'fl.lock.sec':'Salta antes al sector {n}', 'fl.lock.prev':'Supera antes «{name}»',
-    'fl.pause':'En pausa', 'fl.resume':'Seguir', 'fl.giveup':'Rendirse',
+    'fl.pause':'En pausa', 'fl.resume':'Seguir', 'fl.giveup':'Rendirse', 'fl.wait':'Cargando el vuelo…',
     'fl.err.title':'El despegue tarda', 'fl.err.text':'¿Reintentar? La misión sigue intacta.',
     'fl.rec.title':'No se pudo registrar', 'fl.rec.text':'Este vuelo no se guardó.',
     'fl.res.fail':'Cápsula recuperada', 'fl.next':'Siguiente', 'fl.map':'Mapa', 'fl.mercy.next':'La próxima, un dron te ayuda',
@@ -97,7 +97,7 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'fl.hearts':'Vidas', 'fl.time':'Tempo', 'fl.fuel':'Combustível inicial', 'fl.mut.dust':'Poeira', 'fl.mut.cold':'Combustível frio',
     'fl.best':'Melhor', 'fl.first':'Primeira vez', 'fl.replay':'Repetir {p}%', 'fl.mercy':'Drone de resgate', 'fl.fict':'Mundo fictício', 'fl.daily':'Missão diária', 'fl.boss':'Chefe',
     'fl.lock.soon':'Em breve', 'fl.lock.sec':'Salte antes ao setor {n}', 'fl.lock.prev':'Vença antes "{name}"',
-    'fl.pause':'Pausado', 'fl.resume':'Continuar', 'fl.giveup':'Desistir',
+    'fl.pause':'Pausado', 'fl.resume':'Continuar', 'fl.giveup':'Desistir', 'fl.wait':'Carregando o voo…',
     'fl.err.title':'A decolagem está lenta', 'fl.err.text':'Tentar de novo? A missão continua intacta.',
     'fl.rec.title':'Não foi possível registrar', 'fl.rec.text':'Este voo não foi salvo.',
     'fl.res.fail':'Cápsula recuperada', 'fl.next':'Próximo', 'fl.map':'Mapa', 'fl.mercy.next':'Na próxima, um drone ajuda',
@@ -475,7 +475,9 @@ function openDest(id, opts){
 }
 
 /* ═══════════ 출격 · 비행 다리 ═══════════ */
-const FL = { busy: false, tracked: false };
+/* 준비를 기다리는 시간(ms). load = 비행 페이지를 받는 동안 · after = 다 받은 뒤 · hint = '불러오는 중' 한 줄이 뜨기까지.
+   검사 대본이 SZF.flight._t 로 줄여 쓴다(60초를 기다리지 않게) */
+const FL = { busy: false, tracked: false, t: { load: 60000, after: 8000, hint: 5000 } };
 const flight = SZF.flight = {
   launch(id, opts){
     if(FL.busy) return Promise.resolve(null);
@@ -494,6 +496,7 @@ const flight = SZF.flight = {
       } finally { FL.busy = false; }
     })();
   },
+  _t: FL.t,
   classic(){ try{ location.href = '/games/dodge/?from=frontier'; }catch(_){} },
   /* 그 목적지 그림을 미리 받아 둔다(비행 배경·시트 그림이 바로 뜨게). 엔진 페이지는 no-store 라 미리 받아도 쓰이지 않는다 */
   preload(id){
@@ -527,14 +530,14 @@ function attempt(id, d, opts){
   const U = SZF.ui, H = U.hosts;
   return new Promise(resolve => {
     let done = false, ready = false, started = false, revealed = false, loads = 0, pauseSh = null, contractMercy = false;
-    let tReady = 0, tGive = 0;
+    let tReady = 0, tGive = 0, tHint = 0, hintEl = null;
     const resBefore = Object.assign({}, SAVE().res);
     trackOnce();
     U.chrome(false);
     U.immersive(true);
     if(U.wide){ U.wide.classList.add('fly'); try{ U.wideScene(SZF.data.full(d.scene)); }catch(_){} }
     const st = SZF.stage;
-    const warpP = (st && st.fx) ? st.fx('warp', { scene: d.scene, dur: 1.2 }) : Promise.resolve();
+    const warpP = (st && st.fx) ? st.fx('warp', { scene: d.scene, dur: 1.2, hold: FL.t.load + FL.t.after + 6000 }) : Promise.resolve();
     const ring = mkRing();
     (H.fx || H.over).append(ring);
     const ifr = h('iframe', { class: 'szf-fl-ifr', src: flightUrl(id), allow: 'autoplay; fullscreen', allowfullscreen: true, title: L(d.name) });
@@ -559,6 +562,7 @@ function attempt(id, d, opts){
         if(ready) return;
         ready = true;
         clearTimeout(tReady);
+        clearHint();
         let c;
         try{
           c = opts.spec ? ECON().contractFor(opts.spec, { cv: m.cv, dest: d, meta: opts.meta })
@@ -577,9 +581,30 @@ function attempt(id, d, opts){
       }
     }
     root.addEventListener('message', onMsg);
-    tReady = setTimeout(() => finish('timeout'), 8000);
+    /* 준비 신호는 비행 페이지를 다 받은 뒤(그 창의 load)에야 온다. 그래서 받는 동안은 길게, 다 받은 뒤에는 짧게 기다린다.
+       옛 방식(창을 만든 때부터 8초)은 회선이 느리면 받는 도중에 창을 닫았고, 다시 눌러도 처음부터 다시 받아 같은 일이 되풀이됐다 */
+    const armReady = ms => { clearTimeout(tReady); tReady = setTimeout(() => finish('timeout'), ms); };
+    const blankDoc = () => { try{ return ifr.contentWindow.location.href === 'about:blank'; }catch(_){ return false; } };
+    armReady(FL.t.load);
+    tHint = setTimeout(showHint, FL.t.hint);
 
-    ifr.addEventListener('load', () => { loads++; if(started && loads > 1) afterLeave(); });
+    ifr.addEventListener('load', () => {
+      loads++;
+      if(started && loads > 1) afterLeave();
+      else if(!ready && !done && !blankDoc()) armReady(FL.t.after);
+    });
+    /* 오래 걸릴 때만 뜬다: 무슨 일인지 한 줄 + 나갈 길. 준비 신호가 오면 바로 치운다(시작된 비행은 일시정지에서 포기한다) */
+    function showHint(){
+      if(done || ready || hintEl) return;
+      const back = h('button', { class: 'szf-btn', type: 'button', text: t('back') });
+      press(back, () => { if(!started) finish('cancel'); });
+      /* 글자는 한 박자 뒤에 넣는다 — 읽어 주는 기기는 '이미 있는 상태 줄의 글자가 바뀔 때'만 읽는다(글자째 끼워 넣으면 조용하다) */
+      const line = h('p', { role: 'status' });
+      hintEl = h('div', { class: 'szf-fl-wait' }, line, back);
+      (H.fx || H.over).append(hintEl);
+      setTimeout(() => { line.textContent = t('fl.wait'); }, 40);
+    }
+    function clearHint(){ clearTimeout(tHint); if(hintEl){ hintEl.remove(); hintEl = null; } }
     const mo = (typeof MutationObserver !== 'undefined') ? new MutationObserver(() => { if(!done && !ifr.isConnected) afterLeave(); }) : null;
     if(mo) mo.observe(H.flight, { childList: true });
     function afterLeave(){
@@ -655,6 +680,7 @@ function attempt(id, d, opts){
       if(done) return;
       done = true;
       clearTimeout(tReady); clearTimeout(tGive);
+      clearHint();
       root.removeEventListener('message', onMsg);
       if(mo) mo.disconnect();
       if(pauseSh){ const ps = pauseSh; pauseSh = null; await settleAfter(() => ps.close('x')); }
@@ -694,6 +720,7 @@ function attempt(id, d, opts){
       } catch(err){
         console.error(err);
         try{ U.route.drop(ent); }catch(_){}
+        try{ if(st && st.fx) st.fx('warpOff'); }catch(_){}        /* 덮개는 받는 동안 오래 붙든다 — 여기서 안 걷으면 그만큼 화면을 막는다 */
         resolve(null);
       }
     }

@@ -2052,6 +2052,7 @@ function hintSync(){
         press(x, () => { try{ ops().hint.dismiss(); }catch(_){} if(hintEl){ hintEl.remove(); hintEl = null; } });
         hintEl.append(go, x);
         ui.col.append(hintEl);
+        try{ ui.syncInert && ui.syncInert(); }catch(_){}        /* 시트·비행이 떠 있는 동안 생겼다면 가려진 채 잠겨 있어야 한다 */
       }
       /* 떠 있는 수확·보급 칩 바로 위에 앉힌다 — 고정 위치는 칩 줄을 덮었다(옛 저장 실측) */
       const placeHint = () => {
