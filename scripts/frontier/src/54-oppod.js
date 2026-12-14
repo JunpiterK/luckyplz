@@ -22,12 +22,12 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'op.pd.auto':'자동 착륙', 'op.pd.autoRes':'자동', 'op.pd.practice':'연습', 'op.pd.next':'다음 포드', 'op.pd.retry':'한 번 더',
     'op.pd.perfect':'완벽!', 'op.pd.soft':'부드럽게!', 'op.pd.hard':'쿵!', 'op.pd.dry':'연료 끝!', 'op.pd.guide':'여기서 눌러요',
     'op.pd.assist':'도우미 켜짐', 'op.pd.tomorrow':'내일 다시', 'op.pd.stale':'다른 창에서 이미 착륙했어요', 'op.pd.kitAly':'키트 대신 합금 +{n}',
-    'op.pd.resume':'계속', 'op.pd.today':'오늘 {n}/{m}', 'op.pd.cargo.aly':'합금 상자', 'op.pd.cargo.prp':'추진제 통', 'op.pd.cargo.wet':'물·식량 상자', 'op.pd.noRw':'보상을 받지 못했어요' },
+    'op.pd.resume':'계속', 'op.pd.today':'오늘 {n}/{m}', 'op.pd.cargo.aly':'합금 상자', 'op.pd.cargo.prp':'추진제 통', 'op.pd.cargo.wet':'물·식량 상자', 'op.pd.noRw':'보상을 받지 못했어요', 'op.pd.ctr':'과녁' },
   en:{ 'op.pd.title':'Supply Pod', 'op.pd.chip':'Supply pods {n}', 'op.pd.tip':'Press to burn · slide to steer', 'op.pd.pad':'Thruster pad', 'op.pd.fuel':'Fuel',
     'op.pd.auto':'Auto-land', 'op.pd.autoRes':'Auto', 'op.pd.practice':'Practice', 'op.pd.next':'Next pod', 'op.pd.retry':'Again',
     'op.pd.perfect':'Perfect!', 'op.pd.soft':'Soft!', 'op.pd.hard':'Bonk!', 'op.pd.dry':'Out of fuel!', 'op.pd.guide':'Burn here',
     'op.pd.assist':'Assist on', 'op.pd.tomorrow':'Back tomorrow', 'op.pd.stale':'Already landed elsewhere', 'op.pd.kitAly':'Alloy +{n} instead of a kit',
-    'op.pd.resume':'Resume', 'op.pd.today':'Today {n}/{m}', 'op.pd.cargo.aly':'Alloy crate', 'op.pd.cargo.prp':'Propellant tank', 'op.pd.cargo.wet':'Water & food crate', 'op.pd.noRw':'No reward this time' }
+    'op.pd.resume':'Resume', 'op.pd.today':'Today {n}/{m}', 'op.pd.cargo.aly':'Alloy crate', 'op.pd.cargo.prp':'Propellant tank', 'op.pd.cargo.wet':'Water & food crate', 'op.pd.noRw':'No reward this time', 'op.pd.ctr':'Target' }
 });
 
 /* ═════════════════════════════ 소리 12개 (이 파일 안에서 등록 — 48·47 의 SND 는 건드리지 않는다) ═════════════════════════════ */
@@ -141,10 +141,10 @@ function eyes(g, kind, look){
   g.restore();
 }
 /* 기지 실루엣 높이(논리 px) */
-const SIL = { sol: 14, hab: 26, tank: 22, gh: 22, drill: 34, elec: 24, smelt: 28, rtg: 14, bat: 12, lab: 18, fab: 24, mir: 14, tube: 4, tu: 4 };
+const SIL = { sol: 14, hab: 26, tank: 22, gh: 22, drill: 34, elec: 24, smelt: 28, rtg: 14, bat: 12, lab: 18, fab: 24, mir: 14, bea: 30, gar: 18, tube: 4, tu: 4 };
 /* 정밀 노즐(연구 jet) 연료 배율 — 저장에서 직접 읽는다(연습 비행은 start() 결과가 없다). 노즐이 없으면 1 */
 const fuelMulNow = () => { try { return (root.SZFO && root.SZFO.pod && root.SZFO.pod.fuelMul) ? root.SZFO.pod.fuelMul(SZF.save.get().bs) : 1; } catch(e){ return 1; } };
-function silhouette(g, kind, cx, by, col){
+function silhouette(g, kind, cx, by, col, built){
   g.fillStyle = col;
   switch(kind){
     case 'sol': g.beginPath(); g.moveTo(cx - 16, by - 4); g.lineTo(cx - 9, by - 14); g.lineTo(cx + 16, by - 12); g.lineTo(cx + 12, by - 3); g.closePath(); g.fill(); g.fillRect(cx - 1, by - 5, 2, 5); break;
@@ -159,6 +159,9 @@ function silhouette(g, kind, cx, by, col){
     case 'lab': g.fillRect(cx - 16, by - 10, 32, 10); g.beginPath(); g.moveTo(cx - 2, by - 10); g.lineTo(cx + 8, by - 18); g.lineTo(cx + 11, by - 14); g.lineTo(cx + 3, by - 10); g.closePath(); g.fill(); break;
     case 'fab': g.fillRect(cx - 15, by - 22, 4, 22); g.fillRect(cx + 11, by - 22, 4, 22); g.fillRect(cx - 15, by - 24, 30, 4); g.fillRect(cx - 6, by - 8, 12, 8); break;
     case 'mir': g.fillRect(cx - 1, by - 6, 2, 6); g.beginPath(); g.moveTo(cx - 10, by - 8); g.lineTo(cx + 6, by - 14); g.lineTo(cx + 10, by - 10); g.lineTo(cx - 6, by - 4); g.closePath(); g.fill(); break;
+    case 'bea': g.fillRect(cx - 1.2, by - 28, 2.4, 28); g.fillRect(cx - 4, by - 22, 8, 1.6); g.fillRect(cx - 3, by - 14, 6, 1.4); g.beginPath(); g.arc(cx, by - 29, 2.4, 0, 7); g.fill();
+      if(built !== false && Math.sin(((root.performance && performance.now()) || 0) / 1000 * 4) > 0){ g.save(); g.fillStyle = 'rgba(255,150,120,.95)'; g.beginPath(); g.arc(cx, by - 29, 1.7, 0, 7); g.fill(); g.restore(); } break;
+    case 'gar': g.beginPath(); g.moveTo(cx - 17, by); g.quadraticCurveTo(cx - 17, by - 18, cx, by - 18); g.quadraticCurveTo(cx + 17, by - 18, cx + 17, by); g.closePath(); g.fill(); break;
     default: g.fillRect(cx - 14, by - 3, 28, 3);
   }
 }
@@ -292,12 +295,15 @@ function open(id, o){
     }
     Q.dayOut = !(rv && rv.ok);
     if(kind === 'prac'){ Q.pk++; seed = Z.pod.seedPractice(id, Q.pk); n = -1; assist = 0; }
+    let bw = 0;                                                      /* 착륙 신호등: 진짜 비행은 start() 가 본 값, 연습은 시작할 때마다 새로 읽는다 */
+    if(kind === 'real' && rv && rv.ok) bw = rv.bw === 1 ? 1 : 0;
+    else { try{ const pv = ops.pod.view(id); bw = pv && pv.bw === 1 ? 1 : 0; }catch(_){ bw = 0; } }
     const fm = fuelMulNow();
     const ps = Z.pod.make(seed, id, assist, fm);
     if(!ps){ L.close(); return; }
     const G = Q.G = { kind, seed, n, assist, tut, left, ps, rec: Z.pod.recorder(), phase: 'hold', hold: 0, lamps: 0, auto: false, acc: 0, thrOn: false, side: 0,
       fl: 0, tilt: 0, sx: 1, sy: 1, bump1: false, bumpW: false, bumpAt: -9, burnT: 0, warnT: 0, lowT: 0, lowFlag: false, sput: false, goldPrev: false, goldFlash: 0,
-      t: 0, guide: kind === 'prac' || tut, land: null, demoThr: false, demoSide: 0, gThr: false, gSide: 0, clampOpen: 0, eyeBlink: 0, grade: null, done: null,
+      t: 0, bw, guide: kind === 'prac' || tut || bw === 1, land: null, demoThr: false, demoSide: 0, gThr: false, gSide: 0, clampOpen: 0, eyeBlink: 0, grade: null, done: null,
       cargo: (rv && rv.ok && rv.cargo && rv.cargo.kind) || ps.cargo.kind, fz: 0 };   /* 실제 짐 = 규칙이 정한 것(창고가 가득이면 물·식량 포드가 합금 상자) */
     if(G.guide){                                                     /* 대기 중에도 '여기서 눌러요' 높이를 미리 보여 준다 — 입력 없는 낙하가 점선과 만나는 높이 */
       const c = Z.pod.make(seed, id, assist, fm);
@@ -538,8 +544,8 @@ function open(id, o){
     let gr = G.auto ? 'auto' : lg.g;
     let dn = null;
     if(G.kind === 'real'){
-      try{ dn = ops.pod.done(id, G.auto ? { n: G.n, auto: true } : { n: G.n, log: G.rec.log }); }catch(e){ console.error(e); }
-      if(dn && dn.ok && !dn.retry){ gr = dn.grade; G.assist2 = dn.assist; if(dn.cargo) G.cargo = dn.cargo; }
+      try{ dn = ops.pod.done(id, G.auto ? { n: G.n, auto: true, bw: G.bw } : { n: G.n, log: G.rec.log, bw: G.bw }); }catch(e){ console.error(e); }
+      if(dn && dn.ok && !dn.retry){ gr = dn.grade; G.assist2 = dn.assist; if(dn.cargo) G.cargo = dn.cargo; G.ctrGot = (dn.got && dn.got.ctr > 0) ? dn.got.ctr | 0 : 0; }
       else if(dn && dn.ok && dn.retry){ gr = 0; G.retry = true; }
       else { G.fail = (dn && dn.why) || 'none'; }
       if(G.fail === 'stale'){ try{ ui.toast({ icon: 'lock', text: t('op.pd.stale'), ms: 2200 }); }catch(_){} }
@@ -553,7 +559,7 @@ function open(id, o){
     }
     const gi = gr === 'auto' ? 3 : gr;
     const fz = gi === 2 ? .11 : gi === 1 ? .06 : gi === 0 ? .14 : 0;
-    G.land = { t: 0, gi, fz: ui.calm ? 0 : fz, spawned: false, cardAt: gi === 2 ? 1.15 : gi === 1 ? .95 : gi === 0 ? 1.25 : .85, card: false, crate: null, sprite: 'pod' };
+    G.land = { t: 0, gi, fz: ui.calm ? 0 : fz, spawned: false, cardAt: gi === 2 ? 1.15 : gi === 1 ? .95 : gi === 0 ? 1.25 : .85, card: false, crate: null, sprite: 'pod', ctr: G.ctrGot | 0 };
     G.freeze = G.land.fz;
     paintChip(dn && dn.ok && !dn.retry ? dn.left : G.left);
     if(gi === 0 && ps.fuel <= 0) G.dry = true;
@@ -579,13 +585,14 @@ function open(id, o){
   function landUpdate(dt){
     const G = Q.G, Ld = G.land;
     if(G.freeze > 0){ G.freeze -= dt; return; }
-    if(!Ld.spawned) landSpawn();
+    if(!Ld.spawned){ landSpawn(); if(Ld.ctr > 0){ ring(PADX, GY - 1, 30, '#ffd86b', 2.6); for(let i = 0; i < 6; i++) spawn('glint', PADX + (Math.random() - .5) * 26, GY - 6 - Math.random() * 10, 0, -(14 + Math.random() * 26), .7 + Math.random() * .4, 2, '#fff2b0', true); } }
     Ld.t += dt;
     const u = Ld.t - Ld.fz > 0 ? Ld.t - Ld.fz : Ld.t;
     const gi = Ld.gi;
     Ld.u = u;
     if(gi === 2){ if(u > .5 && Ld.sprite !== 'open'){ Ld.sprite = 'open'; sfx('opPdCrate'); const p = podPt(); for(let i = 0; i < 5; i++) spawn('glint', p.x + (Math.random() - .5) * 20, p.y - 34, (Math.random() - .5) * 30, -(20 + Math.random() * 40), .8, 2.4, '#fff6c8', true); } }
     else if(gi === 1 || gi === 3){ if(u > (gi === 1 ? .4 : .5) && Ld.sprite !== 'open'){ Ld.sprite = 'open'; sfx('opPdCrate'); } }
+    if(Ld.ctr > 0 && !Ld.ctrSnd && u > (gi === 2 ? .62 : .52)){ Ld.ctrSnd = true; sfx('opPdCrate'); }
     else if(gi === 0){
       if(u > .16) Ld.sprite = 'bent';
       const c = Ld.crate;
@@ -632,6 +639,10 @@ function open(id, o){
         const a = got[k] | 0; if(a <= 0) return;
         const c = el('span', 'pd-rc ' + k, ic(k, 20) + '<b class="szf-num">+' + a + '</b>'); c.style.visibility = 'hidden'; chips.append(c);
       });
+    }
+    if(got && got.ctr > 0){                                          /* 과녁 상자 — 선 아이콘 + 수. 글자 없음(이름은 이름표로만) */
+      const c = el('span', 'pd-rc ctr', ic('ctr', 20) + '<b class="szf-num">+' + (got.ctr | 0) + '</b>');
+      c.title = t('op.pd.ctr'); c.setAttribute('aria-label', t('op.pd.ctr') + ' +' + (got.ctr | 0)); c.style.visibility = 'hidden'; chips.append(c);
     }
     card.append(chips);
     if(got && got.kitToAly){ const nt = el('div', 'pd-note'); nt.textContent = t('op.pd.kitAly', { n: Q.kitAly }); card.append(nt); }
@@ -699,7 +710,7 @@ function open(id, o){
     } else if(G.phase === 'fly'){
       stepSim(dt);
       if(G.phase !== 'fly') return;
-      const cues = Z.pod.cues(ps, { guide: G.guide });
+      const cues = Z.pod.cues(ps, { guide: G.guide, bw: G.bw });
       G.cues = cues;
       /* 소리·입자: 분사 · 경고 · 연료 */
       if(G.thrOn){
@@ -772,7 +783,7 @@ function open(id, o){
     for(let i = 0; i <= nR; i++){ const x = xl + span * i / nR; g.lineTo(x, GY - 8 - ridge[i] * 20 - (i % 3 === 0 ? 5 : 0)); }
     g.lineTo(xr, GY); g.closePath(); g.fill();
     /* 기지 실루엣 */
-    sil.forEach(s => { silhouette(g, s.k, 30 + 60 * s.x, GY + 1, s.built ? shade(pal.r, .2, .92) : shade(pal.r, .3, .55)); });
+    sil.forEach(s => { silhouette(g, s.k, 30 + 60 * s.x, GY + 1, s.built ? shade(pal.r, .2, .92) : shade(pal.r, .3, .55), s.built); });
     /* 땅 */
     const gg = g.createLinearGradient(0, GY, 0, yb);
     gg.addColorStop(0, shade(pal.g, .62)); gg.addColorStop(.25, shade(pal.r, .44)); gg.addColorStop(1, shade(pal.r, .2));
@@ -816,6 +827,48 @@ function open(id, o){
       g.restore();
     }
     if(gl && G.land.gi === 1){ g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(56,224,138,.22)'; g.beginPath(); g.ellipse(PADX, GY - 1, 40, 6, 0, 0, 7); g.fill(); g.restore(); }
+    if(G.bw === 1) drawBeacon(G, time);
+  }
+  /* 착륙 신호등(G.bw === 1 일 때만): 중앙으로 모이는 유도등 두 줄 · 마지막 150px 점선 빛기둥 · 과녁 고리. 규칙은 안 건드리고 그림만 더한다 */
+  function ringGeom(){
+    /* 고리 = 진짜 과녁 반지름(ctr 논리 px) 그대로 — 고리 안 = 과녁 안. 작은 화면에서 눈에 띄는 일은 고리가 아니라 위의 화살촉(mk)이 맡는다 */
+    const s = Q.F.s || 1, rx = Z.pod.TABLE.bea.ctr, lw = Math.max(1.6, 2 / s), mk = 14 / s;
+    return { rx, ry: rx * .34, lw, mk, css: 2 * rx * s + lw * s, mkCss: mk * s };
+  }
+  function drawBeacon(G, time){
+    const ps = G.ps, Ld = G.land, rg = Q.ringInfo = ringGeom();
+    const gold = !!((G.cues && G.cues.ctr) || (Ld && Ld.ctr > 0));
+    const chase = (Ld && Ld.ctr > 0 && Ld.u != null && Ld.u < .9) ? clamp(Ld.u / .7, 0, 1) * 4.2 : -1;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for(let d = -1; d <= 1; d += 2){
+      for(let i = 0; i < 4; i++){
+        const x = PADX + d * (54 - i * 12), y = GY + 7 - i * 1.5;
+        const a = .35 + .45 * Math.max(0, Math.sin(time * 6 - i * .9));
+        const gv = chase >= 0 ? Math.max(0, 1 - Math.abs(chase - i) / 1.2) : 0;
+        g.fillStyle = gv > 0 ? 'rgba(255,214,90,' + Math.min(1, .35 + gv).toFixed(2) + ')' : 'rgba(120,255,170,' + a.toFixed(2) + ')';
+        g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
+        g.globalAlpha = .28; g.beginPath(); g.arc(x, y, 5.2, 0, 7); g.fill(); g.globalAlpha = 1;
+      }
+    }
+    if(G.phase === 'fly' && ps.y > 0 && ps.y <= 150){
+      const off = (time * 50) % 10;
+      for(let k = 0; k < 15; k++){
+        const yy = GY - 6 - (k * 10 + off); if(yy < GY - 150) break;
+        g.fillStyle = 'rgba(190,250,255,' + (.8 * (1 - k / 16)).toFixed(2) + ')'; g.beginPath(); g.arc(PADX, yy, 1.7, 0, 7); g.fill();
+      }
+    }
+    g.restore();
+    g.save();
+    g.lineWidth = rg.lw; g.strokeStyle = gold ? 'rgba(255,214,90,.98)' : 'rgba(190,250,255,.9)';
+    g.beginPath(); g.ellipse(PADX, GY, rg.rx, rg.ry, 0, 0, 7); g.stroke();
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gold ? 'rgba(255,214,90,.34)' : 'rgba(190,250,255,.14)';
+    g.beginPath(); g.ellipse(PADX, GY, rg.rx, rg.ry, 0, 0, 7); g.fill();
+    /* 화살촉(V 선): 반지름이 아닌 '여기' 표시. 화면에서 늘 높이 14 CSS px 이상. 안쪽은 비워 둬 빛기둥 점이 그대로 보인다 */
+    g.globalCompositeOperation = 'source-over'; g.strokeStyle = gold ? 'rgba(255,214,90,.98)' : 'rgba(190,250,255,.92)';
+    g.lineWidth = Math.max(2, 2.4 / (Q.F.s || 1)); g.lineJoin = 'round'; g.lineCap = 'round';
+    const tip = GY - rg.ry - 4.5, hw = rg.mk * .42;
+    g.beginPath(); g.moveTo(PADX - hw, tip - rg.mk); g.lineTo(PADX, tip); g.lineTo(PADX + hw, tip - rg.mk); g.stroke();
+    g.restore();
   }
   function drawGuide(G, time){
     const cs = G.cues, ps = G.ps;
@@ -940,6 +993,10 @@ function open(id, o){
     /* 데크 위 상자(쿵) / 떠오른 상자 */
     if(Ld && Ld.crate) drawCrate(g, G.cargo, Ld.crate.x, GY + Ld.crate.y, 26, Ld.crate.rot);
     else if(Ld && Ld.rise && !Ld.card) drawCrate(g, G.cargo, Ld.rise.x, Ld.rise.y, 30, 0);
+    if(Ld && Ld.ctr > 0 && !Ld.card && !Ld.crate && Ld.sprite === 'open'){      /* 과녁 상자: 화물 상자 옆에 작은 상자가 하나 더 */
+      const w2 = clamp((Ld.t - (Ld.gi === 2 ? .5 : .4) - Ld.fz - .12) / .45, 0, 1), sd = p.x > 270 ? -1 : 1;
+      if(w2 > 0) drawCrate(g, 'aly', p.x + sd * 32, p.y - 24 - 26 * easeOut(w2), 20, 0);
+    }
     /* 속도 화살표 */
     if(G.phase === 'fly' && G.cues && !G.auto || (G.phase === 'fly' && G.auto)){
       const c = G.cues || { vy: 'g', vx: 'g', danger: false };
@@ -1018,6 +1075,7 @@ SZF.opPod = {
     const pad = Q.L.body.querySelector('.pd-pad'), fld = Q.L.body.querySelector('.pd-field');
     return {
       id: Q.id, phase: G ? G.phase : null, kind: G ? G.kind : null, tut: G ? G.tut : null, n: G ? G.n : null, seed: G ? G.seed : null, assist: G ? G.assist : 0,
+      bw: G ? G.bw | 0 : 0, guide: G ? !!G.guide : false, ctrGot: G ? G.ctrGot | 0 : 0, ring: G && G.bw === 1 && Q.ringInfo ? { rx: Q.ringInfo.rx, css: Q.ringInfo.css, lw: Q.ringInfo.lw, mk: Q.ringInfo.mk, mkCss: Q.ringInfo.mkCss } : null,
       auto: G ? G.auto : false, paused: Q.paused, grade: G ? G.grade : null, retry: G ? !!G.retry : false, fail: G ? G.fail || null : null, dry: !!(G && G.dry),
       ps: G ? { x: G.ps.x, y: G.ps.y, vx: G.ps.vx, vy: G.ps.vy, fuel: G.ps.fuel, fuel0: G.ps.fuel0, tick: G.ps.tick, ga: G.ps.ga, aM: G.ps.aM, done: G.ps.done, cargo: G.ps.cargo.kind, assist: G.ps.assist } : null,
       cues: G && G.cues ? G.cues : null, thr: G ? !!G.thrOn : false, side8: G ? G.side : 0, logLen: G ? G.rec.log.length : 0, dayOut: !!Q.dayOut, tipHidden: !!Q.tipGone,

@@ -223,6 +223,8 @@
     path.forEach((m, k) => { if (m.id === 'hab' || m.id === 'tank') { tallK.push(k); tallSet.add(k); } });
     const tuned = (+base.tun || 0) > t;
     const tune = tuned ? (base.tq === 2 ? E.tuneHand : base.tq === 1 ? E.tuneAuto : 1) : 1;
+    // 풍작(OUTPOST_YARD.md 5.4): 살아 있는 동안만 bq 1|2. 0 이면 아래 곱셈은 정확히 1 이라 옛 값과 비트까지 같다
+    const BP = DD.BUMP, bq = (+base.bmt || 0) > t ? clamp(base.bmq | 0, 0, 2) : 0;
     const kDay = E.kDayBase + E.kDayBat * Math.min(E.batMax, bats.length);
     const shade = {};
     let gen = 0;
@@ -319,25 +321,28 @@
     growTr.forEach((tr) => {
       const k = K(tr.m.x, tr.m.y);
       if (!workSet.has(k)) { tr.s = 0; return; }
-      tr.s = Math.min(eta, omega) * (1 + E.heartGrow * (tr.m._nh || 0));
+      tr.s = Math.min(eta, omega) * (1 + E.heartGrow * (tr.m._nh || 0)) * BP.grow[bq];
       grow[k + '#' + tr.tray] = tr.s;
     });
 
     const bal = eta >= E.balEta && omega >= 1 - EPS && ration === 1 && crewOkAll && work >= E.balMinWork;
     // 산출
-    const rate = { prp: 0, aly: 0, dat: 0 };
-    const mulA = (1 + O.ration * ration) * (1 + O.bal * (bal ? 1 : 0));
+    const rate = { prp: 0, aly: 0, dat: 0 }, rate0 = { prp: 0, aly: 0, dat: 0 };     // rate0 = 풍작 배율 없이 계산한 값(gain 을 재귀 없이 구하려고)
+    const mulA0 = (1 + O.ration * ration) * (1 + O.bal * (bal ? 1 : 0));
+    const mulA = mulA0 * (1 + BP.rate[bq] * ration);
     let labN = 0, fabRate = 0;
     ms.forEach((m) => {
       const k = K(m.x, m.y);
       if (!workSet.has(k)) return;
-      if (m.id === 'elec') rate.prp += O.elecPrp * eta * omega * mulA * (env.kind === 'ice' ? O.iceElec : 1);
-      else if (m.id === 'smelt') rate.aly += O.smeltAly * eta * mulA * (env.kind === 'foundry' ? O.foundrySmelt : 1);
-      else if (m.id === 'lab') { labN++; rate.dat += O.labDat * eta * mulA * (env.kind === 'obs' ? O.obsLab : 1); }
+      if (m.id === 'elec') { rate.prp += O.elecPrp * eta * omega * mulA * (env.kind === 'ice' ? O.iceElec : 1); rate0.prp += O.elecPrp * eta * omega * mulA0 * (env.kind === 'ice' ? O.iceElec : 1); }
+      else if (m.id === 'smelt') { rate.aly += O.smeltAly * eta * mulA * (env.kind === 'foundry' ? O.foundrySmelt : 1); rate0.aly += O.smeltAly * eta * mulA0 * (env.kind === 'foundry' ? O.foundrySmelt : 1); }
+      else if (m.id === 'lab') { labN++; rate.dat += O.labDat * eta * mulA * (env.kind === 'obs' ? O.obsLab : 1); rate0.dat += O.labDat * eta * mulA0 * (env.kind === 'obs' ? O.obsLab : 1); }
       else if (m.id === 'fab') fabRate += eta * (1 + R.mold) / O.fabHours;     // 키트/시간. 활기·균형은 안 곱한다
     });
     const capR = DD.CAP_PER_LV, lv = lvOf(env);
     const rateCapped = { prp: Math.min(rate.prp, capR.prp * lv), aly: Math.min(rate.aly, capR.aly * lv), dat: Math.min(rate.dat, capR.dat * lv) };
+    const cap0 = { prp: Math.min(rate0.prp, capR.prp * lv), aly: Math.min(rate0.aly, capR.aly * lv), dat: Math.min(rate0.dat, capR.dat * lv) };
+    const gain = (rateCapped.prp + rateCapped.aly + rateCapped.dat) - (cap0.prp + cap0.aly + cap0.dat);   // 풍작이 실제로 더한 생산(/h) — 상한에 닿은 땅은 0
 
     const St = {
       gen: gen, draw: draw, eta: eta, omega: omega,
@@ -347,11 +352,67 @@
       food: { stock: f, cap: capF, use: use, net: netF },
       ration: ration, bal: bal, rate: rate, rateCapped: rateCapped,
       tiles: tiles, grow: grow, hearts: hearts,
-      boost: boost, glints: glints, fabRate: fabRate, lab: labN, labRate: rate.dat
+      boost: boost, glints: glints, fabRate: fabRate, lab: labN, labRate: rate.dat,
+      bump: { q: bq, grow: BP.grow[bq], rate: BP.rate[bq] * ration, gain: gain }
     };
     return { St: St, growTr: growTr, idle: idle, work: work, ms: ms, conn: conn, cm: cm, habs: habs.length };
   }
   function steady(base, env, t) { return calc(base, env, t).St; }
+
+  /* ------------------------------------------------------------------ 마당 건물 · 풍작 (OUTPOST_YARD.md 2.3 · 5.4) */
+  // 지어졌고(doneMs <= now) 허브에 이어져 'work' 인 id 모듈이 있으면 1. 옮기는 중이면 doneMs 가 미래라 0. base 가 없으면 0
+  function yardOn(id, base, env, now) {
+    if (!base || !Array.isArray(base.m)) return 0;
+    const ms = mods(base, now).filter((m) => m.id === id && m.built);
+    if (!ms.length) return 0;
+    const tiles = calc(base, env || {}, now).St.tiles;
+    return ms.some((m) => tiles[K(m.x, m.y)] === 'work') ? 1 : 0;
+  }
+  const yard = {
+    bea: function (base, env, now) { return yardOn('bea', base, env, now); },
+    gar: function (base, env, now) { return yardOn('gar', base, env, now); }
+  };
+
+  function bumpTune(score) {
+    const B = D().BUMP;
+    score = fin(+score) ? clamp(+score, 0, 1) : 0;
+    if (!(score >= B.minScore - 1e-12)) return { q: 1, hours: B.autoHours };
+    const row = B.hours.find((h) => score >= h[0] - 1e-12) || B.hours[B.hours.length - 1];
+    return { q: 2, hours: row[1] };
+  }
+  function bumpAuto() { return { q: 1, hours: D().BUMP.autoHours }; }
+  // cx = {base, now}. 살아 있는 손 등급 풍작은 자동 등급으로 늘릴 수 없다(changed:false). 그 밖에는 더 긴 끝 · 더 높은 등급만 남긴다
+  function bumpApply(cx, tune) {
+    const base = cloneBase(cx.base), now = cx.now;
+    const B = D().BUMP;
+    let hmax = B.autoHours; B.hours.forEach((h) => { if (h[1] > hmax) hmax = h[1]; });
+    tune = { q: clamp((tune && +tune.q) | 0, 1, 2), hours: tune && fin(+tune.hours) ? clamp(+tune.hours, 0, hmax) : 0 };
+    const t0 = +base.bmt || 0, q0 = base.bmq | 0, active = t0 > now;
+    if (active && tune.q < q0) return { ok: true, base: base, changed: false };
+    const end = Math.max(active ? t0 : 0, now + tune.hours * H);
+    const q = active ? Math.max(q0, tune.q) : tune.q;
+    const changed = end !== t0 || q !== q0;
+    base.bmt = end; base.bmq = q;
+    return { ok: true, base: base, changed: changed };
+  }
+  function bumpState(base, env, now, bs) {
+    const B = D().BUMP;
+    const out = { has: false, work: false, avail: false, ready: false, active: false, q: 0, grow: 1, rate: 0, endMs: 0 };
+    if (!base || !Array.isArray(base.m)) return out;
+    const ghs = mods(base, now).filter((m) => m.id === 'gh' && m.built);
+    out.has = ghs.length > 0;
+    if (out.has) { const tiles = calc(base, env || {}, now).St.tiles; out.work = ghs.some((m) => tiles[K(m.x, m.y)] === 'work'); }
+    out.avail = out.has && !!bs && !tutPending(bs, env) && ((bs.hv | 0) >= B.minHv);
+    const bmt = +base.bmt || 0;
+    out.active = bmt > now;
+    out.ready = out.avail && out.work && !out.active;
+    if (out.active) { out.q = clamp(base.bmq | 0, 0, 2); out.grow = B.grow[out.q]; out.rate = B.rate[out.q]; out.endMs = bmt; }
+    return out;
+  }
+  function bumpDat(stars, auto) {
+    const d = D().BUMP.dat;
+    return auto ? d[0] : d[clamp(stars | 0, 1, 3) - 1];
+  }
 
   /* ------------------------------------------------------------------ 연구 (OUTPOST_LAB.md 3.1) */
   // 단계 묶음 ot: id 마다 2비트(ORDER 순서). 규칙은 전부 22 의 RESEARCH 표에서 읽는다
@@ -548,6 +609,9 @@
       case 'lab': return tutPending(bs, env) || builtN('hab') < 1;
       case 'fab': return tutPending(bs, env) || builtN('smelt') < 1;
       case 'mir': return tutPending(bs, env) || builtN('sol') < D().ECON.mirNeedSol || (+env.phi || 0) < D().ECON.mirPhiMin;
+      // 네 번째 조각(OUTPOST_YARD.md 2.2): 그 놀이를 한 번 해 본 뒤에 열린다. bs 가 없으면 잠긴 것으로 본다
+      case 'bea': return tutPending(bs, env) || !(((bs && bs.pod_tu) | 0) > 0);
+      case 'gar': return tutPending(bs, env) || !(((bs && bs.rv_f) | 0) > 0);
       case 'bat': return builtN('sol') < 1;
       // 거주 모듈은 '발전기 하나' 뒤에 열린다 — 햇빛이 없는 먼 곳에서는 패널이 아니라 전지가 그 발전기다
       case 'hab': return builtN('sol') + builtN('rtg') < 1;
@@ -705,6 +769,7 @@
     let best = Infinity;
     (base.m || []).forEach((m) => { const d = +m[3] || 0; if (d > t && d < best) best = d; });
     if ((+base.tun || 0) > t && base.tun < best) best = base.tun;
+    if ((+base.bmt || 0) > t && base.bmt < best) best = base.bmt;
     const A = calc(base, env, t);
     A.growTr.forEach((tr) => { if (tr.s > EPS) { const e = t + (tr.need - tr.grown) * 60000 / tr.s; if (e < best) best = e; } });
     return best === Infinity ? null : best;
@@ -730,6 +795,7 @@
         let nxt = end;
         base.m.forEach((m) => { const d = +m[3] || 0; if (d > cur + 1e-9 && d < nxt) nxt = d; });
         if ((+base.tun || 0) > cur + 1e-9 && base.tun < nxt) nxt = base.tun;
+        if ((+base.bmt || 0) > cur + 1e-9 && base.bmt < nxt) nxt = base.bmt;
         A.growTr.forEach((tr) => { if (tr.s > EPS) { const e = cur + (tr.need - tr.grown) * 60000 / tr.s; if (e < nxt) nxt = e; } });
         const w = S.water;
         if (w.net < -EPS && w.stock > EPS) { const e = cur + w.stock / (-w.net) * H; if (e < nxt) nxt = e; }
@@ -976,6 +1042,9 @@
         case 'tq': out.tq = cleanInt(v, 0, 2, 0); break;
         case 'sv': out.sv = cleanInt(v, 0, 3, 0); break;
         case 'kq': out.kq = cleanNum(v, 0, D().OUT.fabShelf, 0); break;   // 공방 선반(있을 때만 — newBase 에는 없다)
+        case 'bmt': out.bmt = cleanNum(v, 0, 1e16, 0); break;             // 풍작 끝 ms · 등급 · 놀이 시작 횟수(셋 다 있을 때만 — newBase 에는 없다)
+        case 'bmq': out.bmq = cleanInt(v, 0, 2, 0); break;
+        case 'bmn': out.bmn = cleanInt(v, 0, 1e7, 0); break;
         case 'acc': {
           // 가능한 가장 큰 통: 상한/h x 5레벨 x 12시간
           const a = isObj(v) ? v : {}, cp = D().CAP_PER_LV;
@@ -988,6 +1057,7 @@
     });
     Object.keys(def).forEach((k) => { if (!(k in out)) out[k] = def[k]; });
     out.tun = Math.min(out.tun, (+out.t || 0) + 60 * 24 * H);   // 조율 끝은 t 에서 멀리 못 간다
+    if ('bmt' in out) out.bmt = Math.min(out.bmt, (+out.t || 0) + 24 * H);   // 풍작 끝은 일부러 24시간(키가 없던 땅에는 만들지 않는다)
     return out;
   }
   function sanitize(bs, opts) {
@@ -1011,6 +1081,8 @@
         case 'tut': out.tut = cleanInt(v, 0, 8191, 0); break;
         case 'ot': out.ot = researchClean(v); break;
         case 'nw': out.nw = cleanInt(v, 0, 15, 0); break;
+        case 'nw2': out.nw2 = cleanInt(v, 0, 3, 0); break;       // 네 번째 조각 카드 본 것 비트(1 신호등 · 2 차고). 없으면 0 — emptyBs 에 넣지 않는다
+        case 'gd_d': out.gd_d = cleanInt(v, 0, 1e7, 0); break;   // 황금 수확: UTC 일수 × 4 + 그날 받은 자료 0..3(없으면 0)
         case 'pk_d': out.pk_d = cleanInt(v, 0, 1e6, 0); break;
         case 'dyd': out.dyd = cleanInt(v, 0, 4000000, 0); break;
         case 'dyn': out.dyn = cleanInt(v, 0, 100000, 0); break;
@@ -1048,9 +1120,14 @@
     // 지층 칸끼리의 관계: 연속 ≤ 누적, 최고 연속 ≥ 연속 · ≤ 누적 (키 순서가 어떻든 채운 뒤에 맞춘다)
     out.dys = Math.min(out.dys, out.dyn);
     out.dyb = Math.min(Math.max(out.dyb, out.dys), out.dyn);
-    // 게으른 판 올림: 새 모듈(공사 중·옮기는 중 포함)이 하나라도 있으면 2, 없으면 1. 안 지은 저장은 옛 페이지에서도 그대로 쓴다
-    const v2 = DD.V2_CODES || [];
-    out.v = Object.keys(out.b).some((id) => out.b[id].m.some((r) => v2.indexOf(r[0]) >= 0)) ? 2 : 1;
+    // 게으른 판 올림: 판 3 모듈(신호등·차고)이 있으면 3, 판 2 모듈(분석실·공방·거울)이 있으면 2, 없으면 1. 공사 중·옮기는 중도 센다. 안 지은 저장은 옛 페이지에서도 그대로 쓴다
+    const v2 = DD.V2_CODES || [], v3 = DD.V3_CODES || [];
+    let vv = 1;
+    Object.keys(out.b).forEach((id) => out.b[id].m.forEach((r) => {
+      if (v3.indexOf(r[0]) >= 0) vv = 3;
+      else if (vv < 2 && v2.indexOf(r[0]) >= 0) vv = 2;
+    }));
+    out.v = vv;
     return out;
   }
 
@@ -1302,7 +1379,9 @@
       ids: function () { return RT().ORDER.slice(); }, max: researchMax, lv: researchLv, set: researchSet, clean: researchClean,
       cost: researchCost, eff: researchEff, labState: labState, canBuy: researchCanBuy, buy: researchBuy
     },
-    fab: { state: fabState, take: fabTake }
+    fab: { state: fabState, take: fabTake },
+    yard: yard,
+    bump: { tune: bumpTune, auto: bumpAuto, apply: bumpApply, state: bumpState, dat: bumpDat }
   };
   const getters = {
     V: () => D().V, GRID: () => D().GRID, HUB: () => D().HUB, RING: () => D().RING, ROCKS_BY_LV: () => D().ROCKS_BY_LV,

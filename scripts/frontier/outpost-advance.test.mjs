@@ -310,3 +310,29 @@ test('solar.tune: NaN·음수·범위 밖 점수에도 던지지 않는다 (검�
   assert.equal(Z.solar.tune(NaN, 'ice').hours, Z.solar.tune(0, 'ice').hours);
   assert.equal(Z.solar.tune(7, 'ice').hours, Z.solar.tune(1, 'ice').hours);
 });
+
+test('풍작(bmt/bmq): 무작위 땅에 창 한가운데서 끝나는 풍작을 넣어도 쪼개 굴린 것이 같고, 풍작이 실제로 결과를 바꾼다 (네 번째 조각)', () => {
+  let changed = 0, withKey = 0;
+  for (let s = 1; s <= 800; s++) {
+    const { env, base, bs } = fuzzOne(s);
+    const a = base.t, c = a + (0.5 + (s % 17)) * H * 0.9;
+    if ('bmt' in base) withKey++;
+    base.bmt = a + (c - a) * (0.2 + (s % 5) * 0.15); base.bmq = 1 + (s % 2);     // 창 안에서 끝나는 살아 있는 풍작
+    const plain = clone(base); delete plain.bmt; delete plain.bmq;
+    const b = a + (c - a) * (((s * 7) % 11) / 11 + 0.04), b2 = b + (c - b) * 0.37;
+    const one = Z.advance({ base, bs, env, res: {}, now: c });
+    const x1 = Z.advance({ base, bs, env, res: {}, now: b });
+    const x2 = Z.advance({ base: x1.base, bs: x1.bs, env, res: {}, now: c });
+    same(one, x2, 'seed ' + s + ' 풍작 2조각');
+    const y2 = Z.advance({ base: x1.base, bs: x1.bs, env, res: {}, now: b2 });
+    const y3 = Z.advance({ base: y2.base, bs: y2.bs, env, res: {}, now: c });
+    same(one, y3, 'seed ' + s + ' 풍작 3조각');
+    // 풍작이 시간을 멈추거나 되돌리지 않는다: 산출은 풍작 없는 쪽 이상
+    const p = Z.advance({ base: plain, bs, env, res: {}, now: c });
+    ['prp', 'aly', 'dat'].forEach((k) => assert.ok(one.base.acc[k] >= p.base.acc[k] - 1e-9, k + ' seed ' + s));
+    if (['prp', 'aly', 'dat'].some((k) => one.base.acc[k] > p.base.acc[k] + 1e-9) || one.base.m.some((m, i) => m[0] === 'gh' && (m[6] !== p.base.m[i][6] || m[9] !== p.base.m[i][9]))) changed++;
+    assert.equal(one.base.bmt, base.bmt, '풍작 키는 굴려도 그대로'); assert.equal(one.base.bmq, base.bmq);
+  }
+  assert.ok(withKey > 200, 'fuzzOne 이 이미 bmt 를 싣는다 ' + withKey);
+  assert.ok(changed > 100, '풍작이 결과를 바꾼 씨앗 ' + changed);
+});

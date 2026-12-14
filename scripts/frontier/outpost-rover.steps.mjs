@@ -19,7 +19,9 @@
      11.11 먼 곳 m23(어두운 곳): 머리등 · 숫자 2 읽힘 · m01 대비 난이도 스냅샷
      11.12 17곳 전수(입력 없음): 3슬롯+연습 판이 검증 한도 안
      11.13 재생 중 탭 숨김 → 이어서 · 이중 지급 없음 · 재생 중 새로고침 → 방금 칩 한 번만
-     11.14 영어 · 320×568 한 판 */
+     11.14 영어 · 320×568 한 판
+     11.16 탐사차고(OUTPOST_YARD.md 4): 전지 줄 마지막 2칸 금빛 테두리(320px, 칸 수가 가장 큰 날까지 안 넘침) + 그 2칸을 쓰는 길로 귀환
+     11.17 그리는 중 차고 완성: 화면은 ★2 로 알고 ▶ 는 ★3 으로 판정 · 저장은 ★3 */
 
 const ONLY = process.env.ONLY || '';
 const SHOTS = process.env.SHOTS || 'C:/Users/coolk/AppData/Local/Temp/claude/s/202266113123/scratchpad/play/rover';
@@ -701,8 +703,196 @@ async function t1115(p) {
   noErr(p, '11.15');
 }
 
+
+/* ───────── 탐사차고(11.16 · 11.17) ───────── */
+// 이 저장의 m01 개척지에 허브와 이어진 탐사차고를 심는다(doneExpr 가 0 이면 이미 지어짐). 일회용 시작(저장 심기)이다.
+// 새 건물 알림이 길을 가리지 않게 nw·nw2 를 채우고, 탐사차를 한 번 보낸 저장(rv_f = 어제)으로 첫 판 안내를 끈다
+async function seedGarage(p, doneExpr, extra) {
+  return J(p, `(function(){
+    var spots=[[3,5],[2,5],[1,6],[4,6]], done=${doneExpr || '0'}, at=null;
+    SZF.save.commit(function(x){
+      var b=x.bs.b.m01; b.m=b.m.filter(function(q){return q[0]!=='ga';});
+      for(var i=0;i<spots.length&&!at;i++){ var c=spots[i]; if(!b.m.some(function(q){return q[1]===c[0]&&q[2]===c[1];})) at=c; }
+      if(at) b.m.push(['ga',at[0],at[1],done,0]);
+      x.bs.rv_f=SZFO.rover.dayOf(SZF.now())-1; x.bs.nw=7; x.bs.nw2=3; var k=${JSON.stringify(extra || {})}; for(var i in k) x.bs[i]=k[i];
+    });
+    var m=SZF.save.get().bs.b.m01.m.filter(function(q){return q[0]==='ga';});
+    return JSON.stringify({at:at,n:m.length,v:SZF.save.get().bs.v|0,gar:SZF.outpostOps.rover.view('m01').gar});
+  })()`);
+}
+const dropGarage = p => p.eval(`SZF.save.commit(function(x){ var b=x.bs.b.m01; b.m=b.m.filter(function(q){return q[0]!=='ga';}); }); 1`);
+/* 나중 날(1..150일 뒤)의 슬롯 0 판을 훑어 조건에 맞는 날과 길을 찾는다(읽기만 한다).
+   kind 'gold': 차고 판에서만 닿는 길(비용이 기본 B 보다 1~2 큼) · 'd2': 기본 판에서 비용 opt+2 인 길(기본 ★2, 차고 ★3) · 'maxB': 차고 판 B 가 가장 큰 날 */
+const FIND = kind => `(function(){
+  var Z=SZFO.rover, now=Date.now(), env=SZF.econ.outpostEnv(now).m01, sec=env.sec, bright=env.phi>=Z.TABLE.brightPhi, d0=Z.dayOf(now), DAY=86400000;
+  var PM=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  function path(b,from,to){ var d=Z.dist(b,from), out=[], c=to; while(c!==from && c!=null && c>=0){ out.push(c); c=d.prev[c]; } return out.reverse(); }
+  function cutAtLast(b,r){ var last=0; b.s.forEach(function(q){ last=Math.max(last,r.indexOf(q.c)); }); return r.slice(0,last+1); }
+  var best=null;
+  for(var off=1; off<=150; off++){
+    var day=d0+off, seed=Z.seedOf(day,0,sec), o={sec:sec,bright:bright,first:false};
+    var b0=Z.make(seed,o), g=Z.make(seed,{sec:sec,bright:bright,first:false,gar:1});
+    if(b0.fb) continue;
+    if(${JSON.stringify(kind)}==='maxB'){ if(!best||g.B>best.B) best={off:off,day:day,B:g.B,B0:b0.B,opt:g.opt,route:cutAtLast(g,PM.reduce(function(a,pm){var r=[g.base]; pm.forEach(function(si){ r=r.concat(path(g,r[r.length-1],g.s[si].c)); }); var u=Z.used(g,r); return (!a||u<a.u)?{u:u,r:r}:a;},null).r)}; continue; }
+    for(var k=0;k<6;k++){
+      var r=[b0.base]; PM[k].forEach(function(si){ r=r.concat(path(b0,r[r.length-1],b0.s[si].c)); });
+      var full=r.concat(path(b0,r[r.length-1],b0.base)), c=Z.used(b0,full);   // 귀환까지 합친 비용
+      var hit = ${JSON.stringify(kind)}==='gold' ? (c>b0.B && c<=g.B) : (c===b0.opt+2 && c<=b0.B);
+      if(hit) return JSON.stringify({off:off,day:day,B:g.B,B0:b0.B,opt:b0.opt,cost:c,route:cutAtLast(b0,r)});
+    }
+  }
+  return JSON.stringify(best);
+})()`;
+// 시계를 그 날 정오(UTC)에 고정한다. window.__t 를 바꾸면 시계가 간다
+const pinDay = (p, day) => p.eval(`window.__t=${day}*86400000+43200000; SZF._setNow(function(){return window.__t;}); 1`);
+const GBAT = `(function(){
+  var bat=document.querySelector('.rv-bat'), cs=[].slice.call(document.querySelectorAll('.rv-cells i')), n=cs.length, br=bat.getBoundingClientRect(), left=document.querySelector('.rv-left').getBoundingClientRect(), box=document.querySelector('.rv-cells').getBoundingClientRect();
+  var gi=[]; cs.forEach(function(c,i){ if(c.hasAttribute('data-g')) gi.push(i); });
+  return JSON.stringify({n:n, gi:gi, pitch:n>1?Math.round((cs[1].getBoundingClientRect().left-cs[0].getBoundingClientRect().left)*10)/10:0, vw:innerWidth, batL:br.left, batR:br.right, cellsR:box.right, leftL:left.left, leftR:left.right, noScroll:bat.scrollWidth<=bat.clientWidth+1, sw:bat.scrollWidth, cw:bat.clientWidth, smpL:(document.querySelector('.rv-smp')||{getBoundingClientRect:function(){return {left:0,right:0};}}).getBoundingClientRect().left, smpR:(document.querySelector('.rv-smp')||{getBoundingClientRect:function(){return {left:0,right:0};}}).getBoundingClientRect().right,
+    bg:getComputedStyle(cs[n-1]).borderTopColor, bg2:getComputedStyle(cs[n-2]).borderTopColor, bn:getComputedStyle(cs[n-3]).borderTopColor, b0:getComputedStyle(cs[0]).borderTopColor, cls:cs.slice(-4).map(function(c){return c.className;})});
+})()`;
+
+/* ───────── 11.16 ───────── */
+async function t1116(p) {
+  /* ① 320×568, 전지 칸이 가장 많은 날(B 최대) — 칸 수·위치·넘침 */
+  await openGame(p, 320, 568);
+  const mx = await J(p, FIND('maxB'));
+  note('차고 B 최대인 날: +' + mx.off + '일 B ' + mx.B + ' (기본 B ' + mx.B0 + ', opt ' + mx.opt + ')');
+  okc(mx.B >= 30 && mx.B <= 33, 'B 가 큰 날을 찾았다 (' + mx.B + ')');
+  await pinDay(p, mx.day);
+  const sd = await seedGarage(p, '0');
+  okc(sd.n === 1 && sd.v === 3 && sd.gar === 1, '탐사차고가 지어진 저장을 심었다 (자리 ' + JSON.stringify(sd.at) + ', bs.v ' + sd.v + ', view.gar ' + sd.gar + ')');
+  await openRover(p);
+  await p.sleep(400);
+  let b = await BOARD(p), s = await ST(p);
+  okc(b.gar === 1 && b.B === mx.B && b.B === b.opt + b.slack + 2, '화면의 판이 차고 판이다 (B ' + b.B + ' = opt ' + b.opt + ' + slack ' + b.slack + ' + 2)');
+  let m = await J(p, GBAT);
+  okc(m.n === b.B, '전지 칸 ' + m.n + '개 = B');
+  okc(m.gi.length === 2 && m.gi[0] === m.n - 2 && m.gi[1] === m.n - 1, '금빛 속성은 마지막 2칸뿐이다 ' + JSON.stringify(m.gi));
+  okc(m.bg === 'rgb(255, 216, 107)' && m.bg2 === 'rgb(255, 216, 107)', '마지막 2칸의 테두리가 금빛이다 (' + m.bg + ')');
+  okc(m.bn !== m.bg && m.b0 !== m.bg, '그 앞의 칸은 금빛이 아니다 (' + m.bn + ')');
+  note('칸 간격 ' + m.pitch + 'px, 전지 줄 ' + Math.round(m.batL) + '..' + Math.round(m.batR) + ', 칸 줄 오른쪽 ' + Math.round(m.cellsR) + ', 남은 칸 글자 ' + Math.round(m.leftL) + '..' + Math.round(m.leftR));
+  okc(m.pitch >= 6 && m.pitch <= 9, '칸 간격 ' + m.pitch + 'px (최소 6)');
+  note('(표본 그림이 3px 삐져나오는 건 옛날부터) noScroll ' + m.noScroll + ' smp ' + m.smpL + '..' + m.smpR + ' scrollW ' + m.sw + '/' + m.cw);
+  okc(m.cellsR <= m.leftL + 1 && m.leftR <= m.smpL + 1 && m.smpR <= m.batR + .5 && m.batR <= m.vw + .5 && m.sw <= m.cw + 4, '33칸에 가까워도 전지 줄이 320px 안에서 안 넘치고 숫자와 안 겹친다');
+  const txt = await J(p, `JSON.stringify(document.querySelector('.szf-hs-rv').innerText.replace(/\\s+/g,' ').trim())`);
+  okc(txt.length <= 40, '글자는 늘지 않았다: "' + txt + '"');
+  await shot(p, '1116-a-320-maxB');
+  await audit(p, '320×568 차고 판 최대 B');
+  noErr(p, '11.16 ①');
+
+  /* ② 그 2칸을 쓰는 길: 차고 판에서만 닿는(비용 > 기본 B) 길을 긋고 귀환 */
+  await openGame(p, 320, 568);
+  const g = await J(p, FIND('gold'));
+  okc(!!g, '차고에서만 닿는 길이 있는 날을 찾았다 (+' + (g && g.off) + '일, 비용 ' + (g && g.cost) + ' > 기본 B ' + (g && g.B0) + ' ≤ 차고 B ' + (g && g.B) + ')');
+  await pinDay(p, g.day);
+  await seedGarage(p, '0');
+  await openRover(p);
+  await p.sleep(300);
+  b = await BOARD(p);
+  okc(b.gar === 1 && b.B === g.B, '차고 판이다 (B ' + b.B + ')');
+  m = await J(p, GBAT);
+  okc(m.gi.length === 2 && m.n === g.B, '금빛 2칸이 보인다');
+  await shot(p, '1116-b-before');
+  await drawCells(p, g.route);
+  s = await ST(p);
+  note('긋고 난 뒤: 표본 ' + s.collected + '/3, 전지 ' + s.used + '+' + s.reserve + '/' + s.B + ' free ' + s.free);
+  okc(s.collected === 3 && s.canGo && !s.locked, '3개를 다 주웠고 ▶ 가 켜졌다');
+  okc(s.used + s.reserve > g.B0, '기본 B(' + g.B0 + ')를 넘는 길이다 → 금빛 2칸을 쓴다 (' + (s.used + s.reserve) + ')');
+  m = await J(p, GBAT);
+  okc(/\b(u|r)\b/.test(m.cls[3]) || /\b(u|r)\b/.test(m.cls[2]), '금빛 칸이 쓴 칸/귀환 몫으로 채워졌다 ' + JSON.stringify(m.cls));
+  okc(m.bg === 'rgb(255, 216, 107)' || /\bu\b/.test(m.cls[3]), '채움 상태가 테두리보다 위다(쓴 칸은 청록 테두리, 빈 칸은 금빛)');
+  await shot(p, '1116-c-drawn');
+  const noGar = await J(p, `JSON.stringify((function(){var Z=SZFO.rover, st=SZF.opRover._state(), b=Z.make(st.board.seed,{sec:st.board.sec,bright:st.board.bright,first:false}); var j=Z.judge(b, st.route, {}); return {ok:j.ok, why:j.why||null};})())`);
+  okc(noGar.ok === false && noGar.why === 'over', '같은 길이 차고 없는 판에서는 over 다');
+  const bs0 = await BS(p);
+  await goBtn(p);
+  await p.waitFor(`SZF.opRover._state().phase==='play' || SZF.opRover._state().phase==='result'`, 3000);
+  await shot(p, '1116-d-play');
+  await waitResult(p, 18000);
+  s = await ST(p);
+  okc(s.phase === 'result' && s.res && s.res.cost > g.B0 && s.res.cost <= g.B, '재생이 끝났고 비용 ' + (s.res && s.res.cost) + ' 은 기본 B ' + g.B0 + ' 를 넘었다');
+  okc(s.res.stars === 2 && s.res.got.length === 3, '표본 3개 · ★2 (' + s.res.stars + ')');
+  const bs1 = await BS(p);
+  const u = await J(p, `JSON.stringify(SZFO.rover.unpack(SZF.save.get().bs.rv_0))`);
+  okc(u.done === 1 && u.stars === 2 && bs1.rv_0 !== bs0.rv_0, '저장에 슬롯 1 ★2 가 적혔다');
+  m = await J(p, GBAT);
+  okc(m.gi.length === 2, '결과 화면에도 금빛 2칸이 남아 있다');
+  await shot(p, '1116-e-result');
+  await audit(p, '차고 결과 320×568');
+  noErr(p, '11.16 ②');
+}
+
+/* ───────── 11.17 ───────── */
+async function t1117(p) {
+  await openGame(p, 360, 640);
+  const g = await J(p, FIND('d2'));
+  okc(!!g, '기본 판에서 비용 opt+2 인 길(기본 ★2 · 차고 ★3)이 있는 날을 찾았다 (+' + (g && g.off) + '일, opt ' + (g && g.opt) + ', B ' + (g && g.B0) + ')');
+  await pinDay(p, g.day);
+  const sd = await seedGarage(p, 'window.__t+90000');            // 90초 뒤에 지어진다
+  okc(sd.n === 1 && sd.gar === 0, '공사 중인 차고를 심었다 (view.gar ' + sd.gar + ' — 아직 일하지 않는다)');
+  await openRover(p);
+  await p.sleep(300);
+  let b = await BOARD(p), s = await ST(p);
+  okc(!b.gar && b.B === g.B0, '화면의 판은 기본 판이다 (B ' + b.B + ')');
+  let m = await J(p, GBAT);
+  okc(m.gi.length === 0, '금빛 칸이 없다');
+  await drawCells(p, g.route);
+  s = await ST(p);
+  okc(s.collected === 3 && s.canGo, '길을 그었다 (비용 ' + g.cost + ' = opt+2)');
+  const pre = await J(p, `JSON.stringify(SZF.opRover._state().j||null)`);
+  await shot(p, '1117-a-drawn-base');
+  /* 그리는 사이에 차고가 완성된다 */
+  await p.eval(`window.__t+=120000; 1`);
+  await p.sleep(100);
+  const gv = await J(p, `JSON.stringify({gar:SZF.outpostOps.rover.view('m01').gar})`);
+  okc(gv.gar === 1, '시계가 지나 차고가 일하기 시작했다');
+  s = await ST(p);
+  okc(s.phase === 'draw' && s.route.length > 1, '화면은 그리던 그대로다');
+  const bs0 = await BS(p);
+  await goBtn(p);
+  await p.waitFor(`SZF.opRover._state().phase==='play' || SZF.opRover._state().phase==='result'`, 3000);
+  await waitResult(p, 18000);
+  s = await ST(p);
+  okc(s.phase === 'result' && s.res, '결과가 떴다');
+  okc(s.res.stars === 3, '더 너그럽게 판정됐다: ★' + s.res.stars + ' (화면이 알던 판은 ★2)');
+  okc(s.res.B === g.B0 + 2 && s.res.cost === g.cost, '거래가 쓴 B 는 ' + s.res.B + ' (차고 판), 비용 ' + s.res.cost);
+  const stars = await J(p, `JSON.stringify(document.querySelectorAll('.rv-st.on').length)`);
+  okc(stars === 3, '결과 화면의 별 3개가 켜졌다');
+  const u = await J(p, `JSON.stringify(SZFO.rover.unpack(SZF.save.get().bs.rv_0))`);
+  okc(u.done === 1 && u.stars === 3 && u.kit === 1, '저장: 슬롯 1 ★3 · 키트 1');
+  const bs1 = await BS(p);
+  okc((bs1.kit | 0) === (bs0.kit | 0) + 1, '키트가 하나 늘었다');
+  await shot(p, '1117-b-result');
+  await audit(p, '차고 완성 결과 360×640');
+  noErr(p, '11.17 ①');
+
+  /* 반대: 차고 판에서만 닿는 길을 긋는 사이에 다른 탭에서 차고를 치웠다 → ▶ 는 over 로 거절, 저장은 그대로 */
+  await openGame(p, 360, 640);
+  const g2 = await J(p, FIND('gold'));
+  await pinDay(p, g2.day);
+  await seedGarage(p, '0');
+  await openRover(p);
+  await p.sleep(300);
+  await drawCells(p, g2.route);
+  s = await ST(p);
+  okc(s.collected === 3 && s.canGo && !s.locked, '차고 판에서만 닿는 길을 그었다 (전지 ' + s.used + '+' + s.reserve + '/' + s.B + ')');
+  await dropGarage(p);
+  const bsA = await J(p, `JSON.stringify(SZF.save.get())`);
+  await goBtn(p);
+  await p.sleep(700);
+  s = await ST(p);
+  okc(s.phase === 'draw', '▶ 를 눌러도 재생이 시작되지 않는다(phase ' + s.phase + ')');
+  const toast = await J(p, `JSON.stringify([].map.call(document.querySelectorAll('.szf-hs-rv [class*=toast], .szf-toast, .rv-toast'),function(e){return (e.textContent||'').trim();}))`);
+  note('토스트: ' + JSON.stringify(toast));
+  const bsB = await J(p, `JSON.stringify(SZF.save.get())`);
+  okc(bsA.bs.rv_0 === bsB.bs.rv_0 && !(bsB.bs.rv_0 > 0) && JSON.stringify(bsA.res) === JSON.stringify(bsB.res), '저장에 슬롯 기록이 없고 자원도 그대로다');
+  await shot(p, '1117-c-removed-over');
+  noErr(p, '11.17 ②');
+}
+
 export default async function (p) {
-  const T = [['11.1', t111], ['11.2', t112], ['11.3', t113], ['11.4', t114], ['11.5', t115], ['11.6', t116], ['11.7', t117], ['11.8', t118], ['11.9', t119], ['11.10', t1110], ['11.11', t1111], ['11.12', t1112], ['11.13', t1113], ['11.14', t1114], ['11.15', t1115]];
+  const T = [['11.1', t111], ['11.2', t112], ['11.3', t113], ['11.4', t114], ['11.5', t115], ['11.6', t116], ['11.7', t117], ['11.8', t118], ['11.9', t119], ['11.10', t1110], ['11.11', t1111], ['11.12', t1112], ['11.13', t1113], ['11.14', t1114], ['11.15', t1115], ['11.16', t1116], ['11.17', t1117]];
   let ran = 0;
   for (const [n, fn] of T) {
     if (!want(n)) continue;

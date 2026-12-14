@@ -8,8 +8,9 @@
   const root = (typeof window !== 'undefined') ? window : globalThis;
   const SZF = root.SZF = root.SZF || {};
 
-  const V = 2;                           // 저장 판. 새 모듈(분석실·공방·거울)을 가진 저장만 bs.v 가 2 가 된다(게으른 올림 — 36 sanitize)
+  const V = 3;                           // 저장 판. 새 모듈을 가진 저장만 bs.v 가 올라간다: 분석실·공방·거울 = 2, 신호등·탐사차고 = 3(게으른 올림 — 36 sanitize)
   const V2_CODES = ['lb', 'fb', 'mi'];     // 판 2 에서 생긴 모듈 코드. 옛 페이지(V=1)는 이 코드를 모른다
+  const V3_CODES = ['be', 'ga'];           // 판 3 에서 생긴 모듈 코드(착륙 신호등·탐사차고). 옛 페이지(V=2)는 이 코드를 모른다
   const GRID = { w: 6, h: 7 };
   const HUB = { x: 2, y: 6, w: 2, h: 1, cells: [[2, 6], [3, 6]] };
   const RING = [3, 4, 5, 6, 7];          // 코어 레벨 1..5 -> 열린 고리 d <=
@@ -19,7 +20,7 @@
   const MAX_MODS = 34;                   // bs.m 모듈 수 상한 = 레벨 5 쓸 수 있는 칸
 
   // id -> 저장 코드
-  const CODE = { tube: 'tu', sol: 'so', bat: 'ba', rtg: 'rt', hab: 'ha', drill: 'dr', tank: 'tk', elec: 'el', smelt: 'sm', gh: 'gh', lab: 'lb', fab: 'fb', mir: 'mi' };
+  const CODE = { tube: 'tu', sol: 'so', bat: 'ba', rtg: 'rt', hab: 'ha', drill: 'dr', tank: 'tk', elec: 'el', smelt: 'sm', gh: 'gh', lab: 'lb', fab: 'fb', mir: 'mi', bea: 'be', gar: 'ga' };
 
   // 모듈 표. aly/dat = 섹터 1 기준 비용, secs = 공사 시간(초), kit = 키트를 쓰는가,
   // draw = 쓰는 전력(+는 쓴다), gen = 발전(전지), crew = 일꾼 필요, max = 최대 개수, tall = 키 큼
@@ -38,7 +39,10 @@
     // 세 번째 조각(OUTPOST_LAB.md 2.1): 분석실 = 자료 + 연구 · 공방 = 키트 선반 · 거울 = 옆 패널 +50%
     lab: { aly: 60, dat: 0, kit: 0, secs: 180, max: 3, crew: 1, tall: 0, draw: 4 },
     fab: { aly: 80, dat: 0, kit: 0, secs: 300, max: 1, crew: 1, tall: 0, draw: 5 },
-    mir: { aly: 16, dat: 0, kit: 0, secs: 30, max: 4, crew: 0, tall: 0, draw: 0 }
+    mir: { aly: 16, dat: 0, kit: 0, secs: 30, max: 4, crew: 0, tall: 0, draw: 0 },
+    // 네 번째 조각(OUTPOST_YARD.md 2.1): 착륙 신호등 = 포드 감속선·과녁 · 탐사차고 = 탐사차 전지 +2. 일꾼·전력 0 이라 지어지고 이어지면 곧 'work'
+    bea: { aly: 24, dat: 0, kit: 0, secs: 60, max: 1, crew: 0, tall: 0, draw: 0 },
+    gar: { aly: 40, dat: 0, kit: 0, secs: 120, max: 1, crew: 0, tall: 0, draw: 0 }
   };
 
   // 개척지 시간당 산출 (모듈 하나, 보너스 전)
@@ -74,6 +78,9 @@
     rtgPhiBelow: 0.5, solarPhiMin: 0.1,
     mirBoost: 0.5, mirNeedSol: 1, mirPhiMin: 0.4
   };
+
+  // 풍작(OUTPOST_YARD.md 5.4): 황금 수확 결과. 등급 0 없음 · 1 자동 · 2 손. grow/rate 는 등급 번호로 읽는다
+  const BUMP = { minScore: 0.5, hours: [[0.9, 12], [0.7, 8], [0.5, 4]], autoHours: 4, grow: [1, 1.10, 1.25], rate: [0, 0.04, 0.10], dat: [1, 2, 3], minHv: 3 };
 
   // 연구 5종(OUTPOST_LAB.md 3.1). 단계 묶음 bs.ot = id 마다 2비트(ORDER 순서). cost[i] = (i)단계에서 (i+1)단계로 가는 자료 값
   const RESEARCH = {
@@ -188,7 +195,8 @@
   [['hub', '허브', 'Hub'], ['tube', '연결관', 'Link Tube'], ['sol', '태양 패널', 'Solar Panel'], ['bat', '축전기', 'Battery'],
     ['rtg', '동위원소 전지', 'Isotope Cell'], ['hab', '거주 모듈', 'Habitat'], ['drill', '시추기', 'Borehole Rig'],
     ['tank', '물탱크', 'Water Tank'], ['elec', '전기분해기', 'Electrolyzer'], ['smelt', '제련로', 'Smelter'], ['gh', '온실', 'Greenhouse'],
-    ['lab', '분석실', 'Analysis Lab'], ['fab', '키트 공방', 'Kit Workshop'], ['mir', '집광 거울', 'Sun Mirror']
+    ['lab', '분석실', 'Analysis Lab'], ['fab', '키트 공방', 'Kit Workshop'], ['mir', '집광 거울', 'Sun Mirror'],
+    ['bea', '착륙 신호등', 'Landing Beacon'], ['gar', '탐사차고', 'Rover Garage']
   ].forEach(function (r) { add('op.mod.' + r[0], r[1], r[2]); });
   [['싹채소', 'Cress'], ['잎채소', 'Leaf'], ['열매', 'Fruit'], ['뿌리', 'Root']].forEach(function (r, i) { add('op.crop.' + (i + 1), r[0], r[1]); });
   [['range', '땅 밖이에요', 'Out of range'], ['hub', '허브는 못 건드려요', 'The hub stays put'], ['void', '여긴 닫힌 땅이에요', 'That ground is closed'],
@@ -196,7 +204,8 @@
     ['slots', '공사 자리가 가득이에요', 'All build slots are busy'], ['aly', '합금이 모자라요', 'Not enough alloy'], ['dat', '자료가 모자라요', 'Not enough data'],
     ['locked', '아직 잠겨 있어요', 'Still locked'], ['max', '더는 못 지어요', "Can't build more"], ['noPath', '거기로는 길을 못 깔아요', "Can't lay a tube there"],
     ['done', '이미 다 지었어요', 'Already built'], ['time', '거의 다 됐어요', 'Almost done'], ['crop', '아직 못 심는 씨앗이에요', 'That seed is locked'],
-    ['tray', '트레이가 차 있어요', 'Tray is busy'], ['cap', '식량 창고가 가득이에요', 'Food store is full'], ['none', '할 게 없어요', 'Nothing to do']
+    ['tray', '트레이가 차 있어요', 'Tray is busy'], ['cap', '식량 창고가 가득이에요', 'Food store is full'], ['none', '할 게 없어요', 'Nothing to do'],
+    ['needPod', '포드를 한 번 내려 보면 열려요', 'Land a pod once to unlock'], ['needRover', '탐사차를 한 번 보내 보면 열려요', 'Send the rover once to unlock']
   ].forEach(function (r) { add('op.why.' + r[0], r[1], r[2]); });
   [['work', '일하는 중', 'Working'], ['power', '전력이 모자라요', 'Low power'], ['crew', '일손이 모자라요', 'No crew'], ['water', '물이 모자라요', 'No water'],
     ['link', '이어지지 않았어요', 'Not linked'], ['build', '짓는 중', 'Building'], ['off', '쉬는 중', 'Idle']
@@ -208,8 +217,8 @@
   if (SZF.i18n && typeof SZF.i18n.add === 'function') SZF.i18n.add(T);
 
   SZF.outpostData = {
-    V: V, V2_CODES: V2_CODES, GRID: GRID, HUB: HUB, RING: RING, ROCKS_BY_LV: ROCKS_BY_LV, ROCK_RINGS: ROCK_RINGS, VOID_CELLS: VOID_CELLS, MAX_MODS: MAX_MODS,
-    CODE: CODE, MODS: MODS, OUT: OUT, ECON: ECON, RESEARCH: RESEARCH, CAP_PER_LV: CAP_PER_LV, BUILD: BUILD, CROPS: CROPS,
+    V: V, V2_CODES: V2_CODES, V3_CODES: V3_CODES, GRID: GRID, HUB: HUB, RING: RING, ROCKS_BY_LV: ROCKS_BY_LV, ROCK_RINGS: ROCK_RINGS, VOID_CELLS: VOID_CELLS, MAX_MODS: MAX_MODS,
+    CODE: CODE, MODS: MODS, OUT: OUT, ECON: ECON, RESEARCH: RESEARCH, BUMP: BUMP, CAP_PER_LV: CAP_PER_LV, BUILD: BUILD, CROPS: CROPS,
     SURVEY: SURVEY, SOLAR: SOLAR, TUT_CELLS: TUT_CELLS, TUT_BITS: TUT_BITS, SITES: SITES, PALETTES: PALETTES, TEXT: T
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SZF.outpostData;

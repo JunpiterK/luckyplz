@@ -239,9 +239,13 @@ function open(id, o){
     const B = Q.board.B;
     cellsE.innerHTML = '';
     Q.cellI = [];
-    for(let i = 0; i < B; i++){ const c = el('i'); cellsE.append(c); Q.cellI.push(c); }
+    const gN = Q.board.gar ? ((Z.TABLE && Z.TABLE.garB) | 0) : 0;    // 탐사차고가 더한 마지막 칸들 — 금빛 테두리(속성이라 renderBat 의 className 다시 쓰기에 안 지워진다)
+    for(let i = 0; i < B; i++){ const c = el('i'); if(gN && i >= B - gN) c.setAttribute('data-g', '1'); cellsE.append(c); Q.cellI.push(c); }
     const bw = bat.clientWidth || (Q.wide ? 300 : 340);
-    const pitch = clamp(Math.floor((bw - 76) / B), 6, 9);
+    let pitch = clamp(Math.floor((bw - 76) / B), 6, 9);
+    /* 76 은 숫자·표본 아이콘 자리를 적게 잡은 값이라 B 가 큰 날(탐사차고 판 최대 33)에 줄이 넘쳤다 — 실제 자리(간격 12 + 숫자 22 + 아이콘 줄)를 넘으면 6 까지 줄인다. 안 넘치는 판은 그대로 */
+    const side = 12 + 22 + (smpE.offsetWidth || 72);
+    if(B * pitch + side > bw) pitch = Math.max(6, Math.floor((bw - side) / B));
     cellsE.style.setProperty('--p', pitch + 'px');
   }
   function recompute(quiet){

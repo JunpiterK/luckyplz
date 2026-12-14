@@ -897,14 +897,18 @@ test('12 DOM·SZF 없이 SZFO.rover 가 동작하고, 소스에 Math.random·Dat
 });
 
 /* ───────── 13. 호출 비용 ───────── */
-test('13 make+solve 평균 ≤ 1ms, 5ms 넘는 호출은 3% 미만(밝음/어둠 sec5, 예열 뒤)', () => {
+test('13 make+solve 평균 ≤ 1ms, 5ms 넘는 호출은 3% 미만(밝음/어둠 sec5, 예열 뒤, 세 묶음 중앙값 — 기계 부하에 안 흔들리게)', () => {
+  const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
   for (const bright of [true, false]) {
     for (let i = 0; i < 200; i++) R.solve(R.make(R.seedOf(1000 + i, 0, 5), { sec: 5, bright }));
-    const n = 1000; const times = [];
-    for (let i = 0; i < n; i++) { const a = process.hrtime.bigint(); R.solve(R.make(R.seedOf(30000 + i, i % 3, 5), { sec: 5, bright })); times.push(Number(process.hrtime.bigint() - a) / 1e6); }
-    const avg = times.reduce((x, y) => x + y, 0) / n, slow = times.filter((x) => x > 5).length;
-    assert.ok(avg <= 1, 'avg ' + avg.toFixed(3) + 'ms');
-    assert.ok(slow / n < 0.03, 'slow ' + slow);
+    const n = 1000, avgs = [], slows = [];
+    for (let rep = 0; rep < 3; rep++) {
+      const times = [];
+      for (let i = 0; i < n; i++) { const a = process.hrtime.bigint(); R.solve(R.make(R.seedOf(30000 + rep * 5000 + i, i % 3, 5), { sec: 5, bright })); times.push(Number(process.hrtime.bigint() - a) / 1e6); }
+      avgs.push(times.reduce((x, y) => x + y, 0) / n); slows.push(times.filter((x) => x > 5).length);
+    }
+    assert.ok(med(avgs) <= 1, 'avg ' + avgs.map((x) => x.toFixed(3)).join('/') + 'ms');
+    assert.ok(med(slows) / n < 0.03, 'slow ' + slows.join('/'));
   }
 });
 
@@ -928,5 +932,195 @@ test('14 autoRoute: 표본을 하나 이상 줍고 B 안에서 패드로 돌아�
   for (let c = 0; c < 70; c++) {
     if (b.t[c] >= 2 || dh[c] >= 1e9) continue;
     const path = R.dist(b, c); assert.equal(path.d[BASE], dh[c], 'cell ' + c);
+  }
+});
+
+/* ═════════════════════════ 15. 탐사차고 (OUTPOST_YARD.md 4) — 전지 +2 · 별 셋 여유 +1 ═════════════════════════ */
+const MKEYS = (b) => Object.keys(b);
+// 허브 둘레의 안 막히는 칸에 허브와 이어진 차고(코드 ga)를 놓는다. doneMs 가 미래면 공사 중
+function setGar(Z, doneMs) {
+  Z.save.commit((s) => {
+    const b = Object.assign({}, s.bs.b);
+    b.m01 = Object.assign({}, b.m01, { m: doneMs === null ? [] : [['rt', 2, 5, 0, 0], ['ha', 1, 6, 0, 0], ['ga', 3, 5, doneMs || 0, 0]] });
+    s.bs = Object.assign({}, s.bs, { b });
+  });
+}
+// m01(sec 1·밝음) 의 슬롯 0 판(첫 판 아님)이 pred 를 만족하는 날을 찾는다 → { off, day, b }
+function findDay(pred, from = 1) {
+  for (let off = from; off < 400; off++) {
+    const day = DN0 + off, b = R.make(R.seedOf(day, 0, 1), { sec: 1, bright: true, first: false });
+    if (pred(b)) return { off, day, b };
+  }
+  throw new Error('조건에 맞는 날이 없다');
+}
+function bootDay(off) {                                 // 첫 판이 아닌 날(rv_f 는 어제)로 시계를 옮겨 부팅
+  const Z = boot(); clock = T0 + off * DAY; Z._setNow(() => clock);
+  withBs(Z, { rv_f: DN0 - 1 });
+  return Z;
+}
+// 순환 중 비용이 opt + delta 인 길(없으면 null)
+const routeDelta = (b, delta) => { for (const p of PERMS) { const rt = tourRoute(b, p); if (R.used(b, rt) - b.opt === delta) return rt; } return null; };
+
+test('15a gar 0 판은 지금 판과 JSON 까지 같고, gar 1 판은 맨 끝 열쇠가 gar:1', () => {
+  for (let sec = 1; sec <= 5; sec++) for (const bright of [true, false]) for (const first of [false, true]) for (let i = 0; i < 40; i++) {
+    const seed = seedFor(i, sec);
+    const plain = R.make(seed, { sec, bright, first });
+    [{ sec, bright, first, gar: 0 }, { sec, bright, first, gar: undefined }, { sec, bright, first, gar: -3 }, { sec, bright, first, gar: NaN }].forEach((o) => assert.equal(J(R.make(seed, o)), J(plain)));
+    assert.ok(!('gar' in plain));
+    const g = R.make(seed, { sec, bright, first, gar: 1 });
+    assert.equal(MKEYS(g).pop(), 'gar'); assert.equal(g.gar, 1);
+    assert.deepEqual(MKEYS(g).slice(0, -1), MKEYS(plain));
+    assert.ok(Object.isFrozen(g) && Object.isFrozen(g.t) && Object.isFrozen(g.s));
+    assert.equal(J(R.make(seed, { sec, bright, first, gar: 5 })), J(g), '0 보다 크면 모두 같은 차고');
+  }
+  assert.equal(R.TABLE.garB, 2); assert.equal(R.TABLE.garS, 1);
+  assert.equal(J(R.TABLE[1]), J({ rough: 0.16, walls: 3, slack: 3, aly: 4, prp: 4 }), 'RV[1..5] 줄은 그대로');
+});
+
+test('15b gar 1: B === opt + slack + 2, 지형·표본·opt·order 는 그대로 (17곳 조합 × 판 2000)', () => {
+  let n = 0;
+  for (let sec = 1; sec <= 5; sec++) for (const bright of [true, false]) for (let i = 0; i < 200; i++) {
+    const first = i % 10 === 0, seed = seedFor(i, sec);
+    const a = R.make(seed, { sec, bright, first }), g = R.make(seed, { sec, bright, first, gar: 1 });
+    assert.equal(g.B, g.opt + g.slack + 2); assert.equal(g.B, a.B + 2);
+    assert.equal(J(g.t), J(a.t)); assert.equal(J(g.s), J(a.s)); assert.equal(g.opt, a.opt); assert.equal(g.slack, a.slack); assert.equal(J(g.order), J(a.order));
+    assert.equal(g.fb, a.fb); assert.equal(g.seed, a.seed);
+    assert.ok(g.B <= (first ? 28 : 33), 'B ' + g.B);
+    n++;
+  }
+  assert.equal(n, 2000);
+});
+
+test('15c judge: 별 셋은 opt + 2 까지(차고) / opt + 1 까지(기본), 별 둘은 B 까지', () => {
+  const b0 = mk(flat(), [cell(3, 5), cell(1, 3), cell(5, 3)], 0);
+  b0.opt = R.solve(b0).opt; b0.B = b0.opt + 3;
+  const b1 = Object.assign({}, b0, { B: b0.opt + 5, gar: 1 });
+  const best = R.solve(b0).walk, lastS = best.lastIndexOf(b0.s[0].c) > best.lastIndexOf(b0.s[1].c) && best.lastIndexOf(b0.s[0].c) > best.lastIndexOf(b0.s[2].c) ? b0.s[0].c : (best.lastIndexOf(b0.s[1].c) > best.lastIndexOf(b0.s[2].c) ? b0.s[1].c : b0.s[2].c);
+  const cut = best.slice(0, best.lastIndexOf(lastS) + 1);
+  const detour = (route, n) => { let r = route; for (let i = 0; i < n; i++) { r = r.concat([r[r.length - 1] - 7 < 0 ? r[r.length - 1] + 7 : r[r.length - 1] - 7, r[r.length - 1]]); } return r; };
+  // 기본 판: opt+2 는 ★2, opt+4 는 over
+  assert.equal(R.judge(b0, detour(cut, 1), {}).stars, 2); assert.equal(R.judge(b0, detour(cut, 2), {}).why, 'over');
+  // 차고 판: opt → ★3 · opt+2 → ★3 · opt+4 → ★2 · opt+6 → over
+  assert.equal(R.judge(b1, cut, {}).stars, 3);
+  const j2 = R.judge(b1, detour(cut, 1), {}); assert.equal(j2.cost, b0.opt + 2); assert.equal(j2.stars, 3);
+  const j4 = R.judge(b1, detour(cut, 2), {}); assert.equal(j4.cost, b0.opt + 4); assert.equal(j4.stars, 2);
+  assert.equal(R.judge(b1, detour(cut, 3), {}).why, 'over');
+  // 자동은 차고가 있어도 별 0
+  assert.equal(R.judge(b1, R.autoRoute(b1), { auto: true }).stars, 0);
+  // 실제 판 전수(기본 opt+1·차고 opt+2 가 정확한 경계)
+  const seen = {};
+  for (let i = 0; i < 1500; i++) {
+    const sec = 1 + (i % 5), bd = R.make(seedFor(i, sec), { sec, bright: true });
+    const g = R.make(seedFor(i, sec), { sec, bright: true, gar: 1 });
+    PERMS.forEach((p) => {
+      const delta = R.used(bd, tourRoute(bd, p)) - bd.opt, rt = tourRoute(g, p), jj = R.judge(g, rt, {});
+      if (delta <= bd.slack + 2) { assert.equal(jj.ok, true); assert.equal(jj.stars, delta <= 2 ? 3 : 2, 'delta ' + delta); } else { assert.equal(jj.ok, false); assert.equal(jj.why, 'over'); }
+      const j0 = R.judge(bd, tourRoute(bd, p), {}); if (j0.ok) assert.equal(j0.stars, delta <= 1 ? 3 : 2);
+      seen[Math.min(delta, 7)] = (seen[Math.min(delta, 7)] || 0) + 1;
+    });
+  }
+  [0, 1, 2, 3, 4, 5].forEach((dlt) => assert.ok(seen[dlt] > 0, '경계 사례 ' + dlt + ' ' + J(seen)));
+});
+
+test('15d 차고 없음 → 있음 → 없음: view·boardFor·practice·go·card 가 같은 판, 캐시가 두 등급을 섞지 않는다', () => {
+  const Z = boot(), O = Z.outpostOps.rover;
+  const v0 = O.view('m01'); assert.equal(v0.gar, 0); assert.equal(MKEYS(v0).pop(), 'gar'); assert.deepEqual(MKEYS(v0).slice(-2), ['hop', 'gar']);
+  assert.ok(!('gar' in v0.board));
+  const plain = J(v0.board), cardKeys = J(MKEYS(O.card('m01')));
+  setGar(Z, 0);
+  const v1 = O.view('m01'); assert.equal(v1.gar, 1); assert.equal(v1.board.gar, 1); assert.equal(v1.board.B, v0.board.B + 2);
+  assert.equal(J(O.boardFor('m01', 0)), J(v1.board), 'boardFor');
+  assert.equal(O.boardFor('m01', 1).gar, 1); assert.equal(O.boardFor('m01', 2).gar, 1);
+  assert.equal(O.practice('m01', 0).board.gar, 1, '연습 판도 같은 등급');
+  assert.equal(O.card('m01').play, 'rover'); assert.equal(J(MKEYS(O.card('m01'))), cardKeys);
+  const r = O.go('m01', { d: v1.day, k: 0, route: R.solve(v1.board).walk });
+  assert.equal(r.ok, true); assert.equal(r.res.B, v1.board.B); assert.equal(r.res.opt, v1.board.opt);
+  // 다시 치우면 처음 판 그대로(캐시가 차고 판을 돌려주지 않는다)
+  setGar(Z, null);
+  const v2 = O.view('m01'); assert.equal(v2.gar, 0); assert.ok(!('gar' in v2.board)); assert.equal(J(O.boardFor('m01', 0)), plain, '슬롯 0 은 처음 판 그대로');
+  assert.equal(O.boardFor('m01', 0).B, v0.board.B); assert.ok(!('gar' in O.boardFor('m01', 0)));
+  assert.equal(O.practice('m01', 0).board.B, R.make(R.seedPractice(v2.day, 0, 1), { sec: 1, bright: true, first: false }).B);
+  // 슬롯 1·2 의 연습 직전: 세 슬롯이 끝나면 view 가 연습 판을 준다 — 차고 유무를 따른다
+  withBs(Z, { rv_d: DN0, rv_0: SLOT0({ done: 1, stars: 3, tries: 1 }), rv_1: SLOT0({ done: 1, stars: 3, tries: 1 }), rv_2: SLOT0({ done: 1, stars: 3, tries: 1 }) });
+  const p0 = O.view('m01'); assert.equal(p0.practice, true); assert.equal(p0.gar, 0); assert.ok(!('gar' in p0.board));
+  setGar(Z, 0);
+  const p1 = O.view('m01'); assert.equal(p1.practice, true); assert.equal(p1.gar, 1); assert.equal(p1.board.gar, 1); assert.equal(p1.board.B, p0.board.B + 2);
+  assert.equal(J(p1.board), J(O.practice('m01', 0).board), 'view 연습 판 = practice(n=0)');
+});
+
+test('15e 차액만: 차고 없는 땅에서 ★2 로 끝낸 슬롯을 차고 있는 땅에서 다시 하면 키트 하나뿐, 반대는 same', () => {
+  const f = findDay((b) => b.slack === 3 && !!routeDelta(b, 2));
+  const Z = bootDay(f.off), O = Z.outpostOps.rover;
+  const rt = routeDelta(f.b, 2);
+  const r0 = O.go('m01', { d: f.day, k: 0, route: rt });
+  assert.equal(r0.ok, true, J(r0)); assert.equal(r0.res.stars, 2); assert.equal(r0.pay.kit, 0);
+  assert.equal(R.unpack(Z.save.get().bs.rv_0).stars, 2);
+  setGar(Z, 0);
+  const kit0 = Z.save.get().bs.kit | 0;
+  const r1 = O.go('m01', { d: f.day, k: 0, route: rt });
+  assert.equal(r1.ok, true, J(r1)); assert.equal(r1.same, false); assert.equal(r1.res.stars, 3); assert.equal(r1.res.B, f.b.B + 2);
+  assert.deepEqual(r1.pay, { aly: 0, prp: 0, dat: 0, water: 0, food: 0, kit: 1 }, '차액은 키트 하나');
+  assert.equal(Z.save.get().bs.kit | 0, kit0 + 1);
+  const u = R.unpack(Z.save.get().bs.rv_0); assert.equal(u.stars, 3); assert.equal(u.tries, 2); assert.equal(u.kit, 1);
+  // 차고를 치운 뒤 같은 길: ★2 라 새로 낼 것도 별 오름도 없다 → 횟수만 3 으로(tries 2→3) 오르거나 same
+  setGar(Z, null);
+  const before = J(Z.save.get().bs);
+  const r2 = O.go('m01', { d: f.day, k: 0, route: rt });
+  assert.equal(r2.ok, true); assert.equal(r2.res.stars, 2); assert.deepEqual(r2.pay, { aly: 0, prp: 0, dat: 0, water: 0, food: 0, kit: 0 });
+  assert.equal(R.unpack(Z.save.get().bs.rv_0).stars, 3, '이미 받은 별은 줄지 않는다');
+  void before;
+});
+
+test('15f 그리는 중 차고 완성 → 더 너그럽게 판정 / 그리는 중 차고 철거 → over, 저장 불변', () => {
+  // 완성: 공사 중(doneMs 가 미래)인 차고는 일하지 않는다. 시계가 doneMs 를 넘는 순간부터 판이 바뀐다
+  const f = findDay((b) => b.slack === 3 && !!routeDelta(b, 2));
+  const Z = bootDay(f.off), O = Z.outpostOps.rover; const rt = routeDelta(f.b, 2);
+  setGar(Z, clock + 60000);
+  assert.equal(O.view('m01').gar, 0, '공사 중');
+  assert.equal(O.view('m01').board.B, f.b.B);
+  clock += 60000; Z._setNow(() => clock);
+  const v = O.view('m01'); assert.equal(v.gar, 1); assert.equal(v.board.B, f.b.B + 2);
+  const r = O.go('m01', { d: f.day, k: 0, route: rt });          // 화면은 ★2 로 알았고 거래는 ★3 으로 판정
+  assert.equal(r.ok, true); assert.equal(r.res.stars, 3);
+  // 철거: B 를 넘는 길(차고 판에서만 유효)은 over 로 거절되고 저장은 그대로
+  const g = findDay((b) => b.slack === 3 && !!routeDelta(b, 4) && R.make(b.seed, { sec: 1, bright: true, first: false, gar: 1 }).B >= b.opt + 5);
+  const Z2 = bootDay(g.off), O2 = Z2.outpostOps.rover;
+  setGar(Z2, 0);
+  const gb = O2.view('m01').board, rt4 = routeDelta(gb, 4);
+  assert.equal(gb.gar, 1); assert.equal(R.judge(gb, rt4, {}).ok, true); assert.equal(R.judge(gb, rt4, {}).stars, 2);
+  setGar(Z2, null);                                               // 다른 탭에서 치웠다
+  const s0 = J(Z2.save.get());
+  const r2 = O2.go('m01', { d: g.day, k: 0, route: rt4 });
+  assert.equal(r2.ok, false); assert.equal(r2.why, 'over');
+  assert.equal(J(Z2.save.get()), s0, '실패하면 저장 불변');
+});
+
+test('15g 자동 길은 차고가 있으면 표본을 같거나 더 많이 줍고, 보상은 절반·별 0 그대로', () => {
+  let more = 0, n = 800;
+  for (let i = 0; i < n; i++) {
+    const sec = 1 + (i % 5), a = R.make(seedFor(i, sec), { sec, bright: true }), g = R.make(seedFor(i, sec), { sec, bright: true, gar: 1 });
+    const ja = R.judge(a, R.autoRoute(a), { auto: true }), jg = R.judge(g, R.autoRoute(g), { auto: true });
+    assert.equal(ja.ok, true); assert.equal(jg.ok, true); assert.ok(jg.got.length >= ja.got.length, 'board ' + i);
+    assert.equal(jg.stars, 0); assert.equal(jg.vec.dat, 0); assert.equal(jg.vec.kit, 0); assert.equal(jg.vec.water, 0);
+    assert.ok(jg.vec.aly <= Math.floor(g.sec ? R.TABLE[g.sec].aly / 2 : 0) && jg.cost <= g.B);
+    if (jg.got.length > ja.got.length) more++;
+  }
+  assert.ok(more > 0, '자동이 더 줍는 판이 있다: ' + more);
+});
+
+test('15h 난이도(차고 판): 사람 모델 p=0/.2/.4 — ★2↑ 와 ★3(opt+2) 비율을 새 범위로 고정(기본 판 10번은 그대로)', () => {
+  // 잰 값(2000판 × sec 5 × 밝음/어둠): ★2↑ 99.8~100 / 88.8~92.1 / 73.5~77.8 · ★3 57.2~65.8 / 35.8~39.9 / 21.3~22.1
+  const win = { 0: [[98, 100], [54, 69]], 0.2: [[86, 94], [33, 43]], 0.4: [[71, 80], [19, 25]] };
+  const n = 2000;
+  for (const bright of [true, false]) for (let sec = 1; sec <= 5; sec++) {
+    const boards = [];
+    for (let i = 0; i < n; i++) boards.push(R.make(R.seedOf(20000 + i, i % 3, sec), { sec, bright, first: false, gar: 1 }));
+    for (const p of [0, 0.2, 0.4]) {
+      let s2 = 0, s3 = 0;
+      boards.forEach((b, i) => { const c = human(b, p, Z0.play.mul(i * 7 + 1)); if (c <= b.B) s2++; if (c <= b.opt + 2) s3++; });
+      const q2 = s2 / n * 100, q3 = s3 / n * 100;
+      assert.ok(q2 >= win[p][0][0] && q2 <= win[p][0][1], `차고 ★2↑ ${bright ? '밝음' : '어둠'} sec${sec} p${p}: ${q2.toFixed(1)}`);
+      assert.ok(q3 >= win[p][1][0] && q3 <= win[p][1][1], `차고 ★3 ${bright ? '밝음' : '어둠'} sec${sec} p${p}: ${q3.toFixed(1)}`);
+    }
   }
 });

@@ -13,7 +13,10 @@
      10.5  하루 3대 → '내일 다시' → 시계를 UTC 경계로 → 풀림 · 한 해 앞으로 갔다 되돌려도 최대 하루
      10.6  도우미 사다리(pod_st 2·4·6): 아이콘·연료 막대·가이드 점선·완벽 안 나옴
      10.7  화면 크기: 320×568 · 가로 폰 640×360 · PC 1280×800(마우스 + 키 한 판)
-     10.8  영어 한 판 · 최악 두 세계(m23 ga 9 · m24 ga 30) · 숨은 탭 일시정지와 '계속' */
+     10.8  영어 한 판 · 최악 두 세계(m23 ga 9 · m24 ga 30) · 숨은 탭 일시정지와 '계속'
+     10.9  착륙 신호등 화면(OUTPOST_YARD.md 3.3): 감속선·유도등·빛기둥·과녁 고리 — 신호등 없는 같은 판과 견준다 · 320px 에서도 고리가 14px 이상
+     10.10 과녁 착륙: 자동조종 입력표를 진짜 터치로 → 금빛 고리 · 결과 칩 하나 더(+N, 글자 없음) · 저장 합금 증가 = 화물 칩 + 과녁 칩 · 320 폭·가로 폰 결과 카드
+     10.11 비행 중 신호등이 완공: 시작에 본 0 으로 판정(과녁 없음) → 다음 포드·연습은 새로 읽어 1 */
 const ONLY = process.env.ONLY || '';
 const SHOTS = process.env.SHOTS || '';
 const want = n => !ONLY || ONLY.split(',').indexOf(String(n)) >= 0;
@@ -114,6 +117,7 @@ async function fly(p, o) {
     await p.sleep(16);
   }
   await f.up(mouse);
+  if (o.landShot) { await p.sleep(o.landDelay || 520); await shot(p, o.landShot); }
   note('손가락 갱신 ' + n + '번 · ' + ((Date.now() - t0) / 1000).toFixed(1) + '초');
   await p.waitFor(`SZF.opPod.isOpen() && SZF.opPod._state().phase==='res'`, 8000);
   return state(p);
@@ -176,6 +180,67 @@ async function audit(p, label) {
 /* 캔버스가 실제로 그려졌는가(빈 화면이 아닌가): 필드 한복판 근처의 서로 다른 색 수 */
 async function inked(p) {
   return p.eval(`(function(){ var c=document.querySelector('.szf-hs-pd .pd-cv'); if(!c) return 0; var g=c.getContext('2d'); var d=g.getImageData(0,0,c.width,c.height).data; var n=0; for(var i=3;i<d.length;i+=4*97){ if(d[i]>20) n++; } return n; })()`);
+}
+
+
+/* ───────── 착륙 신호등(10.9~10.11) ───────── */
+// 허브 옆 빈 칸에 신호등을 심는다(doneMs 0 = 이미 지어짐). 일회용 시작(저장 심기)이다. 새 건물 알림이 길을 가리지 않게 nw·nw2 도 채운다
+async function seedBeacon(p, doneExpr, extra) {
+  const r = await J(p, `(function(){
+    var spots=[[3,5],[2,5],[1,6],[4,6]], done=${doneExpr || '0'}, at=null;
+    SZF.save.commit(function(x){
+      var b=x.bs.b.m01; b.m=b.m.filter(function(q){return q[0]!=='be';});
+      for(var i=0;i<spots.length&&!at;i++){ var c=spots[i]; if(!b.m.some(function(q){return q[1]===c[0]&&q[2]===c[1];})) at=c; }
+      if(at) b.m.push(['be',at[0],at[1],done,0]);
+      x.bs.pod_tu=1; x.bs.nw=7; x.bs.nw2=3; var k=${JSON.stringify(extra || {})}; for(var i in k) x.bs[i]=k[i];
+    });
+    var m=SZF.save.get().bs.b.m01.m.filter(function(q){return q[0]==='be';});
+    return JSON.stringify({at:at,n:m.length,v:SZF.save.get().bs.v|0,bw:SZF.outpostOps.pod.view('m01').bw});
+  })()`);
+  return r;
+}
+const dropBeacon = p => p.eval(`SZF.save.commit(function(x){ var b=x.bs.b.m01; b.m=b.m.filter(function(q){return q[0]!=='be';}); }); 1`);
+// 합금 짐이 나오는 포드 번호로 맞추고 오늘 몫을 되돌린다(열기 전에)
+const alyPod = p => p.eval(`(function(){ var lv=SZF.econ.outpostEnv(SZF.now()).m01.lv, b=SZF.save.get().bs, n=b.pod_n|0; for(var k=0;k<500;k++,n++){ if(SZFO.pod.cargo(SZFO.pod.seedOf(n),lv).kind==='aly') break; } SZF.save.commit(function(x){ x.bs.pod_n=n; x.bs.pod_dn=0; x.bs.pod_dd=0; }); return n; })()`);
+// 캔버스의 논리 사각형 [lx0,lx1]×[ly0,ly1](ly 는 위에서 아래로 GY=446 기준 높이가 아니라 논리 y)에서 색 셈
+const PX_COUNT = (lx0, lx1, ly0, ly1) => `(function(){ var c=document.querySelector('.szf-hs-pd .pd-cv'); var F=SZF.opPod._state().F; var k=c.width/c.getBoundingClientRect().width;
+  var x0=Math.max(0,Math.round((F.ox+${lx0}*F.s)*k)), x1=Math.min(c.width,Math.round((F.ox+${lx1}*F.s)*k)), y0=Math.max(0,Math.round((F.oy+${ly0}*F.s)*k)), y1=Math.min(c.height,Math.round((F.oy+${ly1}*F.s)*k));
+  if(x1<=x0||y1<=y0) return JSON.stringify({cy:0,gold:0,w:0,h:0}); var d=c.getContext('2d').getImageData(x0,y0,x1-x0,y1-y0).data, cy=0, go=0;
+  for(var i=0;i<d.length;i+=4){ var r=d[i],g=d[i+1],b=d[i+2]; if(d[i+3]>200){ if(r>150&&r<235&&g>235&&b>235) cy++; else if(r>235&&g>185&&g<240&&b<150) go++; } }
+  return JSON.stringify({cy:cy,gold:go,w:x1-x0,h:y1-y0}); })()`;
+// 화살촉 상자(고리 바로 위, 폭 ±mk*.36) 안의 밝은 청록/금 픽셀 수
+const MARK_PX = s => `(function(){ var c=document.querySelector('.szf-hs-pd .pd-cv'); var F=SZF.opPod._state().F, R=${JSON.stringify(s.ring)}; var k=c.width/c.getBoundingClientRect().width; var hw=R.mk*.42+1, ry=R.rx*.34;
+  var x0=Math.round((F.ox+(180-hw)*F.s)*k), x1=Math.round((F.ox+(180+hw)*F.s)*k), y0=Math.round((F.oy+(446-ry-4.5-R.mk)*F.s)*k), y1=Math.round((F.oy+(446-ry-4.5)*F.s)*k);
+  var d=c.getContext('2d').getImageData(x0,y0,x1-x0,y1-y0).data, n=0; for(var i=0;i<d.length;i+=4){ if(d[i+3]>200&&d[i]>140&&d[i+1]>170&&d[i+2]>100&&(d[i]+d[i+1]+d[i+2])>520) n++; } return JSON.stringify({n:n}); })()`;
+const ringBox = s => { const rx = s.ring.rx; return [180 - rx - 4, 180 + rx + 4, 446 - rx * 0.34 - 3, 446 + rx * 0.34 + 3]; };
+/* 비행 중 25ms 마다: 감속선(guideY 있나 · 점선 색 픽셀) · 과녁 신호(cues.ctr) · 고리 색(청록/금) · 빛기둥(포드 아래 세로 띠의 청록 픽셀) */
+const BEA_REC = `window.__bz={n:0,guide:0,guideNull:0,guidePx:0,ctr:0,ringCy:0,ringGold:0,ringN:0,col:0,colN:0,colMax:0}; if(window.__bzT) clearInterval(window.__bzT);
+window.__bzT=setInterval(function(){ if(!SZF.opPod.isOpen()) return; var s=SZF.opPod._state(); if(s.phase!=='fly'||!s.cues) return;
+  var B=window.__bz, c=document.querySelector('.szf-hs-pd .pd-cv'), F=s.F, k=c.width/c.getBoundingClientRect().width, g=c.getContext('2d'); B.n++;
+  if(s.cues.guideY!=null){ B.guide++; var y=Math.round((F.oy+(446-Math.min(420,s.cues.guideY+4))*F.s)*k); var d=g.getImageData(0,Math.max(0,y-2),c.width,5).data, n=0; for(var i=0;i<d.length;i+=4){ if(d[i]>220&&d[i+1]>190&&d[i+2]<205&&d[i+3]>180) n++; } if(n>=10) B.guidePx++; } else B.guideNull++;
+  if(s.cues.ctr) B.ctr++;
+  if(s.ring&&s.ps.y>45){ var rx=s.ring.rx, ry=rx*.34; var x0=Math.round((F.ox+(180-rx-4)*F.s)*k), x1=Math.round((F.ox+(180+rx+4)*F.s)*k), y0=Math.round((F.oy+(446-ry-3)*F.s)*k), y1=Math.round((F.oy+(446+ry+3)*F.s)*k);
+    var dd=g.getImageData(x0,y0,x1-x0,y1-y0).data, cy=0, go=0; for(var j=0;j<dd.length;j+=4){ var r=dd[j],gg=dd[j+1],b=dd[j+2]; if(dd[j+3]>200){ if(r>150&&r<235&&gg>235&&b>235) cy++; else if(r>235&&gg>185&&gg<240&&b<150) go++; } }
+    B.ringN++; if(s.cues.ctr) B.ringGold+=go; else B.ringCy+=cy; }
+  if(s.ps.y<150&&s.ps.y>70){ var cx0=Math.round((F.ox+177*F.s)*k), cx1=Math.round((F.ox+183*F.s)*k), cy0=Math.round((F.oy+(446-(s.ps.y-34))*F.s)*k), cy1=Math.round((F.oy+(446-10)*F.s)*k);
+    if(cx1>cx0&&cy1>cy0){ var cd=g.getImageData(cx0,cy0,cx1-cx0,cy1-cy0).data, m=0; for(var q=0;q<cd.length;q+=4){ if(cd[q+3]>200&&cd[q]>150&&cd[q]<235&&cd[q+1]>235&&cd[q+2]>235) m++; } B.colN++; B.col+=m; if(m>B.colMax) B.colMax=m; } } },25); 1`;
+const BEA_GET = p => J(p, `JSON.stringify(window.__bz)`);
+// 결과 카드의 칩(보이는 것만 아니라 모두): {k, text}
+const CHIPS = p => J(p, `JSON.stringify([].map.call(document.querySelectorAll('.szf-hs-pd .pd-chips .pd-rc'),function(c){ var b=c.querySelector('b'); return {k:c.className.replace('pd-rc','').trim(), t:b?b.textContent:'', aria:c.getAttribute('aria-label')||'', title:c.title||'', txt:c.textContent.replace(/\\s+/g,'')}; }))`);
+// 폭이 좁은 곳의 최악 줄 수: 칩 7개로 불려 놓고 카드가 필드 안에 그대로 들어가는지(레이아웃만 보는 일회용 DOM 조작)
+async function stress7(p, label) {
+  const r = await J(p, `(function(){ var ch=document.querySelector('.szf-hs-pd .pd-chips'); if(!ch) return JSON.stringify({err:'no chips'}); var src=ch.querySelector('.pd-rc'); var kinds=['aly','prp','dat','kit','water','food','ctr'];
+    ch.innerHTML=''; kinds.forEach(function(k){ var c=document.createElement('span'); c.className='pd-rc '+k; c.innerHTML=(src?src.querySelector('svg').outerHTML:'')+'<b class="szf-num">+99</b>'; ch.appendChild(c); });
+    var card=document.querySelector('.szf-hs-pd .pd-card').getBoundingClientRect(), fld=document.querySelector('.szf-hs-pd .pd-field').getBoundingClientRect(), vh=innerHeight, vw=innerWidth;
+    var cs=[].map.call(ch.children,function(c){var r=c.getBoundingClientRect(); return {x:r.left,y:r.top,r:r.right,b:r.bottom};});
+    var btn=[].map.call(document.querySelectorAll('.szf-hs-pd .pd-rrow .hs-btn'),function(b){var r=b.getBoundingClientRect(); return {y:r.top,b:r.bottom,x:r.left,r:r.right,h:r.height};});
+    return JSON.stringify({chips:ch.children.length,card:{x:card.left,y:card.top,r:card.right,b:card.bottom},fld:{x:fld.left,y:fld.top,r:fld.right,b:fld.bottom},vw:vw,vh:vh,cs:cs,btn:btn,sw:document.documentElement.scrollWidth}); })()`);
+  ok(!r.err && r.chips === 7, label + ': 칩 7개로 불려 놓았다');
+  ok(r.cs.every(c => c.x >= r.card.x - 1 && c.r <= r.card.r + 1), label + ': 칩 7개가 카드 폭 안에 들어간다');
+  ok(r.card.b <= r.vh + 1 && r.card.y >= -1 && r.card.x >= -1 && r.card.r <= r.vw + 1, label + ': 카드가 화면 안에 있다 (y ' + Math.round(r.card.y) + '~' + Math.round(r.card.b) + ' / ' + r.vh + ')');
+  ok(r.btn.every(b => b.b <= r.vh + 1 && b.h >= 44), label + ': 결과 단추가 화면 안에 있고 44px 이상이다 (아래 ' + Math.round(Math.max(...r.btn.map(b => b.b))) + ' / ' + r.vh + ')');
+  ok(r.sw <= r.vw + 1, label + ': 가로로 넘치지 않는다');
+  return r;
 }
 
 export default async function (p) {
@@ -611,6 +676,175 @@ export default async function (p) {
     results.push('10.8');
   }
 
-  if (results.length === 0) throw new Error('포드 검사 실패: 실행된 묶음이 0 이다 — ONLY=' + JSON.stringify(ONLY) + ' 에 맞는 묶음이 없다 (10.1~10.8)');
+
+  /* ───────── 10.9 신호등 화면 ───────── */
+  if (want('10.9')) {
+    console.log('— 10.9 착륙 신호등 화면 (360×640 → 320×568)');
+    await bootOutpost(p, 360, 640);
+    let sd = await seedBeacon(p, 0, { pod_tu: 0 });         // 연습 비행(대기가 안 풀린다) + 신호등: 정지 화면을 안정적으로 잰다
+    ok(sd.n === 1 && sd.v === 3 && sd.bw === 1, '신호등이 지어진 저장을 심었다 (자리 ' + JSON.stringify(sd.at) + ', bs.v ' + sd.v + ', view.bw ' + sd.bw + ')');
+    await openPod(p); await p.sleep(450);
+    let s = await state(p);
+    ok(s.phase === 'hold' && s.bw === 1 && s.guide === true, '대기 화면: 신호등 있음(bw 1) · 감속선 켜짐');
+    ok(s.ring && s.ring.rx === 6 && s.ring.mkCss >= 14 - 1e-6, '과녁 고리 = 진짜 과녁(반지름 ' + (s.ring && s.ring.rx) + '논리px, 정확히 6) · 눈에 띄는 일은 화살촉(높이 ' + (s.ring && s.ring.mkCss.toFixed(1)) + 'px >= 14)');
+    const mk0 = await J(p, MARK_PX(s));
+    ok(mk0.n >= 20, '화살촉이 캔버스에 실제로 그려졌다 (밝은 픽셀 ' + mk0.n + ')');
+    const box = ringBox(s);
+    const withBea = await J(p, PX_COUNT(...box));
+    await shot(p, '10.9-a-hold-360');
+    await audit(p, '10.9 360 대기');
+    // 같은 판을 신호등 없이: 고리 상자의 청록 픽셀이 훨씬 적어야 한다
+    await closePod(p);
+    await dropBeacon(p);
+    await openPod(p); await p.sleep(450);
+    s = await state(p);
+    ok(s.bw === 0 && s.ring === null, '신호등을 치우면 bw 0 · 고리 없음');
+    const without = await J(p, PX_COUNT(...box));
+    ok(withBea.cy >= without.cy + 12 && withBea.cy >= 2 * without.cy, '고리가 캔버스에 실제로 그려졌다: 청록 픽셀 ' + without.cy + ' → ' + withBea.cy + ' (상자 ' + withBea.w + '×' + withBea.h + ')');
+    await shot(p, '10.9-b-hold-360-no-beacon');
+    await closePod(p);
+
+    // 비행: 신호등 있음(감속선 늘 · 빛기둥 · 과녁 신호) vs 없음(감속선 없음)
+    await seedBeacon(p, 0);
+    await alyPod(p);
+    await openPod(p);
+    await p.eval(BEA_REC);
+    let r = await fly(p, { mode: 'ap', landShot: '10.9-c-land' });
+    const A = await BEA_GET(p);
+    await shot(p, '10.9-d-result');
+    note('신호등 있음 비행: ' + JSON.stringify(A));
+    ok(A.n > 40 && A.guideNull === 0 && A.guide === A.n, '감속선은 연습이 아니어도 비행 내내 켜져 있다 (' + A.guide + '/' + A.n + ')');
+    ok(A.guidePx >= A.guide * 0.4, '감속선 점선이 캔버스에 그려진다 (' + A.guidePx + '/' + A.guide + ' 표본)');
+    ok(A.colN > 10 && A.colMax >= 10, '마지막 150px 점선 빛기둥이 포드 아래에 그려진다 (표본 ' + A.colN + ', 청록 픽셀 최대 ' + A.colMax + ', 합 ' + A.col + ')');
+    ok(A.ringN > 40 && A.ringCy > 20, '고리가 비행 내내 청록으로 보인다 (표본 ' + A.ringN + ', 청록 ' + A.ringCy + ')');
+    ok(A.ctr === 0 ? true : A.ringGold > 0, '과녁 안에 든 순간(' + A.ctr + '표본)에는 고리가 금빛이다 (금 ' + A.ringGold + ')');
+    await closePod(p);
+    await dropBeacon(p); await alyPod(p);
+    await openPod(p);
+    await p.eval(BEA_REC);
+    r = await fly(p, { mode: 'ap' });
+    const B = await BEA_GET(p);
+    note('신호등 없음 비행: ' + JSON.stringify(B));
+    ok(B.n > 40 && B.guide === 0 && B.ringCy === 0 && B.ctr === 0, '신호등이 없으면 감속선·고리·과녁 신호가 없다 (지금 그림 그대로)');
+    ok(B.col < A.col / 3, '빛기둥도 없다: 청록 픽셀 합 ' + B.col + ' ≪ ' + A.col);
+    await closePod(p);
+
+    // 320px: 고리 지름과 대기 화면
+    await bootOutpost(p, 320, 568);
+    sd = await seedBeacon(p, 0, { pod_tu: 0 });
+    ok(sd.bw === 1, '320px: 신호등 저장');
+    await openPod(p); await p.sleep(450);
+    s = await state(p);
+    ok(s.bw === 1 && s.ring && s.ring.rx === 6 && s.ring.mkCss >= 14 - 1e-6, '320px: 고리는 진짜 반지름 6(화면 지름 ' + s.ring.css.toFixed(1) + 'px) · 화살촉 높이 ' + s.ring.mkCss.toFixed(1) + 'px (>=14)  F.s ' + s.F.s.toFixed(2));
+    const mk320 = await J(p, MARK_PX(s));
+    ok(mk320.n >= 20, '320px: 화살촉이 그려졌다 (밝은 픽셀 ' + mk320.n + ')');
+    const p320 = await J(p, PX_COUNT(...ringBox(s)));
+    ok(p320.cy >= 8, '320px: 고리가 캔버스에 그려졌다 (청록 ' + p320.cy + ')');
+    await shot(p, '10.9-e-hold-320');
+    await audit(p, '10.9 320 대기');
+    await closePod(p);
+    results.push('10.9');
+  }
+
+  /* ───────── 10.10 과녁 착륙 ───────── */
+  if (want('10.10')) {
+    console.log('— 10.10 과녁 착륙 (진짜 터치) → 320px · 가로 폰 결과 카드');
+    await bootOutpost(p, 360, 640);
+    const lv = await p.eval(`SZF.econ.outpostEnv(SZF.now()).m01.lv`);
+    let got = null;
+    for (let a = 1; a <= 5 && !got; a++) {
+      await seedBeacon(p, 0);
+      const n = await alyPod(p);
+      const s0 = await podSave(p);
+      await openPod(p);
+      await p.eval(BEA_REC);
+      const r = await fly(p, { mode: 'ap', landShot: a === 1 ? '10.10-a-land' : '', landDelay: 930 });
+      await shot(p, '10.10-b-result-' + a);
+      const Z = await BEA_GET(p);
+      const s1 = await podSave(p);
+      const chips = await CHIPS(p);
+      const dx = Math.abs(r.ps.x - 180);
+      const hit = (r.grade === 1 || r.grade === 2) && dx <= 6;
+      const aly = chips.filter(c => c.k === 'aly')[0], ctr = chips.filter(c => c.k === 'ctr')[0];
+      note('시도 ' + a + ': 등급 ' + r.grade + ' dx ' + dx.toFixed(2) + ' · 칩 ' + JSON.stringify(chips.map(c => c.k + c.t)) + ' · cues.ctr 표본 ' + Z.ctr + ' · 합금 ' + s0.aly + '→' + s1.aly);
+      ok(r.bw === 1 && r.guide === true, '시도 ' + a + ': 화면이 신호등(bw 1)으로 시작했다');
+      ok(!!ctr === hit, '시도 ' + a + ': 과녁 칩은 (부드러움 이상 + dx<=6) 일 때만 있다 (hit ' + hit + ', 칩 ' + !!ctr + ')');
+      if (hit) {
+        ok(r.ctrGot === 2 + lv, '과녁 상자 합금 = 2 + 코어 레벨 ' + lv + ' = ' + (2 + lv) + ' (' + r.ctrGot + ')');
+        ok(/^\+\d+$/.test(ctr.t) && +ctr.t.slice(1) === r.ctrGot && ctr.txt === '+' + r.ctrGot, '과녁 칩은 아이콘 + "+N" 뿐 — 글자 없음 (' + ctr.txt + ')');
+        ok(/과녁|Target/.test(ctr.aria) && /과녁|Target/.test(ctr.title), '이름은 이름표(aria-label·title)로만: ' + ctr.aria);
+        ok(!!aly && s1.aly - s0.aly === +aly.t.slice(1) + +ctr.t.slice(1), '저장 합금 증가 ' + (s1.aly - s0.aly) + ' = 화물 칩 ' + aly.t + ' + 과녁 칩 ' + ctr.t);
+        ok(Z.ctr > 0 && Z.ringGold > 0, '비행 중 cues.ctr 가 켜졌고(' + Z.ctr + '표본) 고리가 금빛으로 그려졌다 (금 ' + Z.ringGold + ')');
+        got = { a, n };
+      } else {
+        ok(!aly || s1.aly - s0.aly === +aly.t.slice(1), '과녁이 없으면 합금 증가 = 화물 칩만');
+      }
+      if (!got) { ok(r.ctrGot === 0, '과녁 아님: ctrGot 0'); }
+      await closePod(p);
+    }
+    ok(!!got, '5판 안에 자동조종 입력(진짜 터치)으로 과녁에 내렸다 (시도 ' + (got && got.a) + ')');
+
+    for (const [w, h, name] of [[320, 568, '320'], [640, 360, 'wide']]) {
+      await bootOutpost(p, w, h);
+      await seedBeacon(p, 0);
+      await alyPod(p);
+      await openPod(p);
+      const r = await fly(p, { mode: 'ap', landShot: '10.10-c-land-' + name });
+      await p.sleep(900);
+      await shot(p, '10.10-d-card-' + name);
+      note(name + ': 등급 ' + r.grade + ' · 칩 ' + (await CHIPS(p)).map(c => c.k + c.t).join(' '));
+      await audit(p, '10.10 ' + name + ' 결과 카드');
+      const wide = await p.eval(`document.querySelector('.szf-hs-pd').classList.contains('wide')`);
+      ok(wide === (name === 'wide'), name + ': 레이아웃이 ' + (wide ? '가로' : '세로') + '다');
+      await stress7(p, name);
+      await shot(p, '10.10-e-card7-' + name);
+      await closePod(p);
+    }
+    results.push('10.10');
+  }
+
+  /* ───────── 10.11 비행 중 공사 완료 ───────── */
+  if (want('10.11')) {
+    console.log('— 10.11 비행 중에 신호등이 완공 — 화면이 시작에 본 대로 판정');
+    await bootOutpost(p, 360, 640);
+    await seedBeacon(p, `SZF.now()+3600000`);
+    await alyPod(p);
+    const s0 = await podSave(p);
+    let v = await J(p, `JSON.stringify({bw:SZF.outpostOps.pod.view('m01').bw})`);
+    ok(v.bw === 0, '공사 중이라 view.bw 0');
+    await openPod(p);
+    let s = await state(p);
+    ok(s.bw === 0 && s.ring === null, '시작 때 신호등 없음(bw 0 · 고리 없음) — 공사 중');
+    // 비행 시작 직후 완공 시각을 3초 뒤로 당긴다 — 비행(약 8~12초) 도중에 끝난다
+    await p.eval(`SZF.save.commit(function(x){ x.bs.b.m01.m.forEach(function(q){ if(q[0]==='be') q[3]=SZF.now()+3000; }); }); 1`);
+    await p.eval(BEA_REC);
+    const r = await fly(p, { mode: 'ap', landShot: '10.11-a-land' });
+    const Z = await BEA_GET(p);
+    await shot(p, '10.11-b-result');
+    v = await J(p, `JSON.stringify({bw:SZF.outpostOps.pod.view('m01').bw})`);
+    ok(v.bw === 1, '착륙 뒤에는 신호등이 완성(view.bw 1) — 비행 중에 끝났다');
+    ok(r.bw === 0 && r.ring === null && r.ctrGot === 0, '그래도 이번 판은 시작에 본 0 으로 판정된다 (bw ' + r.bw + ', ctrGot ' + r.ctrGot + ')');
+    ok(Z.guide === 0 && Z.ringN === 0 && Z.ctr === 0, '비행 내내 감속선·고리·과녁 신호가 없다 (그림이 비행 중에 바뀌지 않았다)');
+    const chips = await CHIPS(p), s1 = await podSave(p);
+    ok(!chips.some(c => c.k === 'ctr'), '결과 카드에 과녁 칩이 없다 (' + chips.map(c => c.k + c.t).join(' ') + ')');
+    const aly = chips.filter(c => c.k === 'aly')[0];
+    ok(!!aly && s1.aly - s0.aly === +aly.t.slice(1), '저장 합금 증가 ' + (s1.aly - s0.aly) + ' = 화물 칩 ' + aly.t + ' 뿐');
+    // 연습: 누를 때마다 다시 읽는다 → 이제 1
+    await tapSel(p, '.pd-rrow .prac', '연습 단추');
+    await p.waitFor(`SZF.opPod._state().phase==='hold' || SZF.opPod._state().phase==='fly'`, 3000);
+    s = await state(p);
+    ok(s.kind === 'prac' && s.bw === 1 && !!s.ring, '연습 비행은 시작할 때 새로 읽는다: bw 1 · 고리 있음 (kind ' + s.kind + ')');
+    await shot(p, '10.11-c-practice');
+    await closePod(p);
+    // 다음 진짜 포드도 1
+    await alyPod(p);
+    await openPod(p);
+    s = await state(p);
+    ok(s.kind === 'real' && s.bw === 1 && !!s.ring, '다음 진짜 포드는 시작 때 1: 고리가 보인다');
+    await closePod(p);
+    results.push('10.11');
+  }
+
+  if (results.length === 0) throw new Error('포드 검사 실패: 실행된 묶음이 0 이다 — ONLY=' + JSON.stringify(ONLY) + ' 에 맞는 묶음이 없다 (10.1~10.11)');
   console.log('묶음 통과: ' + results.join(', '));
 }

@@ -16,9 +16,9 @@ const clamp = H.clamp, el = H.el, ic = H.ic;
 
 if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
   ko:{ 'op.fm.title':'온실', 'op.fm.tray':'트레이 {n}', 'op.fm.plant':'심기', 'op.fm.empty':'빈 트레이', 'op.fm.ripe':'익었어요', 'op.fm.left':'{t} 남음',
-    'op.fm.sweep':'훑어서 수확', 'op.fm.locked':'수확 {n}번 뒤에 열려요', 'op.fm.first':'첫 수확! 자료 +1' },
+    'op.fm.sweep':'훑어서 수확', 'op.fm.locked':'수확 {n}번 뒤에 열려요', 'op.fm.first':'첫 수확! 자료 +1', 'op.fm.bump':'풍작 ×{m} · {h}시간' },
   en:{ 'op.fm.title':'Greenhouse', 'op.fm.tray':'Tray {n}', 'op.fm.plant':'Plant', 'op.fm.empty':'Empty tray', 'op.fm.ripe':'Ripe', 'op.fm.left':'{t} left',
-    'op.fm.sweep':'Swipe to harvest', 'op.fm.locked':'Opens after {n} harvests', 'op.fm.first':'First harvest! Data +1' }
+    'op.fm.sweep':'Swipe to harvest', 'op.fm.locked':'Opens after {n} harvests', 'op.fm.first':'First harvest! Data +1', 'op.fm.bump':'Bumper ×{m} · {h}h' }
 });
 
 const K = (x, y, tr) => x + ',' + y + '#' + tr;
@@ -61,6 +61,9 @@ function start(id, o, sweepMode){
   ui.press(arB, () => toggleAuto());
   foot.append(arB, allB);
   wrap.append(head, list, seeds, foot);
+  /* 황금 수확 입구(OUTPOST_YARD.md 5.6): 머리줄 바로 아래 44px 전체 폭 줄. st.avail 이 아니면 DOM 에 없다 — 첫 5분의 카드는 그대로 */
+  const bumpB = el('button', 'fm-bump'); bumpB.type = 'button';
+  ui.press(bumpB, () => onBump());
   const fxHost = el('div', 'fm-fxh'); R.append(fxHost);
   Q.fx = H.mkFx(fxHost);
 
@@ -170,12 +173,73 @@ function start(id, o, sweepMode){
     allB.classList.toggle('no', !ripeN);
     allB.classList.toggle('hot', ripeN > 0);
     paintSeeds();
+    paintBump(gl);
     const cap = Q.v.st && Q.v.st.food ? Q.v.st.food.cap : 0;
     chip.querySelector('b').textContent = String(Math.floor(Q.v.base.f || 0));
     chip.querySelector('u').textContent = cap ? '/' + Math.floor(cap) : '';
     const on = Q.v.bs.ar !== 0;
     arB.classList.toggle('on', on); arB.setAttribute('aria-pressed', String(on));
     if(Q.focus && !Q.focused){ Q.focused = true; const c = list.querySelector('.fm-gh[data-k="' + Q.focus + '"]'); if(c && c.scrollIntoView) c.scrollIntoView({ block: 'center' }); c && c.classList.add('hl'); }
+  }
+
+  /* ───── 황금 수확 입구 ───── */
+  function bumpState(){
+    if(!SZF.opGold || !SZF.opGold.open || !Z.bump || !Q.v || !Q.v.base) return null;
+    try{ return Z.bump.state(Q.v.base, Q.v.env, now(), Q.v.bs); }catch(e){ return null; }
+  }
+  const IDLE_ICON = { power: 'power', water: 'water', crew: 'crew', link: 'link' };
+  function idleWord(gl){                         /* 쉬는 온실의 지금 상태 낱말: 전력 · 물 · 일꾼 · 연결 */
+    const tiles = (Q.v.st && Q.v.st.tiles) || {};
+    for(let i = 0; i < gl.length; i++){
+      const st = tiles[gl[i].x + ',' + gl[i].y];
+      if(!st || st === 'work') continue;
+      if(st === 'link') return 'link';
+      if(st.indexOf('idle:') === 0) return st.slice(5);
+      return 'off';
+    }
+    return 'off';
+  }
+  function paintBump(gl){
+    const st = bumpState();
+    if(!st || !st.avail){
+      if(bumpB.parentNode){ bumpB.remove(); wrap.classList.remove('has-bump'); }
+      Q.bumpKey = ''; return;
+    }
+    const mode = st.active ? 'active' : (st.work ? 'ready' : 'idle');
+    let label, icn = 'gold';
+    if(mode === 'active') label = t('op.fm.bump', { m: (+st.grow || 1).toFixed(2), h: Math.max(1, Math.ceil(((+st.endMs || 0) - now()) / 3600000)) });
+    else label = t('op.gd.title');
+    const word = mode === 'idle' ? idleWord(gl) : '';
+    if(mode === 'idle') icn = IDLE_ICON[word] || 'gh';
+    Q.bumpWord = word;
+    const key = mode + '|' + label + '|' + icn;
+    if(key !== Q.bumpKey){
+      Q.bumpKey = key;
+      bumpB.className = 'fm-bump ' + mode;
+      bumpB.innerHTML = ic(icn, 24) + '<b class="lb"></b>';
+      bumpB.querySelector('.lb').textContent = label;
+      bumpB.setAttribute('aria-label', label);
+    }
+    bumpB.dataset.mode = mode;
+    if(!bumpB.parentNode){ wrap.insertBefore(bumpB, list); wrap.classList.add('has-bump'); }
+  }
+  function onBump(){
+    if(Q.busy) return;
+    const st = bumpState();
+    if(!st || !st.avail) return;
+    stopDemo();
+    if(!st.active && !st.work){                  /* 쉬는 온실: 놀이를 열지 않고 지금 상태를 한 줄로 */
+      H.sfx('opHFail'); H.hap(8); H.wiggle(bumpB);
+      const w = Q.bumpWord || 'off';
+      ui.toast({ icon: IDLE_ICON[w] || 'gh', text: t('op.st.' + w), ms: 1800 });
+      return;
+    }
+    H.sfx('opHPop'); H.hap(8);
+    Q.busy = true;
+    const h = SZF.opGold.open(id, { from: 'farm', onDone: () => { Q.busy = false; if(live === Q) refresh(true); } });
+    if(!h || live !== Q){ Q.busy = false; return; }
+    /* 놀이가 안 열렸으면(시작을 거절당함) busy 를 바로 푼다 */
+    if(!SZF.opGold.isOpen()) Q.busy = false;
   }
 
   /* ───── 누르기 ───── */

@@ -227,7 +227,7 @@ test('읽기 전용·더 새 판: research.buy · fab.take · seen 은 why none 
   // ② 더 새 개척지 판(bs.v 3): 규칙이 모르는 bs 는 읽지도 쓰지도 않는다
   const b = boot(); const Y = b.Z;
   setup(Y, [{ id: 'm01', m: BAL, kq: 1.5 }], { dat: 500 });
-  Y.save.commit((s) => { s.bs.v = 3; });
+  Y.save.commit((s) => { s.bs.v = 4; });
   const raw2 = rawSave(b.st), rev2 = Y.save.get().rev;
   const P = Y.outpostOps;
   assert.deepEqual(P.research.buy('m01', 'cell'), { ok: false, why: 'none' });
@@ -235,7 +235,7 @@ test('읽기 전용·더 새 판: research.buy · fab.take · seen 은 why none 
   assert.deepEqual(P.seen(8), { ok: false, why: 'none' });
   assert.equal(P.research.view('m01'), null);
   assert.equal(rawSave(b.st), raw2); assert.equal(Y.save.get().rev, rev2);
-  assert.equal(bs(Y).v, 3, 'sanitize 는 더 새 판 bs 를 그대로 둔다');
+  assert.equal(bs(Y).v, 4, 'sanitize 는 더 새 판 bs 를 그대로 둔다');
 });
 
 /* ═════════════════════════ fab.take ═════════════════════════ */

@@ -85,6 +85,18 @@ function makeRng(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+/* 과녁 상자(OUTPOST_YARD.md 3): 사람 모델이 부드러움 이상 + 중앙 6 이내로 내리는 비율. 신호등이 있어도 물리는 같다 */
+export function ctrShare(P, id, skill, N, assist = 0) {
+  let hit = 0, soft = 0;
+  for (let n = 0; n < N; n++) {
+    const h = humanFlight(P, P.seedOf(n), id, assist, skill, (n * 7919 + skill * 101 + assist * 13 + 5) >>> 0);
+    const g = P.grade(h.ps, assist);
+    if (g.g >= 1) soft++;
+    if (P.ctrOf(g.g, g.dx, 1, 1) > 0) hit++;
+  }
+  return { hit: hit / N, soft: soft / N };
+}
+
 /* ───────── 보고서 ───────── */
 function report(N, md) {
   const P = loadPod();
@@ -120,6 +132,10 @@ function report(N, md) {
     }
     out.push([as, P.world(id).ga, sk, (c[0] / N).toFixed(2), (c[1] / N).toFixed(2), (c[2] / N).toFixed(2), (t / N).toFixed(1)].join('\t'));
   });
+  out.push('');
+  out.push('# 과녁 상자 비율 (부드러움 이상 + 중앙 6 이내 / 부드러움 이상 전체)');
+  out.push('id\tga\tskill\t과녁\t부드러움 이상');
+  ['m23', 'm01', 'm24'].forEach((id) => [1, 3].forEach((sk) => { const c = ctrShare(P, id, sk, N); out.push([id, P.world(id).ga, sk, c.hit.toFixed(3), c.soft.toFixed(3)].join('\t')); }));
   console.log(out.join('\n'));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -53,7 +53,7 @@ const S = (o) => Z0.sanitize(o);
 /* ───────── ① sanitize ───────── */
 test('emptyBs: 새 키 20개가 전부 0 이고 숫자다, v 는 1', () => {
   const e = Z0.emptyBs();
-  assert.equal(e.v, 1); assert.equal(Z0.V, 2);
+  assert.equal(e.v, 1); assert.equal(Z0.V, 3);
   KEYS.forEach((k) => { assert.equal(e[k], 0, k); });
   assert.equal(KEYS.length, 20);
   KEYS.forEach((k) => assert.ok(k.length <= 16));
@@ -154,10 +154,10 @@ test('sanitize: 입력이 객체가 아니면 emptyBs, 입력은 바뀌지 않�
   assert.equal(J(S({ v: 1 })), J(Z0.emptyBs()));
 });
 
-test('sanitize: bs.v > 2 (더 새 판)은 한 바이트도 안 바뀌고 같은 객체다', () => {
-  const fut = { v: 3, dyn: 3, dys: 9, pod_dn: 7, rv_0: 99999999, zz: { a: 1 }, b: {} };
+test('sanitize: bs.v > 3 (더 새 판)은 한 바이트도 안 바뀌고 같은 객체다', () => {
+  const fut = { v: 4, dyn: 3, dys: 9, pod_dn: 7, rv_0: 99999999, zz: { a: 1 }, b: {} };
   const out = S(fut);
-  assert.equal(out, fut); assert.equal(J(out), J({ v: 3, dyn: 3, dys: 9, pod_dn: 7, rv_0: 99999999, zz: { a: 1 }, b: {} }));
+  assert.equal(out, fut); assert.equal(J(out), J({ v: 4, dyn: 3, dys: 9, pod_dn: 7, rv_0: 99999999, zz: { a: 1 }, b: {} }));
 });
 
 test('옛 safeExtra 규칙(숫자·불린·64자 이하 문자열만 통과)을 지나도 20개 키 값은 그대로', () => {
@@ -330,14 +330,14 @@ test('기존 put 호출(d 에 aly·dat 만)은 prp·kit 를 건드리지 않는�
 /* ───────── ④ v>1 · 전쟁 페이지 ───────── */
 test('v>1 저장: _play.tx 는 none 으로 실패하고 저장은 바이트 그대로', () => {
   const { Z, st } = boot(); withColony(Z);
-  Z.save.commit((s) => { s.bs = { v: 3, pod_dn: 9, dyn: 1, q: { a: 1 }, b: {} }; });
+  Z.save.commit((s) => { s.bs = { v: 4, pod_dn: 9, dyn: 1, q: { a: 1 }, b: {} }; });
   const raw = st.get('szf_save'), bs0 = J(Z.save.get().bs);
   const r = Z.outpostOps._play.tx(null, false, (c) => { Z.outpostOps._play.put(c, null, c.bs, { aly: 5 }); return { ok: true }; });
   assert.deepEqual(r, { ok: false, why: 'none' });
   assert.equal(st.get('szf_save'), raw);
   assert.equal(J(Z.save.get().bs), bs0);
   const bs = Z.save.get().bs;
-  assert.equal(bs.v, 3); assert.equal(bs.pod_dn, 9); assert.equal(bs.dyn, 1); assert.equal(J(bs.q), '{"a":1}');   // 값은 그대로(코어 fill 이 빠진 옛 키를 채울 뿐)
+  assert.equal(bs.v, 4); assert.equal(bs.pod_dn, 9); assert.equal(bs.dyn, 1); assert.equal(J(bs.q), '{"a":1}');   // 값은 그대로(코어 fill 이 빠진 옛 키를 채울 뿐)
 });
 
 test('전쟁 페이지(22·36·37 없음): 20개 키가 있는 저장이 커밋을 지나도 bs 가 바이트 그대로', () => {

@@ -26,7 +26,9 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'op.ui.labRate':'자료 +{n}/h', 'op.ui.capChip':'상한', 'op.ui.research':'연구', 'op.ui.fabNext':'다음 키트 {t}', 'op.ui.fabShelf':'선반에 키트 {n}개',
     'op.ui.fabStall':'수령하면 다시 만들어요', 'op.ui.fabTake':'키트 꺼내기', 'op.ui.kitFull':'키트가 가득이에요', 'op.ui.kitGot':'키트 +{n}',
     'op.ui.mirOn':'패널 {n}장 전력 +50%', 'op.ui.mirNone':'옆에 패널이 없어요', 'op.ui.newCards':'새 건물이 열렸어요', 'op.ui.needGuide':'안내를 마치면 열려요',
-    'op.help.lab':'자료·연구', 'op.help.fab':'키트', 'op.help.mir':'옆 패널 +50%'
+    'op.help.lab':'자료·연구', 'op.help.fab':'키트', 'op.help.mir':'옆 패널 +50%',
+    'op.help.bea':'포드 과녁 · 감속선', 'op.help.gar':'탐사차 전지 +2',
+    'op.ui.beaOn':'감속선 · 손으로 내리면 과녁 보너스', 'op.ui.garOn':'전지 +2 · 별 셋 여유 +1', 'op.ui.bumpOn':'풍작 ×{m} · {h}시간'
   },
   en:{
     'op.ui.open':'Outpost', 'op.ui.remote':'Builder drones run from orbit. Signals arrive late', 'op.ui.power':'Power', 'op.ui.water':'Water', 'op.ui.food':'Food',
@@ -41,7 +43,9 @@ if(SZF.i18n && SZF.i18n.add) SZF.i18n.add({
     'op.ui.labRate':'Data +{n}/h', 'op.ui.capChip':'cap', 'op.ui.research':'Research', 'op.ui.fabNext':'Next kit {t}', 'op.ui.fabShelf':'{n} on the shelf',
     'op.ui.fabStall':'Collect to resume', 'op.ui.fabTake':'Take kits', 'op.ui.kitFull':'Kits are full', 'op.ui.kitGot':'Kits +{n}',
     'op.ui.mirOn':'{n} panels: power +50%', 'op.ui.mirNone':'No panel next to it', 'op.ui.newCards':'New buildings unlocked', 'op.ui.needGuide':'Opens after the guide',
-    'op.help.lab':'Data · Research', 'op.help.fab':'Kits', 'op.help.mir':'Panel +50%'
+    'op.help.lab':'Data · Research', 'op.help.fab':'Kits', 'op.help.mir':'Panel +50%',
+    'op.help.bea':'Pod target · brake line', 'op.help.gar':'Rover battery +2',
+    'op.ui.beaOn':'Brake line · target bonus on hand landings', 'op.ui.garOn':'Battery +2 · easier 3 stars', 'op.ui.bumpOn':'Bumper ×{m} · {h}h'
   }
 });
 
@@ -85,11 +89,18 @@ function closeBub(){
   if(S.bub){ S.bub = null; renderBubble(); }
 }
 
-const TRAY = ['sol', 'tube', 'bat', 'hab', 'gh', 'drill', 'tank', 'elec', 'smelt', 'lab', 'fab', 'mir', 'rtg'];
-const PRE = { bat: 'sol', hab: 'sol', drill: 'vein', tank: 'drill', elec: 'drill', smelt: 'hab', gh: 'hab', rtg: 'sol', lab: 'hab', fab: 'smelt', mir: 'sol' };
+const TRAY = ['sol', 'tube', 'bat', 'hab', 'gh', 'drill', 'tank', 'elec', 'smelt', 'lab', 'fab', 'mir', 'bea', 'gar', 'rtg'];
+/* 네 번째 조각의 두 카드(착륙 신호등·탐사차고)는 안내가 끝나고 작전판이 열린 뒤에만 트레이에 있다 — 그 전의 트레이·도움말은 예전과 같다.
+   '먼저 이것'은 모듈이 아니라 놀이(pod·rover) → 선 아이콘으로 그린다 */
+const PRE = { bat: 'sol', hab: 'sol', drill: 'vein', tank: 'drill', elec: 'drill', smelt: 'hab', gh: 'hab', rtg: 'sol', lab: 'hab', fab: 'smelt', mir: 'sol', bea: 'pod', gar: 'rover' };
+const YARD2 = ['bea', 'gar'];
 /* 세 번째 조각 카드 — nw(본 것) 비트. 안내가 끝나기 전에는 잠겨 있고, 열린 뒤 처음 무장하면 점이 꺼진다 */
-const NEWBIT = { lab: 1, fab: 2, mir: 4 };
+const NEWBIT = { lab: 1, fab: 2, mir: 4, bea: 1, gar: 2 };
+const NEWKEY = { bea: 'nw2', gar: 'nw2' };   /* 네 번째 조각의 본 것 비트는 새 키(nw 는 0..15 로 잘려 있어 옛 페이지가 깎는다) */
 const NEWIDS = ['lab', 'fab', 'mir'];
+/* 본 것 판정은 이 도우미 하나로(마스크로 NEWBIT 를 직접 쓰지 말 것) — 읽기는 seenOf, 쓰기는 ops().seen(NEWBIT[id], NEWKEY[id]) */
+const seenOf = (v, id) => (((NEWKEY[id] === 'nw2' ? v.nw2 : v.nw) | 0) & NEWBIT[id]);
+const yardOn = v => !!(v && !v.gate && (((v.bs && v.bs.tut) | 0) & 16));
 const NUDGED = new Set();   /* 이번 페이지에서 알려 준 카드 — 알림 자체는 계정에 한 번(nw 비트)이고, 이 집합은 다시 읽기 전까지 되풀이를 막는다 */
 const NEWDOT = new Set();   /* 알림을 기록(seen)한 카드 — 새로 읽기 전까지 무장할 때까지 NEW 점을 남긴다 */
 const kitMax = () => ((OD().BUILD && OD().BUILD.kitMax) | 0) || 6;
@@ -430,6 +441,7 @@ function render(){
   const ripeSet = new Set();
   try{ Z().farm.ripe(v.base, v.env, t0).forEach(r => ripeSet.add(K(r.x, r.y) + '#' + r.tray)); }catch(_){}
   S.modMap = modMap; S.ripeSet = ripeSet;
+  try{ S.bumpSt = Z().bump ? Z().bump.state(v.base, v.env, t0, v.bs) : null; }catch(_){ S.bumpSt = null; }
   S.hasGh = false; modMap.forEach(p => { if(p.id === 'gh') S.hasGh = true; });
   const night = nn.night;
   const nextRing = (envA.lv < 5 && Z().RING) ? Z().RING[envA.lv] : -1;
@@ -508,7 +520,14 @@ function render(){
     });
   }
   /* 도움말 둘째 줄 — 안내가 끝난 뒤에만 */
-  if(S.hbLang !== SZF.lang){
+  /* 네 번째 조각의 두 낱말은 그 카드가 트레이에 있을 때만 줄에 있다(안내 중의 도움말은 예전과 같다) */
+  let hbCh = false;
+  YARD2.forEach(id => {
+    const has = !!S.tray[id], cur = E.hbNew.querySelector('.k[data-id="' + id + '"]');
+    if(has && !cur){ const k = el('span', 'k', ic(id, 16) + '<b></b>'); k.dataset.id = id; E.hbNew.append(k); hbCh = true; }
+    else if(!has && cur){ cur.remove(); hbCh = true; }
+  });
+  if(S.hbLang !== SZF.lang || hbCh){
     S.hbLang = SZF.lang;
     E.hbNew.querySelectorAll('.k').forEach(k => { k.querySelector('b').textContent = t('op.help.' + k.dataset.id); });
   }
@@ -587,6 +606,7 @@ function paintMod(cs, p, tile, t0, modMap, shadeF, night, first, dones, powered,
     }
     ['build', 'moving', 'idle', 'off', 'link'].forEach(s => cs.spr.classList.toggle('is-' + s, s === state));
     cs.spr.classList.toggle('is-work', !state);
+    cs.spr.classList.toggle('is-bump', id === 'gh' && !state && !!(S.bumpSt && S.bumpSt.active));   /* 풍작 중 일하는 온실 — 옅은 금빛 반짝임(CSS) */
   }
   if(!cs.ovr){ cs.ovr = el('div', 'szf-op-mo'); cs.el.append(cs.ovr); cs.ovr.dataset.k = k; }
   const o = cs.ovr;
@@ -787,6 +807,7 @@ function renderAct(v){
   const ripe = (v.badge && v.badge.ripe) | 0;
   E.aHv.hidden = !(S.ripeSet && (S.ripeSet.size > 0 || S.hasGh));
   E.aHv.classList.toggle('ripe', ripe > 0);
+  E.aHv.classList.toggle('gold', ripe === 0 && !!(S.bumpSt && S.bumpSt.ready));   /* 익은 것이 없고 풍작 놀이가 준비됐다 — 햇빛 단추의 먼지 점과 같은 모양·자리 */
   E.aHv.querySelector('.dt').textContent = ripe > 0 ? String(ripe) : '';
   renderBoardBtn(v);
   /* 수령: 쌓인 것이 있으면 자원 아이콘 + 수량(허브와 같은 얼굴), 없으면 다음 한 알까지의 시간 */
@@ -876,12 +897,13 @@ function sunTier(env){
   const E2 = OD().ECON || {}, phi = +(env && env.phi) || 0;
   return phi < (E2.solarPhiMin || .1) ? 2 : phi < (E2.rtgPhiBelow || .5) ? 1 : 0;
 }
-function trayIds(env){
+function trayIds(env, v){
   const tier = sunTier(env);
   /* 세 순서 모두 TRAY 한 줄에서 나온다 — 모듈을 더하면 TRAY 만 고친다 */
   /* 집광 거울은 햇빛이 모자란 땅(φ < mirPhiMin)에서 값을 못 하므로 카드를 숨긴다 */
   const mirMin = (OD().ECON && OD().ECON.mirPhiMin) || .4;
-  const base = TRAY.filter(id => id !== 'rtg' && !(id === 'mir' && (+(env && env.phi) || 0) < mirMin));
+  const y2 = yardOn(v);
+  const base = TRAY.filter(id => id !== 'rtg' && !(id === 'mir' && (+(env && env.phi) || 0) < mirMin) && !(YARD2.indexOf(id) >= 0 && !y2));
   if(tier === 2) return ['rtg'].concat(base.filter(id => id !== 'sol' && id !== 'bat'), ['sol', 'bat']);
   if(tier === 1){ base.splice(base.indexOf('sol') + 1, 0, 'rtg'); return base; }
   return base;
@@ -897,7 +919,7 @@ function renderTray(v){
   const cx = cxOf();
   let probe = null;
   for(const cs of S.list){ if(cs.kind === 'free'){ probe = cs; break; } }
-  const ids = trayIds(v.env);
+  const ids = trayIds(v.env, v);
   const key = ids.join(',') + '|' + SZF.lang;
   if(S.trayKey !== key){
     S.trayKey = key; E.tray.innerHTML = ''; S.tray = {};
@@ -936,9 +958,9 @@ function renderTray(v){
     c.querySelector('.kt').hidden = !cost.kit;
     const pre = preOf(id);
     const pr = c.querySelector('.pr');
-    if(locked && pre && pr.dataset.p !== pre){ pr.dataset.p = pre; const line = pre === 'vein' || pre === 'guide'; pr.innerHTML = (line || !art()) ? ic(line ? pre : 'lock', 14) : ''; if(!line){ const s2 = art().module(pre, {}); if(s2){ pr.innerHTML = ''; pr.append(s2); } } }
+    if(locked && pre && pr.dataset.p !== pre){ pr.dataset.p = pre; const line = pre === 'vein' || pre === 'guide' || pre === 'pod' || pre === 'rover'; pr.innerHTML = (line || !art()) ? ic(line ? pre : 'lock', 14) : ''; if(!line){ const s2 = art().module(pre, {}); if(s2){ pr.innerHTML = ''; pr.append(s2); } } }
     if(NEWBIT[id]){
-      const isNew = !locked && !v.gate && !maxed && (NEWDOT.has(id) || (!((v.nw | 0) & NEWBIT[id]) && !NUDGED.has(id)));
+      const isNew = !locked && !v.gate && !maxed && (NEWDOT.has(id) || (!seenOf(v, id) && !NUDGED.has(id)));
       c.classList.toggle('has-new', isNew);
       c.dataset.new = isNew ? '1' : '';
     }
@@ -963,7 +985,7 @@ function nudgeNew(v, ids){
   if(layerAbove() || performance.now() - (S.trayTouch || 0) < 1500) return;
   fresh.forEach(id => {
     NUDGED.add(id);
-    try{ ops().seen(NEWBIT[id]); }catch(_){}
+    try{ ops().seen(NEWBIT[id], NEWKEY[id]); }catch(_){}
     NEWDOT.add(id);     /* 읽기 전용 저장(seen 이 ok:false)이어도 점은 남긴다 — 안 그러면 알림 한 번 뒤 다음 그리기에서 사라진다 */
   });
   S.nudged.push.apply(S.nudged, fresh);
@@ -1180,6 +1202,9 @@ function onCard(id){
   /* 잠김·최대·부족을 먼저 알려 준다 */
   if(c && c.classList.contains('is-lock')){
     const pre0 = preOf(id);
+    if(pre0 === 'pod' || pre0 === 'rover'){   /* 놀이를 먼저 — 일반 문장 대신 그 놀이의 안내 한 줄 + 작전판 단추를 한 번 맥박 */
+      deny(pre0 === 'pod' ? 'needPod' : 'needRover'); fx().wiggle(c); pulseBtn(S.e.aBd); return;
+    }
     deny('locked', pre0 === 'vein' ? t('op.ui.needSurvey') : pre0 === 'guide' ? t('op.ui.needGuide') : t('op.ui.need', { m: t('op.mod.' + (pre0 || id)) }));
     fx().wiggle(c); if(pre0 === 'vein') pulseBtn(S.e.aSv); return;
   }
@@ -1198,8 +1223,8 @@ function markSeen(id){
   const bit = NEWBIT[id];
   if(!bit) return;
   NEWDOT.delete(id); NUDGED.add(id);
-  if(!S.v || ((S.v.nw | 0) & bit)) return;
-  try{ ops().seen(bit); }catch(_){}
+  if(!S.v || seenOf(S.v, id)) return;
+  try{ ops().seen(bit, NEWKEY[id]); }catch(_){}
 }
 function pulseBtn(b){ if(b && !b.hidden) fx().pop(b, 1.12); }
 function cancelPend(){
@@ -1359,6 +1384,7 @@ function renderBubble(){
     bt('rm', 'close', t('op.ui.cancelBuild'), () => doRemove(b.x, b.y));
   } else {
     if(p.id === 'gh' && p.built) bt('farm', 'ripe', t('op.ui.harvest'), () => openFarm(b.x, b.y));
+    if(p.built && xt.go) bt('go ' + xt.go, xt.go, t('op.bd.' + xt.go), () => openPlay(xt.go));
     if(p.built) bt('mv', 'move', t('op.ui.move'), () => { S.moveFrom = { x: b.x, y: b.y }; S.bub = null; S.rmArm = false; sfx('opLift'); render(); });
     const rm = bt('rm' + (S.rmArm ? ' arm' : ''), S.rmArm ? 'check' : 'trash', t('op.ui.remove'), () => {
       if(!S.rmArm){ S.rmArm = true; clearTimeout(S.rmT); S.rmT = setTimeout(() => { if(S){ S.rmArm = false; S.bubKey = ''; schedule(); } }, 3000); S.bubKey = ''; render(); return; }
@@ -1379,9 +1405,19 @@ function placeBub(bub, b, below){
 }
 /* 새 건물 셋의 말풍선 내용(OUTPOST_LAB.md 4.2) — 값·상태는 모두 view() 가 준 것 그대로 읽는다. key 는 다시 그릴 때를 정한다 */
 function bubExtra(p, tile){
-  const o = { key: '', ln: [], lab: false, labDot: false, take: 0 };
+  const o = { key: '', ln: [], lab: false, labDot: false, take: 0, go: '' };
   const v = S.v;
-  if(!p.built || p.moving || !NEWBIT[p.id]) return o;
+  if(!p.built || p.moving) return o;
+  if(p.id === 'gh'){   /* 온실: 풍작 중이면 한 줄(온실은 NEWBIT 에 없어 따로 가지) */
+    const bs = S.bumpSt;
+    if(bs && bs.active){
+      const h = Math.max(1, Math.ceil((bs.endMs - now()) / 3600000));
+      o.ln.push(t('op.ui.bumpOn', { m: bs.grow.toFixed(2), h }));
+      o.key = 'G' + bs.q + 'h' + h;
+    }
+    return o;
+  }
+  if(!NEWBIT[p.id]) return o;
   if(p.id === 'lab'){
     const st = v.st || {}, rate = +((st.rateCapped || {}).dat) || 0, raw = +((st.rate || {}).dat) || 0;
     const cap = raw > rate + 1e-6, work = tile === 'work';
@@ -1407,8 +1443,21 @@ function bubExtra(p, tile){
     const n = ((v.st && v.st.glints) || []).filter(g => g[1] === mk).length;
     o.ln.push(n > 0 ? t('op.ui.mirOn', { n }) : t('op.ui.mirNone'));
     o.key = 'M' + n;
+  } else if(p.id === 'bea' || p.id === 'gar'){
+    /* 일하는 중(연결·공사 끝)이어야 말풍선 한 줄과 놀이 단추가 있다 — 건물이 곧 입구 */
+    if(tile === 'work'){ o.ln.push(t(p.id === 'bea' ? 'op.ui.beaOn' : 'op.ui.garOn')); o.go = p.id === 'bea' ? 'pod' : 'rover'; }
+    o.key = 'Y' + (o.go ? 1 : 0);
   }
   return o;
+}
+/* 신호등·차고 말풍선의 놀이 단추 — 말풍선을 닫고 그 놀이 화면을 연다(놀이가 닫히면 기지 화면은 사건·1초 시계로 스스로 다시 그린다) */
+function openPlay(kind){
+  const m = kind === 'pod' ? SZF.opPod : SZF.opRover;
+  closeBub();
+  if(m && typeof m.open === 'function'){
+    m.open(S.id, { from: 'base' });
+    if(typeof m.isOpen !== 'function' || m.isOpen()){ sfx('opSel'); hap(6); }
+  }
 }
 function openLab(){
   const L = SZF.opLab;
@@ -1660,6 +1709,8 @@ function openSolar(){
 function openHarvest(){
   closeHelp();
   const m = SZF.opFarm;
+  /* 익은 것이 없는데 풍작 놀이가 열려 있으면 '익은 것이 없어요' 대신 온실 카드를 연다(그 안에 금빛 줄이 있다) */
+  if(S.ripeSet.size === 0 && S.bumpSt && S.bumpSt.avail && m && typeof m.open === 'function'){ m.open(S.id, { onDone: after }); return; }
   if(m && typeof m.sweep === 'function'){ m.sweep(S.id, { onDone: after }); return; }
   const picks = [];
   try{ Z().farm.ripe(S.v.base, S.v.env, now()).forEach(r => picks.push({ x: r.x, y: r.y, tray: r.tray })); }catch(_){}

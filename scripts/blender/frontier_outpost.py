@@ -1494,6 +1494,64 @@ def mir():
     anchor('mir', 'face', project_later((0, 0.06, H0 + 0.98)))
 
 
+def bea():
+    """착륙 신호등 — 낮은 육각 받침 · 붉고 흰 줄무늬 돛대 · 앞 호에 초록 안내등 셋 · 꼭대기 작은 접시와 청록 빛."""
+    foot_round(0.80)
+    cyl(0.68, 0.12, (0, 0, H0 + 0.06), P('slate', coat=0.6), bevel=0.03, verts=6)
+    cyl(0.58, 0.04, (0, 0, H0 + 0.14), P('ivory', coat=0.9), bevel=0.01, verts=6)
+    cyl(0.17, 0.10, (0, 0, H0 + 0.18), P('graphite', coat=0.6), bevel=0.02, verts=24)
+    n = 4
+    seg = 0.27
+    for i in range(n):
+        z0 = H0 + 0.22 + i * seg
+        cyl(0.125, seg, (0, 0, z0 + seg / 2), P('tomato' if i % 2 == 0 else 'white', coat=0.9), bevel=0.012, verts=28)
+    ztop = H0 + 0.22 + n * seg
+    cyl(0.16, 0.08, (0, 0, ztop + 0.04), P('graphite', coat=0.6), bevel=0.015, verts=24)
+    capsule((0, 0, ztop + 0.06), (0, 0, ztop + 0.30), 0.035, CHROME())
+    # 접시: 앞(-y)·위를 향해 기운 작은 접시 + 청록 안쪽 + 급전 뿔 끝의 청록 빛
+    d = group("beadish", rot=(rad(38), 0, 0), loc=(0, 0.02, ztop + 0.36))
+    cone(0.05, 0.34, 0.13, (0, 0, 0), P('white', coat=0.95), parent=d)
+    cyl(0.30, 0.025, (0, 0, 0.06), mat('beatl', (0.02, 0.80, 0.74), rough=0.3, coat=0.8, emit=(0.02, 0.8, 0.74), estr=0.9), bevel=0.0, verts=40, parent=d)
+    torus(0.34, 0.03, (0, 0, 0.065), P('white', coat=0.95), parent=d)
+    capsule((0, 0, 0.06), (0, 0, 0.28), 0.022, CHROME(), parent=d)
+    sph(0.09, (0, 0, 0.30), glow('beaglow', (0.10, 0.95, 0.88), 4.0), parent=d, seg=20)
+    # 초록 안내등 셋(앞 호) — 세기를 낮춰 흰색으로 날아가지 않게
+    for a, r in ((205, 0.52), (270, 0.50), (335, 0.52)):
+        x, y = r * math.cos(rad(a)), r * math.sin(rad(a))
+        cyl(0.06, 0.12, (x, y, H0 + 0.20), P('graphite', coat=0.6), bevel=0.01, verts=16)
+        sph(0.13, (x, y, H0 + 0.35), glow('bealamp', (0.10, 0.85, 0.22), 1.1), seg=20)
+
+
+def _arch(R, L, sz, m, y):
+    """반원통을 위로 늘린 아치(sz 배) — 낮은 격납고가 정면에서 아치 문으로 읽히게."""
+    o = half_barrel(R, L, 0.0, m)
+    o.scale = (1, 1, sz)
+    o.location = (0, y, H0)
+    return o
+
+
+def gar():
+    """탐사차고 — 낮은 반원통 격납고(흰 몸통 · 주황 띠), 어두운 출입구와 그 앞으로 코를 내민 작은 탐사차(바퀴 둘 보임)."""
+    foot_box(1.5, 1.46)
+    L = 0.64
+    sz = 1.5
+    _arch(0.70, L, sz, P('white', coat=0.95), 0.0)
+    _arch(0.725, 0.16, sz, P('orange', coat=0.9), 0.10)      # 지붕 띠
+    f = -L / 2
+    _arch(0.55, 0.03, sz, P('orange', coat=0.9), f - 0.005)   # 문 테두리
+    _arch(0.45, 0.03, sz, DARK(), f - 0.03)                   # 어두운 문
+    # 탐사차 코: 문 앞으로 내민 몸통 + 바퀴 둘 + 전조등 둘
+    cream = P('cream', coat=0.9)
+    yc = f - 0.17
+    box((0.50, 0.42, 0.22), (0, yc, H0 + 0.26), cream, bevel=0.06)
+    box((0.40, 0.28, 0.07), (0, yc + 0.02, H0 + 0.40), P('graphite', coat=0.6), bevel=0.02)
+    box((0.34, 0.04, 0.12), (0, yc - 0.21, H0 + 0.29), DARK(), bevel=0.012)
+    for sx in (-1, 1):
+        cyl(0.16, 0.13, (sx * 0.30, yc, H0 + 0.16), RUBBER(), rot=(0, rad(90), 0), bevel=0.02, verts=28)
+        cyl(0.08, 0.145, (sx * 0.30, yc, H0 + 0.16), P('mustard', coat=0.9), rot=(0, rad(90), 0), bevel=0.01, verts=20)
+        sph(0.055, (sx * 0.12, yc - 0.215, H0 + 0.30), glow('garlamp', (1.0, 0.92, 0.45), 4.0), scale=(1, 0.6, 1), seg=16)
+
+
 # ════════════ 렌더 ════════════
 _PROJ = []
 
@@ -1516,12 +1574,13 @@ TOYS = {
     'gem': (gem, False), 'rvr_s': (rvr_s, False), 'rvr_p': (rvr_p, False),
     'smp_rock': (smp_rock, False), 'smp_ice': (smp_ice, False), 'smp_chip': (smp_chip, False),
     'rover': (rover, False), 'bcn': (bcn, False),
+    'bea': (bea, False), 'gar': (gar, False),   # 넷째 조각(OUTPOST_YARD.md §6.5)
     'lab': (lab, False), 'fab': (fab, False), 'mir': (mir, False),   # 셋째 조각(OUTPOST_LAB.md) — 옛 모듈 틀(NEWCELLS 아님)
 }
 ORDER = ['hub', 'sol', 'bat', 'rtg', 'hab', 'drill', 'tank', 'elec', 'smelt', 'gh', 'scaffold',
          'ground', 'ground2', 'ground3', 'rock', 'rock2',
          'podS', 'podBent', 'podOpen', 'padS', 'crAly', 'crPrp', 'crWet',
-         'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn', 'lab', 'fab', 'mir']
+         'gem', 'rvr_s', 'rvr_p', 'smp_rock', 'smp_ice', 'smp_chip', 'rover', 'bcn', 'lab', 'fab', 'mir', 'bea', 'gar']
 TERRAIN = ('ground', 'ground2', 'ground3', 'rock', 'rock2')
 
 

@@ -392,8 +392,9 @@ async function t132(p) {
   ok(kit0 >= 0 && kit0 <= 4, '재고 키트가 읽힌다 (' + kit0 + ')');
   await tapSel(p, fabCell, '공방 칸(배지가 있다)');
   await p.sleep(110);
-  await shot(p, '13.2-b-flying');
+  /* 먼저 세고 찍는다 — 비행은 0.65초뿐이라 사진이 느린 날에는 찍는 사이에 끝난다 */
   const fly = await p.eval(`document.querySelectorAll('.szf-op-kitfly').length`);
+  await shot(p, '13.2-b-flying');
   chk(fly >= 1, '상자(키트 아이콘)가 칸에서 키트 칩으로 날아가는 중이다 (' + fly + '개)');
   const tGot = await T(p, 'op.ui.kitGot', { n: 2 });
   ok(await p.eval(`[].some.call(document.querySelectorAll('.szf-op-fl'),function(e){return e.innerText.indexOf(${JSON.stringify(tGot)})>=0;})`), '칸 위에 "' + tGot + '" 글자가 떴다');

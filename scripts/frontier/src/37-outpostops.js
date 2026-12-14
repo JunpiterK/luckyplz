@@ -62,6 +62,7 @@
       lab: z.research.labState(base, env, now),                                                 // 이 땅 분석실의 가장 좋은 상태('none' 포함)
       gate: z.tutPending(adv.bs, env),                                                          // 안내가 아직 남았다 → 세 번째 조각 카드는 잠김
       nw: s.bs.nw | 0,                                                                          // 본 것 비트
+      nw2: s.bs.nw2 | 0,                                                                        // 네 번째 조각 카드 본 것 비트(없으면 0)
       res: { prp: s.res.prp, aly: s.res.aly, dat: s.res.dat },
       pending: { prp: base.acc.prp, aly: base.acc.aly, dat: base.acc.dat },                       // 이 땅에 쌓인 날 값(코어 승수 전)
       cap: { prp: cph.prp * env.lv, aly: cph.aly * env.lv, dat: cph.dat * env.lv },             // 시간당 상한(§2.11)
@@ -358,16 +359,20 @@
     }
   };
   // 본 것 비트(1 분석실 카드 · 2 공방 카드 · 4 거울 카드 · 8 연구 시트). 이미 켜졌으면 쓰지 않는다. 쓸 수 없는 저장이면 조용히 {ok:false}
-  function seen(bit) {
+  // key 가 'nw2' 이면 비트 1(신호등 카드)·2(차고 카드)만 받고 bs.nw2 에 쓴다. key 가 없으면 위와 똑같다
+  function seen(bit, key) {
     bit = Number(bit);
-    if (!Number.isInteger(bit) || bit < 1 || bit > 8 || (bit & (bit - 1)) !== 0) return { ok: false, why: 'none' };
+    const k = key === 'nw2' ? 'nw2' : 'nw';
+    if (key !== undefined && key !== null && key !== 'nw' && key !== 'nw2') return { ok: false, why: 'none' };
+    const hi = k === 'nw2' ? 2 : 8;
+    if (!Number.isInteger(bit) || bit < 1 || bit > hi || (bit & (bit - 1)) !== 0) return { ok: false, why: 'none' };
     const z = Z();
     if (!z) return { ok: false, why: 'none' };
-    if (((S().bs.nw | 0) & bit) === bit) return { ok: true };
+    if (((S().bs[k] | 0) & bit) === bit) return { ok: true };
     const r = tx(null, false, (c) => {
-      const cur = c.bs.nw | 0;
+      const cur = c.bs[k] | 0;
       if ((cur & bit) === bit) return { ok: true, same: true };
-      const bs = Object.assign({}, c.bs); bs.nw = cur | bit;
+      const bs = Object.assign({}, c.bs); bs[k] = cur | bit;
       c.x.bs = bs;
       return { ok: true };
     });

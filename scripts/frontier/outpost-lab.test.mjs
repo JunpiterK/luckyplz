@@ -25,7 +25,7 @@ const BAL = [['ha', 1, 6], ['rt', 2, 5], ['rt', 3, 5], ['lb', 1, 5], ['sm', 4, 5
 const without = (list, ...codes) => list.filter((r) => !codes.includes(r[0]));
 
 test('표: 코드·V·모듈 값·연구 합계(790)', () => {
-  assert.equal(Z.V, 2); assert.deepEqual(DD.V2_CODES, ['lb', 'fb', 'mi']);
+  assert.equal(Z.V, 3); assert.deepEqual(DD.V2_CODES, ['lb', 'fb', 'mi']);
   assert.equal(Z.CODE.lab, 'lb'); assert.equal(Z.CODE.fab, 'fb'); assert.equal(Z.CODE.mir, 'mi');
   assert.equal(Z.ID.lb, 'lab'); assert.equal(Z.ID.fb, 'fab'); assert.equal(Z.ID.mi, 'mir');
   const M = DD.MODS;
@@ -408,8 +408,8 @@ test('sanitize: ot · nw · kq 깎기, 없으면 안 생긴다, v 는 게으르�
   // 다시 정리해도 같다(멱등)
   const once = S(mk({ ot: 5, nw: 3 }, [['lb', 1, 5, 0, 0], ['fb', 4, 6, 0, 0]]));
   assert.equal(J(S(once)), J(once)); assert.equal(once.v, 2);
-  // v3 이상은 같은 참조 · 한 바이트도 안 바뀐다
-  const fut = { v: 3, ot: 99999, nw: 77, zz: { a: 1 }, b: { m01: { m: [['lb', 1, 5, 0, 0]] } } };
+  // v4 이상은 같은 참조 · 한 바이트도 안 바뀐다
+  const fut = { v: 4, ot: 99999, nw: 77, zz: { a: 1 }, b: { m01: { m: [['lb', 1, 5, 0, 0]] } } };
   const keep = J(fut); assert.equal(S(fut), fut); assert.equal(J(fut), keep);
   // 키 순서: v 는 그대로 맨 앞 (옛 저장의 바이트 동일)
   assert.equal(Object.keys(S(Z.emptyBs()))[0], 'v');
@@ -505,6 +505,6 @@ test('퍼징: 새 모듈·연구·선반이 섞인 땅은 NaN·음수 없이 쪼
     [S.gen, S.draw, S.eta, S.fabRate, S.labRate].forEach((v) => assert.ok(Number.isFinite(v) && v >= 0));
     Object.keys(S.boost).forEach((k) => assert.ok(S.boost[k] === 1 || S.boost[k] === 1.5));
     const cl = Z.sanitize(Object.assign(Z.emptyBs(), { ot: env.ot, b: { m01: one.base } }));
-    assert.ok(cl.v === 1 || cl.v === 2);
+    assert.ok(cl.v === 1 || cl.v === 2 || cl.v === 3);
   }
 });

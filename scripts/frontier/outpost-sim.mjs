@@ -415,6 +415,16 @@ export function fuzzOne(seed) {
   const bs = Object.assign(Z.emptyBs(), { fk: ri(2) ? 31 : ri(32), hv: ri(12) });
   env.ot = Z.research.clean(ri(1024));            // 연구 단계(계정 것 — env 로 들어온다)
   if (ri(2)) base.kq = r() * DATA.OUT.fabShelf;   // 공방 선반(공방이 없어도 있을 수 있다 — 안 바뀌어야 한다)
+  // 네 번째 조각(OUTPOST_YARD.md 9.1): 풍작 키와 새 모듈 코드. 위의 뽑기 순서는 그대로 두려고 kq 줄 뒤에만 덧붙이고,
+  // 새 모듈 코드는 자기 씨앗의 별도 뽑기로 넣는다(codes 배열을 늘리면 모든 씨앗의 뒤 뽑기가 밀린다)
+  if (ri(2)) { base.bmt = Math.max(0, base.t + ri(16 * H) - 2 * H); base.bmq = ri(3); }   // 살아 있거나 이미 끝난 풍작
+  const r4 = lcg((seed * 2654435761 + 40503) >>> 0), ri4 = (n) => Math.floor(r4() * n);
+  ['be', 'ga'].forEach((code) => {
+    if (ri4(2)) return;
+    const c = cells[ri4(cells.length)]; const k = c.x + ',' + c.y;
+    if (used.has(k)) return; used.add(k);
+    m.push([code, c.x, c.y, 1e6 + (ri4(10) < 6 ? 0 : ri4(10 * H) - 2 * H), 0]);
+  });
   return { env, base, bs };
 }
 

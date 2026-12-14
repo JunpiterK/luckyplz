@@ -56,6 +56,7 @@
       alyBase: 8, alyLv: 1, prpBase: 6, prpLv: 1, water: 20, food: 6, kitToAly: 15,
       odds: [0.4, 0.7], streakMax: 9
     },
+    bea: { ctr: 6, ctrAly: 2, ctrLv: 1 },   // 착륙 신호등(OUTPOST_YARD.md 3): 과녁 반지름(논리 px) · 과녁 상자 합금 = ctrAly + ctrLv * 레벨
     G: G
   };
 
@@ -190,7 +191,24 @@
     const wantGuide = ps.assist >= 2 || !!(opts && opts.guide);
     const a = (ps.aM - ps.ga) * POD.assist.guideDec;
     const guideY = wantGuide ? (vy > 0 ? (vy * vy) / (2 * a) : 0) : null;
-    return { vy: cvy, vx: cvx, gold: gold, guideY: guideY, danger: ps.y < 90 && cvy === 'r' };
+    const o = { vy: cvy, vx: cvx, gold: gold, guideY: guideY, danger: ps.y < 90 && cvy === 'r' };
+    if (opts && opts.bw === 1) o.ctr = ps.assist < 3 && dx <= POD.bea.ctr;   // 3단은 상자가 없으니 금빛도 약속하지 않는다   // 신호등이 있을 때만 키가 생긴다(없으면 지금과 같은 모양)
+    return o;
+  }
+
+  /* ------------------------------------------------------------------ 착륙 신호등 (규칙은 36 의 SZFO.yard) */
+  // 이 땅에 '일하는' 신호등이 있으면 1. SZFO.yard 가 없으면(전쟁 방·옛 판) 0
+  function beaNow(base, env, now) {
+    const Y = root.SZFO && root.SZFO.yard;
+    if (!Y || typeof Y.bea !== 'function') return 0;
+    try { return Y.bea(base, env, now) === 1 ? 1 : 0; } catch (e) { return 0; }
+  }
+  // 과녁 상자 합금 수. 쿵(0)·자동('auto')·신호등 없음은 0. dx 는 재생이 낸 값만 쓴다
+  // 도우미 3단(assist, 선택 인자)은 스스로 내려앉는 단이라 과녁 상자가 없다 — 입력 없이 보너스를 받지 못하게
+  function ctrOf(g, dx, bw, lv, assist) {
+    if (assistInt(assist) >= 3) return 0;
+    if (bw !== 1 || (g !== 1 && g !== 2) || !fin(dx) || dx > POD.bea.ctr) return 0;
+    return POD.bea.ctrAly + POD.bea.ctrLv * Math.max(1, int(lv) || 1);
   }
 
   /* ------------------------------------------------------------------ 입력 로그 */
@@ -343,6 +361,9 @@
     const tu = int(bs.pod_tu) === 1;
     if (!tu && g === 0) return { ok: true, retry: true, grade: 0, stats: stats, base: cx.base, bs: bs, d: { aly: 0, dat: 0, prp: 0, kit: 0 }, got: null, left: Math.max(0, POD.eco.dayMax - f.pod_dn), assist: assist };
     const cg = cargoFor(seed, env.lv, cx.base, env, now);
+    // 화면이 시작 때 본 신호등(res.bw === 1)이고 지금 땅도 허락할 때만. 그 밖의 값은 전부 0
+    const bw = (res.bw === 1 && beaNow(cx.base, env, now) === 1) ? 1 : 0;
+    const ctr = ctrOf(g, stats.dx, bw, env.lv, assist);
     const rw = reward({ g: g, cargo: cg, lv: env.lv, f: f, kit: bs.kit, now: now, kitFree: PLAY().kitFree(bs, dn) });
     let nbs = rw.kit ? PLAY().kitTake(bs, dn) : Object.assign({}, bs);
     nbs.pod_n = n + 1;
@@ -362,8 +383,9 @@
       }
     }
     const got = { aly: rw.aly, prp: rw.prp, dat: rw.dat, kit: rw.kit, water: water, food: food, kitToAly: rw.kitToAly };
+    if (ctr > 0) got.ctr = ctr;
     return {
-      ok: true, base: base, bs: nbs, d: { aly: rw.aly, dat: rw.dat, prp: rw.prp, kit: rw.kit }, grade: g, got: got, stats: stats,
+      ok: true, base: base, bs: nbs, d: { aly: rw.aly + ctr, dat: rw.dat, prp: rw.prp, kit: rw.kit }, grade: g, got: got, stats: stats,
       left: Math.max(0, POD.eco.dayMax - nbs.pod_dn), assist: assist, cargo: cg.kind
     };
   }
@@ -371,7 +393,7 @@
 
   const pod = {
     TABLE: POD, dayOf: dayOf, world: world, seedOf: seedOf, seedPractice: seedPractice, make: make, step: step, grade: grade, cues: cues,
-    replay: replay, fuelMul: fuelMul, recorder: recorder, autopilot: autopilot, dayRoll: dayRoll, assistOf: assistOf, cargo: cargo, reward: reward,
+    replay: replay, fuelMul: fuelMul, beaNow: beaNow, ctrOf: ctrOf, recorder: recorder, autopilot: autopilot, dayRoll: dayRoll, assistOf: assistOf, cargo: cargo, reward: reward,
     view: view, land: land, emptyFields: emptyFields, timedOut: timedOut
   };
   if (root.SZFO) root.SZFO.pod = pod;
@@ -388,18 +410,21 @@
     if (!s || !s.bs || typeof s.bs !== 'object' || (s.bs.v | 0) > Z.V) return null;
     const env = SZF.econ.outpostEnv(now)[id];
     if (!env) return null;
-    let base = null;
+    let base = null, raw = null;
     try {   // 물·식량 짐이 들어갈 자리가 있는지 보려면 '지금' 시점의 개척지가 필요하다(거래와 같은 advance)
       const have = s.bs.b && s.bs.b[id];
+      raw = have || null;
       if (have && Z.advance) base = Z.advance({ base: have, bs: s.bs, env: env, now: now }).base;
     } catch (e) { base = null; }
-    return Z.pod.view(s.bs, env, now, base);
+    const v = Z.pod.view(s.bs, env, now, base);
+    if (v) v.bw = beaNow(base || raw, env, now);   // 굴린 땅이 없으면 날것으로(신호등은 일꾼·재고에 기대지 않는다)
+    return v;
   }
   function opsStart(id) {
     const v = opsView(id);
     if (!v) return { ok: false, why: 'none' };
     if (v.left <= 0) return { ok: false, why: 'day' };
-    return { ok: true, n: v.n, seed: v.seed, world: v.world, cargo: v.cargo, assist: v.assist, tu: v.tu, practice: v.practice, left: v.left };
+    return { ok: true, n: v.n, seed: v.seed, world: v.world, cargo: v.cargo, assist: v.assist, tu: v.tu, practice: v.practice, left: v.left, bw: v.bw };
   }
   function opsCard(id, now) {
     const v = opsView(id, now);

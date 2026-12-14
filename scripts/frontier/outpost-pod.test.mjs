@@ -384,7 +384,7 @@ test('sanitize: 7개 키 범위 · __proto__ 거부 · 모든 값이 number · �
   const ok = S({ v: 1, pod_n: 12, pod_d: 20800, pod_dn: 2, pod_kd: 20799, pod_dd: 1, pod_st: 4, pod_tu: 1 });
   assert.deepEqual(POD_KEYS.map((k) => ok[k]), [12, 20800, 2, 20799, 1, 4, 1]);
   const old = S({ v: 1, kit: 2 }); POD_KEYS.forEach((k) => assert.equal(old[k], 0));          // 옛 저장
-  const fut = { v: 3, pod_n: 5, q: { a: 1 } }; assert.equal(S(fut), fut);
+  const fut = { v: 4, pod_n: 5, q: { a: 1 } }; assert.equal(S(fut), fut);
   // 20 개 키 구조 시험: 전부 number (옛 safeExtra 호환)
   POD_KEYS.concat(['pk_d']).forEach((k) => assert.equal(typeof S({ v: 1 })[k], 'number', k));
 });
@@ -418,11 +418,11 @@ test('card-shape: pod.card 가 7.2절 모양이고 view·card·start 는 저장�
   const c = Z.outpostOps.pod.card('m01', clock);
   assert.deepEqual(c, { play: 'pod', state: 'ready', fresh: true, isNew: true, n: 3, m: 3, stars: null, hint: ['aly', 'prp', 'dat'] });
   const v = Z.outpostOps.pod.view('m01');
-  assert.deepEqual(Object.keys(v).sort(), ['assist', 'canReward', 'cargo', 'kitOk', 'left', 'n', 'practice', 'seed', 'streak', 'tu', 'world'].sort());
+  assert.deepEqual(Object.keys(v).sort(), ['assist', 'bw', 'canReward', 'cargo', 'kitOk', 'left', 'n', 'practice', 'seed', 'streak', 'tu', 'world'].sort());
   assert.equal(v.left, 3); assert.equal(v.n, 0); assert.equal(v.seed, PP.seedOf(0)); assert.equal(v.assist, 0); assert.equal(v.tu, false); assert.equal(v.canReward, true); assert.equal(v.kitOk, true);
-  assert.equal(v.world.id, 'm01');
+  assert.equal(v.world.id, 'm01'); assert.equal(v.bw, 0);
   const s = Z.outpostOps.pod.start('m01');
-  assert.deepEqual(Object.keys(s).sort(), ['assist', 'cargo', 'left', 'n', 'ok', 'practice', 'seed', 'tu', 'world'].sort());
+  assert.deepEqual(Object.keys(s).sort(), ['assist', 'bw', 'cargo', 'left', 'n', 'ok', 'practice', 'seed', 'tu', 'world'].sort());
   assert.equal(s.ok, true); assert.equal(s.left, 3);
   assert.equal(Z.outpostOps.pod.view('nope'), null); assert.equal(Z.outpostOps.pod.card('nope'), null); assert.deepEqual(Z.outpostOps.pod.start('nope'), { ok: false, why: 'none' });
   assert.equal(Z.outpostOps.pod.card(null), null);
@@ -637,7 +637,7 @@ test('ops.done 원자성: 같은 n 두 번 → stale, 지급 두 번 안 됨 · 
   clock = Date.UTC(2026, 11, 13, 0, 0, 0, 0);
   assert.equal(O.start('m01').ok, true); assert.equal(O.done('m01', bonkRes(Z, 'm01')).ok, true);
   // v>V 저장: none, 바이트 불변
-  Z.save.commit((s) => { s.bs = { v: 3, pod_n: 3, b: {} }; });
+  Z.save.commit((s) => { s.bs = { v: 4, pod_n: 3, b: {} }; });
   const raw3 = st.get('szf_save');
   assert.deepEqual(O.done('m01', { n: 3, log: [] }), { ok: false, why: 'none' }); assert.equal(st.get('szf_save'), raw3);
   assert.equal(O.view('m01'), null); assert.equal(O.card('m01'), null);
@@ -806,4 +806,209 @@ test('노즐: 도움 단계와 곱해 land 가 재생한다(pod_st 2 → 도움 
   const exp = PP.replay(v.seed, id, v.assist, h.log, fmv);
   const r = O.done(id, { n: v.n, log: h.log, auto: false });
   assert.equal(r.ok, true); assert.equal(r.stats.vy, exp.vy); assert.equal(r.stats.fuelLeft, exp.fuelLeft);
+});
+
+
+/* ═════════════════════════ 착륙 신호등 — OUTPOST_YARD.md 3 ═════════════════════════ */
+const D1 = () => globalThis.SZFO;
+// 지어진 신호등을 허브 옆(3,5)에 둔다. doneMs 가 미래면 공사 중
+function addBeacon(Z, id = 'm01', doneMs = 0) {
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.b[id].m.push(['be', 3, 5, doneMs, 0]); });
+  assert.ok(Z.save.get().bs.b[id].m.some((m) => m[0] === 'be'), '신호등이 저장에 남아야 한다');
+}
+// 합금 짐이 나오는 포드 번호를 고른다(합금 칩이 '과녁 합금' 과 섞여 보이게)
+const alyN = () => { for (let n = 0; n < 99; n++) if (PP.cargo(PP.seedOf(n), 2).kind === 'aly') return n; };
+function bwRun(withBea, res, mut) {
+  const { Z } = boot(); withColony(Z);
+  if (withBea) addBeacon(Z);
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_n = alyN(); });
+  if (mut) mut(Z);
+  const a0 = Z.save.get().res.aly;
+  const r = Z.outpostOps.pod.done('m01', res(Z));
+  return { Z, r, d: Z.save.get().res.aly - a0 };
+}
+const perfBw = (bw) => (Z) => Object.assign(perfectRes(Z, 'm01'), { bw });
+
+test('POD.bea 표와 ctrOf: 쿵 0 · 자동 0 · 부드러움/완벽 + dx 6 경계 · bw 1 만 · 레벨 1~5 = 3~7', () => {
+  assert.deepEqual(PP.TABLE.bea, { ctr: 6, ctrAly: 2, ctrLv: 1 });
+  [1, 2, 3, 4, 5].forEach((lv) => { assert.equal(PP.ctrOf(2, 0, 1, lv), 2 + lv); assert.equal(PP.ctrOf(1, 6, 1, lv), 2 + lv); });
+  assert.equal(PP.ctrOf(2, 6, 1, 1), 3); assert.equal(PP.ctrOf(2, 6.0001, 1, 1), 0); assert.equal(PP.ctrOf(1, 31.9, 1, 3), 0);
+  assert.equal(PP.ctrOf(0, 0, 1, 3), 0, '쿵'); assert.equal(PP.ctrOf('auto', 0, 1, 3), 0, '자동');
+  [0, 2, -1, 0.5, '1', true, null, undefined, NaN].forEach((bw) => assert.equal(PP.ctrOf(2, 0, bw, 3), 0, 'bw ' + String(bw)));
+  assert.equal(PP.ctrOf(2, NaN, 1, 3), 0); assert.equal(PP.ctrOf(2, undefined, 1, 3), 0);
+  assert.equal(PP.ctrOf(2, 0, 1, 0), 3, '레벨 0·모름은 1 로'); assert.equal(PP.ctrOf(2, 0, 1, NaN), 3);
+  assert.equal(PP.beaNow(null, {}, 0), 0); assert.equal(PP.beaNow(undefined, undefined, 0), 0);
+});
+
+test('cues: opts.bw 가 없으면 지금과 같은 키 · bw 1 이면 ctr(dx <= 6) 만 더해진다', () => {
+  const ps = PP.make(PP.seedOf(1), 'm01', 0);
+  const base = Object.keys(PP.cues(ps)).sort();
+  assert.deepEqual(base, ['danger', 'gold', 'guideY', 'vx', 'vy']);
+  assert.deepEqual(Object.keys(PP.cues(ps, { guide: true })).sort(), base);
+  [0, 2, '1', true, undefined].forEach((bw) => assert.deepEqual(Object.keys(PP.cues(ps, { bw })).sort(), base));
+  const at = (dx) => { const q = PP.make(PP.seedOf(1), 'm01', 0); q.x = 180 + dx; return q; };
+  assert.equal(PP.cues(at(0), { bw: 1 }).ctr, true); assert.equal(PP.cues(at(6), { bw: 1 }).ctr, true); assert.equal(PP.cues(at(-6), { bw: 1 }).ctr, true);
+  assert.equal(PP.cues(at(6.01), { bw: 1 }).ctr, false); assert.equal(PP.cues(at(-20), { bw: 1 }).ctr, false);
+  // ctr 를 빼면 bw 유무와 결과가 같다
+  const a = PP.cues(at(3), { bw: 1 }); delete a.ctr; assert.equal(J(a), J(PP.cues(at(3))));
+  assert.equal(J(PP.cues(at(3), { guide: true, bw: 1 }).guideY), J(PP.cues(at(3), { guide: true }).guideY));
+});
+
+test('17곳: 자동조종 비행은 어느 세계에서도 dx<=6(과녁 안) — ctrOf 가 레벨별 합금을, cues.ctr 이 참을 준다(자동 등급만 0)', () => {
+  IDS.forEach((id) => {
+    for (let n = 0; n < 40; n++) {
+      const f = autoFlight(PP, PP.seedOf(n), id, 0), g = PP.grade(f.ps, 0);
+      assert.equal(g.g, 2, id); assert.ok(g.dx <= 6, id + ' dx ' + g.dx);
+      assert.equal(PP.ctrOf(g.g, g.dx, 1, 2), 4, id); assert.equal(PP.cues(f.ps, { bw: 1 }).ctr, true, id);
+      assert.equal(PP.ctrOf('auto', g.dx, 1, 2), 0);
+    }
+  });
+});
+
+test('view·start 의 bw: 신호등 없음 0 · 일하는 신호등 1 · 공사 중 0 · 완성되면 1 · 땅 기록이 없으면 날것/0', () => {
+  const { Z } = boot(); withColony(Z);
+  const O = Z.outpostOps.pod;
+  assert.equal(O.view('m01').bw, 0); assert.equal(O.start('m01').bw, 0);
+  addBeacon(Z, 'm01', clock + 60000);
+  assert.equal(O.view('m01').bw, 0, '공사 중'); assert.equal(O.start('m01').bw, 0);
+  clock += 60000;
+  assert.equal(O.view('m01').bw, 1, '완성'); assert.equal(O.start('m01').bw, 1);
+  // 고정 열쇠
+  assert.equal(typeof O.view('m01').bw, 'number');
+  // 땅 기록이 없으면(base 가 없다) 0
+  Z.save.commit((s) => { delete s.bs.b.m01; });
+  assert.equal(O.view('m01').bw, 0);
+  // 보기·시작은 저장을 쓰지 않는다
+  const raw = Z.save.get().rev; O.view('m01'); O.start('m01'); assert.equal(Z.save.get().rev, raw);
+});
+
+test('land bw: 화면 1/땅 1 → 과녁 상자 · 1/0 · 0/1 · 이상한 값 → 없음 · got.aly 는 화물 그대로, 저장 합금 = got.aly + got.ctr', () => {
+  const lv = 2, ctr = 2 + lv;
+  const none = bwRun(false, perfBw(0)), ref = none.r;
+  assert.equal(ref.ok, true); assert.equal(ref.grade, 2); assert.equal(ref.got.ctr, undefined);
+  assert.deepEqual(Object.keys(ref.got).sort(), ['aly', 'dat', 'food', 'kit', 'kitToAly', 'prp', 'water']);
+  const yes = bwRun(true, perfBw(1));
+  assert.equal(yes.r.ok, true); assert.equal(yes.r.got.ctr, ctr);
+  assert.equal(yes.r.got.aly, ref.got.aly, '화물 상자 값은 그대로'); assert.equal(yes.d, yes.r.got.aly + yes.r.got.ctr); assert.equal(none.d, ref.got.aly);
+  assert.deepEqual(Object.keys(yes.r.got).sort(), ['aly', 'ctr', 'dat', 'food', 'kit', 'kitToAly', 'prp', 'water']);
+  // 화면이 1 이라고 해도 땅에 신호등이 없으면 없다
+  const lie = bwRun(false, perfBw(1)); assert.equal(lie.r.got.ctr, undefined); assert.equal(lie.d, lie.r.got.aly);
+  // 땅에 있어도 화면이 0 이면 없다
+  const zero = bwRun(true, perfBw(0)); assert.equal(zero.r.got.ctr, undefined); assert.equal(zero.d, zero.r.got.aly);
+  // bw 를 아예 안 보내도 없다
+  const omit = bwRun(true, (Z) => perfectRes(Z, 'm01')); assert.equal(omit.r.got.ctr, undefined);
+  // 이상한 값
+  [2, -1, 0.5, '1', true, null, [], {}, NaN].forEach((bw) => { const x = bwRun(true, perfBw(bw)); assert.equal(x.r.ok, true); assert.equal(x.r.got.ctr, undefined, String(bw)); assert.equal(x.d, x.r.got.aly); });
+});
+
+test('land bw: 자동은 과녁 없음 · 쿵 없음 · 부드러움은 dx<=6 일 때만 · 완벽이라도 dx>6 이면 없음 · 도움 3단은 dx<=6 이어도 없다(입력 없이 받는 보너스 금지)', () => {
+  const autoR = bwRun(true, (Z) => Object.assign(autoRes(Z, 'm01'), { bw: 1 })); assert.equal(autoR.r.grade, 'auto'); assert.equal(autoR.r.got.ctr, undefined);
+  const bonk = bwRun(true, (Z) => Object.assign(bonkRes(Z, 'm01'), { bw: 1 })); assert.equal(bonk.r.grade, 0); assert.equal(bonk.r.got.ctr, undefined);
+  // 부드러움 + 중앙 / 부드러움 + 중앙 밖 / 완벽 + dx 6~12 를 사람 모형으로 찾는다
+  const find = (pred) => {
+    for (let n = 0; n < 4000; n++) {
+      const { Z } = boot(); withColony(Z); Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_n = alyN(); });
+      const v = Z.outpostOps.pod.view('m01');
+      const h = humanFlight(PP, v.seed, 'm01', v.assist, 1 + (n % 3), n + 1), g = PP.grade(h.ps, v.assist);
+      if (pred(g)) return { log: h.log, g };
+    }
+    throw new Error('못 찾음');
+  };
+  const cases = [
+    [(g) => g.g === 1 && g.dx <= 6, true], [(g) => g.g === 1 && g.dx > 6, false], [(g) => g.g === 2 && g.dx > 6, false], [(g) => g.g === 2 && g.dx <= 6, true]
+  ];
+  cases.forEach(([pred, want]) => {
+    const f = find(pred);
+    const x = bwRun(true, (Z) => ({ n: Z.outpostOps.pod.view('m01').n, log: f.log, auto: false, bw: 1 }));
+    assert.equal(x.r.grade, f.g.g); assert.equal(x.r.got.ctr, want ? 4 : undefined, 'dx ' + f.g.dx + ' g ' + f.g.g);
+    assert.equal(x.d, x.r.got.aly + (want ? 4 : 0));
+  });
+  // 도움 3단: 스스로 내려앉는 단이라 dx<=6 이어도 과녁 상자가 없다(POD-A3-1)
+  const { Z } = boot(); withColony(Z); addBeacon(Z);
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_st = 6; s.bs.pod_n = alyN(); });
+  const v = Z.outpostOps.pod.view('m01'); assert.equal(v.assist, 3);
+  const f = autoFlight(PP, v.seed, 'm01', 3), g = PP.grade(f.ps, 3);
+  const r = Z.outpostOps.pod.done('m01', { n: v.n, log: f.log, auto: false, bw: 1 });
+  assert.equal(r.ok, true); assert.equal(r.grade, g.g); assert.equal(r.got.ctr, undefined);
+});
+
+test('land bw: 비행 중에 공사가 끝나도 화면이 시작에 본 0 으로 판정 · 시작에 1 이었는데 그 사이 치웠으면 없음 · 거짓 1 도 땅이 허락해야', () => {
+  const { Z } = boot(); withColony(Z);
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_n = alyN(); });
+  addBeacon(Z, 'm01', clock + 20000);                              // 비행 중에 끝난다
+  const O = Z.outpostOps.pod, st = O.start('m01'); assert.equal(st.bw, 0);
+  const res = perfectRes(Z, 'm01'); clock += 30000;
+  assert.equal(O.view('m01').bw, 1, '이제는 완성');
+  const r = O.done('m01', Object.assign({}, res, { bw: st.bw }));
+  assert.equal(r.ok, true); assert.equal(r.got.ctr, undefined, '시작에 0 이었다 → 이번 판은 과녁 없음');
+  // 다음 판은 1 이고 받는다
+  Z.save.commit((s) => { s.bs.pod_n = alyN() === s.bs.pod_n ? alyN() + 1 : alyN(); });
+  while (PP.cargo(PP.seedOf(Z.save.get().bs.pod_n), 2).kind !== 'aly') Z.save.commit((s) => { s.bs.pod_n++; });
+  const st2 = O.start('m01'); assert.equal(st2.bw, 1);
+  const r2 = O.done('m01', Object.assign(perfectRes(Z, 'm01'), { bw: st2.bw })); assert.equal(r2.got.ctr, 4);
+  // 시작에 1 이었는데 비행 중에 치웠다 → 지금 땅이 허락하지 않으므로 없음
+  while (PP.cargo(PP.seedOf(Z.save.get().bs.pod_n), 2).kind !== 'aly') Z.save.commit((s) => { s.bs.pod_n++; });
+  const st3 = O.start('m01'); assert.equal(st3.bw, 1);
+  const res3 = perfectRes(Z, 'm01');
+  Z.save.commit((s) => { s.bs.b.m01.m = s.bs.b.m01.m.filter((m) => m[0] !== 'be'); });
+  const r3 = O.done('m01', Object.assign(res3, { bw: 1 })); assert.equal(r3.ok, true); assert.equal(r3.got.ctr, undefined);
+});
+
+test('land bw: 과녁 상자는 하루 포드 3대 안에서만(새 상한 없음) · 거래가 바꾸는 키는 그대로 + 합금 · 이벤트 한 번', () => {
+  const { Z } = boot(); withColony(Z); addBeacon(Z);
+  const O = Z.outpostOps.pod; const evs = []; Z.on('outpost', (e) => evs.push(e));
+  Z.save.commit((s) => { s.bs.pod_n = alyN(); });
+  const s0 = JSON.parse(J(Z.save.get()));
+  const r = O.done('m01', Object.assign(perfectRes(Z, 'm01'), { bw: 1 }));
+  assert.equal(r.got.ctr, 4);
+  const s1 = Z.save.get();
+  const changed = Object.keys(s1.bs).filter((k) => J(s1.bs[k]) !== J(s0.bs[k])).sort();
+  assert.deepEqual(changed.filter((k) => !POD_KEYS.includes(k)).sort(), ['kit', 'pk_d'], '새 저장 키 없음');
+  assert.equal(s1.res.aly - s0.res.aly, r.got.aly + r.got.ctr); assert.deepEqual(evs, [{ id: 'm01', kind: 'pod' }]);
+  [1, 2].forEach(() => { while (PP.cargo(PP.seedOf(Z.save.get().bs.pod_n), 2).kind !== 'aly') Z.save.commit((s) => { s.bs.pod_n++; }); assert.equal(O.done('m01', Object.assign(perfectRes(Z, 'm01'), { bw: 1 })).ok, true); });
+  assert.equal(Z.save.get().bs.pod_dn, 3);
+  assert.deepEqual(O.done('m01', Object.assign(perfectRes(Z, 'm01'), { bw: 1 })), { ok: false, why: 'day' });
+  assert.equal(O.start('m01').ok, false);
+});
+
+test('17곳 전부에서 신호등이 있으면 과녁 합금 = 2 + 코어 레벨', () => {
+  IDS.forEach((id) => {
+    const { Z } = boot(); withColony(Z, id); addBeacon(Z, id);
+    Z.save.commit((s) => { s.bs.pod_n = alyN(); });
+    const v = Z.outpostOps.pod.view(id); assert.equal(v.bw, 1, id);
+    const r = Z.outpostOps.pod.done(id, Object.assign(perfectRes(Z, id), { bw: v.bw }));
+    assert.equal(r.ok, true, id); assert.equal(r.got.ctr, 2 + 2, id);
+  });
+});
+
+test('소스: 38 에 신호등 규칙이 SZFO.yard 가 없으면(전쟁 방·옛 판) 0 으로 접힌다 — beaNow 는 던지지 않는다', () => {
+  const saved = globalThis.SZFO.yard;
+  try {
+    delete globalThis.SZFO.yard; assert.equal(PP.beaNow({ m: [['be', 3, 5, 0, 0]] }, {}, 0), 0);
+    globalThis.SZFO.yard = { bea() { throw new Error('x'); } }; assert.equal(PP.beaNow({}, {}, 0), 0);
+    globalThis.SZFO.yard = { bea() { return 7; } }; assert.equal(PP.beaNow({}, {}, 0), 0, '1 이 아니면 0');
+  } finally { globalThis.SZFO.yard = saved; }
+});
+
+test('도움 3단: ctrOf 5번째 인자 · cues.ctr · 아무 입력 없는 비행(빈 로그)은 과녁 상자를 못 받는다 (POD-A3-1)', () => {
+  [0, 1, 2].forEach((a) => { assert.equal(PP.ctrOf(2, 0, 1, 2, a), 4, 'assist ' + a); assert.equal(PP.ctrOf(1, 6, 1, 2, a), 4); });
+  assert.equal(PP.ctrOf(2, 0, 1, 2, 3), 0); assert.equal(PP.ctrOf(1, 0, 1, 5, 3), 0); assert.equal(PP.ctrOf(2, 0, 1, 2, 9), 0, '이상한 값은 3 으로 눌린다');
+  assert.equal(PP.ctrOf(2, 0, 1, 2), 4, '인자를 안 주면 지금과 같다'); assert.equal(PP.ctrOf(2, 0, 1, 2, NaN), 4);
+  const at = (a) => { const q = PP.make(PP.seedOf(1), 'm01', a); q.x = 180; return q; };
+  [0, 1, 2].forEach((a) => assert.equal(PP.cues(at(a), { bw: 1 }).ctr, true, 'assist ' + a));
+  assert.equal(PP.cues(at(3), { bw: 1 }).ctr, false);
+  // 빈 로그 재생: 어느 세계·시드에서도 도움 3단은 보너스 0
+  const { Z } = boot(); withColony(Z); addBeacon(Z);
+  Z.save.commit((s) => { s.bs.pod_tu = 1; s.bs.pod_st = 6; s.bs.pod_n = alyN(); });
+  const v = Z.outpostOps.pod.view('m01'); assert.equal(v.assist, 3);
+  const r = Z.outpostOps.pod.done('m01', { n: v.n, log: [], auto: false, bw: 1 });
+  assert.equal(r.ok, true); assert.equal(r.got === null || r.got.ctr === undefined, true);
+  let wouldPay = 0;      // 옛 규칙(도우미 무시)이었다면 입력 없이 받았을 판 수 — 0 이면 이 시험이 아무것도 못 지킨다
+  for (let n = 0; n < 60; n++) IDS.forEach((id) => {
+    const q = PP.replay(PP.seedOf(n), id, 3, []);
+    if (!q.ok) return;
+    if (q.g >= 1 && q.dx <= 6) wouldPay++;
+    assert.equal(PP.ctrOf(q.g, q.dx, 1, 3, 3), 0, id + ' ' + n);
+  });
+  assert.ok(wouldPay > 100, '입력 없는 3단 비행이 과녁 안에 닿는 경우가 충분히 있다(' + wouldPay + ')');
 });

@@ -32,7 +32,9 @@
     kitTries: 2,                                                 // 키트는 그 슬롯의 첫 두 번의 ▶ 안에서만
     maxRoute: 64,                                                // 긋는 길 최대 길이(칸 수, 패드 포함)
     brightPhi: 0.1,                                              // φ 가 이 값 이상이면 밝은 곳
-    darkRough: 0.05                                              // 어두운 곳의 거친 땅 가산
+    darkRough: 0.05,                                             // 어두운 곳의 거친 땅 가산
+    garB: 2,                                                     // 탐사차고: 전지 +2 (RV[1..5] 줄에는 키를 더하지 않는다 — 시험이 그 모양을 고정한다)
+    garS: 1                                                      // 탐사차고: 별 셋 여유 +1 (opt + 1 + garS)
   };
   // 17곳 연출용 중력 g(m/s²) → 껑충뛰기 높이. 규칙에는 쓰이지 않는다
   const G = { m01: 1.62, m06: 1.62, m07: 0.0057, m08: 3.71, m09: 0.28, m12: 1.43, m13: 1.31, m14: 1.31, m16: 1.35, m17: 0.113, m18: 0.079, m19: 0.78, m20: 0.62, m21: 0.5, m23: 0.001, m24: 11, m25: 9.8 };
@@ -160,16 +162,17 @@
   function make(seed, o) {
     seed = seed >>> 0;
     o = o || {};
-    const sec = clampSec(o.sec), bright = !!o.bright, first = !!o.first, T = RV[sec];
+    const sec = clampSec(o.sec), bright = !!o.bright, first = !!o.first, gar = (+o.gar > 0) ? 1 : 0, T = RV[sec];
     const trap = (seed % 100) < 70;
     const finish = (t, cells, raw, j, fb, kinds) => {
       const slack = first ? RV.firstSlack : T.slack;
       const b = {
         v: 1, w: W, h: H, t: t, base: BASE,
         s: cells.map((c, i) => ({ c: c, kind: KINDS[kinds[i]] })),
-        B: raw.opt + (fb ? 3 : slack), opt: raw.opt, slack: fb ? 3 : slack, order: raw.bestOrder.slice(),
+        B: raw.opt + (fb ? 3 : slack) + (gar ? RV.garB : 0), opt: raw.opt, slack: fb ? 3 : slack, order: raw.bestOrder.slice(),
         bright: bright, first: first, fb: fb, sec: sec, seed: seed
       };
+      if (gar) b.gar = 1;                                          // 맨 끝 열쇠. 0 이면 지금 판과 같은 JSON
       rawCache.set(b, raw);
       return freezeBoard(b);
     };
@@ -267,7 +270,7 @@
     const got = [];
     for (let i = 0; i < walk.length; i++) { const s = sampleAt(board, walk[i]); if (s >= 0 && got.indexOf(s) < 0) got.push(s); }
     if (!got.length) return { ok: false, why: 'none', cost: cost, walk: walk };
-    const stars = auto ? 0 : (got.length === 3 ? (cost <= board.opt + 1 ? 3 : 2) : 1);
+    const stars = auto ? 0 : (got.length === 3 ? (cost <= board.opt + 1 + (board.gar ? RV.garS : 0) ? 3 : 2) : 1);
     const T = RV[board.sec], has = (kind) => got.some((i) => board.s[i].kind === kind);
     const vec = { aly: 0, prp: 0, dat: 0, water: 0, food: 0, kit: 0 };
     if (auto) {                                                   // 자동: 줍은 표본의 절반(내림), 나머지는 없음
@@ -376,18 +379,21 @@
     const nowOf = (now) => ((now === undefined || now === null) ? SZF.now() : now);
     const bcache = new Map();
     // 같은 (seed,sec,밝기,첫 판)은 같은 판이라 메모리에 둔다(규칙은 순수). 판은 얼어 있어 돌려줘도 안전하다
-    function boardOf(env, bs, day, k) {
+    function boardOf(env, bs, day, k, gar) {
+      gar = gar ? 1 : 0;
       const first = k === 0 && (((bs.rv_f | 0) === 0) || ((bs.rv_f | 0) === day));
       const bright = (+env.phi || 0) >= RV.brightPhi, sec = clampSec(env.sec);
-      const seed = seedOf(day, k, sec), key = seed + '|' + sec + '|' + (bright ? 1 : 0) + '|' + (first ? 1 : 0);
+      const seed = seedOf(day, k, sec), key = seed + '|' + sec + '|' + (bright ? 1 : 0) + '|' + (first ? 1 : 0) + '|' + gar;
       let b = bcache.get(key);
-      if (!b) { b = make(seed, { sec: sec, bright: bright, first: first }); if (bcache.size >= 24) bcache.delete(bcache.keys().next().value); bcache.set(key, b); }
+      if (!b) { b = make(seed, { sec: sec, bright: bright, first: first, gar: gar }); if (bcache.size >= 24) bcache.delete(bcache.keys().next().value); bcache.set(key, b); }
       return b;
     }
     const slotsOf = (bs, day) => {
       const live = (bs.rv_d | 0) >= day;                          // 저장된 날이 오늘보다 옛날이면 전부 비었다
       return [0, 1, 2].map((k) => (live ? unpack(bs['rv_' + k]) : zeroSlot()));
     };
+    // 이 땅의 탐사차고가 일하고 있나(0/1). base 가 없으면 0
+    const garOf = (base, env, now) => (base && Z.yard && Z.yard.gar ? (Z.yard.gar(base, env, now) ? 1 : 0) : 0);
     const hintOf = (s) => (s.tries | 0) >= RV.kitTries && (s.stars | 0) < 3;
     const paidOf = (s) => ({ aly: s.aly, prp: s.prp, dat: s.dat, water: s.water, food: s.food, kit: s.kit });
 
@@ -398,19 +404,21 @@
       const env = SZF.econ.outpostEnv(now)[id];
       if (!env) return null;
       const bs = S().bs, sl = slotsOf(bs, day);
+      const gar = garOf(bs.b && bs.b[id], env, now);
       let cur = 3;
       for (let k = 0; k < 3; k++) if (!sl[k].done) { cur = k; break; }
       const slots = sl.map((s, k) => ({ k: k, open: k === 0 || !!sl[k - 1].done, done: !!s.done, stars: s.stars, tries: s.tries, hint: hintOf(s), paid: paidOf(s) }));
       const practice = cur === 3;
-      const board = practice ? make(seedPractice(day, 0, clampSec(env.sec)), { sec: env.sec, bright: (+env.phi || 0) >= RV.brightPhi, first: false }) : boardOf(env, bs, day, cur);
-      return { id: id, day: day, until: P.untilMs(now), hours: P.hoursLeft(now), sec: board.sec, bright: board.bright, slots: slots, cur: cur, practice: practice, board: board, hintAuto: cur < 3 ? slots[cur].hint : false, hop: hopPx(id) };
+      const board = practice ? make(seedPractice(day, 0, clampSec(env.sec)), { sec: env.sec, bright: (+env.phi || 0) >= RV.brightPhi, first: false, gar: gar }) : boardOf(env, bs, day, cur, gar);
+      return { id: id, day: day, until: P.untilMs(now), hours: P.hoursLeft(now), sec: board.sec, bright: board.bright, slots: slots, cur: cur, practice: practice, board: board, hintAuto: cur < 3 ? slots[cur].hint : false, hop: hopPx(id), gar: gar };
     }
     // 슬롯 k 의 판(다시 하기·구경용). 읽기 전용
     function boardFor(id, k, now) {
       now = nowOf(now);
       const day = effDay(S().bs.rv_d, now), env = SZF.econ.outpostEnv(now)[id];
       if (day < 0 || !env || !(k === 0 || k === 1 || k === 2)) return null;
-      return boardOf(env, S().bs, day, k);
+      const bs = S().bs;
+      return boardOf(env, bs, day, k, garOf(bs.b && bs.b[id], env, now));
     }
     // 연습 판: 세 슬롯이 다 끝났을 때. 저장·보상 없음, n 은 화면의 메모리 카운터
     function practice(id, n, now) {
@@ -418,11 +426,11 @@
       const day = effDay(S().bs.rv_d, now), env = SZF.econ.outpostEnv(now)[id];
       if (day < 0 || !env) return null;
       n = Math.max(0, Math.floor(+n) || 0);
-      return { day: day, n: n, board: make(seedPractice(day, n, clampSec(env.sec)), { sec: env.sec, bright: (+env.phi || 0) >= RV.brightPhi, first: false }) };
+      return { day: day, n: n, board: make(seedPractice(day, n, clampSec(env.sec)), { sec: env.sec, bright: (+env.phi || 0) >= RV.brightPhi, first: false, gar: garOf(S().bs.b && S().bs.b[id], env, now) }) };
     }
 
     // go 의 계산(저장에 쓰지 않음). 저장 밖(같은 결과 미리 보기)과 거래 안(권위)이 같은 함수를 쓴다
-    function plan(bs, env, now, a) {
+    function plan(bs, env, now, a, gar) {
       const day = effDay(bs.rv_d, now);
       if (day < 0) return { ok: false, why: 'day' };
       if (!a || a.d !== day) return { ok: false, why: 'stale' };
@@ -430,7 +438,7 @@
       if (!(k === 0 || k === 1 || k === 2)) return { ok: false, why: 'bad' };
       const sl = slotsOf(bs, day);
       if (k > 0 && !sl[k - 1].done) return { ok: false, why: 'locked' };
-      const board = boardOf(env, bs, day, k), auto = !!a.auto;
+      const board = boardOf(env, bs, day, k, gar), auto = !!a.auto;
       const route = auto ? autoRoute(board) : a.route;
       const res = judge(board, route, { auto: auto });
       if (!res.ok) return { ok: false, why: res.why };
@@ -457,11 +465,11 @@
       const env = SZF.econ.outpostEnv(now)[id];
       if (!env || !s.bs || typeof s.bs !== 'object' || (s.bs.v | 0) > z.V || !(s.bs.b && s.bs.b[id])) return { ok: false, why: 'none' };
       // 바뀔 게 없으면 쓰지 않는다(연출용으로 res 만)
-      const p0 = plan(s.bs, env, now, a);
+      const p0 = plan(s.bs, env, now, a, garOf(s.bs.b[id], env, now));
       if (!p0.ok) return { ok: false, why: p0.why };
       if (p0.same) return { ok: true, res: resOf(p0), pay: zeroPay(), k: p0.k, same: true };
       const r = play.tx(id, true, (c) => {
-        const p = plan(c.bs, c.env, c.now, a);
+        const p = plan(c.bs, c.env, c.now, a, garOf(c.base, c.env, c.now));
         if (!p.ok) throw fail(p.why);
         if (p.same) return { ok: true, res: resOf(p), pay: zeroPay(), k: p.k, same: true };
         let bs = Object.assign({}, c.bs);
