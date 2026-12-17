@@ -16,10 +16,10 @@ const client = section('const BANK={}', '/* ─── 화면: 처음') +
     section('async function soloBuild(', 'function soloStop(') +
     section('/*qset-parse:start*/', '/*qset-parse:end*/');
 
-function game(lang = 'ko') {
+function game(lang = 'ko', only = null) {
     const values = new Map(), sets = new Map();
     const storage = {get: (key, fallback) => values.get(key) ?? fallback, set: (key, value) => values.set(key, value)};
-    const bank = JSON.parse(readFileSync(new URL('bank/event/' + lang + '.json', root), 'utf8'));
+    const bank = only || JSON.parse(readFileSync(new URL('bank/event/' + lang + '.json', root), 'utf8'));
     const questions = new Map(bank.map(q => [q.q, q]));
     const api = runInNewContext(client + '\n;({buildQuestions, soloBuild})', {
         LANG: lang, LS: storage, OXRE: /^O$/, document: {querySelector: () => null},
@@ -33,11 +33,12 @@ function game(lang = 'ko') {
     return {api, questions, storage, sets};
 }
 
-function checkKoreanDeck(deck, count, questions, customCount = 0) {
+/* 트렌드 30% 는 모든 언어, 넌센스 20% 는 넌센스가 있는 은행(지금은 한국어)만 */
+function checkDeck(deck, count, questions, customCount = 0, riddles = true) {
     assert.equal(deck.length, count);
     assert.equal(new Set(deck.map(q => q.q)).size, count);
     assert.equal(deck.filter(q => q.cat === 'trend').length, Math.ceil(count * .3));
-    assert.equal(deck.filter(q => q.cat === 'nonsense').length, Math.ceil(count * .2));
+    assert.equal(deck.filter(q => q.cat === 'nonsense').length, riddles ? Math.ceil(count * .2) : 0);
     assert.equal(deck.filter(q => q.cat === 'mine').length, customCount);
     const topics = new Set();
     const stages = [];
@@ -64,7 +65,7 @@ test('Korean event decks keep their mix through redraws and every allowed host-q
             sets.set('set', mine);
             for (let draw = 0; draw < 20; draw++) {
                 const deck = await api.buildQuestions({pack: 'event', count, myq: custom ? 'mix' : 'none', setId: 'set'});
-                checkKoreanDeck(deck, count + custom, questions, custom);
+                checkDeck(deck, count + custom, questions, custom);
                 assert.deepEqual(Array.from(deck.filter(q => q.cat === 'mine'), q => q.q), mine.map(q => q.q));
                 if (custom) assert.ok(deck[0].cat !== 'mine' || count === 0, 'first seat is a warm-up question');
             }
@@ -85,16 +86,31 @@ test('Korean event decks keep their mix through redraws and every allowed host-q
     await assert.rejects(api.buildQuestions({pack: 'event', count: 10, myq: 'only', setId: 'gone'}), /not_found/);
     for (const count of [10, 20]) {
         for (let draw = 0; draw < 20; draw++) {
-            checkKoreanDeck(await api.soloBuild({cat: 'event', count}), count, questions);
+            checkDeck(await api.soloBuild({cat: 'event', count}), count, questions);
         }
     }
 });
 
-test('other event languages still draw a full 30-question game from their own bank', async () => {
+test('every other event language mixes in its own trend questions at every game size', async () => {
     for (const lang of ['en', 'es', 'ja', 'pt', 'zh']) {
-        const {api, questions} = game(lang);
-        const deck = await api.buildQuestions({pack: 'event', count: 30, myq: 'none'});
-        assert.equal(new Set(deck.map(q => q.q)).size, 30);
-        assert.ok(deck.every(q => questions.has(q.q)));
+        const {api, questions, sets} = game(lang);
+        assert.ok(![...questions.values()].some(q => q.cat === 'nonsense'), lang + ' has no riddle seats to fill');
+        sets.set('set', [{q: 'custom 0', o: ['a','b','c','d'], c: 0}, {q: 'custom 1', o: ['a','b'], c: 1}]);
+        for (const count of [5, 10, 15, 20, 30]) {
+            for (let draw = 0; draw < 20; draw++) {
+                const deck = await api.buildQuestions({pack: 'event', count, myq: 'none'});
+                assert.ok(deck.every(q => questions.has(q.q)));
+                checkDeck(deck, count, questions, 0, false);
+                checkDeck(await api.buildQuestions({pack: 'event', count, myq: 'mix', setId: 'set'}), count + 2, questions, 2, false);
+            }
+        }
+        for (const count of [10, 20]) checkDeck(await api.soloBuild({cat: 'event', count}), count, questions, 0, false);
     }
+});
+
+test('a bank without trend or riddle questions still fills every seat', async () => {
+    const plain = [...game('en').questions.values()].filter(q => q.cat !== 'trend');
+    const deck = await game('en', plain).api.buildQuestions({pack: 'event', count: 30, myq: 'none'});
+    assert.equal(new Set(deck.map(q => q.q)).size, 30);
+    assert.ok(deck.every(q => q.cat !== 'trend'));
 });

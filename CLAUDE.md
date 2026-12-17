@@ -250,6 +250,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 대화 상자가 떠 있는 동안 `html.qs-open` 이 사이트 공통 떠 있는 단추를 숨긴다 — 메신저 단추는 `<html>` 바로 아래에 붙으므로 `body` 에 달면 안 숨는다
 - 시험: `node --test scripts/quiz-sets-sql.test.mjs`(PGlite) · `scripts/quiz-sets-sql-pg.test.mjs`(docker PG16 동시성) · `scripts/quiz-sets-parse.test.mjs`(울타리 + 서버와 같은 판정) · `scripts/quiz-event-mix.test.mjs`(덱 구성) · 진짜 입력 `ONLY=<1..7> node scripts/frontier/shot.mjs scripts/quiz-sets.steps.mjs --timeout 400`(한 번에 하나 — 손님·첫 세트부터 방까지·끊김/충돌·옮기기/섞기/지우기·320px 6개 언어·PC 키보드 · 리뷰에서 고친 것. Supabase 요청을 가로채 PGlite 의 실제 SQL 로 답한다)
 
+**라이브 퀴즈 트렌드·IT 문항 — 언어권별 + 세계 공통 (2026-12-17, 운영자 요청).** 행사 퀴즈는 여섯 언어(ko·en·ja·es·pt·zh) 모두 트렌드가 30%(한국어는 넌센스 20% 도)이고, 주제별 문제·혼자 풀기에는 `trend`('요즘 트렌드')·`tech`('IT·AI') 분류가 있다. 트렌드 = 그 언어권 유행(신조어·밈·음식·생활·음악·영상·스포츠) + 세계 공통 유행 + IT·AI.
+- **원천은 `scripts/quizbank/` 뿐이다**: `trend-<lang>.json`(그 언어권) · `global.trend.json`·`global.tech.json`(세계 공통, 영어) · `global-<lang>.json`(번역, 키로 묶임). **은행 JSON 의 `trend`·`tech` 문항을 직접 고치지 말 것** — `python scripts/quiz-bank-build.py` 가 쓴다(`--check` 은행이 원본과 같은지 · `--lint F` 원본 한 파일 형식). `validate-quiz-banks.py` 가 `--check` 를 함께 돌린다
+- 문항 규칙: 보기 4개·정답은 `o[0]` · 문항마다 내용이 실제로 적힌 출처 주소 + `reviewed` 날짜 · 연도를 박아 변하지 않는 사실만("지금 1위" 금지) · 직장·교실에서 낼 수 있는 것만(정치·사건·사고·사망·추문·욕설에서 온 신조어 금지, 그런 일로 알려진 인물·작품도 뺀다) · 세계 공통에 있는 사실이나 같은 정답을 언어권 파일에 또 넣지 않는다 · 한 문항의 질문·해설이 다른 문항의 정답을 말하면 안 된다(한 판에 같이 나온다 — 'OpenAI의 Sora' 가 '챗GPT를 만든 회사' 의 답을 알려 줬다) · 정답 보기만 길거나 괄호가 붙어 튀면 안 된다 · 기록 문항은 범위를 적는다('일본 안 1위'와 '일본 영화 세계 1위'는 다른 사실이다)
+- `global.tech.json` 의 `"event": false` = 유행이 아닌 IT 상식(첫 아이폰 연도 등) — 주제 은행 `tech` 분류에만 들어가고 행사 퀴즈의 트렌드 자리는 차지하지 않는다
+- 자리 배분은 `eventSlots(count, gameSize, bank)` — **언어 이름이 아니라 은행에 있는 종류**로 정한다(트렌드가 있으면 30%, 넌센스가 있으면 20%). 새 분류는 `CATN`·`CATSET` 에 넣으면 진행자의 저장된 분류 선택에도 켜진 채로 끼어든다(`lp_qlive_setup.known`)
+- 새 문항을 만들 때: 내 지식은 2026-06 까지라 그 뒤 유행은 반드시 검색으로 확인한다. **웹 검색은 한 턴에 200회를 작업자 전부가 나눠 쓴다**(시간당 100회쯤 다시 참) — 작성 작업자가 다 써 버리면 검증이 굶는다. 검증은 "출처 주소를 먼저 WebFetch" 로 시킨다. 작업자들이 공용 임시 폴더에 같은 이름(`fix.py`)의 도우미를 써서 한 언어의 수정이 통째로 안 들어간 적이 있다 → 지시문에 '도우미 이름에 자기 언어 코드' + 끝난 뒤 파일 수정 시각·내용을 직접 확인
+- 시험: `python scripts/validate-quiz-banks.py` · `node --test scripts/quiz-event-mix.test.mjs`(모든 언어의 덱 구성)
+
 **테트로미노 쌓기 — 스테이지 100 + 배경 그림 (2026-12-10, 운영자 요청).** 5줄마다 1스테이지(코드 변수는 그대로 `level`), 100까지 설계·이후 끝없이. 낙하 800ms → 스테이지 100 약 7ms, **5의 배수 5~95 는 쉬어가기**(낙하 ×1.18 · 락 딜레이 +40ms, 운영자: "살짝" 쉬워지게). 점수 배율은 20 에서 멈춘다(옛 리더보드와 비교 가능 + 서버 RPC 한도 `p_level ≤ 100`).
 - 곡선은 `/*lp-stage-curve:start/end*/` 울타리 안 순수 함수뿐이고 `node --test scripts/tetris-stage-curve.test.mjs` 가 꺼내 검사한다. 곡선·쉬어가기 규칙을 고치면 이 시험과 하단 소개 글(`game_about_content_2.py` 와 HTML 펜스를 같은 문장으로)을 함께 고친다
 - 배경 = 스테이지마다 한 장 `public/assets/tetris/stage/sNNN.webp`(600×1200). **그림은 전부 코드로 생성한다**(`scripts/stagebg/<계열>/render.py` → `out/sNNN.png` 마스터, 내려받은 사진 없음). 기획표는 `scripts/stagebg/bible.json`(100장면: 이름·계열·색·입자)
