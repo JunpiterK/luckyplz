@@ -13,21 +13,24 @@ function section(start, end) {
     return html.slice(first, last);
 }
 const client = section('const BANK={}', '/* ─── 화면: 처음') +
-    section('async function soloBuild(', 'function soloStop(');
+    section('async function soloBuild(', 'function soloStop(') +
+    section('/*qset-parse:start*/', '/*qset-parse:end*/');
 
 function game(lang = 'ko') {
-    const values = new Map();
+    const values = new Map(), sets = new Map();
     const storage = {get: (key, fallback) => values.get(key) ?? fallback, set: (key, value) => values.set(key, value)};
     const bank = JSON.parse(readFileSync(new URL('bank/event/' + lang + '.json', root), 'utf8'));
     const questions = new Map(bank.map(q => [q.q, q]));
     const api = runInNewContext(client + '\n;({buildQuestions, soloBuild})', {
         LANG: lang, LS: storage, OXRE: /^O$/, document: {querySelector: () => null},
+        /* 내 문제 세트(계정) — 화면에서는 qset_get RPC, 여기서는 표 하나 */
+        qsQuestions: async id => { if (!sets.has(id)) throw new Error('not_found'); return sets.get(id); },
         fetch: async path => {
             assert.equal(path.split('?')[0], '/games/quiz/bank/event/' + lang + '.json');
             return {ok: true, json: () => bank};
         }
     });
-    return {api, questions, storage};
+    return {api, questions, storage, sets};
 }
 
 function checkKoreanDeck(deck, count, questions, customCount = 0) {
@@ -53,20 +56,33 @@ function checkKoreanDeck(deck, count, questions, customCount = 0) {
 }
 
 test('Korean event decks keep their mix through redraws and every allowed host-question count', async () => {
-    const {api, questions, storage} = game();
+    const {api, questions, sets} = game();
+    /* 섞기 = 내 문제 전부 + 기본 문제 count 개(내 문제는 만든 순서대로 고르게 끼움) · 내 문제만 = 만든 순서 그대로 */
     for (const count of [5, 10, 15, 20, 30]) {
         for (let custom = 0; custom <= Math.ceil(count / 3); custom++) {
             const mine = Array.from({length: custom}, (_, i) => ({q: 'custom ' + i, o: ['a','b','c','d'], c: 0}));
-            storage.set('lp_qlive_myq', mine);
+            sets.set('set', mine);
             for (let draw = 0; draw < 20; draw++) {
-                const deck = await api.buildQuestions({pack: 'event', count, myq: custom ? 'mix' : 'none'});
-                checkKoreanDeck(deck, count, questions, custom);
+                const deck = await api.buildQuestions({pack: 'event', count, myq: custom ? 'mix' : 'none', setId: 'set'});
+                checkKoreanDeck(deck, count + custom, questions, custom);
+                assert.deepEqual(Array.from(deck.filter(q => q.cat === 'mine'), q => q.q), mine.map(q => q.q));
+                if (custom) assert.ok(deck[0].cat !== 'mine' || count === 0, 'first seat is a warm-up question');
             }
-            const customOnly = await api.buildQuestions({pack: 'event', count, myq: 'only'});
-            assert.equal(customOnly.length, custom);
-            assert.ok(customOnly.every(q => q.cat === 'mine'));
+            if (!custom) continue;
+            const customOnly = await api.buildQuestions({pack: 'event', count, myq: 'only', setId: 'set'});
+            assert.deepEqual(Array.from(customOnly, q => q.q), mine.map(q => q.q));
+            assert.ok(customOnly.every(q => q.cat === 'mine' && q.o[q.c] === 'a'));
         }
     }
+    /* 60문제 상한: 내 문제 55개 + 기본 30 → 기본은 5개만 */
+    sets.set('big', Array.from({length: 55}, (_, i) => ({q: 'big ' + i, o: ['a','b'], c: 1})));
+    const big = await api.buildQuestions({pack: 'event', count: 30, myq: 'mix', setId: 'big'});
+    assert.equal(big.length, 60);
+    assert.equal(big.filter(q => q.cat === 'mine').length, 55);
+    /* 빈 세트·없는 세트는 조용히 기본 문제로 넘어가지 않고 멈춘다 */
+    sets.set('empty', []);
+    await assert.rejects(api.buildQuestions({pack: 'event', count: 10, myq: 'mix', setId: 'empty'}), /mine_empty/);
+    await assert.rejects(api.buildQuestions({pack: 'event', count: 10, myq: 'only', setId: 'gone'}), /not_found/);
     for (const count of [10, 20]) {
         for (let draw = 0; draw < 20; draw++) {
             checkKoreanDeck(await api.soloBuild({cat: 'event', count}), count, questions);
