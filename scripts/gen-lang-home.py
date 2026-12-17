@@ -17,6 +17,15 @@
     public/index.html 을 원본으로 매번 다시 생성한다. 홈을 고치면
     이 스크립트를 다시 돌려야 언어판이 따라온다.
 
+FAQPage 스키마 (2026-12-18):
+    원본(영어 홈)을 복사하므로 그대로 두면 언어판에 **영어 FAQ 스키마**가
+    남는다 — 화면은 현지어인데 스키마는 화면에 없는 영어 Q&A 를 선언하는
+    상태(구글 구조화 데이터 정책 위반)다. 예전에는 sync-faq-schema.py 를
+    이어서 돌리는 것이 약속이었는데, 한 번 빠뜨리자 네 언어판이 전부 그
+    상태로 배포돼 있었다. 그래서 이제 이 스크립트가 파일을 쓴 직후 같은
+    함수(sync-faq-schema.py 의 sync)를 직접 부른다. 스키마를 만드는 코드는
+    여전히 그 한 곳뿐이다.
+
     python scripts/gen-lang-home.py
 """
 import importlib.util
@@ -266,11 +275,11 @@ def build(code, cfg, src):
     s = re.sub(r'<meta property="og:locale" content="[^"]+">',
                '<meta property="og:locale" content="%s">' % card["locale"], s, count=1)
 
-    # FAQPage 스키마는 여기서 쓰지 않는다. 이 스크립트는 **화면**만 만들고,
-    # 스키마는 scripts/sync-faq-schema.py 가 그 화면을 읽어 생성한다.
+    # FAQPage 스키마는 여기서 쓰지 않는다. build() 는 **화면**만 만들고,
+    # 스키마는 scripts/sync-faq-schema.py 의 sync() 가 그 화면을 읽어 생성한다.
     # 두 곳에서 각자 만들면 문구가 갈라지고, 그게 정확히 2026-08-19에
-    # 영어 랜딩 3종에서 터진 문제다. 생성 순서:
-    #     python scripts/gen-lang-home.py && python scripts/sync-faq-schema.py
+    # 영어 랜딩 3종에서 터진 문제다. main() 이 파일을 쓴 직후 sync() 를 부른다
+    # (여기까지의 s 에는 아직 원본의 영어 스키마가 들어 있다).
 
     # 가시 콘텐츠 교체
     sec_start = s.index('        <section class="lp-home-seo"')
@@ -303,15 +312,51 @@ def build(code, cfg, src):
     return s
 
 
+def _faq_sync():
+    """sync-faq-schema.py 를 모듈로 읽는다(파일 이름에 '-' 가 있어 import 문으로는 못 읽는다)."""
+    spec = importlib.util.spec_from_file_location("lp_sync_faq", HERE / "sync-faq-schema.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def main():
     src = SRC.read_text(encoding="utf-8")
+    faq = _faq_sync()
+    bad = []
     for code, cfg in LANGS.items():
         out = ROOT / "public" / code / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         html = build(code, cfg, src)
         out.write_text(html, encoding="utf-8")
+        # 화면에서 FAQPage 스키마를 다시 만든다 — 이걸 빼면 영어 스키마가 남는다.
+        faq.sync(out)
+        html = out.read_text(encoding="utf-8")
+        got = _faq_schema(html)
+        want = faq.extract(html)
+        if (got is None or got["lang"] != cfg["html_lang"] or got["qa"] != want
+                or len(want) != len(cfg["faq"])):
+            bad.append(code)
         txt = re.sub(r"<[^>]+>", " ", html[html.index('<section class="lp-home-seo"'):html.index("</section>", html.index('<section class="lp-home-seo"'))])
-        print("%-3s -> %s  (가시 %d자)" % (code, out.relative_to(ROOT), len(re.sub(r"\s+", "", txt))))
+        print("%-3s -> %s  (가시 %d자 · FAQ 스키마 %d문항 %s)" % (
+            code, out.relative_to(ROOT), len(re.sub(r"\s+", "", txt)),
+            len(got["qa"]) if got else 0, got["lang"] if got else "없음"))
+    if bad:
+        print("\nFAQ 스키마가 화면과 다르다: %s" % ", ".join(bad))
+        sys.exit(1)
+
+
+def _faq_schema(html):
+    """페이지에 실린 FAQPage 스키마를 (언어, [(질문, 답)]) 으로 읽는다. 없으면 None."""
+    for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
+        try:
+            d = json.loads(m.group(1))
+        except Exception:
+            continue
+        if isinstance(d, dict) and d.get("@type") == "FAQPage":
+            return {"lang": d.get("inLanguage"),
+                    "qa": [(q["name"], q["acceptedAnswer"]["text"]) for q in d["mainEntity"]]}
+    return None
 
 
 if __name__ == "__main__":

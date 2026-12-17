@@ -47,7 +47,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **정의는 [scripts/lp_clusters.py](scripts/lp_clusters.py) 한 곳에만 둔다.** 다른 파일에서 재정의하면 두 곳이 어긋나고, hreflang 은 **한 변만 깨져도 클러스터 전체가 무시**되므로 반쪽 클러스터는 없는 것과 같다
 - ko 멤버는 별도 랜딩이 아니라 **게임 본체**다. 이미 한국어 본문이 있어 새로 만들 이유가 없다
 - 슬러그는 그 언어의 실제 검색어를 담는다 — `/ja/amidakuji/` 처럼 현지 표기가 곧 검색어인 경우가 가장 강하다
-- **변경 후에는 반드시 `python scripts/verify-clusters.py`** — canonical 자기참조 · hreflang 상호성 · `<html lang>` · FAQ 1:1 · JSON-LD 를 30 페이지 전수 검사한다
+- **변경 후에는 반드시 `python scripts/verify-clusters.py`** — canonical 자기참조 · hreflang 상호성 · `<html lang>` · FAQ 1:1 · JSON-LD 를 30 페이지 전수 검사한다. 홈 5장(`/` · `/es/` · `/pt/` · `/ja/` · `/ko/`)도 같은 항목으로 본다(2026-12-18)
 
 **메인 = 5분류 버튼 + 분류별 타일 (2026-12-07 운영자 개편 — 2026-09-25 5분류와 아래 8타일 규칙을 대체).** `public/index.html` 의 `LP_CATS`:
 **HOT**(맨 왼쪽 · 운영자가 고르는 대표·인기 게임 — 지금 방구차 레이스·팀 뽑기·윷놀이·브롤런·로또 추첨·라이브 퀴즈·룰렛. 2026-12-09 운영자가 '인기게임'에서 개명, 전 언어 공통 표기 `HOT`, 내부 id 는 `popular` 그대로) / 랜덤뽑기(룰렛·카레이싱·브롤런·주사위·사다리·팀·풍선·제비뽑기·**빙고·로또**) / 아케이드 / 미션게임 / 보드게임.
@@ -95,7 +95,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **영어가 canonical.** 홈의 가시 본문·FAQ 는 영어 고정이며 UI 언어 전환에 따라 바뀌지 않는다 — FAQPage 스키마와 1:1 대응이 깨지면 안 되기 때문
 - **중국어·힌디어를 뺀 이유**: 사용자 수는 크지만(8.9억/1.9억) 중국 본토는 구글이 차단돼 구글 SEO 로 도달 불가, 인도권은 유틸리티 도구를 영어로 검색한다. 국가별 AdSense RPM 격차가 10배 이상이라 도달 가능성 × RPM 으로 우선순위를 잡았다
 - **`?lang=` hreflang 을 다시 만들지 말 것.** 2026-08-19 에 108개를 제거했다. canonical 이 쿼리 없는 URL 을 가리키는 상태에서 `?lang=xx` 를 alternate 로 선언하면 구글이 전부 버린다 — 16개 언어 전부 SEO 가치 0 이었다. 언어 페이지가 필요하면 **실제 경로**를 만든다
-- 홈을 고치면 `python scripts/gen-lang-home.py` 를 다시 돌려야 언어판이 따라온다
+- 홈을 고치면 `python scripts/gen-lang-home.py` 를 다시 돌려야 언어판이 따라온다. 이 스크립트가 언어판의 FAQ 스키마까지 화면에서 다시 만든다 — 2026-12-18 이전에는 `sync-faq-schema.py` 를 따로 이어 돌려야 했고, 한 번 빠뜨려서 네 언어 홈이 **화면은 현지어인데 FAQ 스키마는 영어**인 채로 배포돼 있었다(검사가 도구 30장만 봐서 아무도 몰랐다)
 
 ### 게임 — 친구들과 함께 쓰는 작은 도구
 
@@ -146,8 +146,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### SEO·다국어 도구
 
-- `python scripts/verify-clusters.py` — **변경 후 필수 게이트.** 30 페이지 전수 검사
-- `python scripts/gen-lang-home.py` — 언어 홈 4종 생성 (홈을 고치면 반드시 다시 돌릴 것)
+- `python scripts/verify-clusters.py` — **변경 후 필수 게이트.** 30 페이지 + 홈 5장 전수 검사
+- `python scripts/gen-lang-home.py` — 언어 홈 4종 생성 + 그 FAQ 스키마 (홈을 고치면 반드시 다시 돌릴 것)
 - `python scripts/gen-landing.py` / `gen-landing-i18n.py` — 도구 랜딩 en / es·pt·ja
 - `python scripts/fix-page-lang.py` — 게임 본체의 `<html lang>`·`og:locale`·hreflang 정합화 (멱등)
 - `python scripts/sync-faq-schema.py` — FAQPage 스키마를 화면에서 재생성 (멱등)
@@ -325,7 +325,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **구조화 데이터.** 전 게임이 JSON-LD 를 갖는다(BreadcrumbList). 콘텐츠가 붙은 페이지는 FAQPage 도 함께.
 
-**FAQPage 는 화면이 진실원천이다.** 스키마를 손으로 쓰지 말고 `python scripts/sync-faq-schema.py` 로 화면 Q&A 에서 생성한다. 손으로 관리하던 시절 영어 랜딩 3종은 스키마와 화면 문구가 같은 뜻의 다른 문장으로 갈라져 있었고(= 화면에 없는 Q&A 를 선언한 상태), `/games/ladder/` 는 화면에 Q&A 6개가 있는데 스키마가 없어 17종 중 유일하게 리치결과 자격이 없었다. 스크립트는 `<details>`(랜딩)·`<dl class="lp-faq">`(게임)·`<dl class="lp-seo-faq">`(홈) 세 마크업을 모두 읽고 `Q. ` 접두어를 뗀다.
+**FAQPage 는 화면이 진실원천이다.** 스키마를 손으로 쓰지 말고 `python scripts/sync-faq-schema.py` 로 화면 Q&A 에서 생성한다. 손으로 관리하던 시절 영어 랜딩 3종은 스키마와 화면 문구가 같은 뜻의 다른 문장으로 갈라져 있었고(= 화면에 없는 Q&A 를 선언한 상태), `/games/ladder/` 는 화면에 Q&A 6개가 있는데 스키마가 없어 17종 중 유일하게 리치결과 자격이 없었다. 스크립트는 `<details>`(랜딩)·`<dl class="lp-faq">`(게임)·`<dl class="lp-seo-faq">`(홈) 세 마크업을 모두 읽고 `Q. ` 접두어를 뗀다. **구글은 2026-05-07 부터 FAQ 리치 결과를 어느 사이트에도 보여 주지 않는다**(검색 센터 변경 기록 2026-05-08, 안내 문서는 6월에 삭제). 그래서 FAQPage 를 화면에 맞추는 일은 '구조화 데이터는 화면 내용을 그대로 나타낼 것' 규정을 지키는 일일 뿐 검색 결과 모양은 바뀌지 않는다 — 리치 결과를 노리고 FAQ 를 늘리지 말 것.
 
 **OG 이미지.** 링크로 공유되는 모든 페이지는 내용에 맞는 OG 이미지를 갖춰야 한다. 생성기는 `scripts/gen-og-games.py`(게임별), `scripts/gen-og-main.py`(사이트 대표). 폰트는 `scripts/og-fonts/`.
 

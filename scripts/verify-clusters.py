@@ -11,8 +11,13 @@ hreflang 은 상호 선언이 한 변이라도 어긋나면 구글이 그 클러
     3. hreflang 5개 언어 + x-default 를 모두 선언
     4. 선언한 URL 이 클러스터 정의와 정확히 일치 (상호성)
     5. <html lang> 이 그 멤버의 언어와 일치
-    6. FAQPage 스키마와 화면 Q&A 가 1:1
+    6. FAQPage 스키마와 화면 Q&A 가 1:1 (스키마의 inLanguage 가 있으면 페이지 언어와 같을 것)
     7. JSON-LD 파싱
+
+홈 5장(/ · /es/ · /pt/ · /ja/ · /ko/)도 같은 항목으로 본다 (2026-12-18).
+    언어 홈은 영어 홈을 복사해 만들기 때문에 스키마 동기화를 한 번 빠뜨리면
+    화면은 현지어인데 FAQ 스키마만 영어인 채로 남는다. 실제로 네 장이 그 상태로
+    배포돼 있었는데 이 검사가 도구 30장만 봐서 아무도 몰랐다.
 
     python scripts/verify-clusters.py
 """
@@ -61,6 +66,13 @@ def strip(x):
     return re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", x))).strip()
 
 
+def hreflangs(t):
+    """선언된 hreflang → URL. 지역 코드를 대문자로 쓴 것(en-US)도 잡아 소문자로 맞춘다 —
+    소문자만 읽으면 그런 선언이 '클러스터 밖 선언' 검사를 조용히 빠져나간다."""
+    return {k.lower(): v for k, v in re.findall(
+        r'<link rel="alternate" hreflang="([A-Za-z-]+)" href="([^"]+)"', t)}
+
+
 def check(tool, lang):
     path = member(tool, lang)
     where = "%s/%s" % (tool, lang)
@@ -78,7 +90,7 @@ def check(tool, lang):
         fail(where, "canonical 불일치: %s (기대 %s)" % (m.group(1), BASE + path))
 
     # 3~4. hreflang 상호성
-    alts = dict(re.findall(r'<link rel="alternate" hreflang="([a-z-]+)" href="([^"]+)"', t))
+    alts = hreflangs(t)
     for lg in LANGS:
         want = BASE + member(tool, lg)
         if lg not in alts:
@@ -90,6 +102,10 @@ def check(tool, lang):
     elif alts["x-default"] != BASE + CLUSTERS[tool]["en"]:
         fail(where, "x-default 가 영어판을 안 가리킴: %s" % alts["x-default"])
 
+    check_lang_and_faq(where, t, lang)
+
+
+def check_lang_and_faq(where, t, lang):
     # 5. <html lang>
     hl = re.search(r'<html lang="([^"]+)"', t)
     if not hl or hl.group(1) != lang:
@@ -103,11 +119,17 @@ def check(tool, lang):
         except Exception as e:
             fail(where, "JSON-LD 파싱 실패: %s" % str(e)[:50])
             continue
-        if d.get("@type") == "FAQPage":
+        if isinstance(d, dict) and d.get("@type") == "FAQPage":
+            if schema is not None:
+                fail(where, "FAQPage 스키마가 두 개 이상")
             schema = [(strip(q["name"]), strip(q["acceptedAnswer"]["text"])) for q in d["mainEntity"]]
+            if d.get("inLanguage") not in (None, lang):
+                fail(where, "FAQPage inLanguage=%s (기대 %s)" % (d.get("inLanguage"), lang))
     vis = visible_faq(t)
     if schema is None:
         fail(where, "FAQPage 스키마 없음")
+    elif not vis:
+        fail(where, "화면 FAQ 없음 (스키마 %d문항)" % len(schema))
     elif len(schema) != len(vis):
         fail(where, "FAQ 개수 불일치: 스키마 %d / 화면 %d" % (len(schema), len(vis)))
     else:
@@ -116,13 +138,53 @@ def check(tool, lang):
                 fail(where, "FAQ #%d 스키마-화면 불일치" % (i + 1))
 
 
+def home_path(lang):
+    return "/" if lang == "en" else "/%s/" % lang
+
+
+def check_home(lang):
+    """홈 5장 — 도구 클러스터와 같은 항목. 영어가 canonical·x-default 다."""
+    path = home_path(lang)
+    where = "home/%s" % lang
+    f = ROOT / "public" / path.strip("/") / "index.html"
+    if not f.exists():
+        fail(where, "파일 없음 %s" % path)
+        return
+    t = f.read_text(encoding="utf-8")
+
+    m = re.search(r'<link rel="canonical" href="([^"]+)"', t)
+    if not m:
+        fail(where, "canonical 없음")
+    elif m.group(1) != BASE + path:
+        fail(where, "canonical 불일치: %s (기대 %s)" % (m.group(1), BASE + path))
+
+    alts = hreflangs(t)
+    for lg in LANGS:
+        want = BASE + home_path(lg)
+        if lg not in alts:
+            fail(where, "hreflang=%s 선언 없음" % lg)
+        elif alts[lg] != want:
+            fail(where, "hreflang=%s 대상 불일치: %s (기대 %s)" % (lg, alts[lg], want))
+    if "x-default" not in alts:
+        fail(where, "x-default 없음")
+    elif alts["x-default"] != BASE + "/":
+        fail(where, "x-default 가 영어 홈을 안 가리킴: %s" % alts["x-default"])
+    extra = sorted(set(alts) - set(LANGS) - {"x-default"})
+    if extra:
+        fail(where, "클러스터 밖 hreflang 선언: %s" % ", ".join(extra))
+
+    check_lang_and_faq(where, t, lang)
+
+
 def main():
     n = 0
     for tool in CLUSTERS:
         for lang in LANGS:
             check(tool, lang)
             n += 1
-    print("검사 대상: %d 페이지 (%d 도구 × %d 언어)" % (n, len(CLUSTERS), len(LANGS)))
+    for lang in LANGS:
+        check_home(lang)
+    print("검사 대상: %d 페이지 (%d 도구 × %d 언어) + 홈 %d장" % (n, len(CLUSTERS), len(LANGS), len(LANGS)))
     if fails:
         print("\n실패 %d건:" % len(fails))
         for x in fails:
