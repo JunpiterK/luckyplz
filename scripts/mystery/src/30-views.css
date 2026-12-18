@@ -1,0 +1,225 @@
+/* 그룹 미스터리 — views 영역 CSS. 클래스 접두어 mys-v- . 잉크와 등불: 남색 면·잉크 외곽선, 따뜻한 색은 등불(--mys-lamp)뿐.
+   장면 영역 = 상단 바와 하단 바 사이. 화면 전체 흔들림·머리 흔들림 없음. */
+.mys-v-scene{position:absolute;left:0;right:0;top:calc(var(--mys-bar-top) + var(--mys-safe-t));bottom:calc(var(--mys-bar-bot) + var(--mys-safe-b));
+  overflow:hidden;background:var(--mys-ink);pointer-events:none;}
+.mys-v-scene>*{pointer-events:auto;}
+.mys-v-scene>.pre{pointer-events:none;} /* 사라지는 중인 장면은 탭을 먹지 않는다(아래 장면으로 통과) */
+.mys-v-scene[hidden]{display:none;}
+.mys-v-fade{transition:opacity .4s ease;}
+.mys-v-fade.pre{opacity:0;}
+
+/* ── 스테이지·평면 ── */
+.mys-v-board{position:absolute;transform-origin:var(--ox,50%) var(--oy,50%);
+  transition:transform .4s cubic-bezier(.3,.7,.2,1),opacity .4s ease,filter .4s ease;}
+.mys-v-board.dive{transform:scale(1.6);opacity:0;filter:blur(3px);}
+.mys-v-board.nt{transition:none;}
+.mys-v-board.off{opacity:0;pointer-events:none;transition:opacity .25s ease;}
+.mys-v-board[hidden]{display:none;}
+.mys-v-bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;object-fit:fill;
+  border-radius:6px;box-shadow:0 0 0 2px var(--mys-ink-2),0 6px 24px rgba(0,0,0,.45);}
+/* 스테이지 그림은 가장자리가 장면 배경(그림 가장자리 색 그라데이션)으로 녹아든다 — 사각형 테두리가 안 보이게 */
+.mys-v-board[data-board=stage] .mys-v-bg{border-radius:0;box-shadow:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 4%,#000 96%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 4%,#000 96%,transparent 100%);}
+.mys-v-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .7s ease;}
+.mys-v-ov.on{opacity:1;}
+.mys-v-ov.late{transition-delay:.5s;}
+
+/* '.mys .' 접두 필수: 기본 `.mys button{margin:0}`(0,1,1)이 `.mys-v-spot`(0,1,0)의 음수 마진을 이겨 점이 자리에서 우하 22px 로 밀렸었다(2026-12-18) */
+.mys .mys-v-spot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border-radius:50%;display:block;}
+.mys-v-spot .dot{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+  background:rgba(241,231,208,.92);border:2.5px solid var(--mys-ink);box-shadow:0 0 0 1.5px rgba(241,231,208,.5);display:grid;place-items:center;
+  color:var(--mys-ink);transition:transform .2s ease,background .2s ease;}
+.mys-v-spot .dot svg{width:14px;height:14px;display:block;}
+.mys-v-spot .pulse{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+  border:2px solid var(--mys-lamp);opacity:0;animation:mys-v-pulse 2.6s ease-out infinite;pointer-events:none;}
+.mys-v-spot.cur .dot{background:var(--mys-lamp);transform:scale(1.18);box-shadow:0 0 0 2px var(--mys-ink),0 0 14px 3px var(--mys-lamp-soft);}
+.mys-v-spot.cur .pulse{display:none;}
+.mys-v-spot.glow .pulse{animation:mys-v-pulse-big 1.1s ease-out infinite;border-width:3px;}
+.mys-v-spot.glow .dot{background:var(--mys-lamp);}
+.mys-v-spot:focus-visible .dot{outline:2px solid var(--mys-lamp);outline-offset:3px;}
+.mys-v-lbl{position:absolute;left:0;top:44px;width:max-content;max-width:128px;white-space:normal;text-align:center;z-index:4;font-size:14px;font-weight:700;line-height:18px;
+  padding:1px 8px;border-radius:9px;background:rgba(13,15,28,.86);color:var(--mys-paper);border:1px solid var(--mys-line);pointer-events:none;}
+@keyframes mys-v-pulse{0%{transform:scale(.8);opacity:.0}12%{opacity:.7}100%{transform:scale(2.1);opacity:0}}
+@keyframes mys-v-pulse-big{0%{transform:scale(.8);opacity:.0}12%{opacity:1}100%{transform:scale(2.9);opacity:0}}
+
+.mys .mys-v-blk{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;display:block;}
+.mys-v-blk svg{position:absolute;left:50%;top:50%;width:22px;height:30px;margin:-15px 0 0 -11px;filter:drop-shadow(0 1px 0 rgba(13,15,28,.9));}
+
+.mys .mys-v-hot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;display:block;}
+.mys-v-hot .dot{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--mys-indigo);
+  border:2px solid var(--mys-paper);display:grid;place-items:center;color:var(--mys-paper);opacity:.9;}
+.mys-v-hot .dot svg{width:16px;height:16px;display:block;}
+.mys-v-hot.done .dot{opacity:.45;border-color:var(--mys-steel);}
+.mys-v-hot.glow .dot{border-color:var(--mys-lamp);box-shadow:0 0 12px 2px var(--mys-lamp-soft);}
+
+.mys-v-token{position:absolute;width:36px;height:50px;margin:-42px 0 0 -18px;pointer-events:none;z-index:3;}
+.mys-v-token svg{display:block;width:100%;height:100%;overflow:visible;}
+.mys-v-token.walk svg{animation:mys-v-hop .28s ease-in-out infinite;}
+@keyframes mys-v-hop{50%{transform:translateY(-3px)}}
+.mys-v-token .lamp{animation:mys-v-flick 3.2s ease-in-out infinite;transform-origin:50% 50%;}
+@keyframes mys-v-flick{0%,100%{opacity:.9}46%{opacity:.7}52%{opacity:1}}
+
+.mys-v-cap{position:absolute;left:50%;max-width:86%;transform:translate(-50%,-100%);z-index:5;padding:6px 10px;border-radius:12px;font-size:14px;line-height:1.35;
+  background:rgba(13,15,28,.94);border:1.5px solid var(--mys-lamp);color:var(--mys-paper);pointer-events:none;text-align:center;animation:mys-v-capin .2s ease-out;}
+.mys-v-cap b{display:block;color:var(--mys-lamp);font-size:14px;}
+@keyframes mys-v-capin{from{opacity:0;margin-top:6px}to{opacity:1;margin-top:0}}
+
+/* ── 파노라마(1인칭) ── */
+.mys-v-pscene{display:flex;flex-direction:column;align-items:center;}
+.mys-v-pscene>.mys-v-vf{margin-top:auto;}
+.mys-v-pscene>.mys-v-ctl{margin-bottom:auto;}
+.mys-v-vf{position:relative;flex:none;width:var(--mys-vw,360px);height:var(--mys-vh,360px);background:#0d0f1c;overflow:hidden;
+  touch-action:none;border-radius:0;box-shadow:0 0 0 2px var(--mys-ink-2);cursor:grab;transition:opacity .4s ease;}
+.mys-v-vf:active{cursor:grabbing;}
+.mys-v-vf{isolation:isolate;}
+.mys-v-vf.pre{opacity:0;}
+.mys-v-vf canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+.mys-v-vf canvas[hidden]{display:none;}
+.mys-v-rings{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.mys-v-ring{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;pointer-events:none;will-change:transform;}
+.mys-v-ring::before,.mys-v-ring::after{content:"";position:absolute;inset:7px;border-radius:50%;border:2px solid var(--mys-lamp);opacity:.0;animation:mys-v-ringp 2.4s ease-out infinite;}
+.mys-v-ring::after{animation-delay:1.2s;}
+.mys-v-ring i{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--mys-lamp);box-shadow:0 0 0 2px rgba(13,15,28,.8);opacity:.85;}
+.mys-v-ring.win i{display:none;}
+.mys-v-ring.win{width:58px;height:58px;margin:-29px 0 0 -29px;}
+.mys-v-ring.win::before,.mys-v-ring.win::after{inset:3px;border-width:3px;}
+.mys-v-ring.quiet::before,.mys-v-ring.quiet::after{animation-duration:4s;}
+@keyframes mys-v-ringp{0%{transform:scale(.55);opacity:0}15%{opacity:.85}100%{transform:scale(1.5);opacity:0}}
+.mys-v-hitlayer{position:absolute;inset:0;pointer-events:none;}
+.mys .mys-v-hit{position:absolute;left:0;top:0;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:auto;background:transparent;border-radius:50%;}
+.mys-v-reticle{position:absolute;inset:0;pointer-events:none;color:rgba(241,231,208,.5);transition:color .15s ease;}
+.mys-v-reticle.in{color:var(--mys-lamp);}
+.mys-v-reticle svg{position:absolute;left:50%;top:50%;width:min(58%,calc(var(--mys-vh,360px)*.84));height:auto;aspect-ratio:1;transform:translate(-50%,-50%);overflow:visible;}
+.mys-v-reticle .cross{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;transform:none;}   /* 위 svg 규칙의 translate(-50%) 가 새어 8px 위·왼쪽으로 밀렸었다 */
+.mys-v-vfhint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);max-width:92%;padding:3px 12px;border-radius:14px;font-size:14px;font-weight:700;line-height:20px;
+  white-space:nowrap;background:rgba(13,15,28,.84);color:var(--mys-paper);pointer-events:none;transition:opacity .2s ease;}
+.mys-v-vfhint.ok{color:var(--mys-lamp);}
+.mys-v-vfhint:empty{opacity:0;}
+.mys-v-veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--mys-ink-2);color:var(--mys-dim);font-size:14px;transition:opacity .3s ease;pointer-events:none;text-align:center;z-index:1;}
+.mys-v-veil.bad{color:var(--mys-paper);pointer-events:auto;}
+.mys-v-veil i[hidden]{display:none;}
+.mys .mys-v-retry{display:inline-flex;align-items:center;justify-content:center;min-width:120px;height:44px;margin-top:12px;padding:0 20px;border-radius:22px;background:var(--mys-lamp);border:2px solid var(--mys-ink);
+  color:var(--mys-ink);font-size:15px;font-weight:800;pointer-events:auto;}
+.mys .mys-v-retry[hidden]{display:none;}
+.mys-v-veil[hidden]{display:none;}
+.mys-v-veil.out{opacity:0;}
+.mys-v-veil i{display:block;width:120px;height:3px;margin:10px auto 0;border-radius:2px;background:var(--mys-line);overflow:hidden;position:relative;}
+.mys-v-veil i::after{content:"";position:absolute;left:-40%;top:0;bottom:0;width:40%;background:var(--mys-lamp);animation:mys-v-load 1.1s ease-in-out infinite;}
+@keyframes mys-v-load{to{left:100%}}
+.mys-v-flash{position:absolute;inset:0;background:rgba(255,244,214,.82);opacity:0;pointer-events:none;}
+.mys-v-flash.go{animation:mys-v-flash .24s ease-out;}
+@keyframes mys-v-flash{0%{opacity:.9}100%{opacity:0}}
+.mys-v-vbtn{position:absolute;z-index:2;width:44px;height:44px;border-radius:50%;background:rgba(13,15,28,.72);border:1.5px solid rgba(241,231,208,.5);color:var(--mys-paper);
+  display:grid;place-items:center;}
+.mys-v-vbtn svg{width:22px;height:22px;}
+.mys-v-vbtn.back{left:12px;top:12px;}
+.mys-v-vbtn.pl{left:10px;top:50%;margin-top:-22px;}
+.mys-v-vbtn.pr{right:10px;top:50%;margin-top:-22px;}
+.mys-v-vbtn.zz{right:12px;top:12px;}
+.mys-v-vbtn.pl,.mys-v-vbtn.pr{opacity:.7;}
+.mys-v-amb{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;}
+.mys-v-srain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none !important;mix-blend-mode:screen;opacity:.8;z-index:1;}
+/* 확대 알약: 1× | 약 1.8× — 위 오른쪽. 둘 다 44px 높이 터치 상자 */
+.mys-v-pz{position:absolute;right:10px;top:10px;z-index:2;height:44px;display:flex;align-items:center;gap:0;padding:0 2px 0 8px;border-radius:22px;background:rgba(13,15,28,.72);border:1.5px solid rgba(241,231,208,.5);color:var(--mys-paper);}
+.mys-v-pz[hidden]{display:none;}
+.mys-v-pz svg{flex:none;width:18px;height:18px;margin-right:2px;opacity:.85;}
+.mys-v-pz button{min-width:46px;height:38px;margin:0 1px;padding:0 6px;border-radius:19px;font-size:15px;font-weight:800;line-height:1;color:var(--mys-paper);background:transparent;font-variant-numeric:tabular-nums;}
+.mys-v-pz button.sel{background:var(--mys-lamp);color:var(--mys-ink);}
+
+/* 셔터 줄·눈 칩 */
+.mys-v-ctl{flex:none;width:var(--mys-vw,360px);padding:6px 8px 0;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.mys-v-shrow{display:flex;align-items:center;justify-content:center;height:68px;width:100%;position:relative;}
+.mys-v-shutter{width:64px;height:64px;border-radius:50%;background:var(--mys-paper);border:4px solid var(--mys-ink);box-shadow:0 0 0 3px rgba(241,231,208,.55);
+  display:grid;place-items:center;color:var(--mys-ink);opacity:.4;transition:opacity .15s ease,transform .1s ease,background .15s ease,box-shadow .15s ease;}
+.mys-v-shutter svg{width:28px;height:28px;}
+.mys-v-shutter.on{opacity:1;background:var(--mys-lamp);box-shadow:0 0 0 3px var(--mys-lamp),0 0 18px 4px var(--mys-lamp-soft);}
+.mys-v-shutter:active{transform:scale(.93);}
+.mys-v-shutter[aria-disabled=true]{cursor:default;}
+.mys-v-count{position:absolute;right:6px;top:50%;margin-top:-20px;min-width:44px;height:40px;display:flex;align-items:center;justify-content:flex-end;gap:5px;
+  font-size:14px;font-weight:700;color:var(--mys-dim);pointer-events:none;}
+.mys-v-chips{display:flex;gap:4px;width:100%;justify-content:center;}
+.mys-v-chip{flex:1 1 0;max-width:96px;min-width:0;min-height:66px;padding:5px 2px 4px;border-radius:12px;background:var(--mys-indigo-2);border:2.5px solid var(--bin,#5e7c8a);
+  display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--mys-paper);transition:background .15s ease,transform .15s ease;}
+.mys-v-chip .fc{width:28px;height:28px;border-radius:50%;overflow:hidden;background:var(--mys-indigo);display:grid;place-items:center;font-size:14px;font-weight:900;border:1.5px solid var(--mys-ink);}
+.mys-v-chip .fc img{width:100%;height:100%;display:block;object-fit:cover;}
+.mys-v-chip b{font-size:14px;line-height:16px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mys-v-chip span{font-size:14px;line-height:16px;color:var(--mys-dim);font-variant-numeric:tabular-nums;}
+.mys-v-chip.sel{background:var(--bin,#5e7c8a);color:var(--mys-ink);transform:translateY(-2px);}
+.mys-v-chip.sel span{color:rgba(13,15,28,.8);}
+.mys-v-chip.sel .fc{border-color:var(--mys-ink);}
+.mys-v-chip.glow{animation:mys-v-chipg 1s ease-in-out infinite;}
+@media (max-width:359px){.mys-v-chip{border-width:2px;padding:5px 1px 4px;} .mys-v-chip b{font-size:13px;}}   /* 5칸(+지우기)이 나눠 쓰는 폭 — 리셋 특이도를 낮춘 뒤 테두리·패딩이 살아나 'Hannah' 가 잘렸다 */
+@keyframes mys-v-chipg{50%{box-shadow:0 0 0 3px var(--mys-lamp),0 0 14px 3px var(--mys-lamp-soft)}}
+
+/* 쓴 사진이 날아가는 폴라로이드 */
+.mys-v-fly{position:absolute;left:0;top:0;width:96px;padding:5px 5px 6px;background:var(--mys-paper);border-radius:3px;color:var(--mys-ink);z-index:2;pointer-events:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);will-change:transform,opacity;}
+.mys-v-fly img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--mys-ink);}
+.mys-v-fly span{display:block;margin-top:3px;font-size:14px;line-height:16px;font-weight:700;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+
+/* ── 토비의 창(확대) ── */
+.mys-v-zscene{display:flex;flex-direction:column;align-items:center;background:var(--mys-ink-2);}
+/* 확대 창·클로즈업은 아래 파노의 단추(눈 칩·확대 알약)가 빈 자리로 비쳐 눌리지 않게 장면 전체가 입력을 받는다 */
+.mys-v-zscene,.mys-v-cscene{pointer-events:auto;}
+.mys-v-zscene.pre,.mys-v-cscene.pre{pointer-events:none;}
+.mys-v-zv{position:relative;flex:none;width:var(--mys-vf,360px);height:var(--mys-zh,300px);overflow:hidden;background:#0a0c18;touch-action:none;cursor:grab;
+  box-shadow:0 0 0 2px var(--mys-ink-2),0 0 0 3.5px rgba(242,180,65,.55);}
+.mys-v-zv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+.mys-v-ztags{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.mys .mys-v-ztag{position:absolute;left:0;top:0;min-width:44px;height:32px;margin-top:-16px;padding:0 11px;border-radius:16px;background:rgba(13,15,28,.92);border:2px solid var(--pc,#dfe9ff);color:var(--pc,#dfe9ff);
+  font-size:14px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;transition:opacity .15s ease;}
+.mys .mys-v-ztag::before{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;}
+.mys .mys-v-ztag[hidden]{display:none;}
+.mys .mys-v-ztag.dim{opacity:.38;}
+.mys .mys-v-ztag[aria-pressed=true]{background:var(--pc,#dfe9ff);color:var(--mys-ink);}
+.mys-v-zrow{flex:none;width:var(--mys-vf,360px);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px 0;height:76px;}
+.mys-v-zbtn{min-width:44px;height:44px;padding:0 14px;border-radius:22px;background:var(--mys-indigo);border:2px solid var(--mys-paper);color:var(--mys-paper);font-size:14px;font-weight:700;
+  display:inline-flex;align-items:center;gap:6px;justify-content:center;}
+.mys-v-zbtn{white-space:nowrap;flex:none;}
+.mys-v-zbtn svg{width:20px;height:20px;}
+.mys-v-zbtn.lamp{background:var(--mys-lamp);border-color:var(--mys-ink);color:var(--mys-ink);}
+.mys-v-ztray{flex:none;width:var(--mys-vf,360px);padding:12px 8px 0;}
+.mys-v-ztray .mys-v-chips{gap:4px;}
+.mys-v-zchip{--bin:var(--pc,#7be0b0);}
+.mys-v-zchip .sw{width:100%;height:4px;border-radius:2px;background:var(--pc);margin-bottom:1px;}
+.mys-v-zchip.sel{background:var(--pc);}
+.mys .mys-v-zclr{flex:0 0 52px;min-width:0;min-height:66px;padding:5px 2px;border-radius:12px;background:transparent;border:2.5px dashed var(--mys-steel,#5e7c8a);color:var(--mys-paper);font-size:14px;font-weight:700;line-height:16px;display:flex;align-items:center;justify-content:center;}
+.mys .mys-v-zclr[hidden]{display:none;}
+.mys-v-zbtn.place{width:100%;max-width:100%;justify-content:center;font-size:15px;}
+
+/* ── 클로즈업·1인칭 정지 ── */
+.mys-v-cscene{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--mys-ink-2);}
+.mys-v-cimg{position:relative;flex:none;width:var(--mys-cw,var(--mys-cs,360px));height:var(--mys-ch,var(--mys-cs,360px));background:#0a0c18;overflow:hidden;
+  box-shadow:0 0 0 2px var(--mys-ink-2),0 0 0 3.5px rgba(242,180,65,.45);}
+.mys-v-cimg img,.mys-v-cimg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;}
+.mys-v-cimg.still::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 10px rgba(5,6,14,.72);}
+.mys-v-ccap{flex:none;width:100%;max-width:var(--mys-cs,360px);padding:10px 14px 0;min-height:64px;}
+.mys-v-ccap b{display:block;font-size:16px;line-height:22px;color:var(--mys-lamp);}
+.mys-v-ccap span{display:block;font-size:14px;line-height:20px;color:var(--mys-paper);}
+.mys-v-crow{flex:none;width:100%;max-width:var(--mys-cs,360px);display:flex;align-items:center;justify-content:space-between;padding:14px 12px 0;gap:8px;}
+.mys-v-crow .mys-v-zbtn.lamp{flex:0 1 auto;min-width:0;padding:0 14px;}
+.mys-v-crow .mys-v-zbtn.lamp span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.mys .mys-v-hotz{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:transparent;}
+@media (prefers-reduced-motion:reduce){
+  .mys-v-spot .pulse,.mys-v-ring::before,.mys-v-ring::after,.mys-v-token.walk svg,.mys-v-token .lamp{animation:none !important;}
+  .mys-v-board,.mys-v-vf{transition-duration:.001s !important;}
+}
+
+/* ── 표식 고르기(손가락이 둘 이상에 걸칠 때) · 좁은 판의 막이 표식 ── */
+.mys .mys-v-narrow .mys-v-blk{display:none;}
+.mys-v-pick{position:absolute;z-index:6;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:26px;background:rgba(13,15,28,.94);border:1.5px solid var(--mys-lamp);
+  box-shadow:0 6px 18px rgba(0,0,0,.5);animation:mys-v-capin .15s ease-out;}
+.mys .mys-v-pickb{height:44px;min-width:96px;padding:0 16px;border-radius:22px;background:var(--mys-indigo);border:2px solid var(--mys-paper);color:var(--mys-paper);font-size:14px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;}
+.mys .mys-v-pickb span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ── 조준: 대상 링(tgt)은 또렷한 고리, 모서리 안에 들어오면 호박색으로 잠긴다 · 셔터 옆 한 줄 ── */
+.mys-v-ring.tgt i{width:30px;height:30px;margin:-15px 0 0 -15px;background:transparent;border:2.5px solid var(--mys-paper);opacity:.95;
+  box-shadow:0 0 0 2px rgba(13,15,28,.75),inset 0 0 0 1.5px rgba(13,15,28,.45);transition:border-color .15s ease,box-shadow .15s ease;}
+.mys-v-ring.tgt.lock i{border-color:var(--mys-lamp);box-shadow:0 0 0 2px rgba(13,15,28,.8),0 0 14px 3px var(--mys-lamp-soft);}
+.mys-v-ring.tgt.lock::before,.mys-v-ring.tgt.lock::after{animation-duration:1.2s;border-color:var(--mys-lamp);}
+.mys-v-ring.tgt.lock::after{animation-delay:.6s;}
+.mys-v-shnote{position:absolute;right:6px;top:50%;transform:translateY(-50%);max-width:calc(50% - 44px);font-size:14px;line-height:16px;font-weight:700;color:var(--mys-dim);text-align:left;pointer-events:none;overflow-wrap:anywhere;}
+.mys-v-shnote:empty{display:none;}
+.mys-v-pz{transition:transform .15s ease;}
+.mys.mys-toasting .mys-v-pz,.mys-toasting .mys-v-pz{transform:translateY(52px);}

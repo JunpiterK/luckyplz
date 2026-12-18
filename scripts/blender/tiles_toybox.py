@@ -2014,6 +2014,68 @@ def cat_popular():
 
 
 TOYS['cat-popular'] = cat_popular
+def mystery_toy():
+    """열 분 사건부 (2026-12-18) — 남색 사건부 + 호박빛 돋보기 + 빨간 띠 탐정 모자.
+    돋보기 렌즈는 굴절 대신 호박색 광택 솔리드(어두운 타일에서도 램프빛처럼 읽힌다)."""
+    g = group("mystery", math.radians(-14))
+    R = math.radians
+    NAVYB = mat('myscover', (0.09, 0.12, 0.40), rough=0.35, coat=0.8)
+    PAGE = mat('mypage', (0.96, 0.90, 0.74), rough=0.7, coat=0.0)
+    RED = mat('myred', (0.86, 0.10, 0.09), rough=0.3, coat=0.8)
+    # ── 사건부(닫힌 책) ──
+    bk = group("book", R(-6), loc=(-0.38, 0.12, 0))
+    bk.parent = g
+    BW, BD, BH = 1.78, 1.28, 0.40
+    box((BW, BD, 0.07), (0, 0, 0.035), NAVYB, bevel=0.03, parent=bk)
+    box((BW, BD, 0.08), (0, 0, BH - 0.04), NAVYB, bevel=0.035, parent=bk)
+    box((0.16, BD, BH), (-BW / 2 + 0.08, 0, BH / 2), NAVYB, bevel=0.05, parent=bk)
+    box((BW - 0.3, BD - 0.1, BH - 0.1), (0.04, -0.01, BH / 2), PAGE, bevel=0.012, parent=bk)
+    for k in range(3):
+        box((BW - 0.28, 0.006, 0.012), (0.04, -BD / 2 + 0.045, 0.1 + k * 0.1), mat('myline', (0.62, 0.52, 0.36), rough=0.8, coat=0), bevel=0, parent=bk)
+    # 금 테두리 + 물음표 도장
+    gz = BH + 0.008
+    box((1.2, 0.04, 0.015), (0.14, 0.38, gz), GOLD(), bevel=0.004, parent=bk)
+    box((1.2, 0.04, 0.015), (0.14, -0.38, gz), GOLD(), bevel=0.004, parent=bk)
+    box((0.04, 0.8, 0.015), (-0.46, 0.0, gz), GOLD(), bevel=0.004, parent=bk)
+    box((0.04, 0.8, 0.015), (0.74, 0.0, gz), GOLD(), bevel=0.004, parent=bk)
+    text("?", 0.85, (0.14, 0.0, gz + 0.012), GOLD(), rot=(0, 0, 0), extrude=0.03, parent=bk)
+    # 책갈피 리본 — 앞 가장자리 아래로 늘어진다
+    box((0.13, 0.55, 0.025), (0.45, -BD / 2 - 0.2, 0.03), RED, rot=(0, 0, R(8)), bevel=0.008, parent=bk)
+    box((0.13, 0.16, 0.025), (0.45, -BD / 2 + 0.04, BH * 0.55), RED, bevel=0.008, parent=bk)
+    # ── 탐정 모자 — 오른쪽 바닥에 비스듬히 ──
+    hg = group("hat", R(10), loc=(1.0, -0.38, 0))
+    hg.parent = g
+    HAT = mat('myhat', (0.62, 0.42, 0.22), rough=0.55, coat=0.4)
+    cyl(0.62, 0.07, (0, 0, 0.05), HAT, bevel=0.03, parent=hg)
+    cone(0.36, 0.3, 0.46, (0, 0, 0.3), HAT, parent=hg)
+    sph(0.3, (0, 0, 0.5), HAT, scale=(1, 1, 0.42), parent=hg)
+    cyl(0.375, 0.12, (0, 0, 0.16), RED, bevel=0.015, parent=hg)
+    box((0.1, 0.05, 0.15), (0.12, -0.375, 0.16), GOLD(), bevel=0.01, parent=hg)
+    hg.rotation_euler = (R(-6), R(8), R(10))
+    hg.scale = (0.92, 0.92, 0.92)
+    # ── 돋보기 — 책에 기대 세운다 ──
+    C = Vector((-0.28, 0.32, 1.62))
+    LR = 0.6
+    lg = group("lens", 0, loc=tuple(C))
+    lg.parent = g
+    lg.rotation_euler = (R(78), 0, 0)
+    AMB = mat('myamber', (0.95, 0.42, 0.05), rough=0.04, coat=1.0, emit=(1.0, 0.38, 0.04), estr=0.5)
+    cyl(LR, 0.07, (0, 0, 0), AMB, bevel=0.0, verts=64, parent=lg)
+    torus(LR + 0.04, 0.085, (0, 0, 0), CHROME(), parent=lg)
+    shine = mat('myshine', (1, 0.95, 0.8), emit=(1.0, 0.95, 0.8), estr=1.6, coat=0)
+    box((0.07, 0.34, 0.012), (-0.27, 0.2, -0.045), shine, rot=(0, 0, R(32)), bevel=0.01, parent=lg)
+    sph(0.04, (-0.1, 0.4, -0.045), shine, scale=(1, 1, 0.3), parent=lg, seg=12)
+    d = Vector((0.80, -0.24, -1.2)).normalized()
+    a = C + d * (LR + 0.1)
+    b = a + d * 0.2
+    c2 = C + d * 1.62
+    capsule(tuple(a), tuple(b), 0.12, GOLD(), parent=g)
+    capsule(tuple(b), tuple(c2), 0.15, mat('myhandle', (0.42, 0.17, 0.06), rough=0.35, coat=0.8), parent=g)
+    return g
+
+
+TOYS['mystery'] = mystery_toy
+
 HOME_IDS =['roulette', 'car-racing', 'glory-racing', 'dice', 'ladder', 'bingo', 'team', 'retro', 'balloon']
 
 if __name__ == "__main__":

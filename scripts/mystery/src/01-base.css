@@ -1,0 +1,59 @@
+/* 그룹 미스터리 — 기본 레이아웃·공용 위젯 (core) */
+html,body{margin:0;padding:0;background:var(--mys-ink-2);}
+body{font-family:var(--mys-font);color:var(--mys-text);-webkit-text-size-adjust:100%;}
+html.mys-playing,html.mys-playing body{overflow:hidden;overscroll-behavior:none;} /* 위로 끌어 새로고침 방지 */
+html.mys-run .lp-fs-btn,html.mys-run .lp-bgm-btn,html.mys-run #lpSwFab,html.mys-run .lp-help-fab,html.mys-run #lpMessengerLauncher,html.mys-run .lp-dock,html.mys-run .lp-rooms-btn{display:none!important;}
+/* 도움말 시트가 열려 있는 동안: 오른쪽 위 메신저 말풍선이 시트의 닫기 단추와 겹친다(320px 에서 [자세히] 를 펴면) — 말풍선은 <html> 바로 아래라 :has 로 감춘다 */
+html:has(body.lp-help-open) #lpMessengerLauncher{display:none!important;}
+.mys{position:relative;height:calc(100vh - var(--mys-pad-t) - var(--mys-pad-b));height:calc(100dvh - var(--mys-pad-t) - var(--mys-pad-b));max-width:520px;margin:0 auto;overflow:hidden;background:var(--mys-ink);
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation;}
+.mys *,.mys *::before,.mys *::after{box-sizing:border-box;}
+/* 리셋은 특이도 0(:where) — (0,1,1) 이던 때는 단일 클래스 단추 규칙(배경·테두리·패딩)을 전부 이겼다(2026-12-18) */
+:where(.mys) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;}
+/* 키보드 초점 표시(S7·S4): 게임 안에서 Tab 으로 닿는 모든 것(단추·표식·입력·요약·tabindex·role=button)에 3px 등불색 고리 + 어두운 틈·바깥 후광.
+   등불색 한 겹은 밝은 그림·등불 빛 위에서 안 보여서(무대 표식·시계 자리), 안쪽 2px 와 바깥 8px 까지 어둡게 깔아 밝은·어두운 그림 모두에서 읽힌다. outline 은 border-radius 를 따른다. */
+.mys :is(button,a[href],input,select,textarea,summary,[tabindex],[role=button],[contenteditable=true]):focus-visible{outline:3px solid var(--mys-lamp);outline-offset:2px;
+  box-shadow:0 0 0 2px var(--mys-ink-2),0 0 0 8px rgba(13,15,28,.88);}
+.mys label:has(input:focus-visible){outline:3px solid var(--mys-lamp);outline-offset:2px;box-shadow:0 0 0 2px var(--mys-ink-2),0 0 0 8px rgba(13,15,28,.88);}
+.mys .mys-s-top :is(button,[tabindex]):focus-visible,.mys .mys-s-bot :is(button,[tabindex]):focus-visible,.mys .mys-s-pop :is(button):focus-visible{outline-offset:-3px;box-shadow:inset 0 0 0 3px rgba(13,15,28,.9);} /* 윗줄·아랫줄은 상자 가장자리(3px)에 붙어 바깥 고리가 잘린다 → 안쪽 고리 */
+.mys .mys-s-main:focus-visible,.mys .mys-r-big.pri:focus-visible,.mys .mys-c-btn.lamp:focus-visible,.mys .mys-s-bacc.open:focus-visible{outline-color:var(--mys-paper);}
+.mys [tabindex="-1"]:focus{outline:none;}
+.mys-layer{position:absolute;inset:0;pointer-events:none;}
+.mys-layer>*{pointer-events:auto;}
+.mys-layer[data-layer=stage]{z-index:var(--mys-z-stage);}
+.mys-layer[data-layer=pano]{z-index:var(--mys-z-pano);}
+.mys-layer[data-layer=ambient]{z-index:var(--mys-z-ambient);}
+.mys-layer[data-layer=hud],.mys-layer[data-layer=hudtop]{z-index:var(--mys-z-hud);}
+.mys-layer[data-layer=sheet]{z-index:var(--mys-z-sheet);}
+.mys-layer[data-layer=modal]{z-index:var(--mys-z-modal);}
+.mys-layer[data-layer=toast]{z-index:var(--mys-z-toast);}
+.mys-layer[data-layer=fx]{z-index:var(--mys-z-fx);}
+.mys-layer[data-layer=boot]{z-index:var(--mys-z-boot);}
+/* 공용 버튼 */
+.mys-c-btn{min-height:var(--mys-tap);min-width:var(--mys-tap);padding:0 16px;border-radius:var(--mys-r);background:var(--mys-indigo);
+  color:var(--mys-paper);border:2px solid var(--mys-ink);font-weight:700;font-size:15px;}
+.mys-c-btn.lamp{background:var(--mys-lamp);color:var(--mys-ink);}
+.mys-c-btn[disabled]{opacity:.45;cursor:default;}
+/* 부팅·로딩 덮개 */
+.mys-c-boot{position:absolute;inset:0;z-index:var(--mys-z-boot);display:flex;align-items:center;justify-content:center;background:var(--mys-ink);text-align:center;padding:24px;}
+.mys-c-boot[hidden]{display:none;}
+.mys-c-boot-t{font-size:22px;font-weight:900;color:var(--mys-lamp);letter-spacing:.02em;}
+.mys-c-boot-s{margin-top:10px;font-size:14px;color:var(--mys-dim);}
+.mys-c-boot-s::before{content:"";display:block;width:22px;height:22px;margin:0 auto 12px;border-radius:50%;border:3px solid rgba(241,231,208,.18);border-top-color:var(--mys-lamp);animation:mys-boot-spin .9s linear infinite;}
+@keyframes mys-boot-spin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.mys-c-boot-s::before{animation:none;}}
+.mys-c-bar{width:160px;height:4px;border-radius:2px;background:var(--mys-line);margin:14px auto 0;overflow:hidden;}
+.mys-c-bar>i{display:block;height:100%;width:0;background:var(--mys-lamp);transition:width .2s;}
+/* 시트·모달 공용 뼈대(영역이 이 클래스를 달아야 isOverlay 가 잡는다) */
+.mys-sheet,.mys-modal{pointer-events:auto;}
+@media (prefers-reduced-motion:reduce){.mys *{animation-duration:.001s !important;transition-duration:.001s !important;}}
+
+/* 가로로 눕힌 낮은 터치 화면: 돌려 달라는 안내만 덮는다(눈·지목 화면이 안 들어간다) */
+.mys-rotate{display:none;}
+@media (orientation:landscape) and (max-height:500px) and (hover:none){
+  .mys-rotate{display:flex;position:absolute;inset:0;z-index:9400;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;background:var(--mys-ink);color:var(--mys-paper);}
+  .mys-rotate b{font-size:20px;color:var(--mys-lamp);} .mys-rotate span{font-size:14px;color:var(--mys-dim);}
+  .mys-rotate::before{content:'';width:34px;height:56px;border:3px solid var(--mys-paper);border-radius:8px;transform:rotate(90deg);animation:mys-rot 1.6s ease-in-out infinite alternate;margin-bottom:10px;}
+}
+@keyframes mys-rot{to{transform:rotate(0);}}
+@media (prefers-reduced-motion:reduce){.mys-rotate::before{animation:none;}}

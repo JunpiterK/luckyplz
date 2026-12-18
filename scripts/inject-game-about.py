@@ -331,6 +331,7 @@ CONTENT.update(_load("game_about_content_yacht", "CONTENT_YACHT"))  # 2026-09-30
 CONTENT.update(_load("game_about_content_omok", "CONTENT_OMOK"))  # 2026-10-01 오목
 CONTENT.update(_load("game_about_content_lots", "CONTENT_LOTS"))  # 2026-10-01 긁는 제비뽑기
 CONTENT.update(_load("game_about_content_janggi", "CONTENT_JANGGI"))  # 2026-10-02 장기·象棋
+CONTENT.update(_load("game_about_content_mystery", "CONTENT_MYSTERY"))  # 2026-12-18 열 분 사건부
 
 # 600단어 미달 게임 보강 블록 — 각 게임의 blocks 뒤(FAQ 앞)에 덧붙인다.
 for _k, _extra in _load("game_about_content_4", "EXTRA_BLOCKS").items():

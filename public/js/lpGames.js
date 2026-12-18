@@ -104,6 +104,7 @@
         'yacht': {ko:'요트 다이스',en:'Yacht Dice',ja:'ヨットダイス',es:'Yacht Dice',pt:'Yacht Dice',zh:'快艇骰子',de:'Yacht Dice',fr:'Yacht Dice',ru:'Яхт Дайс',ar:'يخت دايس',hi:'यॉट डाइस',th:'ยอทช์ไดซ์',id:'Yacht Dice',vi:'Yacht Dice',tr:'Yacht Dice'},
         'omok': {ko:'오목',en:'Gomoku',ja:'五目並べ',es:'Gomoku',pt:'Gomoku',zh:'五子棋',de:'Gomoku',fr:'Gomoku',ru:'Гомоку',ar:'غوموكو',hi:'गोमोकू',th:'โกะโมะกุ',id:'Gomoku',vi:'Cờ caro',tr:'Gomoku'},
         'janggi': {ko:'장기',en:'Janggi & Xiangqi',ja:'チャンギ・シャンチー',es:'Janggi y Xiangqi',pt:'Janggi e Xiangqi',zh:'象棋',de:'Janggi & Xiangqi',fr:'Janggi & Xiangqi',ru:'Чанги и сянци',ar:'جانغي وشيانغتشي',hi:'जांगी और शियांगची',th:'จังกีและเซียงฉี',id:'Janggi & Xiangqi',vi:'Janggi & Cờ tướng',tr:'Janggi ve Xiangqi'},
+        'mystery': {ko:'열 분 사건부',en:'Ten-Minute Casebook',ja:'10分事件簿',es:'Expediente de diez minutos',pt:'Caderno de dez minutos',zh:'十分钟案卷',de:'Zehn-Minuten-Fall',fr:'Dossier en dix minutes',ru:'Дело на десять минут',ar:'ملف الدقائق العشر',hi:'दस मिनट का केस',th:'แฟ้มคดีสิบนาที',id:'Berkas sepuluh menit',vi:'Hồ sơ mười phút',tr:'On dakikalık dosya'},
         'lobby': {ko:'먼저 모이기',en:'Gather first',ja:'先に集合',es:'Reunirse primero',pt:'Reunir primeiro',zh:'先集合',de:'Erst sammeln',fr:'Se réunir d\'abord',ru:'Сначала собраться',ar:'التجمع أولاً',hi:'पहले इकट्ठा हों',th:'รวมตัวก่อน',id:'Kumpul dulu',vi:'Tập hợp trước',tr:'Önce toplan'}
     };
     /* mp 약식 생성기 — 기본값: 좌석 없음·정원 12·늦참 언제든·승계 가능·숨은 정보 없음·신뢰 A */
@@ -176,6 +177,8 @@
         g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate', follow: FOLLOW.legacy })),
         g('orbit', 'mission', null),
         g('frontier', 'mission', null),
+        /* 열 분 사건부(그룹 추리, 2026-12-18) — 좌석 없는 추첨형(draw): 시드·시각만 공유하고 각자 폰에서 수사. 대기실 전체 화면(UI.config lobby:'full'). 진행 중 합류는 다음 판 */
+        g('mystery', 'mission', mp('draw', 'v2', { late: 'nextRound', follow: FOLLOW.lobbyOnly })),
         /* 보드 — turn (§6.2.6) */
         g('yut', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
             choices: { picks: [{ key: 'char', unique: true, botYield: true }], options: [TURN_SEC] } })),

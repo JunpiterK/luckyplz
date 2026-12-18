@@ -609,6 +609,7 @@ LpRooms.adapter({ gameId:'tetris', kind:'race', seats:[2,8], max:12, lateJoin:'n
 | dodge(SZX) | realtime-bridge | nextRound | (SZX 자체) | P5 | |
 | quiz | db-bridge | anytime | (DB 자체) | P5 | |
 | tetris·mahjong-solitaire·brick·burger·starship-lander·lucky-merge | race | nextRound | ✅(대기실) | P5 | **신규** |
+| mystery(열 분 사건부) | draw | nextRound(다음 판까지 솔로 연습) | ✅(방장 60초 숨김 승계) | 신규 | lobby full · follow lobbyOnly · 최대 12명 · 범인은 판마다 시드 추첨 |
 | snake·pacman·bubble | race(후속) | – | – | 후속 | 시드화 필요 |
 | orbit(DELTA-V) | 없음(도전 링크만) | – | – | – | – |
 

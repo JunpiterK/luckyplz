@@ -121,6 +121,8 @@ GAMES = {
     "offroad":         dict(title="NITRO OFF ROAD", sub="방구차 레이스 — 흙길 트럭 레이스, 최대 12명", cat="RACING", top=(40, 22, 10), bot=(14, 8, 4), accent=(255, 176, 56)),
     "bingo":           dict(title="BINGO", sub="빙고 — 친구와 실시간 한 판", cat="PARTY", top=(24, 10, 18), bot=(10, 4, 8), accent=(255, 99, 132)),
     "quiz":            dict(title="LIVE QUIZ", sub="라이브 퀴즈 — 같이 풀고 겨루기", cat="PARTY", top=(14, 10, 30), bot=(6, 4, 13), accent=(167, 139, 250)),
+    "mystery":         dict(title="TEN-MINUTE CASEBOOK", sub="열 분 사건부 — 같은 현장, 각자의 눈높이, 범인은 매 판 새로", cat="MISSION", top=(20, 22, 44), bot=(10, 11, 24), accent=(242, 180, 65),
+                            photo="public/assets/mystery/c01/r00.webp"),   # 게임의 무대 그림 그대로 — 타일(장난감)보다 실제 화면이 초대 링크에서 잘 읽힌다
 }
 
 
