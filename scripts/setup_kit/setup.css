@@ -1,0 +1,184 @@
+/* 랜덤뽑기 공용 설정 화면 (2026-12-23) — 원천은 scripts/setup_kit/setup.css, 페이지에는 inject.py 가 울타리로 넣는다.
+   흰 카드 + 진한 잉크 글씨 + 장난감 같은 두툼한 단추. 배경 장면과 색(--st-*)만 게임마다 다르다. */
+:root{--st-ink:#17343a;--st-mut:#5d7276;--st-card:#fffdf7;--st-soft:#f5eedf;--st-line:#e6dbc4;--st-pri:#ffc928;--st-pri-d:#d68f00;--st-acc:#ef4136;--st-tint:#0f7f78;--st-shade:6,52,54;
+--st-f:Jua,"Noto Sans KR","Hiragino Maru Gothic ProN","Yu Gothic UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.st{font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--st-ink)}
+.st *{box-sizing:border-box}
+.st button,.st input,.st select{font-family:inherit}
+.st-h1{font-family:var(--st-f);font-weight:400;color:#fff;font-size:clamp(27px,7.6vw,46px);line-height:1.1;letter-spacing:.01em;text-shadow:0 2px 0 rgba(var(--st-shade),.55),0 6px 20px rgba(var(--st-shade),.6);margin:0}
+.st-sub{color:rgba(255,255,255,.94);font-size:14px;font-weight:600;line-height:1.4;margin:4px 0 0;text-shadow:0 1px 6px rgba(var(--st-shade),.8);letter-spacing:0}
+/* ── 틀 ── 운영자: "설정할 때마다 중요 버튼이나 위치가 바뀌지 않게".
+   화면 = 위(그림·제목) / 가운데(카드, 여기만 스크롤) / 아래(시작 줄, 늘 같은 자리). 사람 수·선택에 따라 높이가 변하는 칸을 만들지 말 것 —
+   이름 칸은 높이 고정(안에서 스크롤), 미리보기·안내 줄도 높이를 미리 잡아 둔다. 지키는 검사: scripts/setup_kit/stable.steps.mjs */
+.st-wrap{position:fixed;inset:0;z-index:100;display:block;padding:0;overflow:hidden}
+.st-frame{position:absolute;inset:0;display:flex;flex-direction:column;max-width:none;width:auto;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;text-align:left}
+.st-scroll{display:contents}
+/* 그림 줄 — 폰에서는 홈 단추 옆에 제목, 그 아래 그림. 스크롤되지 않는다(--nw = 홈 단추 폭, lpSetup.js 가 잰다) */
+.st-hero{flex:none;position:relative;height:calc(clamp(148px,27dvh,250px) + env(safe-area-inset-top));padding-top:calc(8px + env(safe-area-inset-top));width:100%;max-width:640px;margin:0 auto;text-align:center;pointer-events:none}
+.st-hero .st-h1{display:flex;justify-content:center;align-items:center;height:34px;padding:0 10px;margin:0;font-size:var(--h1,26px);line-height:1;white-space:nowrap}
+.st-hero .st-h1::before{content:"";flex:0 0 var(--nw,116px)}
+.st-hero .st-h1::after{content:"";flex:0 99999 var(--nw,116px)}
+.st-hero .st-sub{display:none}
+.st-hero canvas,.st-hero .st-art{position:absolute;left:0;right:0;bottom:2px;width:100%;height:calc(100% - 48px - env(safe-area-inset-top));display:block;pointer-events:auto;touch-action:manipulation}
+.st-hero .st-art{object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 12px 10px rgba(var(--st-shade),.45));pointer-events:none}
+.st-cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;width:100%;max-width:640px;margin:0 auto;padding:4px 10px 6px}
+.st-cards::-webkit-scrollbar{display:none}
+.st-lang{position:fixed;z-index:120;top:calc(56px + env(safe-area-inset-top));right:8px;width:46px;height:36px;border-radius:12px;background:rgba(var(--st-shade),.6);color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;font:700 13px/1 "Noto Sans KR",system-ui,sans-serif;border:1.5px solid rgba(255,255,255,.4);overflow:hidden}
+.st-lang svg{width:20px;height:20px;flex:none}
+.st-lang span{display:none}
+.st-lang select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;border:0}
+.st-lang:focus-within{outline:3px solid #ffe08a;outline-offset:2px}
+.st-frame .lang-wrap{display:none!important}
+html.st-on #lpMessengerLauncher{top:calc(100px + env(safe-area-inset-top))}
+html:not(.st-on) .st-lang{display:none}
+html.st-on .lp-sw-fab{display:none!important}   /* 게임 바꾸기 — 위쪽 ▦ 와 같은 일을 하고 카드를 가린다 */
+@media(max-width:899px){html.st-on .lp-dock:not(.is-compact){display:grid;grid-template-columns:repeat(2,auto);width:max-content}}
+@media(min-width:900px){body.has-top-nav .st-wrap{top:56px}}
+/* 카드 */
+.st-card{background:var(--st-card);border-radius:22px;padding:14px;margin:0 0 12px;text-align:left;box-shadow:0 5px 0 rgba(var(--st-shade),.22),0 16px 34px -8px rgba(var(--st-shade),.45)}
+.st-hd{display:flex;align-items:center;gap:8px;margin:0 0 10px;min-height:40px}
+.st-hd h2,.st-hd h3,.st-t{font-family:var(--st-f);font-weight:400;font-size:20px;line-height:1.2;color:var(--st-ink);margin:0;flex:1;min-width:0;letter-spacing:0;text-transform:none}
+.st-lb{font-weight:700;font-size:13.5px;color:var(--st-mut);line-height:1.3;margin:0}
+/* 사람 수 − n + */
+.st-step{display:inline-flex;align-items:center;background:var(--st-soft);border-radius:999px;padding:3px;flex:none}
+.st-step button{width:38px;height:38px;border:0;border-radius:50%;background:#fff;color:var(--st-ink);font:700 22px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 0 var(--st-line);touch-action:manipulation;padding:0}
+.st-step button:disabled{opacity:.35;cursor:default}
+.st-step b{font-family:var(--st-f);font-weight:400;font-size:19px;min-width:52px;text-align:center;white-space:nowrap;padding:0 4px}
+/* 이름 빠르게 넣기 */
+.st-add{display:flex;gap:8px;margin:0 0 10px}
+.st-add input{flex:1;min-width:0;height:50px;border:2.5px solid var(--st-line);border-radius:16px;background:#fff;color:var(--st-ink);font-size:17px;font-weight:600;padding:0 14px;outline:none;transition:border-color .15s,box-shadow .15s}
+.st-add input::placeholder{color:#8b9a9b;font-weight:500;font-size:15px}
+.st-add input:focus{border-color:var(--st-tint);box-shadow:0 0 0 4px rgba(15,127,120,.16)}
+.st-add button{flex:none;height:50px;padding:0 18px;border:0;border-radius:16px;background:var(--st-tint);color:#fff;font-family:var(--st-f);font-size:18px;cursor:pointer;box-shadow:0 4px 0 rgba(var(--st-shade),.55);touch-action:manipulation;white-space:nowrap}
+.st-add button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(var(--st-shade),.55)}
+/* 이름 칩 — 칸 높이는 사람 수와 상관없이 고정, 격자라 이름을 고쳐도 옆 칩이 밀리지 않는다 */
+.st-chips{--ch:40px;--rows:3;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-auto-rows:var(--ch);gap:6px;align-content:start;height:calc(var(--ch)*var(--rows) + 6px*(var(--rows) - 1) + 8px);overflow-y:auto;overscroll-behavior:contain;padding:3px;margin:0 -3px;scrollbar-width:thin;scrollbar-color:var(--st-line) transparent}
+.st-chips.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),rgba(0,0,0,.12));mask-image:linear-gradient(#000 calc(100% - 30px),rgba(0,0,0,.12))}   /* 아래에 더 있다 */
+.st-chip{position:relative;display:flex;align-items:center;min-width:0;height:var(--ch);border-radius:20px;background:#fff;border:2px solid var(--st-line);padding:0 0 0 6px;margin:0;gap:0;transition:border-color .15s,box-shadow .15s}
+.st-chip:focus-within{border-color:var(--st-tint);box-shadow:0 0 0 3px rgba(15,127,120,.16)}
+.st-chip.is-ghost{background:rgba(255,255,255,.45);border-style:dashed}
+.st-chip.is-new{animation:stPop .36s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes stPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.st-dot{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.95) 0 9%,rgba(255,255,255,0) 20%),linear-gradient(var(--c,#ef4136) 0 54%,#fff 54% 60%,#dfe9ea 60%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),inset -3px -3px 5px rgba(0,0,0,.14)}
+.st-chip.is-ghost .st-dot{opacity:.55}
+.st .st-chip input[type="text"]{flex:1 1 0;width:0;min-width:0;border:0;outline:none;background:transparent;color:var(--st-ink);font-family:var(--st-f);font-size:17px!important;font-weight:400;height:36px;padding:0 0 0 6px;margin:0;border-radius:0;box-shadow:none;text-overflow:ellipsis}
+.st .st-chip input[type="text"]::placeholder{color:#7f9092;opacity:1}
+.st-chip select{display:none}
+.st-x{flex:none;position:relative;width:28px;height:36px;border:0;background:none;color:#9aa7a8;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;touch-action:manipulation}
+.st-x svg{width:12px;height:12px;display:block}
+@media(hover:hover){.st-x:hover{color:var(--st-acc)}}
+/* 불러오기 줄 — 최근 명단이 없어도 자리는 그대로 */
+.st-foot{display:flex;align-items:center;gap:6px;margin-top:9px;height:38px}
+.st-foot>*{flex:none}
+.st-foot>.st-recent{flex:1;min-width:0;overflow:hidden}
+.st-link{border:0;background:none;color:var(--st-mut);font-weight:700;font-size:14px;height:38px;padding:0 8px;cursor:pointer;border-radius:10px;touch-action:manipulation;white-space:nowrap}
+@media(hover:hover){.st-link:hover{color:var(--st-ink);background:var(--st-soft)}}
+/* 나란히 고르기 */
+.st-seg{display:flex;background:var(--st-soft);border-radius:15px;padding:4px;gap:3px;border:0;margin:0;max-width:none;flex-wrap:nowrap}
+.st .st-seg button{flex:1 1 0;min-width:0;height:42px;min-height:0;border:0;border-radius:12px;background:transparent;color:var(--st-mut);font-size:15px;font-weight:700;line-height:1.12;padding:2px 5px;overflow:hidden;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s,box-shadow .15s;box-shadow:none}
+.st .st-seg button.on,.st .st-seg button.selected{background:#fff;color:var(--st-ink);box-shadow:0 2px 0 var(--st-line),0 4px 10px rgba(var(--st-shade),.12)}
+.st-nums button{font-family:var(--st-f);font-size:19px!important;font-weight:400!important}
+.st .st-nums button.on,.st .st-nums button.selected{background:var(--st-tint);color:#fff;box-shadow:0 3px 0 rgba(var(--st-shade),.5)}
+.st-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.st-row>.st-lb{flex:0 0 78px}
+.st-row>.st-seg{flex:1;min-width:0}
+/* 아래 시작 줄 — 화면 맨 아래 붙박이. 칸 폭도 고정이라 글자가 바뀌어도 단추가 움직이지 않는다 */
+.st-bar{flex:none;position:relative;z-index:20;display:grid;grid-template-columns:minmax(0,32fr) minmax(0,68fr);grid-template-rows:22px 58px;gap:7px 10px;width:100%;max-width:640px;margin:0 auto;padding:7px 12px calc(14px + env(safe-area-inset-bottom))}
+.st-bar::before{content:"";position:absolute;z-index:-1;left:-50vw;right:-50vw;top:0;bottom:0;background:rgba(var(--st-shade),.74)}
+.st-sum{grid-column:1/-1;grid-row:1;text-align:center;color:#fff;font-family:var(--st-f);font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .st #startBtn,.st-go{grid-column:2;grid-row:2;width:100%;height:58px;min-width:0;border:0!important;border-radius:19px!important;background:linear-gradient(#ffdb5c,var(--st-pri))!important;color:#4a2b00!important;font-family:var(--st-f)!important;font-weight:400!important;font-size:24px!important;letter-spacing:.02em!important;text-transform:none!important;box-shadow:0 5px 0 var(--st-pri-d),0 12px 22px rgba(var(--st-shade),.45)!important;cursor:pointer;padding:4px 10px;animation:none;text-shadow:0 1px 0 rgba(255,255,255,.5);touch-action:manipulation;margin:0;line-height:1.1;white-space:nowrap;overflow:hidden}
+html .st #startBtn:active,.st-go:active{transform:translateY(4px)!important;box-shadow:0 1px 0 var(--st-pri-d),0 5px 12px rgba(var(--st-shade),.4)!important}
+html .st #startBtn:disabled{filter:saturate(.25);opacity:.7;cursor:default}
+.st-ghost{grid-column:1;grid-row:2;width:100%;height:58px;min-width:0;border:2px solid rgba(255,255,255,.85)!important;border-radius:19px!important;background:rgba(255,255,255,.12)!important;color:#fff!important;font-family:var(--st-f)!important;font-weight:400!important;font-size:16px!important;padding:3px 8px!important;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation;line-height:1.12;margin:0;box-shadow:none!important;letter-spacing:0!important;text-transform:none!important}
+.st-ghost svg{width:22px;height:22px;flex:none}
+.st-ghost span{word-break:keep-all;overflow-wrap:anywhere;min-width:0}
+@media(max-width:619px){.st-ghost{flex-direction:column;gap:2px;font-size:14.5px!important}.st-ghost svg{width:20px;height:20px}}
+.st-ghost.on{background:#fff!important;color:var(--st-ink)!important}
+.st-wait{grid-column:2;grid-row:2;height:58px;display:none;align-items:center;justify-content:center;text-align:center;border-radius:19px;background:rgba(255,255,255,.14);color:#fff;font-family:var(--st-f);font-size:16px;line-height:1.2;padding:4px 10px}
+/* 방에 들어가면 시작 줄 위에 명단 띠 한 줄(공용 방 UI 가 채운다) — 줄은 위로만 늘어나 시작 단추 자리는 그대로 */
+.st-room{display:none;grid-column:1/-1;grid-row:1;min-width:0}
+.st-bar.has-room{grid-template-rows:46px 22px 58px}
+.st-bar.has-room .st-room{display:block}
+.st-bar.has-room .st-sum{grid-row:2}
+.st .st-bar.has-room #startBtn,.st-bar.has-room .st-ghost,.st-bar.has-room .st-wait{grid-row:3}
+.st-room .lpr-strip{margin:0;height:46px;min-height:0;padding:1px 6px 1px 12px;background:rgba(255,255,255,.13);border:0;border-radius:16px}
+.st-room .lpr-strip .c{color:#ffe08a}
+.st-room .lpr-strip .lpr-btn{min-height:40px}
+.st-room .lpr-strip .lpr-btn.pri{display:none}   /* 초대는 바로 아래 단추가 한다 */
+/* 되돌리기 알림 */
+.st-toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translate(-50%,14px);z-index:9100;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:11px 16px;border-radius:16px;background:#17343a;color:#fff;font:600 15px/1.3 "Noto Sans KR",system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.lpv2-room .st-toast{bottom:calc(184px + env(safe-area-inset-bottom))}
+.st-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.st-toast button{border:0;background:none;color:#ffd75a;font:800 15px "Noto Sans KR",system-ui,sans-serif;cursor:pointer;padding:6px 2px;white-space:nowrap}
+/* 최근 명단·저장 그룹(공용 위젯) — 흰 카드 위 색 */
+.st .lp-preset-title{display:none}
+.st .lp-preset-row{margin:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0;height:38px;align-items:center}
+.st .lp-preset-row::-webkit-scrollbar{display:none}
+.st .lp-preset-chip{flex:none;background:var(--st-soft);border:0;color:var(--st-ink);font-size:14px;min-height:38px;padding:6px 6px 6px 8px;font-weight:600}
+.st .lp-preset-chip:hover{background:var(--st-line);color:var(--st-ink)}
+.st .lp-preset-count{background:var(--st-tint);color:#fff;font-size:12.5px}
+.st .lp-preset-x{color:#7d8c8d;padding:4px 8px;font-size:18px}
+.st .lp-preset-x:hover{color:var(--st-acc)}
+.st .lp-groups-btn{border:0;background:var(--st-soft);color:var(--st-ink);font-size:14px;min-height:38px;padding:6px 12px;border-radius:12px}
+.st-foot:has(.lp-preset-chip) .lp-groups-txt{font-size:0}.st-foot:has(.lp-preset-chip) .lp-groups-btn{padding:6px 9px;gap:2px}
+.st .lp-groups-btn:hover{background:var(--st-line);color:var(--st-ink)}
+.st .lp-groups-menu{background:#fff;border:2px solid var(--st-line);box-shadow:0 14px 34px rgba(var(--st-shade),.35);z-index:40}
+.st .lp-groups-load-one{background:var(--st-soft);color:var(--st-ink);font-size:14.5px}
+.st .lp-groups-load-one:hover{background:var(--st-line)}
+.st .lp-groups-count{color:var(--st-mut);background:#fff;font-size:12.5px}
+.st .lp-groups-del{background:none;color:#8a999b}
+.st .lp-groups-login,.st .lp-groups-login:hover{color:var(--st-tint);font-size:14px;background:none}
+.st .lp-groups-empty,.st .lp-groups-err{color:var(--st-mut);font-size:14px}
+.st .lp-groups-toast{background:#17343a;border:0;color:#fff}
+/* 결과 카드(흰 바탕) 공용 — 카드에 class="st-res". 공유는 둥근 아이콘 한 줄, 아래 추천 게임·이동 단추도 밝은 색 */
+.st-res .share-buttons{display:flex;justify-content:center;flex-wrap:nowrap;gap:clamp(6px,2.4vw,12px)}
+.st-res .share-btn{flex:none;width:46px;height:46px;min-width:0;min-height:0;border:0;border-radius:50%;padding:0;font-size:0;line-height:0;cursor:pointer;display:flex!important;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(0,0,0,.16);touch-action:manipulation;transition:transform .12s}
+.st-res .share-btn::before{content:"";width:24px;height:24px;background:var(--ic-c,#fff);-webkit-mask:var(--ic) 50%/contain no-repeat;mask:var(--ic) 50%/contain no-repeat}
+@media(hover:hover){.st-res .share-btn:hover{transform:translateY(-2px)}}
+.st-res .share-btn.kakao{background:#fee500;--ic-c:#3c1e1e;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4C6.8 4 2.8 7.2 2.800 11.200c0 2.500 1.700 4.700 4.200 6l-.9 3.300 3.900-2.500c.6.1 1.300.1 2 .1 5.200 0 9.200-3.100 9.200-6.900S17.200 4 12 4z'/%3E%3C/svg%3E")}
+.st-res .share-btn.whatsapp{background:#1fa855;--ic-c:#fff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.500a9.400 9.400 0 0 0-8.100 14.200L2.600 21.400l4.900-1.300A9.400 9.400 0 1 0 12 2.500zM8.300 7.300c.3 0 .6 0 .8.500l.8 1.900c.1.300 0 .5-.2.8l-.6.8c.7 1.400 1.800 2.400 3.300 3l.8-1c.2-.2.400-.3.700-.2l2 1c.3.1.4.300.4.600-.1 1.300-1.200 2.100-2.400 2.100-3.600-.3-7.300-3.800-7.600-7.200 0-1.100.7-2.300 2-2.300z'/%3E%3C/svg%3E")}
+.st-res .share-btn.telegram{background:#2a9fd8;--ic-c:#fff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21.500 3.600 2.800 10.900c-1 .4-.9 1.300 0 1.600l4.600 1.500 1.800 5.500c.2.700.9.800 1.400.3l2.500-2.400 4.700 3.500c.8.5 1.500.2 1.700-.7l3-15.300c.2-1-.3-1.500-1-1.300zM9 13.500l8.700-5.700-6.700 6.900-.4 3z'/%3E%3C/svg%3E")}
+.st-res .share-btn.twitter{background:#1b1f23;--ic-c:#fff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M3 3h5.700l4.200 5.800L18 3h2.500l-6.400 7.400L21.300 21h-5.700l-4.700-6.400L5.400 21H2.900l6.800-8zm3.800 1.900 9.700 14.200h1.200L8 4.900z'/%3E%3C/svg%3E")}
+.st-res .share-btn.copy-link{background:#5d7276;--ic-c:#fff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.600 13.400a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500 1.400 1.400L15 6.100a2 2 0 0 1 2.900 2.900l-3 3a2 2 0 0 1-2.900 0zm2.800-2.800a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500-1.400-1.400L9 17.900A2 2 0 0 1 6.100 15l3-3a2 2 0 0 1 2.900 0z'/%3E%3C/svg%3E")}
+.st-res .share-btn.native-share{background:var(--st-tint);--ic-c:#fff;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.500 6.500 8l1.500 1.500 3-3V16h2V6.500l3 3L17.500 8zM5 12v8.500h14V12h-2v6.500H7V12z'/%3E%3C/svg%3E")}
+.st-res .lp-next-wrap{margin-top:14px;padding:14px 0 2px;border-top:2px dashed var(--st-line)}
+.st-res .lp-next-title{font-family:var(--st-f);font-weight:400;font-size:15px;letter-spacing:0;color:var(--st-mut);margin-bottom:9px}
+.st-res .lp-next-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:none}
+.st-res .lp-next-card{background:var(--st-soft);border:0;border-radius:14px;padding:10px 3px 9px}
+.st-res .lp-next-card:hover{background:var(--st-line)}
+.st-res .lp-next-icon{font-size:25px}
+.st-res .lp-next-name{color:var(--st-ink);font-size:12.5px;line-height:1.2}
+.st-res .lp-next-home{color:var(--st-mut)}
+html.st-res-on .lp-sw-fab{display:none!important}
+@media(max-width:899px){html.st-res-on .lp-dock{display:none}html.st-res-on #lpMessengerLauncher{top:calc(3px + env(safe-area-inset-top))}html.st-res-on:has(body.lpv2-room) #lpMessengerLauncher{right:142px}}   /* 결과 카드를 가린다 */
+/* 게스트(방에 들어온 사람)는 읽기만 — 칸 크기는 그대로 두고 못 만지게만 */
+body.lpv2-guest .st-add,body.lpv2-guest .st-step button,body.lpv2-guest .st-x,body.lpv2-guest .st-foot{visibility:hidden}
+body.lpv2-guest .st #startBtn,body.tm-guest .st #startBtn{display:none!important}
+body.lpv2-guest .st-wait,body.tm-guest .st-wait{display:flex}
+.st button:focus-visible,.st summary:focus-visible{outline:3px solid #0b6f9c;outline-offset:2px}
+@media(max-width:359px){.st-cards{padding-left:6px;padding-right:6px}.st-card{padding:11px 9px;border-radius:19px}.st-hd h2,.st-hd h3,.st-t{font-size:18px}.st-row{flex-wrap:wrap;gap:4px}.st-row>.st-lb{flex:1 1 100%}.st-row>.st-seg{flex:1 1 100%}.st-step b{min-width:44px;font-size:17px}.st-add button{padding:0 13px}.st-chips{--cols-max:2}html .st #startBtn{font-size:21px!important}.st-ghost{font-size:13.5px!important}}
+/* PC·태블릿 가로, 눕힌 폰: 왼쪽 그림 / 오른쪽 카드, 시작 줄은 오른쪽 아래 붙박이 */
+@media(min-width:900px),(min-width:620px) and (max-height:520px){
+.st-frame{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,600px);grid-template-rows:minmax(0,1fr) auto;column-gap:26px;max-width:1300px;margin:0 auto;padding:0 64px 0 20px}
+.st-hero{grid-column:1;grid-row:1/3;height:auto;max-width:none;margin:0;padding:0}
+.st-hero .st-h1{display:block;height:auto;font-size:clamp(34px,3.6vw,52px);padding:24px 0 0;white-space:normal}.st-hero .st-h1::before,.st-hero .st-h1::after{display:none}
+.st-hero .st-sub{display:block}
+.st-hero canvas,.st-hero .st-art{height:calc(100% - 104px);bottom:14px}
+.st-cards{grid-column:2;grid-row:1;max-width:none;width:100%;margin:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 4px 8px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.4) transparent}
+.st-bar{grid-column:2;grid-row:2;max-width:none;padding-bottom:18px}
+.st-bar::before{left:0;right:0;border-radius:22px 22px 0 0}
+.st-chips{--rows:4}
+.st-lang{z-index:510;width:auto;padding:0 12px;top:10px;right:14px}.st-lang span{display:inline}
+}
+@media(min-width:900px) and (min-height:860px){.st-chips{--rows:6}}
+@media(min-width:620px) and (max-height:520px){
+.st-frame{padding:0 calc(56px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));column-gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.st-hero .st-h1{display:flex;height:34px;padding:0;margin-top:8px;font-size:22px;white-space:nowrap}.st-hero .st-h1::before{display:block}.st-hero .st-sub{display:none}
+.st-hero canvas,.st-hero .st-art{height:calc(100% - 50px);bottom:4px}
+.st-cards{padding-top:8px}.st-chips{--rows:2}
+.st-bar{grid-template-rows:0 50px;padding:7px 10px 9px}.st-bar.has-room{grid-template-rows:46px 0 50px;row-gap:4px}.st-sum{display:none}
+html .st #startBtn,.st-ghost,.st-wait{height:50px}
+.st-lang{top:8px;right:8px;width:40px;padding:0}.st-lang span{display:none}
+html.st-on #lpMessengerLauncher{top:54px}
+}
+@media(prefers-reduced-motion:reduce){.st-chip.is-new{animation:none}}
