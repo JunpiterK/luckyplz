@@ -53,7 +53,7 @@ try {
     await H.ev(`document.querySelector('.lpr-sheet .lpr-btn.go').click()`);
     await H.wait(`LPV2._v.room&&LPV2._v.room.isHost`, 20000);
     const inv = await H.ev(`LPV2._v.room.inviteUrl()`);
-    const m = /\/r\/([0-9A-Z]{6})(#.*)$/.exec(inv);
+    const m = /\/r\/([0-9A-Z]{6})(?:\?[^#]*)?(#.*)$/.exec(inv);
     ok('L1', !!m, '방장 방 만들기 → 초대 링크', inv.replace(/#.*/, '#…'));
     const gurl = '/games/lots/index.html?r=' + m[1] + m[2];
     G1 = await mk('lG1', 'Bob', 'en');
@@ -66,9 +66,9 @@ try {
     let eq = await eqAll(all, `LPV2._v.room.roster().map(m=>m.n).sort().join(',')`, 15000);
     ok('L2', eq.ok && eq.v === 'Ann,Bob,Cara', '링크 참가 2명 · 명단 3대 동일', eq.ok ? eq.v : eq.vals);
     /* 게스트 설정 화면 = 방장 설정(읽기 전용) */
-    await H.ev(`document.getElementById('setup').dispatchEvent(new Event('change'))`);
+    await H.ev(`document.getElementById('setupWrap').dispatchEvent(new Event('change',{bubbles:true}))`);
     eq = await eqAll(all, `JSON.stringify(__lots.params())`, 12000);
-    const guestRO = await G1.ev(`getComputedStyle(document.getElementById('startBtn')).display==='none'&&document.getElementById('nameIn').readOnly`);
+    const guestRO = await G1.ev(`!document.getElementById('startBtn').getClientRects().length&&[...document.querySelectorAll('.st-chips .st-chip input')].every(e=>e.readOnly||e.disabled||getComputedStyle(e).pointerEvents==='none'||getComputedStyle(e.closest('.st-chips')).pointerEvents==='none')`);
     ok('L3', eq.ok && /Eve/.test(eq.v) && guestRO, '게스트 설정 = 방장 설정 · 시작 버튼 숨김 · 입력 읽기 전용', eq.ok ? eq.v.slice(0, 160) : eq.vals);
     await sleep(400); await shot(H, '01_setup_host'); await shot(G1, '01_setup_guest_en');
     /* 공정 추첨 → 같은 판 */

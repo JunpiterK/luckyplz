@@ -29,6 +29,11 @@
 .lp-groups-login{color:#FFE66D;text-decoration:none;font-weight:700;cursor:pointer;border-radius:8px;transition:background .2s}
 .lp-groups-login:hover{background:rgba(255,230,109,.08);color:#fff}
 .lp-groups-err{color:#FF6B8B}
+.lp-groups-form{padding:6px 5px}
+.lp-groups-form label{display:block;font-size:13px;font-weight:700;color:rgba(255,255,255,.75);margin:0 0 6px 2px}
+.lp-groups-form div{display:flex;gap:6px}
+.lp-groups-form input{flex:1;min-width:0;height:40px;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 16px/1 inherit;font-family:inherit;padding:0 10px;outline:none}
+.lp-groups-form button{flex:none;height:40px;padding:0 14px;border:0;border-radius:10px;background:#ffc928;color:#4a2b00;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
 .lp-groups-toast{position:absolute;top:-34px;left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,255,136,.15);border:1px solid rgba(0,255,136,.35);color:#00FF88;font-size:.72em;font-weight:700;letter-spacing:.04em;white-space:nowrap;z-index:41;pointer-events:none}
 .lp-groups-toast[hidden]{display:none}
 @media(max-width:500px){
@@ -80,8 +85,35 @@ function lpEscape(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/* 이 기기에만 저장 — 로그인 없이도 명단을 저장한다(2026-12-23). 게임끼리 같이 쓴다. 로그인하면 계정 쪽과 함께 보인다.
+   옛 카레이싱·브롤런의 '저장된 리스트'는 처음 한 번 옮겨 온다(원본은 그대로 둔다) */
+const LP_LOCAL_GROUPS = 'lp_groups_local', LP_LOCAL_MAX = 20;
+function lpLocalGroups() {
+    let a = null;
+    try { a = JSON.parse(localStorage.getItem(LP_LOCAL_GROUPS) || 'null'); } catch (_) {}
+    if (Array.isArray(a)) return a.filter(g => g && g.id && Array.isArray(g.members));
+    a = [];
+    ['gloryCarRacingListsV1', 'gloryRacingListsV2'].forEach(k => {
+        try { (JSON.parse(localStorage.getItem(k) || '[]') || []).forEach((g, i) => { const m = g && (g.players || g.names); if (Array.isArray(m)) a.push({ id: 'L' + k.length + i, name: String(g.name || '?').slice(0, 40), members: m.map(String).filter(Boolean) }); }); } catch (_) {}
+    });
+    if (a.length) lpLocalSave(a);
+    return a;
+}
+function lpLocalSave(a) { try { localStorage.setItem(LP_LOCAL_GROUPS, JSON.stringify(a.slice(0, LP_LOCAL_MAX))); return true; } catch (_) { return false; } }
+/* 어느 게임에서 저장한 그룹이든 이름만 뽑는다 — ['이름'] · [{name,…}] · [{players:[…],results:[…]}] */
+function lpGroupNames(m) {
+    const out = [];
+    (Array.isArray(m) ? m : [m]).forEach(x => {
+        if (typeof x === 'string') out.push(x);
+        else if (x && Array.isArray(x.players)) x.players.forEach(n => out.push(String(n && n.name || n || '')));
+        else if (x && x.name) out.push(String(x.name));
+    });
+    return out.map(s => s.trim()).filter(Boolean);
+}
+
 /*
   mountGroupsWidget({ container, getMembers, setMembers, labels })
+    want        - 'names' 이면 setMembers 가 늘 이름 배열을 받는다 · 'pairs' 이면 [{players,results}]
     container   - DOM element to render inside (required)
     getMembers  - () => any[]  current member payload to save (required)
     setMembers  - (members) => void  load saved payload into the game (required)
@@ -131,20 +163,20 @@ function mountGroupsWidget(opts) {
         return encodeURIComponent(location.pathname + location.search);
     }
 
+    const getUserSafe = async () => { try { return await getUser(); } catch (_) { return null; } };
     async function refreshMenu() {
-        const user = await getUser();
-        if (!user) {
-            menuEl.innerHTML = `<a class="lp-groups-login" href="/auth/?return=${returnUrl()}">${lpEscape(currentLabels.loginCTA)}</a>`;
-            return;
-        }
+        if (naming) return;
+        const user = await getUserSafe();
+        const login = user ? '' : `<a class="lp-groups-login" href="/auth/?return=${returnUrl()}">${lpEscape(currentLabels.loginCTA)}</a>`;
         try {
-            const groups = await lpListGroups();
+            const groups = (user ? await lpListGroups() : []).concat(lpLocalGroups());
+            if (naming) return;
             if (!groups.length) {
-                menuEl.innerHTML = `<div class="lp-groups-empty">${lpEscape(currentLabels.empty)}</div>`;
+                menuEl.innerHTML = `<div class="lp-groups-empty">${lpEscape(currentLabels.empty)}</div>` + login;
                 return;
             }
             menuEl.innerHTML = groups.map(g => {
-                const count = Array.isArray(g.members) ? g.members.length : 0;
+                const count = lpGroupNames(g.members).length;
                 return `
                   <div class="lp-groups-item">
                     <button type="button" class="lp-groups-load-one" data-id="${g.id}">
@@ -153,16 +185,22 @@ function mountGroupsWidget(opts) {
                     </button>
                     <button type="button" class="lp-groups-del" data-id="${g.id}" aria-label="Delete">×</button>
                   </div>`;
-            }).join('');
+            }).join('') + login;
             menuEl.querySelectorAll('.lp-groups-load-one').forEach(el => el.addEventListener('click', () => {
                 const g = groups.find(x => x.id === el.dataset.id);
                 if (!g) return;
-                try { opts.setMembers(g.members || []); } catch (e) { console.error(e); }
+                let m = g.members || [];
+                const pairs = !!(m[0] && Array.isArray(m[0].players));
+                if (opts.want === 'names' || (pairs && opts.want !== 'pairs')) m = lpGroupNames(m);
+                else if (opts.want === 'pairs' && !pairs) m = [{ players: lpGroupNames(m), results: [] }];
+                try { opts.setMembers(m); } catch (e) { console.error(e); }
                 closeMenu();
             }));
             menuEl.querySelectorAll('.lp-groups-del').forEach(el => el.addEventListener('click', async (ev) => {
                 ev.stopPropagation();
                 if (!confirm(currentLabels.confirmDelete)) return;
+                const local = lpLocalGroups();
+                if (local.some(g => g.id === el.dataset.id)) { lpLocalSave(local.filter(g => g.id !== el.dataset.id)); refreshMenu(); return; }
                 try { await lpDeleteGroup(el.dataset.id); refreshMenu(); }
                 catch (e) { alert(e.message || String(e)); }
             }));
@@ -171,27 +209,42 @@ function mountGroupsWidget(opts) {
         }
     }
 
+    let naming = false;
     function openMenu() { menuEl.hidden = false; refreshMenu(); }
-    function closeMenu() { menuEl.hidden = true; }
+    function closeMenu() { menuEl.hidden = true; naming = false; }
 
     loadBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (menuEl.hidden) openMenu(); else closeMenu();
+        if (menuEl.hidden || naming) { naming = false; openMenu(); } else closeMenu();
     });
     document.addEventListener('click', (e) => { if (!box.contains(e.target)) closeMenu(); });
 
-    saveBtn.addEventListener('click', async () => {
-        const user = await getUser();
-        if (!user) { location.href = `/auth/?return=${returnUrl()}`; return; }
+    /* 저장 — 브라우저 창(prompt) 대신 메뉴 안에서 이름을 적는다. 로그인 전이면 이 기기에 저장 */
+    saveBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (naming) { closeMenu(); return; }
         let members;
         try { members = opts.getMembers(); } catch (e) { console.error(e); return; }
-        if (!members || !members.length) { alert(currentLabels.noMembers); return; }
-        const name = prompt(currentLabels.prompt);
-        if (!name || !name.trim()) return;
-        try {
-            await lpCreateGroup(name.trim().slice(0, 40), members);
-            toast(currentLabels.saved);
-        } catch (e) { alert(e.message || String(e)); }
+        if (!members || !members.length) { toast(currentLabels.noMembers); return; }
+        naming = true;
+        const nm = lpGroupNames(members);
+        menuEl.innerHTML = `<form class="lp-groups-form"><label>${lpEscape(currentLabels.prompt)}</label><div><input type="text" maxlength="40" enterkeyhint="done" autocomplete="off"><button type="submit">${lpEscape(currentLabels.save)}</button></div></form>`;
+        menuEl.hidden = false;
+        const form = menuEl.firstChild, inp = form.querySelector('input');
+        inp.value = nm.length ? (nm[0] + (nm.length > 1 ? ' +' + (nm.length - 1) : '')).slice(0, 40) : '';
+        inp.focus(); inp.select();
+        form.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const name = inp.value.trim().slice(0, 40);
+            if (!name) { inp.focus(); return; }
+            form.querySelector('button').disabled = true;
+            const user = await getUserSafe();
+            try {
+                if (user) await lpCreateGroup(name, members);
+                else if (!lpLocalSave([{ id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, members }].concat(lpLocalGroups()))) throw new Error('storage');
+                closeMenu(); toast(currentLabels.saved);
+            } catch (err) { form.querySelector('button').disabled = false; alert(err.message || String(err)); }
+        });
     });
 
     onAuthChange(() => { if (!menuEl.hidden) refreshMenu(); });

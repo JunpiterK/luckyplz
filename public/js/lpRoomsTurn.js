@@ -704,7 +704,7 @@
         var spec = this.spec, u = UI();
         if (this.room && !this.room._left) return this.room;
         var nick = LR.profile.get().nick;
-        if (!nick) {
+        if (!nick || (o && o.sheet && u)) {   /* sheet: 닉이 있어도 만들기 창(공개 범위·제목·PIN)을 연다 */
             /* 공통 UI: 닉·아바타·PIN 이 있는 만들기 시트(옵션은 createOpts 훅으로 실린다) */
             if (u) { this._pendOpts = o && o.opts ? o.opts : null; var r0 = await u.openCreate({ gameId: spec.gameId }); this._pendOpts = null; if (r0 && !r0._left) this._bind(r0); return this.room; }
             nick = await this.nick(); if (!nick) return null;

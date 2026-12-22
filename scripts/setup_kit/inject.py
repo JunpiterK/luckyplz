@@ -12,7 +12,7 @@ import sys
 import time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-GAMES = ["team"]
+GAMES = ["team", "roulette", "ladder", "car-racing", "glory-racing", "dice", "lots", "balloon", "bingo", "lotto", "omok", "reversi", "janggi"]
 FENCE = re.compile(r"<!--lp-setup-css:start-->.*?<!--lp-setup-css:end-->\r?\n?", re.S)
 
 

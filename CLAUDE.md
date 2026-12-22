@@ -341,6 +341,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **FAQPage 는 화면이 진실원천이다.** 스키마를 손으로 쓰지 말고 `python scripts/sync-faq-schema.py` 로 화면 Q&A 에서 생성한다. 손으로 관리하던 시절 영어 랜딩 3종은 스키마와 화면 문구가 같은 뜻의 다른 문장으로 갈라져 있었고(= 화면에 없는 Q&A 를 선언한 상태), `/games/ladder/` 는 화면에 Q&A 6개가 있는데 스키마가 없어 17종 중 유일하게 리치결과 자격이 없었다. 스크립트는 `<details>`(랜딩)·`<dl class="lp-faq">`(게임)·`<dl class="lp-seo-faq">`(홈) 세 마크업을 모두 읽고 `Q. ` 접두어를 뗀다. **구글은 2026-05-07 부터 FAQ 리치 결과를 어느 사이트에도 보여 주지 않는다**(검색 센터 변경 기록 2026-05-08, 안내 문서는 6월에 삭제). 그래서 FAQPage 를 화면에 맞추는 일은 '구조화 데이터는 화면 내용을 그대로 나타낼 것' 규정을 지키는 일일 뿐 검색 결과 모양은 바뀌지 않는다 — 리치 결과를 노리고 FAQ 를 늘리지 말 것.
 
+**공용 설정 화면 — 랜덤뽑기 10종 + 오목·리버시·장기 (2026-12-23, 운영자 요청).** 이름 넣기·옵션·방 만들기 화면이 한 벌이다: 게임 색 펠트 무대 + 흰 카드 + 노란 시작 단추. **운영자 규칙: "설정할 때마다 중요 버튼이나 위치가 변경되지 않게"** — 시작·같이 보기·이름 칸·카드가 사람 수·선택·언어·방 입장에 따라 1px 도 움직이면 안 된다.
+- 원천은 `scripts/setup_kit/setup.css` 한 장이고 `python scripts/setup_kit/inject.py` 가 13개 페이지 울타리(`lp-setup-css`)에 넣는다(`--check`). **울타리 안을 손으로 고치지 말 것.** 동작은 `public/js/lpSetup.js`(이름 칩·붙여넣기 나누기·−/+·언어 단추·방 칸·글자 맞춤), 펠트 결은 `felt.py` → `public/assets/setup/felt.webp`. 게임마다 다른 것은 색 셋(`--st-bg` 벽 · `--st-tint` 단추 · `--st-shade` 그늘 r,g,b)과 위 그림뿐이다. 보드게임 셋은 `.bd-*` CSS 를 각 페이지가 똑같이 들고 있다 — 하나를 고치면 셋을 같이 고친다
+- **자리 고정은 이렇게 지킨다**: 화면 = 위 그림 / 가운데 카드(여기만 스크롤) / 아래 시작 줄. 숨길 칸은 `display:none` 이 아니라 `visibility:hidden`, 갈아 끼우는 칸은 같은 격자 칸에 겹치기(`.bd-swap`), 안내 글은 줄 수만큼 높이를 미리 잡기, 긴 글자는 칸을 늘리지 말고 `LpSetup.fit` 이 글자를 줄이기
+- 방: 시작 줄의 `data-st-room` 단추가 **방 만들기 창을 바로** 연다(👥 허브를 거치지 않는다) → 만들면 초대 창이 이어서 열린다. 이 단추에 `lp-room-online-btn` 클래스를 붙이지 말 것(siteFooter 의 `!important` 가 덮는다). 방 만들기·초대·대기실은 `lpRoomsUI.js` 의 `KIT` 테마가 같은 카드 모양으로 그린다 — `html.st-kit`(lpSetup.js 가 붙인다)일 때만이고 다른 게임은 어두운 기본 모양 그대로다. 공개 범위를 바꿔도 창 높이가 같도록 `.lpr-accslot` 이 자리를 잡아 둔다
+- 보드게임은 '온라인' 모드 타일이 없어지고 아래 '같이 하기' 단추 하나로 들어간다(`K.create({sheet:true})`). `?play=friends` 는 방 만들기 창을 연다. 하네스에서 방을 만들 때는 `turn_h.mjs` 의 `openRoom()` 을 쓴다(창을 거친다)
+- 이름 묶음(`groups.js`)은 **로그인 없이 이 기기에 저장**되고 게임끼리 함께 쓴다. 로그인하면 계정 묶음도 같이 보인다
+- 폰에서 떠 있는 단추(메신저·방·도움말)가 판의 칸을 덮으면 그 칸에 둘 수 없다 — 보드게임은 메신저를 윗줄 소리 단추 옆으로 옮겼다. 게임 화면에 무엇을 더하면 판의 모든 칸이 눌리는지 `elementFromPoint` 로 잰다
+- 시험(전부 `node scripts/frontier/shot.mjs <대본>`, `SLOT=a|b|c` 로 2~3개 나란히): `stable.steps.mjs`(자리 고정 — 단추를 하나씩 다 누르고 언어도 바꾼다) · `overflow.steps.mjs`(언어 전부 × 320px·PC) · `groups.steps.mjs`(이름 묶음) · `first_run.steps.mjs`(진짜 입력으로 첫 판부터 '다시'까지, `G=<게임> V=p|s|l|d`). 방은 `G=<게임> node scripts/setup_kit/room_online.mjs`(진짜 페이지 3장, 로컬 중계 — 게임별 환경변수는 파일 머리말). **설정 화면을 고치면 stable·overflow 는 필수, 방 단추·창을 고치면 room_online 까지**
+- 팀뽑기 가챠 기계는 미리 구운 그림이다: `scripts/blender/team_gacha.py` → `scripts/build_team_gacha.py` → `public/assets/team/`
+
 **OG 이미지.** 링크로 공유되는 모든 페이지는 내용에 맞는 OG 이미지를 갖춰야 한다. 생성기는 `scripts/gen-og-games.py`(게임별), `scripts/gen-og-main.py`(사이트 대표). 폰트는 `scripts/og-fonts/`.
 
 **운영 상황판 `/ops/` (2026-11-12).** GA4 는 운영자가 보기 어려워 1st-party 방문 통계를 따로 쌓는다. 흐름: `public/js/lpTrack.js` 의 `LpStat`(모든 페이지) → `POST /api/p` = **Cloudflare Pages Function `functions/api/p.js`**(국가·도시·통신사·기기·유입·검색어를 붙이고 봇 UA 는 버림) → Supabase RPC `lp_stat_ingest` → `lp_hits`/`lp_events`. 화면은 관리자(`is_admin()`)만 RPC `lp_ops_board`·`lp_ops_sessions`·`lp_ops_live`·`lp_ops_days` 로 읽는다. SQL 원본 `supabase/migrations/2026-11-12-ops-stats.sql`.

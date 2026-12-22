@@ -9,6 +9,8 @@
      N.count  N.names()  N.add(['민준',…]|'민준, 서연')  N.set([{name,…}],fill)  N.setCount(n)  N.refresh()  N.relabel() */
 (function(){
 'use strict';
+/* 첫 방문 — 고른 말이 없으면 브라우저 말로 시작한다(홈과 같은 규칙). 여기서 안 하면 빙고·제비·보드게임이 누구에게나 영어로 열린다 */
+try{if(!localStorage.getItem('luckyplz_lang'))(navigator.languages||[navigator.language||'']).some(function(v){var c=String(v).toLowerCase().split(/[-_]/)[0];return ' en ko ja zh es pt de fr ru ar hi th id vi tr '.indexOf(' '+c+' ')>=0&&(localStorage.setItem('luckyplz_lang',c),true)})}catch(_){}
 var X={
 ko:['이름 입력 (쉼표로 여러 명)','추가','비우기','{n}명 추가했어요','되돌리기','최대 {n}명까지예요','{n}명','명단을 비웠어요','{t} 뺐어요','한 명 줄이기','한 명 늘리기','빼기'],
 en:['Type names (comma for many)','Add','Clear','Added {n}','Undo','Up to {n} people','{n}','List cleared','Removed {t}','One fewer','One more','Remove'],
@@ -25,6 +27,48 @@ th:['พิมพ์ชื่อ (คั่นด้วยจุลภาค)','
 id:['Ketik nama (pisah dengan koma)','Tambah','Kosongkan','{n} ditambahkan','Urungkan','Maksimal {n} orang','{n}','Daftar dikosongkan','{t} dihapus','Kurangi satu','Tambah satu','Hapus'],
 vi:['Nhập tên (cách bằng dấu phẩy)','Thêm','Xóa hết','Đã thêm {n}','Hoàn tác','Tối đa {n} người','{n}','Đã xóa danh sách','Đã bỏ {t}','Bớt một','Thêm một','Bỏ'],
 tr:['İsim yaz (virgülle ayır)','Ekle','Temizle','{n} eklendi','Geri al','En fazla {n} kişi','{n}','Liste temizlendi','{t} çıkarıldı','Bir eksik','Bir fazla','Çıkar']};
+/* 게임마다 같은 말 — LpSetup.t(언어,'again') */
+var W={
+ko:{none:'없음',again:'다시 하기',oneof:'{n}개 중 하나를 뽑아요',edit:'명단 바꾸기',opts:'옵션',watch:'같이 보기',wait:'방장이 시작하면 여기서 같이 봐요',people:'{n}명',sound:'효과음',shuffle:'순서 섞기',sort:'가나다순',names:'참가자'},
+en:{none:'None',again:'Play again',oneof:'Picks 1 of {n}',edit:'Edit list',opts:'Options',watch:'Watch together',wait:'You’ll watch here when the host starts',people:'{n} people',sound:'Sound',shuffle:'Shuffle order',sort:'Sort A–Z',names:'Players'},
+ja:{none:'なし',again:'もう一度',oneof:'{n}個から1つ選びます',edit:'名簿を編集',opts:'オプション',watch:'みんなで見る',wait:'ホストが開始するとここで一緒に見られます',people:'{n}人',sound:'効果音',shuffle:'順番をシャッフル',sort:'名前順',names:'参加者'},
+zh:{none:'无',again:'再来一次',oneof:'从{n}个中抽1个',edit:'修改名单',opts:'选项',watch:'一起看',wait:'房主开始后在这里一起看',people:'{n}人',sound:'音效',shuffle:'打乱顺序',sort:'按名称排序',names:'参与者'},
+es:{none:'Nada',again:'Otra vez',oneof:'Elige 1 de {n}',edit:'Editar lista',opts:'Opciones',watch:'Ver juntos',wait:'Lo verás aquí cuando empiece el anfitrión',people:'{n} personas',sound:'Sonido',shuffle:'Mezclar orden',sort:'Ordenar A–Z',names:'Jugadores'},
+pt:{none:'Nada',again:'De novo',oneof:'Sorteia 1 de {n}',edit:'Editar lista',opts:'Opções',watch:'Ver juntos',wait:'Você verá aqui quando o anfitrião começar',people:'{n} pessoas',sound:'Som',shuffle:'Embaralhar ordem',sort:'Ordenar A–Z',names:'Jogadores'},
+de:{none:'Ohne',again:'Nochmal',oneof:'Zieht 1 aus {n}',edit:'Liste ändern',opts:'Optionen',watch:'Zusammen ansehen',wait:'Hier siehst du zu, sobald der Host startet',people:'{n} Personen',sound:'Ton',shuffle:'Mischen',sort:'A–Z sortieren',names:'Spieler'},
+fr:{none:'Sans',again:'Rejouer',oneof:'Tire 1 sur {n}',edit:'Modifier',opts:'Options',watch:'Regarder ensemble',wait:'Vous verrez ici dès que l’hôte lance',people:'{n} personnes',sound:'Son',shuffle:'Mélanger',sort:'Trier A–Z',names:'Joueurs'},
+ru:{none:'Нет',again:'Ещё раз',oneof:'Выбор: 1 из {n}',edit:'Изменить',opts:'Настройки',watch:'Смотреть вместе',wait:'Всё появится здесь, когда ведущий начнёт',people:'{n} чел.',sound:'Звук',shuffle:'Перемешать',sort:'По алфавиту',names:'Участники'},
+ar:{none:'بدون',again:'مرة أخرى',oneof:'اختيار 1 من {n}',edit:'تعديل القائمة',opts:'خيارات',watch:'شاهدوا معًا',wait:'ستشاهد هنا عندما يبدأ المضيف',people:'{n} أشخاص',sound:'الصوت',shuffle:'خلط الترتيب',sort:'ترتيب أبجدي',names:'المشاركون'},
+hi:{none:'नहीं',again:'फिर से',oneof:'{n} में से 1',edit:'सूची बदलें',opts:'विकल्प',watch:'साथ देखें',wait:'होस्ट शुरू करेगा तो यहाँ दिखेगा',people:'{n} लोग',sound:'ध्वनि',shuffle:'क्रम मिलाएँ',sort:'नाम से क्रम',names:'खिलाड़ी'},
+th:{none:'ไม่มี',again:'อีกครั้ง',oneof:'สุ่ม 1 จาก {n}',edit:'แก้รายชื่อ',opts:'ตัวเลือก',watch:'ดูด้วยกัน',wait:'เมื่อโฮสต์เริ่ม คุณจะดูได้ที่นี่',people:'{n} คน',sound:'เสียง',shuffle:'สลับลำดับ',sort:'เรียงตามชื่อ',names:'ผู้เล่น'},
+id:{none:'Tanpa',again:'Main lagi',oneof:'Pilih 1 dari {n}',edit:'Ubah daftar',opts:'Opsi',watch:'Tonton bareng',wait:'Tampil di sini saat tuan rumah mulai',people:'{n} orang',sound:'Suara',shuffle:'Acak urutan',sort:'Urutkan A–Z',names:'Pemain'},
+vi:{none:'Không',again:'Chơi lại',oneof:'Chọn 1 trong {n}',edit:'Sửa danh sách',opts:'Tùy chọn',watch:'Xem cùng nhau',wait:'Bạn sẽ xem ở đây khi chủ phòng bắt đầu',people:'{n} người',sound:'Âm thanh',shuffle:'Trộn thứ tự',sort:'Xếp A–Z',names:'Người chơi'},
+tr:{none:'Yok',again:'Tekrar',oneof:'{n} içinden 1 seçilir',edit:'Listeyi düzenle',opts:'Seçenekler',watch:'Birlikte izle',wait:'Kurucu başlatınca burada izlersin',people:'{n} kişi',sound:'Ses',shuffle:'Karıştır',sort:'A–Z sırala',names:'Oyuncular'}};
+/* 명단 저장·불러오기(groups.js) 글자 — 로그인 전이면 이 기기에, 로그인하면 계정에 */
+var GL={
+ko:['내 명단','저장','저장한 명단이 없어요','로그인하면 다른 기기에서도 보여요','명단 이름','이 명단을 지울까요?','이름을 먼저 넣어 주세요','저장했어요'],
+en:['My lists','Save','No saved lists yet','Sign in to see them on other devices','List name','Delete this list?','Add names first','Saved'],
+ja:['マイ名簿','保存','保存した名簿はありません','ログインすると他の端末でも見られます','名簿の名前','この名簿を削除しますか？','先に名前を入れてください','保存しました'],
+zh:['我的名单','保存','还没有保存的名单','登录后可在其他设备查看','名单名称','删除这个名单？','请先添加名字','已保存'],
+es:['Mis listas','Guardar','Aún no hay listas','Inicia sesión para verlas en otros dispositivos','Nombre de la lista','¿Borrar esta lista?','Añade nombres primero','Guardada'],
+pt:['Minhas listas','Salvar','Nenhuma lista salva','Entre para ver em outros aparelhos','Nome da lista','Apagar esta lista?','Adicione nomes primeiro','Salva'],
+de:['Listen','Speichern','Noch keine Listen','Anmelden, um sie auf anderen Geräten zu sehen','Name der Liste','Diese Liste löschen?','Erst Namen eingeben','Gespeichert'],
+fr:['Mes listes','Garder','Aucune liste enregistrée','Connectez-vous pour les voir ailleurs','Nom de la liste','Supprimer cette liste ?','Ajoutez d’abord des noms','Enregistré'],
+ru:['Списки','Сохранить','Нет сохранённых списков','Войдите, чтобы видеть их на других устройствах','Название списка','Удалить этот список?','Сначала добавьте имена','Сохранено'],
+ar:['قوائمي','حفظ','لا توجد قوائم محفوظة','سجّل الدخول لرؤيتها على أجهزة أخرى','اسم القائمة','حذف هذه القائمة؟','أضف الأسماء أولًا','تم الحفظ'],
+hi:['सूचियाँ','सहेजें','कोई सहेजी सूची नहीं','दूसरे डिवाइस पर देखने के लिए लॉग इन करें','सूची का नाम','यह सूची हटाएँ?','पहले नाम जोड़ें','सहेजा गया'],
+th:['รายชื่อ','บันทึก','ยังไม่มีรายชื่อที่บันทึก','เข้าสู่ระบบเพื่อดูในเครื่องอื่น','ชื่อรายการ','ลบรายการนี้?','เพิ่มชื่อก่อน','บันทึกแล้ว'],
+id:['Daftarku','Simpan','Belum ada daftar','Masuk untuk melihatnya di perangkat lain','Nama daftar','Hapus daftar ini?','Tambahkan nama dulu','Tersimpan'],
+vi:['Danh sách','Lưu','Chưa có danh sách nào','Đăng nhập để xem trên thiết bị khác','Tên danh sách','Xóa danh sách này?','Hãy thêm tên trước','Đã lưu'],
+tr:['Listelerim','Kaydet','Kayıtlı liste yok','Diğer cihazlarda görmek için giriş yap','Liste adı','Bu liste silinsin mi?','Önce isim ekle','Kaydedildi']};
+var GW=null;
+function glab(l){var a=GL[l]||GL.en;return{load:a[0],save:a[1],empty:a[2],loginCTA:a[3],prompt:a[4],confirmDelete:a[5],noMembers:a[6],saved:a[7]}}
+/* LpSetup.groups({mount, lang:()=>lang, get:()=>['이름'], set:list=>{}, want:'names'|'pairs'}) */
+function groups(o){
+    if(!window.mountGroupsWidget||!o.mount)return null;
+    try{var w=mountGroupsWidget({container:o.mount,labels:glab(o.lang()),want:o.want,getMembers:o.get,setMembers:o.set});GW={l:function(){w.setLabels(glab(o.lang()))}};return w}catch(e){return null}
+}
+function word(l,k,v){var t=(W[l]||W.en)[k]||W.en[k]||k;if(v)for(var x in v)t=t.replace('{'+x+'}',v[x]);return t}
 var K={ph:0,add:1,clear:2,added:3,undo:4,max:5,n:6,cleared:7,removed:8,less:9,more:10,del:11};
 
 /* 붙여 넣은 글을 이름으로 나눈다. 줄·쉼표·탭·세미콜론·가운뎃점은 늘 나누고, 빈칸은 전부 한글 2~4자일 때만('김 민준'·'Mary Ann' 은 한 이름) */
@@ -48,6 +92,10 @@ function toast(msg,act,fn){
     if(!toastEl){toastEl=document.createElement('div');toastEl.className='st-toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl)}
     toastEl.textContent='';var s=document.createElement('span');s.textContent=msg;toastEl.appendChild(s);
     if(act){var b=document.createElement('button');b.type='button';b.textContent=act;b.onclick=function(){hide();fn()};toastEl.appendChild(b)}
+    /* 단추를 가리지 않게 앞그림 쪽에 띄운다 — 폰은 카드 바로 위, 넓은 화면은 왼쪽 그림 아래 */
+    var h=document.querySelector('.st-hero'),r=h&&h.getBoundingClientRect(),st=toastEl.style;
+    if(r&&r.width){var wide=r.right<innerWidth*.75;st.left=(r.left+r.width/2)+'px';st.bottom=Math.round(innerHeight-r.bottom+(wide?18:8))+'px';st.maxWidth=Math.min(r.width-(wide?16:24),420)+'px'}
+    else st.left=st.bottom=st.maxWidth='';
     clearTimeout(toastT);requestAnimationFrame(function(){toastEl.classList.add('on')});toastT=setTimeout(hide,act?4200:2200);
 }
 function hide(){clearTimeout(toastT);if(toastEl)toastEl.classList.remove('on')}
@@ -116,6 +164,11 @@ function names(o){
             setTimeout(function(){if(q.value&&t.slice(-q.value.length)===q.value)q.value=''},0);
             if(a.length)N.add(a);q.focus()});
         q.addEventListener('paste',function(e){var t=(e.clipboardData||window.clipboardData).getData('text'),a=split(t,LEN);if(a.length<2)return;e.preventDefault();N.add(a)})}
+    if(o.foot&&o.tools){    /* 순서 섞기 · 정렬 — 이름과 딸린 값(실력 등)이 함께 움직인다 */
+        var tool=function(k,d,fn){var b=document.createElement('button');b.type='button';b.className='st-tool';b.dataset.k=k;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';b.onclick=function(){var s=snap();fn(s.r);auto=s.a;fill(s.r);changed();if(o.onSound)o.onSound('add')};o.foot.appendChild(b)},dir=-1;
+        tool('shuffle','M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.700 0 2.900-1.100 3.900-2.600M14 9.500c.9-1.400 2-2.500 3.500-2.500H21M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500',function(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}});
+        tool('sort','M7 4v16M3.500 16.500L7 20l3.500-3.500M13.500 6H21M13.500 12h5.500M13.500 18h3.500',function(a){dir=-dir;a.sort(function(x,y){if(!x.name||!y.name)return(x.name?0:1)-(y.name?0:1);return dir*x.name.localeCompare(y.name,undefined,{numeric:true,sensitivity:'base'})})});
+        o.foot.querySelectorAll('.st-tool').forEach(function(b){b.lab=function(){var t=word(o.lang?o.lang():'en',b.dataset.k);b.title=t;b.setAttribute('aria-label',t)}})}
     if(o.foot){clr=document.createElement('button');clr.type='button';clr.className='st-link';o.foot.appendChild(clr);
         clr.onclick=function(){var s=snap();auto=true;fill([]);fillGhosts();changed();if(o.onSound)o.onSound('drop');toast(L('cleared'),L('undo'),function(){back(s)})}}
     /* ── 밖에서 쓰는 것 ── */
@@ -141,7 +194,7 @@ function names(o){
     /* 수만 맞춘다 — 기존 이름은 앞에서부터 남긴다 */
     N.setCount=function(n){n=Math.max(MIN,Math.min(MAX,n|0));var rs=rows();while(rs.length>n)rs.pop().remove();while(rows().length<n)box.appendChild(mk(''));changed()};
     N.refresh=function(){N.count=rows().length;changed()};
-    N.relabel=function(){if(q){q.placeholder=L('ph');q.setAttribute('aria-label',L('ph'));addB.textContent=L('add')}if(clr)clr.textContent=L('clear');if(minus){minus.setAttribute('aria-label',L('less'));plus.setAttribute('aria-label',L('more'))}changed()};
+    N.relabel=function(){if(q){q.placeholder=L('ph');q.setAttribute('aria-label',L('ph'));addB.textContent=L('add')}if(clr)clr.textContent=L('clear');if(o.foot)o.foot.querySelectorAll('.st-tool').forEach(function(b){b.lab()});if(minus){minus.setAttribute('aria-label',L('less'));plus.setAttribute('aria-label',L('more'))}changed()};
     N.explicit=function(on){auto=!on};
     fillGhosts();N.relabel();
     N.cols=cols;if(document.fonts&&document.fonts.ready)document.fonts.ready.then(cols);
@@ -157,28 +210,40 @@ function lang(bar,parent){
     s.setAttribute('aria-label','Language');
     Object.keys(LN).forEach(function(k){if(have.indexOf(k)<0)return;var op=document.createElement('option');op.value=k;op.textContent=LN[k];s.appendChild(op)});
     w.appendChild(n);w.appendChild(s);parent.appendChild(w);
-    function sync(){var a=bar.querySelector('.lang-btn.active');if(a){s.value=a.dataset.lang;n.textContent=LN[a.dataset.lang]||''}}
+    function sync(){var a=bar.querySelector('.lang-btn.active');if(a){document.documentElement.dataset.stLang=a.dataset.lang;document.documentElement.style.setProperty('--st-f',(/^(ja|zh|th|hi|ar|vi|ru)$/.test(a.dataset.lang)?'':'Jua,')+'"Noto Sans KR","Hiragino Maru Gothic ProN","Yu Gothic UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif');document.documentElement.style.setProperty('--st-fw',/^(ja|zh|th|hi|ar|vi|ru)$/.test(a.dataset.lang)?'700':'400');s.value=a.dataset.lang;n.textContent=LN[a.dataset.lang]||''}}
     s.addEventListener('change',function(){var b=bar.querySelector('.lang-btn[data-lang="'+s.value+'"]');if(b)b.click();n.textContent=LN[s.value]||'';setTimeout(sync,30)});
     new MutationObserver(sync).observe(bar,{subtree:true,attributes:true,attributeFilter:['class']});sync();
 }
 /* 설정 화면이 보이는 동안만 html.st-on — 떠 있는 사이트 단추(메신저 등)가 카드를 가리지 않게 비켜 둔다 */
 function watch(wrap,res){
     fit(wrap);
-    function f(){document.documentElement.classList.toggle('st-on',getComputedStyle(wrap).display!=='none')}
-    if(res){var rf=function(){document.documentElement.classList.toggle('st-res-on',getComputedStyle(res).display!=='none')};new MutationObserver(rf).observe(res,{attributes:true,attributeFilter:['style','class','hidden']});rf()}
+    var H=document.documentElement;function seen(e){return!!e&&getComputedStyle(e).display!=='none'}function f(){H.classList.toggle('st-on',seen(wrap));H.classList.toggle('st-play',!seen(wrap)&&!seen(res))}
+    if(res){var rf=function(){H.classList.toggle('st-res-on',seen(res));f()};new MutationObserver(rf).observe(res,{attributes:true,attributeFilter:['style','class','hidden']});rf()}
     new MutationObserver(f).observe(wrap,{attributes:true,attributeFilter:['style','class','hidden']});f();
     /* 폰 제목 줄: 홈 단추 폭을 재서 그만큼 비우고, 긴 제목은 글자를 줄인다 */
     var h=wrap.querySelector('.st-h1'),nav=document.querySelector('.lp-game-entry-nav');
     function title(){
         if(!h||!h.clientWidth)return;h.style.removeProperty('--h1');
-        if(innerWidth>=900)return;
-        var r=nav&&nav.getBoundingClientRect(),w=r&&r.width&&r.top<30?Math.ceil(r.right-h.getBoundingClientRect().left)+6:0,fs=26;h.style.setProperty('--nw',Math.max(0,w)+'px');
-        while(fs>13&&(h.style.setProperty('--h1',fs+'px'),h.scrollWidth>h.clientWidth))fs--;
+        if(innerWidth>=900){   /* 넓은 화면: 홈 단추 줄과 겹치면 글자를 줄이고, 그래도 겹치면 한 줄 내린다 */
+            h.style.fontSize=h.style.paddingTop='';if(!nav)return;
+            var nr=0,nb=0;[nav].concat([].slice.call(nav.querySelectorAll('a,button'))).forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&r.height&&r.top<40&&r.width<innerWidth*.5){nr=Math.max(nr,r.right);nb=Math.max(nb,r.bottom)}});
+            var g=document.createRange();g.selectNodeContents(h);var hit=function(){var r=g.getBoundingClientRect();return r.left<nr+14&&r.top<nb},z=parseFloat(getComputedStyle(h).fontSize);
+            while(hit()&&z>30)h.style.fontSize=(z-=2)+'px';
+            if(hit())h.style.paddingTop=(nb-h.getBoundingClientRect().top+8)+'px';return;
+        }
+        h.style.fontSize=h.style.paddingTop='';
+        var w=0,fs=26,L=h.getBoundingClientRect().left;if(nav)[nav].concat([].slice.call(nav.querySelectorAll('a,button'))).forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&r.height&&r.top<30&&r.right<innerWidth*.7)w=Math.max(w,Math.ceil(r.right-L)+6)});h.style.setProperty('--nw',Math.max(0,w)+'px');
+        while(fs>10&&(h.style.setProperty('--h1',fs+'px'),h.scrollWidth>h.clientWidth))fs--;
     }
-    if(h){new MutationObserver(title).observe(h,{childList:true,characterData:true,subtree:true});window.addEventListener('resize',title);if(nav&&window.ResizeObserver)new ResizeObserver(title).observe(nav);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(title);title()}
+    if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',title);
+    function watch(){if(!nav)return;if(window.ResizeObserver)new ResizeObserver(title).observe(nav);new MutationObserver(title).observe(nav,{childList:true,subtree:true,characterData:true})}
+    if(h){new MutationObserver(title).observe(h,{childList:true,characterData:true,subtree:true});window.addEventListener('resize',title);watch();if(!nav){var bo=new MutationObserver(function(){nav=document.querySelector('.lp-game-entry-nav');if(nav){bo.disconnect();watch();title()}});bo.observe(document.body,{childList:true})}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(title);title()}
 }
 /* 방(같이 보기) — 방에 들어가면 공용 방 UI 의 명단 띠가 시작 줄 위 칸(.st-room)에 들어오고, '같이 보기' 단추는 '초대'가 된다 */
 var INV={ko:'초대하기',en:'Invite',ja:'招待',zh:'邀请',es:'Invitar',pt:'Convidar',de:'Einladen',fr:'Inviter',ru:'Пригласить',ar:'دعوة',hi:'आमंत्रण',th:'เชิญ',id:'Undang',vi:'Mời',tr:'Davet et'};
+/* 보기만 하는 추첨이 아니라 각자 폰으로 함께 하는 게임은 page({play:true}) */
+var PLAY={ko:'같이 하기',en:'Play together',ja:'みんなで遊ぶ',zh:'一起玩',es:'Jugar juntos',pt:'Jogar juntos',de:'Zusammen spielen',fr:'Jouer ensemble',ru:'Играть вместе',ar:'العبوا معًا',hi:'साथ खेलें',th:'เล่นด้วยกัน',id:'Main bareng',vi:'Chơi cùng nhau',tr:'Birlikte oyna'};
+var PLAYW={ko:'방장이 시작하면 같이 시작돼요',en:'The game begins when the host starts',ja:'ホストが始めると一緒に始まります',zh:'房主开始后大家一起开始',es:'Empieza cuando el anfitrión dé inicio',pt:'Começa quando o anfitrião iniciar',de:'Los geht’s, sobald der Host startet',fr:'La partie commence quand l’hôte lance',ru:'Начнётся, когда ведущий запустит игру',ar:'تبدأ اللعبة عندما يبدأ المضيف',hi:'होस्ट के शुरू करते ही खेल शुरू होगा',th:'เริ่มพร้อมกันเมื่อโฮสต์กดเริ่ม',id:'Mulai saat tuan rumah memulai',vi:'Bắt đầu khi chủ phòng bấm bắt đầu',tr:'Kurucu başlatınca oyun başlar'};
 function room(o){
     var bar=o.bar,lab=o.label,slot=document.createElement('div'),n=0;slot.className='st-room';bar.insertBefore(slot,bar.firstChild);
     function sync(){var on=!!slot.querySelector('.lpr-strip');bar.classList.toggle('has-room',on);if(lab)lab.textContent=on?(INV[o.lang()]||INV.en):o.text();if(o.btn)o.btn.classList.toggle('on',on)}
@@ -188,12 +253,50 @@ function room(o){
 }
 /* 선택 단추 글자가 칸보다 길면 글자를 줄인다 — 칸 크기는 그대로(자리 고정 규칙) */
 function fit(root){
-    var q='.st-seg button,.st-hd h2,.st-hd h3,.st-link,.st-ghost span,#startBtn,.st-lb',w=0;
+    var q='.st-seg button,.st-pick button,.st-pick small,.st-hd h2,.st-hd h3,.st-link,.st-ghost span,#startBtn,.st-lb,.st-opt .st-step b',w=0;
     function run(){w=0;root.querySelectorAll(q).forEach(function(b){if(!b.clientWidth)return;b.style.removeProperty('font-size');var c=getComputedStyle(b),fs=parseFloat(c.fontSize),n=0;
         while(n++<12&&fs>9.6&&(b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+3)){fs-=.75;b.style.setProperty('font-size',fs+'px','important')}})}
     function later(){if(!w)w=requestAnimationFrame(run)}
     new MutationObserver(later).observe(root,{subtree:true,childList:true,characterData:true});window.addEventListener('resize',later);
-    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(later);later();return later;
+    if(document.fonts&&document.fonts.ready){document.fonts.ready.then(later);if(document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',later)}later();return later;
 }
-window.LpSetup={fit:fit,names:names,split:split,toast:toast,lang:lang,watch:watch,room:room};
+/* 한 번에 붙이기 — 언어 단추·화면 감시·방 단추·공통 낱말(data-st-t="again" 처럼 적힌 곳)·아래 요약 줄.
+   const PG=LpSetup.page({lang:()=>lang, sum:()=>'6명 · 2팀'}); 값이 바뀌면 PG.sum()
+   langs:['ko','en',…] = 깃발 줄이 없는 게임의 언어 목록 · res:'결과 화면 id'(기본 resultScreen)
+   play:true = 방 단추 글이 '같이 하기' · row:true = 폰에서 게임 중 떠 있는 사이트 단추를 위쪽 한 줄로(게임판 왼쪽을 안 가린다). 게임은 위 96px 를 비워 둔다 */
+function page(o){
+    var $=function(i){return document.getElementById(i)},wrap=$('setupWrap'),bar=wrap.querySelector('.st-bar'),btn=bar.querySelector('[data-st-room]'),R=null;
+    if(btn)R=room({bar:bar,btn:btn,label:btn.querySelector('span'),lang:o.lang,text:function(){return o.play?(PLAY[o.lang()]||PLAY.en):word(o.lang(),'watch')}});
+    function sum(){var e=bar.querySelector('.st-sum');if(e&&o.sum)e.textContent=o.sum()}
+    function relabel(){var l=o.lang();document.querySelectorAll('[data-st-t]').forEach(function(e){e.textContent=o.play&&e.dataset.stT==='wait'?(PLAYW[l]||PLAYW.en):word(l,e.dataset.stT)});if(R)R();if(GW)GW.l();if(o.relabel)o.relabel();sum()}
+    new MutationObserver(relabel).observe(document.documentElement,{attributes:true,attributeFilter:['data-st-lang']});
+    if(o.row)document.documentElement.classList.add('st-row1');
+    var lb=$('langBar');
+    if(!lb&&o.langs){   /* 깃발 줄이 없던 게임: 고를 말만 적으면 된다. 고르면 luckyplz_lang 을 바꾸고 lp:langchanged 를 알린다 */
+        lb=document.createElement('div');lb.id='langBar';lb.hidden=true;
+        var mark=function(){lb.querySelectorAll('.lang-btn').forEach(function(b){b.classList.toggle('active',b.dataset.lang===o.lang())})};
+        o.langs.forEach(function(k){var b=document.createElement('button');b.type='button';b.className='lang-btn';b.dataset.lang=k;b.addEventListener('click',function(){try{localStorage.setItem('luckyplz_lang',k)}catch(_){}document.dispatchEvent(new CustomEvent('lp:langchanged',{detail:{lang:k}}));mark()});lb.appendChild(b)});
+        wrap.appendChild(lb);mark();document.addEventListener('lp:langchanged',function(){setTimeout(mark,0)});window.addEventListener('storage',function(e){if(e.key==='luckyplz_lang')setTimeout(mark,30)});
+    }
+    lang(lb,wrap);watch(wrap,$(o.res||'resultScreen'));relabel();
+    return{sum:sum,relabel:relabel};
+}
+/* − 값 + : 숨은 <input type="range" id="x"> 를 대신 움직인다. <div class="st-step" data-range="x"><button>−</button><b><span id="xValue"></span></b><button>+</button></div>
+   길게 누르면 계속 바뀐다. 방·불러오기로 값이 바뀌어도 숫자가 바뀌는 것을 보고 끝값 단추를 맞춘다 */
+function steps(root){
+    root.querySelectorAll('.st-step[data-range]').forEach(function(w){
+        var r=document.getElementById(w.dataset.range),b=w.querySelectorAll('button'),held=0,iv=0;
+        function look(){b[0].disabled=+r.value<=+r.min;b[1].disabled=+r.value>=+r.max}
+        function go(d){var v=r.value;if(d<0)r.stepDown();else r.stepUp();if(r.value!==v){r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}))}look()}
+        [].forEach.call(b,function(e,i){var d=i?1:-1;
+            e.addEventListener('click',function(){if(held){held=0;return}go(d)});
+            e.addEventListener('pointerdown',function(){held=0;clearInterval(iv);iv=setTimeout(function(){iv=setInterval(function(){held=1;go(d);if(e.disabled){clearInterval(iv);held=0}},70)},400)});
+            ['pointerup','pointerleave','pointercancel'].forEach(function(k){e.addEventListener(k,function(){clearTimeout(iv);clearInterval(iv)})})});
+        new MutationObserver(look).observe(w.querySelector('b'),{childList:true,characterData:true,subtree:true});look();
+    });
+}
+/* 한 줄 글자를 칸에 맞춘다(당첨 이름처럼 큰 글자) */
+function fitText(e,max,min){var f=max;e.style.fontSize=f+'px';while(f>min&&e.scrollWidth>e.clientWidth)e.style.fontSize=--f+'px'}
+document.documentElement.classList.add('st-kit');   /* 방 만들기·초대·대기실(lpRoomsUI.js)도 같은 카드 모양으로 */
+window.LpSetup={t:word,steps:steps,groups:groups,page:page,fitText:fitText,fit:fit,names:names,split:split,toast:toast,lang:lang,watch:watch,room:room};
 })();

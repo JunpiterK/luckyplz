@@ -10,7 +10,7 @@ const MEASURE=`(()=>{const vis=e=>{if(!e)return false;const c=getComputedStyle(e
   const o={},sc=document.querySelector('.st-cards'),st=sc?sc.scrollTop:0,put=(k,e,in_)=>{const r=e.getBoundingClientRect();o[k]=[r.left,r.top+(in_?st:0),r.width,r.height].map(v=>Math.round(v*10)/10)};
   ${KEYS}.forEach(q=>{const e=[...document.querySelectorAll(q)].find(vis);if(e)put(q,e,sc&&sc.contains(e))});
   document.querySelectorAll('.st-cards .st-card').forEach((e,i)=>vis(e)&&put('card'+i,e,true));
-  document.querySelectorAll('.st-cards .st-seg').forEach((e,i)=>vis(e)&&put('seg'+i+(e.id?'#'+e.id:''),e,true));
+  document.querySelectorAll('.st-cards .st-seg,.st-cards .st-pick').forEach((e,i)=>vis(e)&&put('seg'+i+(e.id?'#'+e.id:''),e,true));
   return JSON.stringify(o)})()`;
 export default async function(p){
   await p.cdp('Network.enable');await p.cdp('Network.setBlockedURLs',{urls:['*googletagmanager*','*googlesyndication*','*google-analytics*','*kakaocdn*','*kakao.com*','*doubleclick*']});
@@ -36,8 +36,8 @@ export default async function(p){
       for(let i=0;i<8;i++)await press(`document.querySelector('.st-step button:last-of-type')`);await cmp('＋ 8번');
       for(let i=0;i<3;i++)await press(`document.querySelector('.st-step button:first-of-type')`);await cmp('− 3번');
     }
-    const cnt=await p.eval(`document.querySelectorAll('.st-cards .st-seg button').length`);
-    for(let i=0;i<cnt;i++){const lab=await p.eval(`(()=>{const e=document.querySelectorAll('.st-cards .st-seg button')[${i}],c=getComputedStyle(e);return c.visibility==='hidden'||!e.getClientRects().length?'':(e.id||e.textContent).trim().slice(0,20)})()`);if(!lab)continue;await press(`document.querySelectorAll('.st-cards .st-seg button')[${i}]`);await cmp('선택 '+lab)}
+    const cnt=await p.eval(`document.querySelectorAll('.st-cards .st-seg button,.st-cards .st-pick button').length`);
+    for(let i=0;i<cnt;i++){const lab=await p.eval(`(()=>{const e=document.querySelectorAll('.st-cards .st-seg button,.st-cards .st-pick button')[${i}],c=getComputedStyle(e);return c.visibility==='hidden'||!e.getClientRects().length?'':(e.id||e.textContent).trim().slice(0,20)})()`);if(!lab)continue;await press(`document.querySelectorAll('.st-cards .st-seg button,.st-cards .st-pick button')[${i}]`);await cmp('선택 '+lab)}
     if(await p.eval(`!!document.querySelector('.st-lang select')`))for(const L of ['en','es','ja','ko']){await p.eval(`(()=>{const s=document.querySelector('.st-lang select');s.value='${L}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);await cmp('언어 '+L,true)}
     bad+=fails.length;console.log((fails.length?'FAIL ':'PASS ')+g+' '+w+'x'+h+' · '+n+'번 바꿈'+(fails.length?' · '+fails.length+'곳':''));[...new Set(fails)].slice(0,14).forEach(f=>console.log('   '+f));
   }

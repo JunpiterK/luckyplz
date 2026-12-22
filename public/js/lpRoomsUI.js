@@ -335,6 +335,9 @@
         accFriends: { ko: '친구에게 열기', en: 'Open to friends', ja: 'フレンドに公開', zh: '向好友开放', es: 'Abierta a amigos', pt: 'Aberta a amigos' },
         accPublic: { ko: '공개 대기실', en: 'Public lobby', ja: '公開ロビー', zh: '公开大厅', es: 'Sala pública', pt: 'Sala pública' },
         accNamed: { ko: '제목+비밀번호', en: 'Title + PIN', ja: 'タイトル+PIN', zh: '标题+PIN', es: 'Título + PIN', pt: 'Título + PIN' },
+        accInviteD: { ko: '링크나 코드를 받은 사람만 들어와요', en: 'Only people with the link or code', ja: 'リンクかコードを知る人だけ', zh: '只有收到链接或代码的人能进', es: 'Solo quien tenga el enlace o código', pt: 'Só quem tem o link ou código' },
+        accFriendsD: { ko: '내 친구가 메신저에서 따라 들어와요', en: 'Your friends can follow you in', ja: 'フレンドがついて来られます', zh: '好友可以跟随进入', es: 'Tus amigos pueden seguirte', pt: 'Seus amigos podem te seguir' },
+        accPublicD: { ko: '대기실 목록에 보여요', en: 'Shown in the room list', ja: 'ルーム一覧に表示されます', zh: '会显示在房间列表里', es: 'Aparece en la lista de salas', pt: 'Aparece na lista de salas' },
         roomTitle: { ko: '방 제목', en: 'Room title', ja: 'ルーム名', zh: '房间名', es: 'Título de sala', pt: 'Título da sala' },
         roomTitlePh: { ko: '{n}의 {g}', en: '{n}\u2019s {g}', ja: '{n}の{g}', zh: '{n}的{g}', es: '{g} de {n}', pt: '{g} de {n}' },
         needTitlePin: { ko: '제목과 PIN 4자리', en: 'Title and 4-digit PIN', ja: 'タイトルとPIN4桁', zh: '标题和4位PIN', es: 'Título y PIN de 4', pt: 'Título e PIN de 4' },
@@ -597,7 +600,7 @@
         '.lpr-board .lpr-lease .lpr-btn{min-height:36px;padding:0 10px;font-size:12px}' +
         '.lpr-board .lpr-body,.lpr-board .lpr-settings,.lpr-board .lpr-chat{min-width:0;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.03);padding:6px 8px}' +
         '.lpr-board .lpr-body{flex:1 1 96px;display:block}.lpr-board .lpr-settings{flex:0 0 auto;max-height:36%;overflow-y:auto;overscroll-behavior:contain}' +
-        '.lpr-board .lpr-chat{margin-top:0;flex:0 0 auto}' +
+        '.lpr-board .lpr-settings[hidden]{display:none}@media(min-width:720px),(orientation:landscape) and (max-height:560px){.lpr-board.lpr-noset .lpr-lb{grid-template-areas:"head head" "roster chat" "roster chat" "foot foot"}.lpr-board.lpr-noset .lpr-chat{display:flex;flex-direction:column}.lpr-board.lpr-noset .lpr-chat-log{flex:1;height:auto!important}}.lpr-board .lpr-chat{margin-top:0;flex:0 0 auto}' +
         '.lpr-board .lpr-panel-title{margin:0 0 5px;font:750 12px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.65)}' +
         '.lpr-board .lpr-ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;border-top:0;padding-top:0}.lpr-board .lpr-ch>.lpr-chr{grid-column:1/-1}' +
         '.lpr-board .lpr-field{display:flex;flex-direction:column;gap:2px;min-width:0}.lpr-board .lpr-field span{font:650 12px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.65)}' +
@@ -616,13 +619,115 @@
         '.lpr-board .lpr-chat{grid-area:chat;min-height:0}.lpr-board .lpr-chat-log{height:clamp(40px,14dvh,110px)!important}.lpr-board .lpr-ft{grid-area:foot;position:static;background:none;padding:2px 0 0}}' +
         /* 같이 하기 시트 · 방 만들기(공개 범위) · 대기실 찾기 */
         '.lpr-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.lpr-seg .lpr-btn{white-space:normal;line-height:1.15;min-height:52px;padding:0 6px;font-size:13px;flex-direction:column;gap:2px}' +
+        '.lpr-accslot{height:118px;display:flex;flex-direction:column;justify-content:center;gap:8px}.lpr-accslot .lpr-mut{text-align:center;font-size:14px}.lpr-create-sheet .lpr-msg{min-height:20px;margin:0}' +
         '.lpr-big{min-height:58px;font-size:16px}.lpr-dirq{display:flex;gap:6px}.lpr-dirq .lpr-in{flex:1;min-width:0}.lpr-dirq>.lpr-btn{flex:0 0 auto}' +
         '.lpr-dirlist{max-height:40vh;max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}.lpr-dirlist .lpr-mn{font-size:15px}' +
         '@media(prefers-reduced-motion:reduce){.lpr-bd,.lpr-sheet,.lpr-float,.lpr-toast{animation:none!important}}' +
         '@media(max-width:340px){.lpr-cell{width:38px;height:48px;font-size:20px}.lpr-chl{width:56px;flex-basis:56px}.lpr-gn{font-size:15px}}';
+    /* 새 설정 화면(scripts/setup_kit)을 쓰는 게임 — html.st-kit(lpSetup.js 가 붙인다)일 때만. 흰 카드 + 게임 펠트 색(--st-*). 다른 게임은 위 기본 모양 그대로다 */
+    var KIT =
+        /* 바탕 */
+        'K .lpr-bd{background:rgba(var(--st-shade),.6)}' +
+        'K .lpr-sheet{background:var(--st-card);color:var(--st-ink);border:0;border-radius:26px 26px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(var(--st-shade),.6);scrollbar-width:thin;scrollbar-color:var(--st-line) transparent}' +
+        'K .lpr-card{background:rgba(var(--st-shade),.7)}' +
+        'K .lpr-card>div{background:var(--st-card);color:var(--st-ink);border:0;border-radius:26px;box-shadow:0 8px 0 rgba(var(--st-shade),.3),0 24px 50px rgba(var(--st-shade),.5)}' +
+        'K :is(.lpr-sh-t,.lpr-card .tt,.lpr-gn,.lpr-hubt){font-family:var(--st-f);font-weight:var(--st-fw,400);font-size:21px;letter-spacing:0}' +
+        'K .lpr-x{color:var(--st-mut);border-color:transparent;background:none}' +
+        /* 단추 */
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn{background:#fff;border:2px solid var(--st-line);border-radius:15px;color:var(--st-ink)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn:hover{background:var(--st-soft)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn:is(.ghost,.lpr-x){background:none;border-color:transparent;color:var(--st-mut)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn.pri{background:var(--st-tint);border-color:transparent;color:#fff;box-shadow:0 3px 0 rgba(var(--st-shade),.5)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn.on{background:color-mix(in srgb,var(--st-tint) 11%,#fff);border-color:var(--st-tint);color:var(--st-ink);box-shadow:inset 0 0 0 1.5px var(--st-tint)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn.ok{background:#e4f6e4;border-color:#55ad5b;color:#1c6325}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-btn.danger{background:#fff;border-color:#f0b4ab;color:#c0301f}' +
+        'K :is(.lpr-sheet,.lpr-card,.lpr-lobby) .lpr-btn.go{background:linear-gradient(#ffe07a,#ffc928);border:0;border-radius:18px;color:#3a2600;font-family:var(--st-f);font-weight:var(--st-fw,400);font-size:20px;min-height:52px;box-shadow:0 5px 0 var(--st-pri-d)}' +
+        'K :is(.lpr-sheet,.lpr-card,.lpr-lobby) .lpr-btn.go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--st-pri-d)}' +
+        'K :is(.lpr-sheet,.lpr-card,.lpr-lobby) .lpr-btn.go[disabled]{opacity:1;background:rgba(255,255,255,.28);color:rgba(255,255,255,.85);box-shadow:none}' +
+        'K .lpr-sheet .lpr-btn.go[disabled]{background:var(--st-soft);color:var(--st-mut)}' +
+        'K .lpr-btn:focus-visible{outline:3px solid #ffb300;outline-offset:2px}' +
+        /* 글·입력 */
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-mut,.lpr-mn small,.lpr-chl,.lpr-spec,.lpr-chat-empty,.lpr-hint,.lpr-panel-title,.lpr-field span){color:var(--st-mut)}' +
+        'K .lpr-sheet .lpr-msg{color:var(--st-tint);font-weight:700}' +
+        'K .lpr-sheet .lpr-msg.err{color:#c0301f}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-in,.lpr-chat-in){background:#fff;border:2.5px solid var(--st-line);color:var(--st-ink);border-radius:15px;color-scheme:light}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-in,.lpr-chat-in):focus{border-color:var(--st-tint);box-shadow:0 0 0 4px color-mix(in srgb,var(--st-tint) 16%,transparent)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-in,.lpr-chat-in)::placeholder{color:#8b9a9b}' +
+        'K .lpr-sheet .lpr-cell{background:#fff;border:2.5px solid var(--st-line);color:var(--st-ink);font-family:"Noto Sans KR","Noto Sans JP","Hiragino Sans","PingFang SC",system-ui,sans-serif}' +
+        'K .lpr-sheet .lpr-cell.cur{border-color:var(--st-tint);box-shadow:0 0 0 4px color-mix(in srgb,var(--st-tint) 16%,transparent)}' +
+        'K .lpr-sheet .lpr-cell.dash{background:none;border:0;color:var(--st-mut)}' +
+        'K .lpr-sheet .lpr-cells.bad .lpr-cell{border-color:#e0523f}' +
+        'K .lpr-sheet .lpr-av{background:var(--st-soft)}' +
+        'K .lpr-sheet .lpr-av.sel{border-color:var(--st-tint);background:#fff}' +
+        'K :is(.lpr-code,.lpr-bigcode,.lpr-hud .c,.lpr-strip .c,.lpr-recbar .rc){font-family:"Noto Sans KR","Noto Sans JP","Hiragino Sans","PingFang SC",system-ui,sans-serif;font-weight:900;letter-spacing:.05em}' +
+        'K .lpr-sheet :is(.lpr-code,.lpr-bigcode){color:var(--st-tint)}' +
+        'K .lpr-qr :is(svg,img){border:2px solid var(--st-line);border-radius:16px}' +
+        'K .lpr-spin{border-color:var(--st-line);border-top-color:var(--st-tint)}' +
+        /* 명단 */
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-m{background:var(--st-soft);border-radius:14px}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-m.tap:hover{background:#efe5d0}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-m.me{background:color-mix(in srgb,var(--st-tint) 12%,#fff)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-act{background:#fff;border-color:var(--st-line);color:var(--st-ink)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-rtag.ok{background:#e4f6e4;border-color:#8ccb8f;color:#1c6325}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-rtag.wait{background:#fff3cf;border-color:#e8c766;color:#7a5600}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-rtag.host{background:var(--st-tint);border-color:transparent;color:#fff}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-rtag.off{background:#fde6e2;border-color:#f0b4ab;color:#b02a1b}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-ask{background:#fff3cf;border-color:#e8c766}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-banbox{background:#fdeeeb;border-color:#f0b4ab}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-bant{color:#b02a1b}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-dot{box-shadow:none}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-ch{border-color:var(--st-line)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-chip,.lpr-cat,.lpr-tile){background:#fff;border-color:var(--st-line);color:var(--st-ink)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-chip.sel,.lpr-cat.sel,.lpr-tile.cur){background:color-mix(in srgb,var(--st-tint) 11%,#fff);border-color:var(--st-tint)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-field select{background:#fff;border:2px solid var(--st-line);border-radius:13px;color:var(--st-ink);color-scheme:light}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-field select:disabled{-webkit-text-fill-color:var(--st-ink);background:var(--st-soft)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-chat-msg{background:var(--st-soft)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-chat-msg.me{background:color-mix(in srgb,var(--st-tint) 12%,#fff)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) .lpr-chat-msg .ct{color:var(--st-ink)}' +
+        'K :is(.lpr-sheet,.lpr-card>div,.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat) :is(.lpr-chat-msg .cn,.lpr-chat-msg.me .cn){color:var(--st-tint)}' +
+        'K .lpr-sheet .lpr-chat{background:none;border:2px solid var(--st-line)}' +
+        /* 대기실 */
+        'K .lpr-lobby{background:radial-gradient(120% 62% at 50% 4%,rgba(255,246,214,.34),rgba(255,246,214,0) 62%),linear-gradient(rgba(var(--st-shade),.12) 30%,rgba(var(--st-shade),.58)),url("/assets/setup/felt.webp?v=1") 0 0/240px,var(--st-bg,#1f8f84)}' +
+        'K .lpr-lb{background:none;border:0;box-shadow:none;gap:8px}' +
+        'K :is(.lpr-lobby .lpr-body,.lpr-lobby .lpr-settings,.lpr-lobby .lpr-chat){background:var(--st-card);color:var(--st-ink);border:0;border-radius:20px;padding:10px;box-shadow:0 4px 0 rgba(var(--st-shade),.22)}' +
+        'K .lpr-lobby .lpr-settings[hidden]{display:none}' +
+        'K .lpr-lobby .lpr-gn{color:#fff;text-shadow:0 2px 0 rgba(var(--st-shade),.5)}' +
+        'K .lpr-lobby .lpr-code{color:#ffe9a6;font-size:19px}' +
+        'K .lpr-lobby .lpr-panel-title{font:700 13.5px/1.2 "Noto Sans KR",system-ui,sans-serif;margin:0 0 7px}' +
+        'K .lpr-lobby .lpr-chat-form .lpr-btn{background:var(--st-tint);border-color:transparent;color:#fff}' +
+        'K .lpr-lobby-head .lpr-btn{background:rgba(var(--st-shade),.5);border:2px solid rgba(255,255,255,.55);border-radius:15px;color:#fff}' +
+        'K .lpr-lobby-head .lpr-btn.pri{background:#fff;border-color:#fff;color:var(--st-ink);box-shadow:0 3px 0 rgba(var(--st-shade),.45)}' +
+        'K :is(.lpr-lobby-status,.lpr-lease){color:#fff;opacity:.92}' +
+        'K .lpr-lobby .lpr-lobby-status:not(:empty){margin:5px 0 0}' +
+        'K .lpr-lobby .lpr-lease{margin:0}' +
+        'K .lpr-lobby .lpr-lease.warn{color:#ffe08a}' +
+        'K .lpr-ft{background:none}' +
+        'K .lpr-ft>.lpr-btn.ok{background:#e4f6e4;border:2px solid #55ad5b;border-radius:18px;color:#1c6325;font-size:17px;min-height:52px}' +
+        'K .lpr-ft .lpr-hint{color:#fff!important;font-weight:600;text-shadow:0 1px 4px rgba(var(--st-shade),.8)}' +
+        'K .lpr-ft>.lpr-btn:not(.go):not(.ok){background:#fff;border-color:#fff;color:var(--st-ink)}' +
+        'K .lpr-emotes>summary{background:rgba(var(--st-shade),.5);border:2px solid rgba(255,255,255,.55);border-radius:16px;min-height:52px;white-space:nowrap;overflow:hidden;padding:0 6px}' +
+        'K .lpr-emotes[open] .lpr-reacts{background:var(--st-card);border:0;border-radius:18px;box-shadow:0 10px 30px rgba(var(--st-shade),.6)}' +
+        /* 게임 위에 뜨는 것 */
+        'K .lpr-hud{background:rgba(var(--st-shade),.72);border-color:rgba(255,255,255,.4)}' +
+        'K :is(.lpr-hud .c,.lpr-recbar .rc){color:#ffe08a}' +
+        'K .lpr-recbar{background:rgba(var(--st-shade),.95);border-color:rgba(255,255,255,.4)}' +
+        'K .lpr-recbar .lpr-btn.go{background:linear-gradient(#ffe07a,#ffc928);color:#3a2600}' +
+        'K .lpr-strip .lpr-btn.on{background:rgba(255,224,138,.28);border-color:#ffe08a;color:#fff}' +
+        'K .lp-rooms-btn.in{border-color:#ffe08a;box-shadow:0 0 0 2px rgba(255,224,138,.35)}' +
+        '@media(min-width:720px){K .lpr-sheet{border-radius:26px}}' +
+        '@media(max-width:899px){K:has(.lpr-lobby) #lpMessengerLauncher{display:block!important;top:calc(51px + env(safe-area-inset-top,0px))!important;right:12px!important;bottom:auto!important}}' +
+        '@media(max-width:899px) and (orientation:landscape),(min-width:720px) and (max-width:899px){K .lpr-lobby .lpr-lobby-head{padding-right:56px}K:has(.lpr-lobby) #lpMessengerLauncher{top:calc(8px + env(safe-area-inset-top,0px))!important}}' +
+        '@media(max-height:780px) and (max-width:719px){K .lpr-lobby .lpr-chat-log{height:44px!important}K .lpr-lobby .lpr-body{min-height:138px}K .lpr-lobby .lpr-field select{height:40px}}' +
+        '@media(max-height:640px) and (max-width:719px){K .lpr-lobby .lpr-chat-log{height:30px!important}K .lpr-lobby .lpr-body{min-height:104px}K .lpr-lobby .lpr-chat{padding:8px}K .lpr-lb{gap:6px}}@media(max-width:359px){K .lpr-emotes>summary{font-size:12px;gap:3px}}' +
+        'K:has(.lpr-bd) #lpMessengerLauncher{display:none!important}' +
+        'K .lpr-create-sheet .lpr-gorow{margin:0}K .lpr-create-sheet .lpr-gorow+.lpr-msg+.lpr-row{margin:-8px 0 -6px}@media(max-height:640px){K .lpr-create-sheet{padding-bottom:0}K .lpr-create-sheet .lpr-gorow{position:sticky;bottom:0;z-index:2;background:var(--st-card);padding:4px 0 12px;margin:0}}' +
+        '@media(max-height:520px) and (min-width:560px){K .lpr-create-sheet .lpr-seg{grid-template-columns:repeat(4,minmax(0,1fr))}K .lpr-create-sheet{max-width:640px}}' +
+        '@media(max-width:480px){K.st-play .lpr-hud.inl .c{display:none}}' +
+        '';
+    function KITON() { return D.documentElement.classList.contains('st-kit'); }
     function injectCss() {
         if (D.getElementById('lpr-css')) return;
-        var s = E('style'); s.id = 'lpr-css'; s.textContent = CSS; (D.head || D.documentElement).appendChild(s);
+        var s = E('style'); s.id = 'lpr-css'; s.textContent = CSS + KIT.replace(/K(?=[ .:])/g, 'html.st-kit'); (D.head || D.documentElement).appendChild(s);
     }
 
     /* ── 이벤트 버스 ─────────────────────────────────────────── */
@@ -716,6 +821,7 @@
     }
     function profEditor() {
         var P = G.LpRooms ? G.LpRooms.profile.get() : { nick: '', av: 0 };
+        if (!P.nick && !P.av) P.av = Math.floor(Math.random() * AV.length);   /* 처음 온 사람 — 다 같은 얼굴이 되지 않게 */
         var w = E('div', 'lpr-col'), row = E('div', 'lpr-prof');
         var avb = B('', avOf(P.av), null, 'avatar'); avb.style.fontSize = '24px'; avb.style.padding = '0'; avb.style.width = '48px';
         var inp = E('input', 'lpr-in'); inp.type = 'text'; inp.maxLength = 24; inp.value = P.nick || ''; inp.placeholder = t('nick');
@@ -1147,7 +1253,7 @@
             var custom = o.roomSetup || null, pinOn = custom ? custom.access === 'named' : false;
             var gen = !custom && gid !== 'lobby' && gid !== 'offroad';
             var capacitySelect = null;
-            var acc = 'hidden', titleIn = null, pinCi = null, titleRow = null, pinRow = null, segs = {};
+            var acc = 'hidden', titleIn = null, pinCi = null, titleRow = null, pinRow = null, slot = null, accNote = null, segs = {};
             var accKey = kindOf(gid) === 'draw' ? 'lpr_access_draw' : 'lpr_access';
             if (gen) { var sv = lsGet(accKey); acc = (sv === 'hidden' || sv === 'public' || sv === 'named' || sv === 'friends') ? sv : (kindOf(gid) === 'draw' ? 'hidden' : 'public'); }
             var pinB = B('', '🔑 ' + t('pin'), function () { pinOn = !pinOn; pinB.classList.toggle('on', pinOn); pinB.setAttribute('aria-pressed', pinOn ? 'true' : 'false'); });
@@ -1190,28 +1296,30 @@
                     b.setAttribute('role', 'radio'); segs[x[0]] = b; seg.appendChild(b);
                 });
                 body.appendChild(seg);
+                slot = E('div', 'lpr-accslot'); accNote = E('div', 'lpr-mut'); slot.appendChild(accNote); body.appendChild(slot);
                 titleRow = E('div', 'lpr-col');
                 titleIn = E('input', 'lpr-in'); titleIn.type = 'text'; titleIn.maxLength = 32; titleIn.setAttribute('aria-label', t('roomTitle')); titleIn.enterKeyHint = 'go';
                 titleIn.placeholder = t('roomTitlePh', { n: prof.value().nick || t('nick'), g: gname(gid) });
                 prof.input.addEventListener('input', function () { titleIn.placeholder = t('roomTitlePh', { n: prof.value().nick || t('nick'), g: gname(gid) }); });
                 titleIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go.click(); } });
-                titleRow.appendChild(titleIn); body.appendChild(titleRow);
+                titleRow.appendChild(titleIn); slot.insertBefore(titleRow, accNote);
                 pinRow = E('div', 'lpr-col');
                 pinCi = codeInput({ len: 4, numeric: true, label: 'PIN', onEnter: function () { go.click(); } }); pinCi.input.removeAttribute('data-focus');
-                pinRow.appendChild(pinCi.el); body.appendChild(pinRow);
+                pinRow.appendChild(pinCi.el); slot.appendChild(pinRow);
             }
             function sync() {
                 if (!gen) return;
                 Object.keys(segs).forEach(function (k) { segs[k].classList.toggle('on', k === acc); segs[k].setAttribute('aria-checked', k === acc ? 'true' : 'false'); });
                 titleRow.style.display = acc === 'hidden' || acc === 'friends' ? 'none' : '';
                 pinRow.style.display = acc === 'named' ? '' : 'none';
-                pinB.style.display = acc === 'hidden' ? '' : 'none';   /* friends: PIN 이 있으면 친구도 못 들어와서 숨긴다 */
+                accNote.style.display = acc === 'named' ? 'none' : ''; accNote.textContent = acc === 'named' ? '' : t({ hidden: 'accInviteD', friends: 'accFriendsD', public: 'accPublicD' }[acc]);
+                pinB.style.visibility = acc === 'hidden' ? '' : 'hidden';   /* friends: PIN 이 있으면 친구도 못 들어와서 숨긴다 */
                 ui.msg('');
             }
-            var row = E('div', 'lpr-row'); if (!custom) row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
+            var row = E('div', 'lpr-row lpr-gorow'); if (!custom) row.appendChild(pinB); row.appendChild(go); body.appendChild(row); body.appendChild(msg);
             var jr = E('div', 'lpr-row'); jr.appendChild(B('ghost', '🔑 ' + t('joinCode'), function () { s.close(); openJoin(); })); body.appendChild(jr);
             var s = sheet({ cls: 'lpr-create-sheet', title: gname(gid), icon: iconEl(gid), body: body, onClose: function () { res(cur); } });
-            ui.done = function () { s.close(); };
+            ui.done = function () { s.close(); if (KITON() && !H.lobby) setTimeout(function () { if (cur && !cur._left && !H.lobby && !D.querySelector('.lpr-bd')) openInvite(cur); }, 380); };
             sync();
         });
     }
@@ -1856,6 +1964,7 @@
                 if (board) chSlot.appendChild(E('h3', 'lpr-panel-title', board.settings()));
                 if (ch && board && board.arrangeOptions) board.arrangeOptions(ch, expanded);
                 if (ch) chSlot.appendChild(ch);
+                chSlot.hidden = !!board && boardGeneric() && !ch; root.classList.toggle('lpr-noset', chSlot.hidden);
                 if (focusKey) Array.from(chSlot.querySelectorAll("select")).some(function(el){ if(el.dataset.key !== focusKey) return false; el.focus({preventScroll:true}); return true; });
             }
             /* 발: 리액션 · 준비/시작 */

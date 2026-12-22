@@ -1,5 +1,5 @@
 /* P4 시나리오 T1~T12 (DESIGN §10.2 턴제) — 실제 게임 페이지 2~4대 */
-import { gamePage, closePages, inviteToLocal, eqAll, sleep } from './turn_h.mjs';
+import { gamePage, openRoom, closePages, inviteToLocal, eqAll, sleep } from './turn_h.mjs';
 import * as A from './attacker.mjs';
 
 const J = JSON.stringify;
@@ -11,7 +11,7 @@ async function room(E, gid, n, o = {}) {
     const H = await gamePage(E, (o.px || gid.slice(0, 2)) + 'H', { nick: o.hostNick || 'Ann' });
     await H.nav('/games/' + gid + '/index.html?rooms=v2');
     await H.wait('!!window.' + hook, 15000);
-    await H.ev(`${hook}.v2Create()`);
+    await openRoom(H, hook);
     await H.wait(`${hook}.on&&${hook}.K.room.isHost`, 20000);
     const url = await H.ev(`${hook}.K.inviteUrl()`);
     const G = [];

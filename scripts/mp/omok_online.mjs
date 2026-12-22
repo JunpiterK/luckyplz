@@ -7,7 +7,7 @@ import path from 'node:path';
 const WT = new URL('./', import.meta.url).href;
 const { startRelay } = await import(WT + 'relay.mjs');
 const { Edge, sleep, ok, R } = await import(WT + 'h.mjs');
-const { gamePage, inviteToLocal, eqAll } = await import(WT + 'turn_h.mjs');
+const { gamePage, openRoom, inviteToLocal, eqAll } = await import(WT + 'turn_h.mjs');
 const OUT = process.env.MP_SHOTS || null; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const J = JSON.stringify;
 const REG = `(function(){var real;try{Object.defineProperty(window,'LpGames',{configurable:true,get:function(){return real},set:function(v){
@@ -43,7 +43,7 @@ try {
     H = await mk('oH', 'Ann', 'ko');
     await H.nav('/games/omok/index.html');
     await H.wait('!!window.' + hook, 15000);
-    await H.ev(`${hook}.v2Create()`);
+    await openRoom(H, hook);
     await H.wait(`${hook}.v2on&&${k}.room.isHost`, 20000);
     const url = await H.ev(`${k}.inviteUrl()`);
     ok('M1', /\/games\/omok\/\?r=[A-Z0-9]{6}/.test(url), '방 만들기 → 초대 링크', url.replace(/#.*/, '#…'));
@@ -126,7 +126,7 @@ try {
     const again = await g1.ev(`document.getElementById('bAgain').hidden`);
     await H.ev(`document.getElementById('bAgain').click()`);
     eq = await eqAll(all, `${k}.S().phase+':'+${k}.S().opts.side`, 10000);
-    ok('M15', again === true && eq.ok && eq.v === 'lobby:b', '한 판 더(방장만 버튼) → 대기실 · 방장 돌 백→흑으로 바뀜', eq.ok ? eq.v : eq.vals);
+    ok('M15', again === false && eq.ok && eq.v === 'lobby:b', '한 판 더(게스트에게는 재대결 요청 단추) → 방장이 누르면 대기실 · 방장 돌 백→흑으로 바뀜', eq.ok ? eq.v : eq.vals);
     await sleep(500); await shot(g1, '06_rematch_lobby_guest');
     await g1.ev(`${k}.ready(true)`); await sleep(600);
     const cs2 = await H.ev(`${k}.canStart()`), ro2 = await H.ev(`JSON.stringify(${k}.S().roster.map(m=>({r:m.r,seat:m.seat,rd:m.rd,c:m.c})))`);

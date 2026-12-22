@@ -27,7 +27,10 @@ const stepsFile = args.find(a => !a.startsWith('--') && !/^--(base|timeout)$/.te
 if(!stepsFile){ console.error('usage: node scripts/frontier/shot.mjs <steps.mjs> [--base URL]'); process.exit(2); }
 let BASE = flag('base', 'http://127.0.0.1:8080');
 
-const LOCK = path.join(os.tmpdir(), 'szf_shot.lock');
+/* SLOT=b 처럼 칸을 나누면 서로 다른 잠금·프로필로 나란히 돈다(2~3개까지). 비우면 예전과 같다 */
+const SLOT = (process.env.SLOT || '').replace(/[^a-z0-9]/g, '');
+const PROF = 'edgeprof_szf' + SLOT + '_';
+const LOCK = path.join(os.tmpdir(), 'szf_shot' + (SLOT ? '_' + SLOT : '') + '.lock');
 async function lock(){
   for(let i = 0; i < 1200; i++){
     try{ fs.mkdirSync(LOCK); fs.writeFileSync(path.join(LOCK, 'pid'), String(process.pid)); return; }
@@ -57,17 +60,26 @@ function killTree(pid){ try{ execFileSync('taskkill', ['/PID', String(pid), '/T'
 function sweep(){
   try{
     const out = execFileSync('powershell', ['-NoProfile', '-Command',
-      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -match 'edgeprof_szf_' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }"],
+      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -match '" + PROF + "' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }"],
       { encoding: 'utf8', timeout: 90000, stdio: ['ignore', 'pipe', 'ignore'] });
     out.split(/\s+/).filter(Boolean).forEach(killTree);
   }catch(_){}
   try{
-    for(const d of fs.readdirSync(os.tmpdir())) if(/^edgeprof_szf_/.test(d)){ try{ fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); }catch(_){} }
+    for(const d of fs.readdirSync(os.tmpdir())) if(d.startsWith(PROF)){ try{ fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); }catch(_){} }
   }catch(_){}
 }
 
-let server = null, edge = null, prof = null;
+let server = null, edge = null, prof = null, dbg = 0;
+/* 띄운 msedge 는 곧 다른 프로세스에 일을 넘기고 사라지기도 한다 → pid 만 끄면 진짜 브라우저가 남는다(2026-12-23, 7개 누적). 브라우저에게 직접 닫으라고 한다 */
+async function closeEdge(){
+  try{
+    const v = await (await fetch('http://127.0.0.1:' + dbg + '/json/version', { signal: AbortSignal.timeout(2500) })).json();
+    const w = new WebSocket(v.webSocketDebuggerUrl);
+    await new Promise(r => { w.onopen = () => w.send('{"id":1,"method":"Browser.close"}'); w.onclose = w.onerror = r; setTimeout(r, 2500); });
+  }catch(_){}
+}
 async function cleanup(){
+  if(dbg){ const live = dbg; await closeEdge(); if(live === dbg) dbg = 0; }
   if(edge){ killTree(edge.pid); edge = null; }
   if(server){ killTree(server.pid); server = null; }
   if(prof){ for(let i = 0; i < 8; i++){ try{ fs.rmSync(prof, { recursive: true, force: true }); break; }catch(_){ await sleep(300); } } prof = null; }
@@ -90,8 +102,8 @@ async function main(){
   }
   const exe = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(f => fs.existsSync(f));
   if(!exe) throw new Error('msedge.exe 를 찾지 못했다');
-  prof = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeprof_szf_'));
-  const dport = await freePort();
+  prof = fs.mkdtempSync(path.join(os.tmpdir(), PROF));
+  const dport = await freePort(); dbg = dport;
   edge = spawn(exe, ['--headless=old', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--hide-scrollbars',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--remote-debugging-port=' + dport, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });

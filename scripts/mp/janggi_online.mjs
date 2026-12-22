@@ -7,7 +7,7 @@ import path from 'node:path';
 const WT = new URL('./', import.meta.url).href;
 const { startRelay } = await import(WT + 'relay.mjs');
 const { Edge, sleep, ok, R } = await import(WT + 'h.mjs');
-const { gamePage, inviteToLocal, eqAll } = await import(WT + 'turn_h.mjs');
+const { gamePage, openRoom, inviteToLocal, eqAll } = await import(WT + 'turn_h.mjs');
 const OUT = process.env.MP_SHOTS || null; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const REG = `(function(){var real;try{Object.defineProperty(window,'LpGames',{configurable:true,get:function(){return real},set:function(v){
   if(v&&v.get&&!v.__jg&&!v.get('janggi')){var e={id:'janggi',path:'/games/janggi/',cat:'board',icon:'/assets/tiles/toy-janggi.webp',name:{ko:'장기',en:'Janggi & Xiangqi',ja:'チャンギ・シャンチー',zh:'象棋'},
@@ -45,7 +45,7 @@ try {
     H = await mk('jH', 'Ann', 'ko');
     await H.nav('/games/janggi/index.html');
     await H.wait('!!window.' + hook, 15000);
-    await H.ev(`${hook}.v2Create()`);
+    await openRoom(H, hook);
     await H.wait(`${hook}.v2on&&${k}.room.isHost`, 20000);
     const url = await H.ev(`${k}.inviteUrl()`);
     ok('J1', /\/games\/janggi\/\?r=[A-Z0-9]{6}/.test(url), '방 만들기 → 초대 링크', url.replace(/#.*/, '#…'));

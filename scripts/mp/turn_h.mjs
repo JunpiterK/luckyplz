@@ -72,3 +72,10 @@ export async function eqAll(pages, expr, ms = 12000) {
     while (Date.now() - t0 < ms) { vals = await Promise.all(pages.map(p => p.ev(expr).catch(e => 'ERR ' + e.message))); if (vals.every(v => v === vals[0] && v != null && v !== '' && v !== false && !String(v).startsWith('ERR'))) return { ok: true, v: vals[0] }; await sleep(200); }
     return { ok: false, vals };
 }
+
+/* 게임의 '같이 하기' — 보드게임(오목·리버시·장기)은 방 만들기 창이 먼저 뜬다. 창이 뜨면 사람처럼 '만들기'를 누른다 */
+export async function openRoom(P, hook) {
+    await P.ev(`(${hook}.v2Create(),1)`);
+    await P.wait(`!!(${hook}.K&&${hook}.K.room&&${hook}.K.room.isHost)||!!document.querySelector('.lpr-sheet .lpr-btn.go')`, 20000);
+    await P.ev(`(()=>{const b=document.querySelector('.lpr-sheet .lpr-btn.go');if(b)b.click();return 1})()`);
+}
