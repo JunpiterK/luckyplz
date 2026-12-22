@@ -242,6 +242,123 @@ async function uiRun(ctx) {
         } finally { relay.pageFor = pageFor; await closeAll(E, [H, G]); }
     }
 
+    /* U17: independent Offroad paint reservations and shared race allocation */
+    if (run1(only, 'U17')) {
+        relay.pageFor = p => p === '/games/offroad/' ? path.join(PUB, 'games/offroad/index.html') : pageFor(p);
+        const H = await dev(E, 'paint-host'), G = await dev(E, 'paint-guest'), A = await dev(E, 'paint-auto');
+        const pages = [H, G, A];
+        const swatch = name => `#mpColorRow button[aria-label="${name}"]`;
+        const paintOf = pid => `LpRoomsUI.room().state().roster.find(m=>m.p===${J(pid)}).offroadPaint`;
+        const expectPaint = (pid, color) => Promise.all(pages.map(p => p.wait(`${paintOf(pid)} ${color === null ? '== null' : '=== ' + color}`)));
+        const disabled = (p, name, expected) => p.wait(`document.querySelector(${J(swatch(name))})?.disabled===${expected}`);
+        async function openPaint(p) {
+            if (!await p.ev("document.querySelector('#mpCfgOv').classList.contains('show')")) await p.click('#btnMpVeh');
+            await p.wait("document.querySelector('#mpCfgOv').classList.contains('show')");
+            if (await p.ev("document.querySelector('#garagePaint').hidden")) await p.click('[aria-controls="garagePaint"]');
+            await p.wait("!document.querySelector('#garagePaint').hidden");
+        }
+        async function selectPaint(p, name) {
+            await openPaint(p);
+            await p.click(name === 'random' ? '#garagePaint .paint-random' : swatch(name));
+            await p.click('#garagePaint .paint-apply');
+            await p.wait("document.querySelector('#garagePaint').hidden");
+        }
+        try {
+            // A saved solo paint must not reserve a multiplayer color on arrival.
+            for (const p of pages) await p.setLS({ luckyplz_lang: 'ko', lp_profile: J({ nick: p.label, av: 3, v: 1 }), lp_offroad_col: '9' });
+            await Promise.all(pages.map(p => p.nav('/games/offroad/')));
+            await Promise.all(pages.map(p => p.click('#chooseMulti')));
+            await Promise.all(pages.map(p => p.click('#guideDone')));
+            await H.click('#btnMpCreate');
+            await H.wait("document.querySelector('#raceRooms').open");
+            await H.ev("document.querySelector('#roomAccess').value='hidden'");
+            await H.click('#roomContinue');
+            await H.wait("document.querySelector('.lpr-sheet .lpr-btn.go')");
+            const { code } = await createNow(H);
+            for (const p of [G, A]) {
+                await p.click('#btnMpJoin');
+                await p.wait("document.activeElement.matches('.lpr-cells input')");
+                await p.c.send('Input.insertText', { text: code });
+                await p.wait("!document.querySelector('.lpr-sheet .lpr-btn.pri').disabled");
+                await p.click('.lpr-sheet .lpr-btn.pri');
+                await p.wait("window.__offroad.G.screen==='lobby' && !!LpRoomsUI.room()");
+            }
+            await Promise.all(pages.map(p => p.wait("LpRoomsUI.room().roster().length===3")));
+            const [hostPid, guestPid, autoPid] = await Promise.all(pages.map(p => p.ev('LpRoomsUI.room().me.pid')));
+            const initial = await H.ev('LpRoomsUI.room().roster().map(m=>m.offroadPaint??null)');
+            ok('U17a', initial.every(c => c === null), 'offroad: saved solo paint leaves each new multiplayer driver unassigned', initial);
+
+            await Promise.all(pages.map(openPaint));
+            await selectPaint(H, 'red');
+            await expectPaint(hostPid, 0);
+            await Promise.all([disabled(G, 'red', true), disabled(A, 'red', true)]);
+            await openPaint(H);
+            await disabled(H, 'red', false);
+            const duplicate = await G.ev("LpRoomsUI.room().intent('offroadPaint',{color:0})");
+            await selectPaint(G, 'green');
+            await expectPaint(guestPid, 4);
+            await disabled(H, 'green', true);
+            ok('U17b', !duplicate.ok && duplicate.reason === 'taken', 'offroad: first confirmed owner keeps red; peer swatches are disabled and the host rejects a duplicate', duplicate);
+
+            await selectPaint(H, 'yellow');
+            await expectPaint(hostPid, 1);
+            await openPaint(G);
+            await Promise.all([disabled(G, 'red', false), disabled(A, 'red', false), disabled(G, 'yellow', true), disabled(A, 'yellow', true)]);
+            await selectPaint(G, 'random');
+            await expectPaint(guestPid, null);
+            await openPaint(H);
+            await Promise.all([disabled(H, 'green', false), disabled(A, 'green', false)]);
+            ok('U17c', true, 'offroad: changing paint or choosing Random releases the old color for every other driver');
+
+            // Both remote drivers request the same free color before either receives the new roster.
+            const claims = await Promise.all([G, A].map(p => p.ev("LpRoomsUI.room().intent('offroadPaint',{color:6})")));
+            if (!ok('U17d', claims.filter(r => r.ok).length === 1 && claims.filter(r => !r.ok && r.reason === 'taken').length === 1,
+                'offroad: simultaneous requests for purple have exactly one winner', claims)) throw new Error('Conflicting paint requests were not serialized');
+            const winner = claims[0].ok ? guestPid : autoPid;
+            const unassigned = claims[0].ok ? autoPid : guestPid;
+            await expectPaint(winner, 6);
+            await expectPaint(unassigned, null);
+            for (const p of pages) {
+                await p.click('#btnMpCfgDone');
+                await p.wait("!document.querySelector('#mpCfgOv').classList.contains('show')");
+            }
+            await Promise.all([G, A].map(p => p.ev("LpRoomsUI.room().intent('ready',true)")));
+            await H.wait("document.querySelector('.lpr-ft .lpr-btn.go:enabled')");
+            await H.click('.lpr-ft .lpr-btn.go');
+            await Promise.all(pages.map(p => p.wait("window.__offroad.G.screen==='race' && window.__offroad.G.cars.length===3", 20000)));
+            const entries = await Promise.all(pages.map(p => p.ev(`(() => {
+                const { G, K } = window.__offroad;
+                return K.S().game.racers.map(r=>[r.pid,r.colorIdx,G.cars[r.slot].col.id]);
+            })()`)));
+            const palette = ['red','yellow','blue','iron','green','orange','purple','cyan','pink','lime','bronze','white'];
+            const byPid = new Map(entries[0].map(r => [r[0], r[1]]));
+            const randomColor = byPid.get(unassigned);
+            ok('U17e', entries.every(a => J(a) === J(entries[0])) && byPid.get(hostPid) === 1 && byPid.get(winner) === 6 &&
+                Number.isInteger(randomColor) && randomColor >= 0 && randomColor < palette.length && new Set(byPid.values()).size === 3 &&
+                entries[0].every(r => r[2] === palette[r[1]]), 'offroad: every device renders confirmed paints and a distinct randomly allocated paint', entries[0]);
+
+            // The same reservation can be changed in the garage after a completed race.
+            await H.ev(`(()=>{const {G,K}=__offroad,last=G.cars.at(-1);
+                K.commit(g=>{g.fin=Object.fromEntries(G.cars.slice(0,-1).map(c=>[c.id,60000+c.slot]));return g});
+                last.lap=G.lapsTotal;G.raceElapsed=61;
+                K.spec.client.x('fin',{r:K.S().game.r,ms:61000},last.id);
+            })()`);
+            await Promise.all(pages.map(p => p.wait("document.querySelector('#resOv').classList.contains('show')")));
+            await H.click('#btnResVeh');
+            await selectPaint(H, 'cyan');
+            await expectPaint(hostPid, 7);
+            await H.click('#btnMpCfgDone');
+            await H.wait("document.querySelector('#resOv').classList.contains('show')");
+            await H.click('#btnResNext');
+            await Promise.all(pages.map(p => p.wait("__offroad.G.screen==='race'&&__offroad.K.S().game.r===2", 20000)));
+            const rematch = await Promise.all(pages.map(p => p.ev(`__offroad.K.S().game.racers.map(r=>[r.pid,r.colorIdx,__offroad.G.cars[r.slot].col.id])`)));
+            const newColors = new Map(rematch[0].map(r => [r[0], r[1]]));
+            ok('U17f', rematch.every(a => J(a) === J(rematch[0])) && newColors.get(hostPid) === 7 && newColors.get(winner) === 6 &&
+                new Set(newColors.values()).size === 3 && rematch[0].every(r => r[2] === palette[r[1]]),
+                'offroad: a paint change after the results is shared in the next race', rematch[0]);
+        } finally { relay.pageFor = pageFor; await closeAll(E, pages); }
+    }
+
     /* ── U2: 비한국어 15개 언어 — 방 UI 한글 0 ── */
     if (run1(only, 'U2')) {
         const H = await dev(E, 'u2h', { lang: 'en', nick: 'Host' }), G = await dev(E, 'u2g', { lang: 'en', nick: 'Guest' });

@@ -150,15 +150,23 @@ def run(origin,browser,screens,full):
             }""")
         entries=grid(h)
         assert entries==grid(g) and len(entries)==len({r[0] for r in entries})==2*size
+        assert len({r[2] for r in entries})==2*size, 'Drivers must have distinct paints in team races'
         assert h.evaluate('__offroad.G.cars.every(c=>!c.isBot)')
         order=h.evaluate('__offroad.K.S().game.gridOrder')
+        paints=h.evaluate('__offroad.K.S().game.racers.map(r=>[r.pid,r.team,r.colorIdx])')
         for seat in seats:
             seat.wait_for_function('n=>seat.state().game?.racers?.length===n',arg=size*2)
             assert seat.evaluate('seat.state().game.gridOrder')==order
+            assert seat.evaluate('seat.state().game.racers.map(r=>[r.pid,r.team,r.colorIdx])')==paints
         for team,roster in zip(('blue','red'),before):
             side=[r for r in entries if r[1]==team]
-            assert len(side)==size and all(r[2]==team for r in side)
+            assert len(side)==size
             assert h.evaluate("t=>__offroad.G.cars.find(c=>c.team===t&&!c.isBot).name",team) in roster
+        for page,labels in ((h,{'blue':'블루팀','red':'레드팀'}),(g,{'blue':'Blue team','red':'Red team'})):
+            page.wait_for_function("""labels=>{
+              const {G}=__offroad,me=G.cars[G.mySlot],badge=document.querySelector('#hudPos');
+              return badge.textContent.startsWith(labels[me.team]+' · ')&&!!badge.style.backgroundColor;
+            }""",arg=labels)
         if size==2:
             h.wait_for_function("__offroad.G.screen==='race'")
             items(h,g)
