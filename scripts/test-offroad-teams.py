@@ -18,6 +18,7 @@ def visit(browser, origin, lang, errors):
     context = browser.new_context(viewport={'width':844,'height':390}, has_touch=True,
                                   is_mobile=True, reduced_motion='reduce', locale=lang)
     context.route('https://**/*', lambda r:r.abort())
+    context.add_init_script("try{localStorage.setItem('offroad.itemControls.v1','1')}catch(_){}")  # the item picture has its own test
     page = context.new_page()
     page.on('pageerror', lambda e:errors.append(str(e)))
     page.goto(origin+'/games/offroad/?lang='+lang, wait_until='domcontentloaded')
@@ -164,8 +165,14 @@ def run(origin,browser,screens,full):
             assert h.evaluate("t=>__offroad.G.cars.find(c=>c.team===t&&!c.isBot).name",team) in roster
         for page,labels in ((h,{'blue':'블루팀','red':'레드팀'}),(g,{'blue':'Blue team','red':'Red team'})):
             page.wait_for_function("""labels=>{
-              const {G}=__offroad,me=G.cars[G.mySlot],badge=document.querySelector('#hudPos');
-              return badge.textContent.startsWith(labels[me.team]+' · ')&&!!badge.style.backgroundColor;
+              const {G}=__offroad,me=G.cars[G.mySlot],badge=document.querySelector('#hudPos'),bar=document.querySelector('#teamBar');
+              const sums=['blue','red'].map(t=>G.cars.filter(c=>c.team===t).reduce((n,c)=>n+c.rank,0));
+              const lead=sums[0]===sums[1]?G.cars.find(c=>c.rank===1).team:sums[0]<sums[1]?'blue':'red';
+              const side=t=>bar.querySelector('.tb-side.'+t),gap=Math.abs(sums[0]-sums[1]);
+              return !!badge.style.backgroundColor&&!bar.hidden&&bar.getAttribute('aria-label').startsWith(labels[lead]+' ')
+                &&['blue','red'].every((t,i)=>side(t).querySelector('b').textContent===String(sums[i])&&side(t).classList.contains('lead')===(t===lead))
+                &&bar.querySelector('.tb-gap').textContent.replace(/[^0-9]/g,'')===(gap?String(gap):'')
+                &&bar.querySelectorAll('.tb-run i').length===G.cars.length&&bar.querySelectorAll('.tb-run .me').length===1;
             }""",arg=labels)
         if size==2:
             h.wait_for_function("__offroad.G.screen==='race'")
@@ -182,14 +189,18 @@ def run(origin,browser,screens,full):
             shot(h,'team-result')
         if size==6:
             first=dict(h.evaluate('Object.entries(__offroad.K.S().game.teamTotals)'))
+            overall=[r['pid'] for r in h.evaluate('__offroad.K.S().game.ov')]
+            assert '2배' in h.locator('#resChase .hot').inner_text() and 'double' in g.locator('#resChase .hot').inner_text()
+            shot(h,'team-tour-break')
             h.click('#btnResNext')
             for p in (h,g):p.wait_for_function("__offroad.G.gpRound===2 && __offroad.G.screen==='count'")
             second=grid(h)
             assert sorted(second)==sorted(entries) and second==grid(g)
+            assert [r[0] for r in second]==overall[::-1], 'The overall leader starts the next course at the back'
             next_ranks=finish(h,'red')
             for p in (h,g):p.wait_for_function("__offroad.G.resTab==='overall' && __offroad.G.screen==='result'")
             assert h.evaluate('__offroad.K.S().game.teamTotals')=={
-                t:first[t]+sum(r for side,r in next_ranks if side==t) for t in first}
+                t:first[t]+2*sum(r for side,r in next_ranks if side==t) for t in first}, 'The last course counts double'
             assert h.locator('#resTitle').inner_text()=='레드팀 우승'
         print(f'{size}v{size}: shared grid, two rosters and {winner} win',flush=True)
         if size==6:

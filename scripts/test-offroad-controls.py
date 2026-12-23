@@ -24,9 +24,9 @@ try:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err: errors.append(str(err)))
-        guide_key='offroad.driveGuide.v3'
+        guide_key='offroad.driveGuide.v4'
         page.goto(origin+'/build.json')
-        page.evaluate("""()=>{sessionStorage.setItem('offroad.driveGuide.v1','1');localStorage.setItem('offroad.driveGuide.v2','1');
+        page.evaluate("""()=>{sessionStorage.setItem('offroad.driveGuide.v1','1');localStorage.setItem('offroad.driveGuide.v2','1');localStorage.setItem('offroad.driveGuide.v3','1');
             sessionStorage.setItem('lp_friend_join',JSON.stringify({
               code:'ABCD23',fp:'abcdefghijklmnopqrstuv',activity:'race',friend:'host',viewer:'guest'
             }));}""")
@@ -59,16 +59,18 @@ try:
         }
         rack_labels={'en':['Attack','Defense / support'],'ja':['攻撃','防御・支援'],
                      'zh':['攻击','防御与辅助'],'ko':['공격','수비·지원']}
-        rack_ranges={'en':('1–4','5–8'),'ja':('1〜4','5〜8'),'zh':('1–4','5–8'),'ko':('1~4','5~8')}
+        rack_ranges=dict.fromkeys(('en','ja','zh','ko'),('Q W E R','A S D F'))
         trap_single_tap={'en':'Tap once','ja':'1回押すと','zh':'点一次','ko':'한 번 누르면'}
         trap_terms={'en':('oil','spikes','once'),'ja':('オイル','スパイク','1回'),
                     'zh':('油','路钉','点一下'),'ko':('기름','스파이크','한 번')}
         shields={'en':('Defense shield','missile','water'),'ja':('防御シールド','ミサイル','放水'),
                  'zh':('防护盾','导弹','水炮'),'ko':('방어 실드','미사일','물대포')}
+        touch_tags={'en':['Attack','Defend','Brake','N₂O boost','Brake','N₂O boost'],'ja':['攻撃','防御','ブレーキ','N₂O 加速','ブレーキ','N₂O 加速'],
+                    'zh':['攻击','防御','刹车','N₂O 加速','刹车','N₂O 加速'],'ko':['공격','수비','브레이크','N₂O 가속','브레이크','N₂O 가속']}
         camera_labels={'en':['Wide','Follow','Close'],'ja':['全景','追尾','接写'],
                        'zh':['全景','跟车','近景'],'ko':['전체','추적','근접']}
-        for lang,label,heading in [('en','Booster','Driving and items'),('ja','ブースター','操作とアイテムの使い方'),
-                                   ('zh','加速器','驾驶与道具使用'),('ko','부스터','조작법과 아이템 사용법')]:
+        for lang,label,heading in [('en','Booster','Controls'),('ja','ブースター','操作方法'),
+                                   ('zh','加速器','操作方法'),('ko','부스터','조작법')]:
             page.evaluate('key=>localStorage.removeItem(key)',guide_key)
             w,h=(320,640) if lang in ('ja','ko') else (640,320)
             page.set_viewport_size({'width':w,'height':h})
@@ -86,18 +88,49 @@ try:
             assert not page.locator('#btnMpCreate' if multiplayer_entry else '#btnSoloStart').is_visible()
             for key in ('steerGuide','pedalControls','viewControls','rackGuide','aimControls','supportControls','trapControls'):
                 message=instructions.locator('[data-rtext="'+key+'"]')
-                assert message.is_visible() and message.inner_text().strip() not in ('',key)
-            assert 'noAttackTarget' not in instructions.inner_text()
-            trap_tip=instructions.locator('[data-rtext="trapControls"]')
-            assert all(term in trap_tip.inner_text() for term in trap_terms[lang])
-            trap_tip.scroll_into_view_if_needed()
-            assert trap_tip.evaluate("""el=>{const r=el.getBoundingClientRect();
-                return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}""")
-            box=instructions.bounding_box()
-            assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,box
+                assert message.inner_text().strip() not in ('',key)
+            # On screen the lesson is a picture: the sentences stay for screen readers only.
+            words=instructions.locator('.guide-text').bounding_box()
+            assert words['width']<=1 and words['height']<=1,words
+            assert instructions.evaluate("d=>d.classList.contains('touch')&&!d.querySelector('.cap')")
+            # The first picture is about driving alone. The item rows come with the first race that has items.
+            assert instructions.locator('.guide-tag').all_inner_texts()==touch_tags[lang][2:],instructions.locator('.guide-tag').all_inner_texts()
+            assert not instructions.locator('[data-act="atk"],[data-act="def"]').count()
+            assert instructions.evaluate("""d=>[...d.querySelectorAll('.guide-tag,.touch-rack i,.touch-grip>span,svg.turn,svg.hand,#guideDone,h2')].every(e=>{
+                const r=e.getBoundingClientRect();return r.width>10&&r.height>10&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})"""),lang
+            # A finger on a half, a pedal or an item row plays that control.
+            across=lambda x,y:(w*(1-y),h*x) if h>w else (w*x,h*y)
+            for spot,act in ((across(.3,.62),'l'),(across(.7,.62),'r')):
+                page.touchscreen.tap(*spot)
+                assert instructions.locator('.press').first.get_attribute('data-act')==act,(lang,act)
+            for act in ('brk','n2o'):
+                instructions.locator('[data-act="'+act+'"]').first.tap()
+                assert instructions.locator('.press').evaluate_all('v=>[...new Set(v.map(e=>e.dataset.act))]')==[act]
             page.keyboard.press('Escape')
             page.touchscreen.tap(1,1)
             assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
+            page.click('#guideDone')
+            if multiplayer_entry:
+                page.locator('#btnMpCreate').wait_for()
+                page.click('#chooseMode')
+                page.click('#chooseSolo')
+            page.locator('#btnSoloStart').wait_for()
+            assert page.evaluate('key=>localStorage.getItem(key)',guide_key)=='1'
+            # With items chosen, the same button shows the item rows as well.
+            page.select_option('#soloRule','items')
+            page.locator('#openDriveGuide').tap()
+            instructions.wait_for()
+            assert instructions.locator('.guide-tag').all_inner_texts()==touch_tags[lang]
+            assert instructions.evaluate("""d=>[...d.querySelectorAll('.guide-tag,.touch-rack i,.touch-grip>span,svg.turn,svg.hand,footer button,h2')].every(e=>{
+                const r=e.getBoundingClientRect();return r.width>10&&r.height>10&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})"""),lang
+            for act in ('atk','def'):
+                instructions.locator('[data-act="'+act+'"]').first.tap()
+                assert instructions.locator('.press').evaluate_all('v=>[...new Set(v.map(e=>e.dataset.act))]')==[act]
+            assert 'noAttackTarget' not in instructions.inner_text()
+            trap_tip=instructions.locator('[data-rtext="trapControls"]')
+            assert all(term in trap_tip.inner_text() for term in trap_terms[lang])
+            box=instructions.bounding_box()
+            assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,box
             instructions.locator('#guideReference').tap()
             catalog=page.locator('#itemGuide:modal')
             catalog.locator('[data-guide-group="defense"]').tap()
@@ -111,13 +144,11 @@ try:
             assert shield_name.lower() in instructions.locator('[data-rtext="supportControls"]').inner_text().lower()
             badge=shield_card.locator('svg').evaluate('svg=>svg.outerHTML')
             catalog.locator('#itemGuideDone').tap()
-            tip_badge=instructions.locator('#guideShieldIcon svg')
-            assert tip_badge.evaluate('svg=>svg.outerHTML')==badge
-            tip_box=tip_badge.bounding_box()
+            tip_box=instructions.locator('.touch-rack [data-act="def"] i svg').first.bounding_box()
             assert tip_box and min(tip_box['width'],tip_box['height'])>=24,tip_box
-            assert instructions.locator('.guide-rack-row.support svg').evaluate_all('icons=>icons.map(i=>i.outerHTML)').count(badge)==1
-            assert instructions.is_visible() and page.evaluate('key=>localStorage.getItem(key)',guide_key) is None
-            assert page.locator('.guide-rack-row').evaluate_all(
+            assert instructions.locator('.touch-rack [data-act="def"] svg').evaluate_all('icons=>icons.map(i=>i.outerHTML)').count(badge)==1
+            assert instructions.is_visible()
+            assert page.locator('.touch-rack>div').evaluate_all(
                 "rows=>rows.map(row=>Array.from(row.querySelectorAll('b'),b=>b.textContent).join(''))"
             )==['1234','5678']
             assert page.locator('#itemRack .rack-row').evaluate_all(
@@ -127,15 +158,14 @@ try:
             assert page.locator('.ni-lbl').all_text_contents()==[label,label]
             assert not page.locator('#btnAutoGas,#btnGas').count()
             page.click('#guideDone')
-            if multiplayer_entry:
-                page.locator('#btnMpCreate').wait_for()
-                page.click('#chooseMode')
-                page.click('#chooseSolo')
-            page.locator('#btnSoloStart').wait_for()
-            assert page.evaluate('key=>localStorage.getItem(key)',guide_key)=='1'
-            assert page.locator('#vehMeta .veh-contact strong').inner_text()==contact_labels[lang]
-            note=page.locator('#vehMeta .veh-contact span').inner_text()
+            page.select_option('#soloRule','clean')
+            # The garage: every truck explains a collision, and closing it returns to the button that opened it.
+            page.click('#btnGarage')
+            assert page.locator('#mpVehMeta .veh-contact strong').inner_text()==contact_labels[lang]
+            note=page.locator('#mpVehMeta .veh-contact span').inner_text()
             assert len(note)>12 and not note.endswith('Contact')
+            page.click('#btnMpCfgDone')
+            assert page.evaluate("document.activeElement.id")=='btnGarage' and not page.locator('#mpCfgOv').is_visible()
             page.click('#openItemGuide')
             guide=page.locator('#itemGuide:modal')
             missile,emp,second,team,per_lap,limit,star=gold_guide[lang]
@@ -189,6 +219,7 @@ try:
         assert not guide.count() and page.locator('#openItemGuide').evaluate('e=>e===document.activeElement')
         page.reload(wait_until='domcontentloaded');page.click('#chooseSolo')
         assert not page.locator('#driveGuide').is_visible()
+        page.evaluate("localStorage.setItem('offroad.itemControls.v1','1')")
         page.select_option('#soloRule','items')
         page.locator('#btnSoloStart').click()
         page.wait_for_function("__offroad.G.screen==='race' && __offroad.G.cars[0].inGas && Math.hypot(__offroad.G.cars[0].vx,__offroad.G.cars[0].vy)>8")
@@ -236,7 +267,7 @@ try:
         rack=page.locator('#itemRack button')
         assert rack.evaluate_all("buttons=>buttons.map(b=>b.dataset.item)") == [
             'flip','spin','oil','spike','medkit','baffle','tread','rally']
-        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('12345678')
+        assert rack.evaluate_all("buttons=>buttons.map(b=>b.getAttribute('aria-keyshortcuts'))")==list('QWERASDF')
         assert rack.locator('.rack-item-name:visible').count()==8
         for w,h in [(640,320),(390,844),(1280,720)]:
             page.set_viewport_size({'width':w,'height':h})
@@ -281,7 +312,7 @@ try:
             t.syncBag();
             const overlap=button.classList.contains('over-driver')&&Number(getComputedStyle(button).opacity)<1;
             const accessible=document.elementFromPoint(x,y)?.closest('button')===button&&
-              !button.disabled&&button.getAttribute('aria-label')===label&&button.getAttribute('aria-keyshortcuts')==='1';
+              !button.disabled&&button.getAttribute('aria-label')===label&&button.getAttribute('aria-keyshortcuts')==='Q';
             CAM.cx=bx-(canvas.width-60-CAM.ox)/CAM.scale;
             t.syncBag();
             return overlap&&accessible&&!document.querySelector('#itemRack .over-driver');
@@ -296,7 +327,7 @@ try:
         }""")==[6]
         # One tap fires at once: there is no pending state, aim mode or pressed state on any rack button.
         fire_water="""()=>{const {G:g}=__offroad,me=g.cars[g.mySlot],before=me.bag.join();
-          window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2'}));
+          window.dispatchEvent(new KeyboardEvent('keydown',{key:'w',code:'KeyW'}));
           const button=document.querySelector('#itemRack [data-slot="1"]'),style=getComputedStyle(button);
           return {before,after:me.bag.join(),aimed:!!document.querySelector('#itemRack .aim,#itemRack .quick-pending'),
                   pressed:Array.from(document.querySelectorAll('#itemRack button')).some(b=>b.hasAttribute('aria-pressed')),
@@ -316,15 +347,21 @@ try:
         page.evaluate(fixture)
         page.evaluate("()=>{const c=__offroad.G.cars[__offroad.G.mySlot];c.useAt=0;}")
         page.wait_for_function("document.querySelector('#itemRack [data-slot=\"0\"]:not([disabled])')")
-        page.keyboard.press('Digit1')
-        bag=page.evaluate("__offroad.G.cars[__offroad.G.mySlot].bag.join()")
+        # The second press comes from inside the page, so a busy computer cannot push it past the cooldown unnoticed.
+        page.evaluate("""()=>{window.secondPress=null;addEventListener('keydown',()=>setTimeout(()=>{
+          const me=__offroad.G.cars[__offroad.G.mySlot],before=me.bag.join(),left=me.useAt-driveTest.raceClock();
+          dispatchEvent(new KeyboardEvent('keydown',{key:'w',code:'KeyW'}));
+          window.secondPress={before,after:me.bag.join(),left};
+        },60),{once:true});}""")
+        page.keyboard.press('KeyQ')
+        page.wait_for_function('!!window.secondPress')
+        second=page.evaluate('secondPress');bag=second['before']
         notice=page.evaluate("document.body.innerText.includes('맞힐 수 있는 상대가 없')")
         assert 'flip' not in bag.split(',') or notice,(bag,notice)
         assert not page.locator('#itemRack .aim,#itemRack .quick-pending,#itemRack button[aria-pressed]').count()
         # A habitual second press inside the 450 ms cooldown spends nothing.
         if 'flip' not in bag.split(','):
-            page.keyboard.press('Digit2')
-            assert page.evaluate("__offroad.G.cars[__offroad.G.mySlot].bag.join()")==bag
+            assert 0<second['left']<=450 and second['after']==bag,second
         page.evaluate(fixture)
         page.evaluate("""()=>{const now=driveTest.raceClock(),{G:g}=__offroad;
           g.cars[g.mySlot].hit={oil:now+3600,oilAt:now};driveTest.syncBag();
@@ -332,7 +369,7 @@ try:
         ready=page.locator('#itemRack .counter-ready')
         assert ready.count()==1 and ready.get_attribute('data-item')=='tread'
         assert '지금 대응 가능' in ready.get_attribute('aria-label')
-        page.keyboard.press('Digit7')
+        page.keyboard.press('KeyD')
         assert page.evaluate("""()=>{const me=__offroad.G.cars[0];
           return !me.hit.oil&&me.bag.join()==='medkit,flip,baffle,spin,oil,spike,rally';
         }""")
@@ -360,7 +397,7 @@ try:
         page.evaluate("""()=>{
           const {makeCar,stepCarPhysics,containTruck}=driveTest;
           const road=__offroad.buildCourse(0),point=road.sp[9];
-          // From a standstill against either Sidewinder rail, the driver can turn across it.
+          // From a standstill against either Switchback rail, the driver can turn across it.
           for(const side of [-1,1]){
             const c=makeCar(0,{isMe:true}),heading=point.ang+side*1.1;
             Object.assign(c,{x:point.x+point.nx*side*road.hw,y:point.y+point.ny*side*road.hw,spIdx:9,ang:heading,
@@ -415,24 +452,29 @@ try:
             assert state()[2:4]==[True,False] and page.evaluate("getComputedStyle(document.getElementById('ctrl')).getPropertyValue('--brake-rest').trim()==='0'")
             touch('touchEnd',p3);assert state()[:4]==[side=='R',side=='L',False,True]
             touch('touchEnd')
-        page.keyboard.down('ArrowDown');page.keyboard.down('s');page.keyboard.up('ArrowDown')
+        touch('touchStart',(1,'brakeL'));page.keyboard.down('ArrowDown');touch('touchEnd')
         assert state()[2:4]==[True,False]
-        n=state()[-1];page.keyboard.press('Shift');assert state()[-1]==n
-        page.keyboard.up('s');assert state()[2:4]==[False,True]
-        page.keyboard.down('ArrowLeft');page.keyboard.down('a');page.keyboard.up('ArrowLeft')
+        n=state()[-1];page.keyboard.press('Space');assert state()[-1]==n
+        page.keyboard.up('ArrowDown');assert state()[2:4]==[False,True]
+        # The letters belong to the items now: none of them steers, brakes or boosts.
+        for letter in ('a','s','d','z','c','Shift'):
+            page.keyboard.down(letter);assert state()[:4]==[False,False,False,True],letter
+            page.keyboard.up(letter)
+        assert state()[-1]==n
+        page.keyboard.down('ArrowLeft')
         assert state()[:2]==[True,False]
         page.keyboard.down('ArrowRight');assert state()[:2]==[False,True]
         page.keyboard.up('ArrowRight');assert state()[:2]==[True,False]
         touch('touchStart',(1,{'x':620,'y':195}));assert state()[:2]==[False,True]
         touch('touchEnd');assert state()[:2]==[True,False]
-        page.keyboard.up('a');assert state()[:2]==[False,False]
+        page.keyboard.up('ArrowLeft');assert state()[:2]==[False,False]
         touch('touchStart',(1,'brakeR'));touch('touchCancel');assert state()[2:4]==[False,True]
-        page.keyboard.down('s');page.evaluate("window.dispatchEvent(new Event('blur'))");page.keyboard.up('s')
+        page.keyboard.down('ArrowDown');page.evaluate("window.dispatchEvent(new Event('blur'))");page.keyboard.up('ArrowDown')
         page.evaluate("window.dispatchEvent(new Event('focus'))")
         resume=page.locator('#soloResume')
         assert resume.is_visible() and resume.inner_text().strip()=='RESUME' and not state()[2]
         n=state()[-1]
-        page.keyboard.down('ArrowRight');page.keyboard.press('Shift');page.touchscreen.tap(750,145)
+        page.keyboard.down('ArrowRight');page.keyboard.press('ArrowDown');page.touchscreen.tap(750,145)
         assert state()[:2]==[False,False] and state()[-1]==n and resume.is_visible()
         resume.tap()
         assert not resume.is_visible() and state()[:2]==[False,False]

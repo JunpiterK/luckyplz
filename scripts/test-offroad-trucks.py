@@ -1,4 +1,4 @@
-"""Verify the five pickup models and regenerate their paintable race sprites.
+"""Verify the ten truck models and regenerate their paintable race sprites.
 
 Run with Python, Playwright Chromium (or Chrome), and Pillow. No external network.
 --refresh-atlas replaces only the inline raceAtlas WebP in the game HTML.
@@ -20,7 +20,7 @@ GAME = PUBLIC / 'games/offroad/index.html'
 HOOK = 'window.__offroad = {'
 ATLAS = re.compile(r"(raceAtlas\.src='data:image/webp;base64,)[^']+")
 TOOLS = """window.truckLab={photographTruck,truckSprite,raceAtlas,truckPaints,rasterCtx,
-  makeTruckModel,VEHICLES,PALETTE,RACE_ELEVATION,tintRaceFrame,renderResultRows,drawTruckPicture};"""
+  makeTruckModel,VEHICLES,PALETTE,RACE_ELEVATION,tintRaceFrame,renderResultRows,drawTruckPicture,BUILT_TRUCKS,truckArt,truckArtJobs,truckPhotos,truckModels};"""
 
 class LocalFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -34,12 +34,12 @@ class LocalFiles(SimpleHTTPRequestHandler):
 
 def bake(page, src):
     raw = page.evaluate("""() => {
-      const {truckPaints,photographTruck,rasterCtx,RACE_ELEVATION,VEHICLES}=truckLab;
+      const {truckPaints,photographTruck,rasterCtx,RACE_ELEVATION,BUILT_TRUCKS}=truckLab;
       const n=94,atlas=document.createElement('canvas');
-      atlas.width=n*12; atlas.height=n*4*VEHICLES.length;
+      atlas.width=n*12; atlas.height=n*4*BUILT_TRUCKS;
       const g=atlas.getContext('2d'),keep=truckPaints[0][0];
       try {
-        for(let m=0;m<VEHICLES.length;m++) for(let f=0;f<48;f++){
+        for(let m=0;m<BUILT_TRUCKS;m++) for(let f=0;f<48;f++){
           const angle=f*Math.PI/24;
           truckPaints[0][0]=[0,0,0];photographTruck(m,0,angle,RACE_ELEVATION,n);
           const base=rasterCtx.getImageData(0,0,n,n);
@@ -69,16 +69,33 @@ def bake(page, src):
 def verify(pg):
     pg.evaluate('truckLab.raceAtlas.decode()')
     assert pg.evaluate('[truckLab.raceAtlas.naturalWidth,truckLab.raceAtlas.naturalHeight]') == [1128,1880]
-    assert pg.locator('#vehGrid [data-veh]').count() == 5
-    for model in range(5):
-        pg.locator(f'#vehGrid [data-veh="{model}"]').click()
+    pg.click('#btnGarage')
+    assert pg.locator('#mpVehGrid [data-veh]').count() == 10
+    for model in range(10):
+        pg.locator(f'#mpVehGrid [data-veh="{model}"]').click()
         assert pg.evaluate('__offroad.G.myVeh') == model
-        assert pg.locator(f'#vehGrid [data-veh="{model}"]').get_attribute('aria-pressed') == 'true'
-        row = pg.evaluate("""m=>{
-          const {makeTruckModel,VEHICLES,photographTruck,rasterCtx,tintRaceFrame,RACE_ELEVATION}=truckLab;
-          const mesh=makeTruckModel(VEHICLES[m],m),verts=mesh.v.length/7;
+        assert pg.locator(f'#mpVehGrid [data-veh="{model}"]').get_attribute('aria-pressed') == 'true'
+        row = pg.evaluate("""async m=>{
+          const {makeTruckModel,VEHICLES,PALETTE,photographTruck,rasterCtx,tintRaceFrame,RACE_ELEVATION,BUILT_TRUCKS}=truckLab;
+          // The three files of a truck: its model (the newer five), the sheet for the race and the close-up sheet.
+          for(const part of [...m<BUILT_TRUCKS?[]:['mesh'],'race','close'])
+            if(!await truckLab.truckArt(m,part))throw Error('missing '+part+' for '+VEHICLES[m].id);
+          const mesh=m<BUILT_TRUCKS?makeTruckModel(VEHICLES[m],m):truckLab.truckModels.get(m),verts=mesh.v.length/7;
           if(verts>=65536||!mesh.v.every(Number.isFinite)||mesh.indices.some(x=>x>=verts))
             throw Error('Invalid indexed mesh: '+VEHICLES[m].id);
+          let photoMargin=99,photoPaint=1e9;
+          for(const close of [false,true])for(let step=0;step<48;step+=close?5:1){
+            const data=[2,3].map(paint=>{const c=truckLab.truckSprite(m,paint,step*Math.PI/24,close);
+              return {w:c.width,d:c.getContext('2d').getImageData(0,0,c.width,c.height).data};});
+            const w=data[0].w;let changed=0,seen=0;
+            for(let i=0;i<data[0].d.length;i+=4)if(data[0].d[i+3]){
+              const x=(i/4)%w,y=Math.floor(i/4/w);seen++;photoMargin=Math.min(photoMargin,x,w-1-x,y,w-1-y);
+              if(Math.abs(data[0].d[i]-data[1].d[i])+Math.abs(data[0].d[i+2]-data[1].d[i+2])>60)changed++;}
+            if(w!==(close?184:112)||seen<w*w*.1)throw Error('bad photo '+[m,close,step,w,seen]);
+            photoPaint=Math.min(photoPaint,changed/seen);
+          }
+          if(photoMargin<1||photoPaint<.08)throw Error('photo touches its cell or shows no paint '+[m,photoMargin,photoPaint]);
+          if(m>=BUILT_TRUCKS)return {id:VEHICLES[m].id,verts,photoMargin,photoPaint:+photoPaint.toFixed(2)};
           let maxErr=0,minOverlap=1,minMargin=94;
           for(let step=0;step<48;step++){
             const paint=step%12;
@@ -99,14 +116,14 @@ def verify(pg):
             minOverlap=Math.min(minOverlap,intersection/union);
             maxErr=Math.max(maxErr,err/(intersection*3));
           }
-          return {id:VEHICLES[m].id,verts,minOverlap,maxErr,minMargin};
+          return {id:VEHICLES[m].id,verts,photoMargin,photoPaint:+photoPaint.toFixed(2),minOverlap,maxErr,minMargin};
         }""",model)
         print(row, flush=True)
-        assert row['minOverlap'] > .99 and row['maxErr'] < 4 and row['minMargin'] >= 1, row
+        assert model>4 or row['minOverlap'] > .99 and row['maxErr'] < 4 and row['minMargin'] >= 1, row
 
     # Repaint the selected miniature as well as the garage. Check both race
-    # result tabs with five drivers who have chosen different body colours.
-    selected='#vehGrid .on canvas'
+    # result tabs with ten drivers who have chosen different body colours.
+    selected='#mpVehGrid .on canvas'
     before=pg.locator(selected).evaluate('c=>c.toDataURL()')
     pg.locator('[aria-controls="mainPaint"]').click()
     pg.wait_for_function("showroomCv.height===Math.round(showroomCv.clientHeight*Math.min(2,devicePixelRatio))")
@@ -118,11 +135,13 @@ def verify(pg):
     assert pg.locator('.sr-paint').evaluate("picker=>showroomCv.offsetHeight<=picker.offsetTop+1")
     pg.locator('#mainPaint .paint-apply').click()
     assert not pg.locator('#mainPaint').is_visible()
+    pg.click('#btnMpCfgDone')
     pg.reload(wait_until='domcontentloaded');pg.click('#chooseSolo')
-    pg.wait_for_function('__offroad.G.myVeh===4 && __offroad.G.myColor===2')
-    assert pg.evaluate("""()=>{
+    pg.wait_for_function('__offroad.G.myVeh===9 && __offroad.G.myColor===2')
+    assert pg.evaluate("""async()=>{
+      for(let i=0;i<10;i++)await truckLab.truckArt(i,'race');
       const {G}=__offroad,rows=truckLab.VEHICLES.map((v,i)=>({rank:i+1,slot:i,name:v.id,
-        colorIdx:i+2,vIdx:i,finishMs:60000+i,totalMs:90000+i,pts:18-i}));
+        colorIdx:(i+2)%12,vIdx:i,finishMs:60000+i,totalMs:90000+i,pts:18-i}));
       G.lastRaceRows=G.lastOverallRows=rows;
       for(const tab of ['race','overall']){
         G.resTab=tab;truckLab.renderResultRows();
@@ -130,7 +149,7 @@ def verify(pg):
         if(photos.length!==rows.length)return false;
         for(let i=0;i<photos.length;i++){
           const expected=document.createElement('canvas');expected.width=expected.height=80;
-          expected.getContext('2d').drawImage(truckLab.truckSprite(i,i+2,2.56),0,0,80,80);
+          expected.getContext('2d').drawImage(truckLab.truckSprite(i,(i+2)%12,2.56),0,0,80,80);
           if(expected.toDataURL()!==photos[i].toDataURL())return false;
         }
       }
@@ -149,7 +168,7 @@ def verify_resume(pg):
       window.dispatchEvent(new Event('blur'));
       window.frameChecksums=()=>{
         const sums=[];
-        for(const close of [false,true])for(let i=0;i<5;i++){
+        for(const close of [false,true])for(let i=0;i<10;i++){
           const c=truckLab.truckSprite(i,i,.4*i,close),pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
           let sum=0;for(let j=0;j<pixels.length;j+=4)if(pixels[j+3])sum+=pixels[j]+pixels[j+1]+pixels[j+2];
           sums.push(sum);
@@ -157,6 +176,7 @@ def verify_resume(pg):
         return sums;
       };
     }""")
+    pg.evaluate('Promise.all([...truckLab.truckArtJobs.values()].map(j=>j.work))')
     baseline=pg.evaluate('frameChecksums()')
     assert min(baseline)>0,baseline
     assert pg.evaluate("""()=>{
@@ -176,7 +196,7 @@ def verify_resume(pg):
         # Wipe already-used frames, the visible canvas and the course, keeping the JS race intact.
         pg.evaluate("""hide=>{
           (hide==='freeze'?document:window).dispatchEvent(new Event(hide));
-          for(const close of [false,true])for(let i=0;i<5;i++){
+          for(const close of [false,true])for(let i=0;i<10;i++){
             const c=truckLab.truckSprite(i,i,.4*i,close);c.width=c.width;
           }
           const g=__offroad.G;g.track.off.width=g.track.off.width;cv.width=0;

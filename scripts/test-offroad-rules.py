@@ -21,13 +21,19 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 origin='https://luckyplz.com' if args.live else 'http://127.0.0.1:'+str(server.server_port)
 suffix=uuid.uuid4().hex[:9]
 errors=[]
-def visit(b,land=False,mode='solo'):
+def visit(b,land=False,mode='solo',compare=False):
+ """compare: this test compares frames, so the race canvas stays in memory from the start. Otherwise Chrome
+ moves it off the graphics card after a few read-backs, and the two resample a picture differently."""
  ctx=b.new_context(viewport={'width':844 if land else 390,'height':390 if land else 844},is_mobile=True,has_touch=True,locale='ko-KR',reduced_motion='reduce')
+ ctx.add_init_script("try{localStorage.setItem('offroad.itemControls.v1','1')}catch(_){}")  # the item picture has its own test (test-offroad-guide.py)
+ if compare:ctx.add_init_script("""{const real=HTMLCanvasElement.prototype.getContext;
+   HTMLCanvasElement.prototype.getContext=function(kind,options){
+     return real.call(this,kind,kind==='2d'&&this.id==='cv'?{...options,willReadFrequently:true}:options);};}""")
  p=ctx.new_page();p.set_default_timeout(14000)
  if not args.live:
   src=(Path(args.game) if args.game else base['GAME']).read_text('utf8').replace('window.__offroad = {','window.__offroad = {test:{driverVisibility,makeCar,placeGrid,stepAI,stepCarPhysics,resetRoundRules,checkLeases,raceClock,chooseItem,useGear,raceTick,grantPickup,syncBag,gearSave,impact,detonate,raceEffects,creditStop,drawItemFlight,drawTraps,drawTruck3D,art:ItemArt,get bursts(){return bursts},get traps(){return traps},dirs:()=>({adReady,adBusy,adAt,adKey,adRoom:!!adRoom,ad:adChan?.state,mode:K?.S()?.opts?.access,hostSig:adRoom?._hostPk===adRoom?._rpk?.sig,browseReady,browse:browseChan?.state,field:Object.values(browseChan?.presenceState()||{}).flat().map(x=>[Object.keys(x),x.card?.title]),hfield:Object.keys(adChan?.presenceState()||{}),msg:document.getElementById("roomMsg").textContent}),get shots(){return missiles},get gearStatus(){return [gearRev,gearSeen,G.screen,G.mySlot,G.cars.map(c=>[c.slot,c.bag,c.hit.stun,c.shield,c.retired,c.useAt,c.bagUseRev])]},leases:()=>leases},')
-  src=src.replace('test:{driverVisibility','test:{markControl,netLag,RTC,goldTarget,driverGone,launchItemShot,applyJackPose,jackEscape,gearReady,blockImpact,counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,retargetShots,inRace,crossedLine,canTarget,canReceiveImpact,shotFlight,previewAim,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
-    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,isStationCrate,stationRestocking,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
+  src=src.replace('test:{driverVisibility','test:{truckArtJobs,get castShadows(){return castShadows},markControl,netLag,RTC,goldTarget,driverGone,launchItemShot,applyJackPose,jackEscape,gearReady,blockImpact,counterOpportunity,autoAttackTarget,shakeMissiles,landingGrace,lockEmps,aimAhead,noteMotion,calloutDodges,retargetShots,inRace,crossedLine,canTarget,canReceiveImpact,shotFlight,previewAim,botShotTarget,empStandIn,bagSlotIndices,itemInventoryRow,spawnCatchupGold,spawnPickup,restockPublicGold,catchupSite,rollPickupKind,updateCatchupRally,isRallySupply,'
+    'queueGuestPickup,settleGuestPickups,pickupVisibleFor,truckFootprints,isStationCrate,stationRestocking,supplyKindForLap,canCollectDrop,canReachPickup,drawPickup,drawCrateBreak,ITEM_KEYS,airJetMist,airliftWash,trapPressSite,'
     'render,gearPoint,bakeToView,drawLocalDriverRing,view:VIEW,checkPickups,useBotGear,applyNetPacket,stepRemoteInterp,impactPosition,playMissileAudio,drawMissileBlast,drawDistantImpact,drawPuddleSpray,emitPuddleDrops,cameraAngle,viewDepth,TRUCK_DRAW_SCALE,restoreGear,get pickupEffects(){return pickupEffects},get puddles(){return puddles},driverVisibility')
   src=src.replace("dirPublic='offroad-paddock-v1'","dirPublic='offroad-paddock-qa-"+suffix+"'")
   p.route('**/games/offroad/**',lambda route:route.fulfill(body=src,content_type='text/html; charset=utf-8'))
@@ -235,14 +241,14 @@ def support_items(p):
    const tap=()=>{t.syncBag();document.querySelector('#itemRack [data-slot="4"]').click();};
    try{
      g.track=road;g.cars=[car];Object.assign(car,{x:s.x,y:s.y,spIdx:32,ang:s.ang});
-     g.pickups=[drop(901,'medkit',65),drop(902,'baffle',80),drop(903,'ground',120)];
+     g.pickups=[drop(901,'medkit',76),drop(902,'baffle',84),drop(903,'ground',120)];
      const pulls=()=>t.pickupEffects.filter(e=>e.slot===car.slot&&e.magnetic&&e.x===g.pickups[0].x).length;
      car.bag=['magnet','oil','seal','rally','ground'];tap();t.checkPickups();t.checkPickups();
      check(car.bag.join()==='oil,seal,rally,ground,medkit'&&!g.pickups[0].alive&&g.pickups[1].alive,'magnet collects once into the one free support slot');
      check(pulls()===1,'one pull animation starts at the collected magnetic crate');
      car.bag=[];car.z=25;t.checkPickups();check(g.pickups[1].alive,'airborne magnet leaves the pickup');
      car.z=0;t.checkPickups();check(car.bag.join()==='baffle'&&g.pickups[2].alive,'ground range reaches the other lane');
-     car.hit.magnetAt-=4100;g.pickups=[drop(904,'medkit',65)];t.checkPickups();
+     car.hit.magnetAt-=4100;g.pickups=[drop(904,'medkit',76)];t.checkPickups();
      check(g.pickups[0].alive,'distant pickup stays after magnet expires');
      g.pickups=[];car.bag=['jumpjack','jumpjack'];car.useAt=0;tap();
      const now=t.raceClock(),tick=frame=>t.stepCarPhysics(car,road,1/60,now+frame*1000/60);
@@ -262,6 +268,7 @@ def support_items(p):
  print('Pickup magnet range, capacity, expiration and spring-jack takeoff, trap clearance and landing passed.',flush=True)
 
 def check_airlift_jets(p):
+ settled_canvas(p)
  frames="""()=>{const {G,CAM:cam,proj,test:t}=__offroad;
    const road={...G.track,surfaceH:()=>0,waterPools:[]},ctx=document.querySelector('#cv').getContext('2d');
    const width=280,height=225,cx=width/2,groundY=154,old={scale:cam.scale,mode:cam.mode};
@@ -349,7 +356,7 @@ def check_airlift_jets(p):
 
 
 def airlift_item(b):
- ctx,p=visit(b)
+ ctx,p=visit(b,compare=True)
  try:
   p.select_option('#soloRule','items');p.click('#btnSoloStart')
   p.wait_for_function("__offroad.G.screen==='race'")
@@ -467,7 +474,13 @@ def shield_prompts(p):
    }finally{G.cars=original;t.shots.splice(0,t.shots.length,...priorShots);t.syncBag();}
  }""")
 
+def settled_canvas(p):
+ """Truck photographs arrive while the race runs. Compare frames only after the last one is in."""
+ p.wait_for_function('__offroad.test.castShadows')
+ p.evaluate('Promise.all([...__offroad.test.truckArtJobs.values()].map(j=>j.work))')
+
 def check_splash_dome(p):
+ settled_canvas(p)
  p.evaluate("""()=>{const {G,proj,test:t}=__offroad,road={...G.track,surfaceH:()=>0};
    const ctx=document.getElementById('cv').getContext('2d'),now=t.raceClock(),size=200,cx=100,ground=148;
    const frame=(c,expiry)=>{
@@ -686,10 +699,10 @@ def catchup_rally(b):
   p.wait_for_function("__offroad.G.screen==='race'")
   p.evaluate("""()=>{const {G:g,test:t,COURSES,buildCourse,sampleWaterDepth}=__offroad,me=g.cars[g.mySlot];
     const ok=(v,msg)=>{if(!v)throw Error(msg)};
-    const actual=buildCourse(COURSES.findIndex(c=>c.id==='leapin')),site=actual.rallySupplySite;
+    const actual=buildCourse(COURSES.findIndex(c=>c.id==='splitcreek')),site=actual.rallySupplySite;
     ok(site&&site.k===377&&sampleWaterDepth(actual.waterPools,site.x,site.y)<.015,'pilot crate is on the actual dry outside line');
     const line=Array.from({length:100},(_,i)=>({x:i*100,y:0,ang:0,tx:1,ty:0,nx:0,ny:1}));
-    const pilot={...actual,id:'leapin',N:100,sp:line,totalLen:10000,rallySupplySite:{x:8700,y:-42,k:87}};
+    const pilot={...actual,id:'splitcreek',N:100,sp:line,totalLen:10000,rallySupplySite:{x:8700,y:-42,k:87}};
     g.track=pilot;g.lapsTotal=3;t.resetRoundRules();g.pickups=[];
     const place=(c,k,progress,vx=110)=>Object.assign(c,{x:k*100,y:-42,spIdx:k,lap:1,cp:4,progress,vx,vy:0,ang:0,
       hit:{},shield:{},guardUntil:0,rallyUntil:0,z:0,repair:0,finished:false,retired:false});
@@ -750,7 +763,7 @@ def catchup_rally(b):
       t.resetRoundRules();ok(!g.supply.rally,'new round clears old eligibility and offers');
     }finally{delete performance.now;}
   }""")
-  print('Leapin rally supply: personal qualification, motion and contact, full rack, guest replay, host recovery, per-lap and final-stretch limits.',flush=True)
+  print('Split creek rally supply: personal qualification, motion and contact, full rack, guest replay, host recovery, per-lap and final-stretch limits.',flush=True)
  finally: ctx.close()
 
 
@@ -1009,7 +1022,7 @@ def emp_supply(b):
 
 
 def local(b):
- ctx,p=visit(b)
+ ctx,p=visit(b,compare=True)
  try:
   for w,h in [(320,640),(390,844),(844,390)]:
    p.set_viewport_size({'width':w,'height':h});p.locator('#btnCourseToggle').click()
@@ -1409,7 +1422,19 @@ def pickup_contact_and_locator(p):
      Object.assign(c,pose(0,0));Object.assign(r,pose(150,0));g.cars=[c,r];g.mySlot=0;g.pickups=[drop];
      ok(t.canReachPickup(c,drop,pose(44,11),now),'front bumper clips the crate');
      ok(t.canReachPickup(c,drop,{...pose(11,44),ang:Math.PI/2},now),'pickup footprint follows the heading');
-     ok(!t.canReachPickup(c,drop,pose(0,42),now),'empty neighbouring lane stays empty');
+     ok(t.canReachPickup(c,drop,pose(0,56),now),'an outside tire over the painted pad takes the crate');
+     ok(!t.canReachPickup(c,drop,pose(0,62),now),'empty neighbouring lane stays empty');
+     // The pad on the road is the rule: the crate is taken exactly when some part of the truck lies over that ellipse.
+     const hull=t.truckFootprints[c.vIdx];
+     for(const ang of [0,.6,1.57,2.5,4])for(let dx=-80;dx<=80;dx+=8)for(let dy=-84;dy<=84;dy+=7){
+       let inside=false,near=false;
+       for(let a=-1;a<=1;a+=.05)for(let b=-1;b<=1;b+=.05){
+         const x=dx+Math.cos(ang)*hull.length*a-Math.sin(ang)*hull.width*b,y=dy+Math.sin(ang)*hull.length*a+Math.cos(ang)*hull.width*b;
+         const d=Math.hypot(x/34,y/44);inside||=d<=1;near||=d<=1.05;
+       }
+       const got=t.canReachPickup(c,drop,{...pose(dx,dy),ang},now);
+       ok(!inside||got,'over the pad but not taken: '+[ang,dx,dy]);ok(!got||near,'taken without touching the pad: '+[ang,dx,dy]);
+     }
      ok(!t.canReachPickup(c,drop,{...pose(4,0),z:29},now),'airborne vehicle misses the ground case');
      c.bag=['medkit','rally','ground','tread'];t.checkPickups();
      const toast=document.querySelector('#toast'),supportFull=toast.textContent;
@@ -1421,10 +1446,10 @@ def pickup_contact_and_locator(p):
      c.bag.splice(c.bag.indexOf('rally'),1);drop.kind='seal';t.checkPickups();
      ok(c.bag.at(-1)==='seal'&&c.rackFullNotified===1,'making space in support clears only its warning and accepts the crate');
      c.pickupLaps={};delete drop.refillAt;
-     c.bag=[];Object.assign(c,pose(39,33));c.pickupFrom=pose(-39,33);
+     c.bag=[];Object.assign(c,pose(39,56));c.pickupFrom=pose(-39,56);
      ok(!t.canReachPickup(c,drop,c,now)&&!t.canReachPickup(c,drop,c.pickupFrom,now),'grazing endpoints alone are outside');
      t.checkPickups();t.checkPickups();ok(c.bag.join()==='seal'&&drop.alive,'swept graze grants once');
-     const packet=(seq,x)=>t.applyNetPacket([1,seq,Math.round((s.x+x)*10),Math.round((s.y+33)*10),0,0,0,0,0,0,1,0,0,k,0,0,1],performance.now(),'rival');
+     const packet=(seq,x)=>t.applyNetPacket([1,seq,Math.round((s.x+x)*10),Math.round((s.y+56)*10),0,0,0,0,0,0,1,0,0,k,0,0,1],performance.now(),'rival');
      delete drop.refillAt;packet(1,-39);packet(2,39);t.queueGuestPickup(r,drop.id,1);t.queueGuestPickup(r,drop.id,1);
      ok(r.bag.join()==='seal','host accepts a continuous remote graze exactly once');
 
@@ -2845,7 +2870,7 @@ def rooms(b):
      assert clocks(h)==clocks(g),'Every client must receive the same EMP draw and immunity deadlines'
      print('Host and guest agree on the EMP outcomes.',flush=True)
      h.wait_for_function("""()=>{const {G,test}=__offroad,c=G.cars[1];
-       return (c.guardUntil||0)<=test.raceClock()&&!!test.impactPosition(c);}""")
+       return (c.guardUntil||0)<=test.raceClock()&&!(c.shield.water>test.raceClock())&&!!test.impactPosition(c);}""")
      expected=h.evaluate("""()=>{const {G,test}=__offroad,c=G.cars[1],pos=test.impactPosition(c);
        test.detonate({k:'flip',src:0,dst:1,x:G.cars[0].x,y:G.cars[0].y,
          tx:pos.x-36,ty:pos.y,tk:pos.spIdx},test.raceClock());

@@ -325,6 +325,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 화면 글자는 ko·en 두 언어(`case01/strings*.json`), 페이지 `<html lang>` 은 ko 고정. 낱말을 고치면 320px 에서 넘치는지 `hostile 6.17`·`first-run 4` 로 본다
 - 사이트 등록은 `python scripts/mystery/register.py --check`(멱등). 타일은 `tiles_toybox.py` 의 `mystery_toy`, 공유 그림은 `gen-og-games.py` 의 `photo=` 로 실제 무대 그림을 쓴다
 
+**방구차 레이스 (`/games/offroad/`, id `offroad`, 2026-12-23 개편).** 운영자 규칙: **다른 게임의 이름·코스 이름을 글·공지·코드·주석 어디에도 적지 않는다.** 코스 이름(`COURSES` 의 `name`)도 코스 생김새에서 딴 우리 이름만 쓰고, `id` 는 결과 겨루기 주소(`?ch=`)·최고 기록·땅 그림 파일 이름이라 배포 뒤에는 바꾸지 말 것.
+- **성능은 돈으로 갈리지 않는다.** 상금 → 차 강화는 혼자 하는 연속 레이스에만 있다. 멀티 연속 레이스는 모두 같은 성능(`upg` 2/2/2/2)이고, 뒤 순위부터 앞에서 출발(`tourGrid`)하고 마지막 코스는 점수 2배(`tourWeight`)
+- **충돌은 체급만으로 뒤집지 않는다.** 속도 차·부딪힌 자리·각도로 튕김과 구르기를 정한다(`resolveCollisions` · `TIP_SPEED`). 무게는 `VEHICLES` 의 `mass`. 고치면 `python scripts/offroad_art/measure_contact.py`
+- **차고의 추천 별표(`lp-course-picks` 울타리)는 잰 값이다.** 차·코스를 고치면 `python scripts/offroad_art/measure_trucks.py --pin`(약 2분) 뒤 소개 글(`scripts/game_about_content_offroad.py`)의 숫자도 맞춘다
+- **땅·차 그림은 미리 굽는다 — 경기 중에 새로 그리지 않는다**(폰에서 100~200ms 끊긴다). 땅 `scripts/offroad_art/bake_ground.py`(코스당 약 25초, `ground.js`·`props.js`) → `public/assets/offroad/ground/`, 차 `bake_trucks.py` → `trucks/`. **코스의 모양·난간·물 자리(`COURSES`)를 바꾸면 그 코스의 땅을 다시 굽는다.** 구운 뒤 `--props`(소품 자리) · `--pin`(주소 뒤 지문)을 돌리고, 코스 고르는 작은 그림은 `python scripts/test-offroad-courses.py --refresh-previews`. `lp-ground-*`·`lp-truck-*`·`lp-course-picks`·`course-photos` 울타리를 손으로 고치지 말고, 주소에 빌드 스탬프를 붙이지 말 것
+- 땅 그림을 못 받으면 옛 색칠로 그대로 달리고, 달리는 중에 늦게 오면 다음 경기부터 쓴다(보는 중에 땅이 바뀌지 않게). 코스 캔버스 픽셀 수(`tr.off.width`)는 좌표 크기가 아니다 — 좌표는 `__offroad.bake`
+- **난간 높이(`RAIL_H`)를 올리지 말 것** — 11.5 로 했더니 난간 뒤의 차가 23% 만 보였다(시험이 잡는다)
+- PC 아이템 키는 공격 QWER · 수비 ASDF(숫자 1~8 도 표시 없이 계속 듣는다)
+- 시험(한 번에 하나): `test-offroad-courses.py --courses=0-3|3-9|9-14` · `-teams` · `-tour` · `-rules`(기본·`--hosting`·`--capacity`·`--rooms`) · `-controls` · `-audio` · `-trucks` · `-results` · `-guide --only keys|start|touch` · `-room-layout` · `-ground`
+
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
 **Auth / backend.** Supabase 가 유일한 백엔드. 공용 클라이언트는 [public/js/supabase-config.js](public/js/supabase-config.js) 에 있고 `getSupabase()`, `signUp/signIn/signOut`, `getUser`, `onAuthChange`, `getDisplayName` 를 노출한다. anon/publishable 키는 공개 설계라 의도적으로 커밋돼 있다. **핵심 게임은 로그인 없이 플레이 가능해야 한다** — 인증은 소셜/멀티플레이 전용(`public/auth/`). 기존 게임에 로그인 게이트를 추가하지 말 것.

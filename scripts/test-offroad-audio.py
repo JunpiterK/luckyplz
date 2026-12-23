@@ -74,8 +74,8 @@ async function renderSamples(){
  const bytes=new Uint8Array(a.buffer);let str='';
  for(let j=0;j<bytes.length;j+=0x4000)str+=String.fromCharCode(...bytes.subarray(j,j+0x4000));return btoa(str);
 }</script>"""
-rpms=re.findall(r"\b(?:raptor|arctic|dune|swamp|viper):\{idle:(\d+),limit:(\d+)",synth)
-assert len(voices)==len(rpms)==5
+rpms=re.findall(r"\b(?:raptor|arctic|dune|swamp|viper|stomper|marsh|octa|whiteout|rescue):\{idle:(\d+),limit:(\d+)",synth)
+assert len(voices)==len(rpms)==10
 harness=harness.replace('IDS',json.dumps(voices)).replace('SYNTH',synth).replace('DEMO',demo).replace('RPMS',json.dumps(rpms))
 
 def band_power(x):
@@ -170,7 +170,7 @@ try:
   page.wait_for_function('!!window.__offroad')
   page.click('#chooseSolo');page.click('#guideDone')
   for i,name in enumerate(voices):
-   page.locator('#vehGrid [data-veh]').nth(i).click();page.click('#openSettings');page.click('#btnEngineListen')
+   page.click('#btnGarage');page.locator('#mpVehGrid [data-veh]').nth(i).click();page.click('#btnMpCfgDone');page.click('#openSettings');page.click('#btnEngineListen')
    page.wait_for_function('id=>__offroad.SND.active && __offroad.SND.testVoice===id',arg=name)
    page.click('.settings-done')
   page.wait_for_function('!__offroad.SND.active',timeout=6500)
@@ -183,7 +183,7 @@ try:
    page.locator('#courseGrid .c-item.on').first.click();assert not page.locator('#coursePresets [aria-pressed=true]').count()
    page.locator('#coursePresets [data-preset=fullTour]').click();assert page.locator('#courseGrid .c-item.on').count()==14
    page.locator('#courseDone').click()
-  page.locator('#btnSoloStart').click();page.wait_for_function("__offroad.G.screen==='race'&&__offroad.SND.testVoice==='viper'&&__offroad.SND.active")
+  page.locator('#btnSoloStart').click();page.wait_for_function("__offroad.G.screen==='race'&&__offroad.SND.testVoice==='rescue'&&__offroad.SND.active")
   assert not errors,errors
   b.close()
 finally:server.shutdown()

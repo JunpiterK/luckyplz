@@ -6,11 +6,11 @@
 
 | 파일 | 곡 | 측정(템포·조성·성격) | 쓰는 곳 |
 |---|---|---|---|
-| track1 | Turbo Track Blazer | ≈152 BPM F장조, 저음 묵직 | 01 SIDEWINDER · 08 HUEVOS GRANDE · 13 CLAY STEPS |
-| track2 | Canyon Jump | ≈161, 점점 쌓임 | 02 LEAPIN' LIZARDS · 14 RAVINE RUN |
+| track1 | Turbo Track Blazer | ≈152 BPM F장조, 저음 묵직 | 01 SWITCHBACK · 08 PUDDLE JUMP · 13 CLAY STEPS |
+| track2 | Canyon Jump | ≈161, 점점 쌓임 | 02 SPLIT CREEK · 14 RAVINE RUN |
 | track3 | Dune Throttle | ≈144 D장조, 크게 오르내림 | 03 SAHARA DUNES (모래언덕) |
 | track4 | Arctic Rally | ≈161 C장조, 밝고 차가움 | 04 FROSTBITE PASS · 06 GLACIER LOOP (눈·빙판) |
-| track5 | Pit-Stop Groove | ≈126 C장조, 66초 그루브 | 05 RIO TRIO (강 건너기) + 투어 중간 결과·상점(피트) |
+| track5 | Pit-Stop Groove | ≈126 C장조, 66초 그루브 | 05 TRIPLE SPLASH (강 건너기) + 투어 중간 결과·상점(피트) |
 | track6 | Blazing Sunset Motorsport | ≈152 d단조, 어둡고 뜨거움 | 07 RED ROCK CANYON (붉은 노을 협곡) |
 | track7 | Nitro Breaker | ≈172 d단조, 쉬지 않고 몰아침 | 09 BLIZZARD RIDGE · 12 DUST JUNCTION |
 | track8 | Final Lap Boost | ≈184 d단조, 가장 빠르고 밝음 | 10 BAJA APEX (챔피언십 파이널) |

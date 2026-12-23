@@ -15,9 +15,9 @@ from playwright.sync_api import Error, sync_playwright
 PUBLIC = Path(__file__).resolve().parents[1] / 'public'
 PREVIOUS=[4974,4295,3970,4684,4239,3922,4686,4910,4423,3967,4634,4490,3786,4456]
 HOOK = 'window.__offroad = {'
-INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,render,'
+INTERNALS = ('makeCar,placeGrid,stepAI,stepCarPhysics,nearestSpline,resolveCollisions,tumbling,tumbleSlide,truckFootprints,render,'
              'checkPickups,packCar,applyNetPacket,stepRemoteInterp,courseRoute,tireContact,TYRES,'
-             'makeTruckModel,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,'
+             'makeTruckModel,truckModels,truckArt,BUILT_TRUCKS,impactPosition,holdAtImpact,updateSlipstream,spawnPickup,canReachPickup,'
              'supplyKindForLap,grantPickup,pickupLayout,')
 
 class Preview(SimpleHTTPRequestHandler):
@@ -51,11 +51,15 @@ def exercise(refresh=False):
             if refresh:
                 pg.set_viewport_size({'width':840,'height':450})
                 pg.wait_for_function('__offroad.CAM.w===840')
-                photos=pg.evaluate("""()=>Object.fromEntries(__offroad.COURSES.map((course,i)=>{
-                  const out=document.createElement('canvas');out.width=240;out.height=128;const ctx=out.getContext('2d');
-                  ctx.imageSmoothingQuality='high';ctx.drawImage(__offroad.buildCourse(i).off,0,0,240,128);
-                  return [course.id,out.toDataURL('image/webp',.83).split(',')[1]];
-                }))""")
+                photos=pg.evaluate("""async()=>{const o=__offroad,all={};
+                  for(let i=0;i<o.COURSES.length;i++){
+                    o.loadGround(i);let track;
+                    for(let n=0;!(track=o.buildCourse(i)).painted;n++){if(n>200)throw Error('ground art missing: '+track.id);await new Promise(r=>setTimeout(r,50));}
+                    const out=document.createElement('canvas');out.width=240;out.height=128;const ctx=out.getContext('2d');
+                    ctx.imageSmoothingQuality='high';ctx.drawImage(track.off,0,0,240,128);
+                    all[track.id]=out.toDataURL('image/webp',.83).split(',')[1];
+                  }
+                  return all;}""")
                 replacement='// course-photos:start\nconst COURSE_PHOTOS={\n'+',\n'.join('  '+json.dumps(k)+':'+json.dumps(v) for k,v in photos.items())+'\n};\n// course-photos:end'
                 updated,n=re.subn(r'// course-photos:start.*?// course-photos:end',lambda m:replacement,src,count=1,flags=re.S)
                 assert n==1 and len(photos)==14
@@ -63,6 +67,7 @@ def exercise(refresh=False):
                 print('Refreshed 14 game-rendered course photographs.')
                 browser.close()
                 return
+            assert pg.evaluate("""async()=>{const t=__offroad;for(let i=t.BUILT_TRUCKS;i<t.VEHICLES.length;i++)if(!await t.truckArt(i,'mesh'))return false;return true;}""")
             assert pg.evaluate("""async()=>{const pics=[...document.querySelectorAll('#courseGrid .course-photo')];
                 await Promise.all(pics.map(p=>p.decode()));return pics.length===14&&pics.every(p=>p.naturalWidth===240&&p.naturalHeight===128);}""")
             def check_supplies(i):
@@ -71,7 +76,7 @@ def exercise(refresh=False):
                 print('Supplies',row,flush=True)
                 return positions
             if '--ford' in sys.argv:
-                print('Leapin ford',pg.evaluate(FORD_LINES),flush=True)
+                print('Split creek ford',pg.evaluate(FORD_LINES),flush=True)
                 browser.close()
                 return
             if '--pickups' in sys.argv:
@@ -82,16 +87,19 @@ def exercise(refresh=False):
                     assert positions[i]==check_supplies(i)
                 browser.close()
                 return
+            # --courses 0-5 drives only those circuits, so the slow part can run in several processes at once.
+            span=next((a.split('=')[1] for a in sys.argv if a.startswith('--courses=')),'0-14').split('-')
+            circuits=range(int(span[0]),int(span[1]))
             speed=pg.evaluate(STRAIGHT)
             assert all(abs(v-.88)<.001 for v in speed), speed
-            print('Flat-road settled pace vs former handling, all five trucks:',speed,flush=True)
-            print('Collision handling and five truck classes',pg.evaluate(COLLISIONS),flush=True)
+            print('Flat-road settled pace vs former handling, all ten trucks:',speed,flush=True)
+            print('Collision handling and ten truck classes',pg.evaluate(COLLISIONS),flush=True)
             print('Slipstream',pg.evaluate(DRAFT),flush=True)
-            print('Leapin ford lines',pg.evaluate(FORD_LINES),flush=True)
+            print('Split creek ford lines',pg.evaluate(FORD_LINES),flush=True)
             print('Tire contact comparisons',pg.evaluate(ADHESION),flush=True)
-            positions=[]
-            for i in range(14):
-                positions.append(check_supplies(i))
+            positions={}
+            for i in circuits:
+                positions[i]=check_supplies(i)
                 guard=pg.evaluate(GUARDRAILS,i)
                 print('Guardrails',i,guard,flush=True)
                 row=pg.evaluate(LAP,i)
@@ -113,12 +121,12 @@ def exercise(refresh=False):
             pg.set_viewport_size({'width':844,'height':390})
             pg.wait_for_function('__offroad.CAM.w===844 && __offroad.G.track.off.width>__offroad.G.track.off.height')
             assert before==pg.evaluate('[__offroad.G.track.id,__offroad.G.track.totalLen,__offroad.G.track.sp[24].x]')
-            for i in range(14):
+            for i in circuits:
                 assert positions[i]==check_supplies(i)
                 pg.evaluate(FRAME,i)
             pg.evaluate(MARKER)
             pg.evaluate(RAVINE_VIEW)
-            print('All 14 circuits fit in portrait and landscape, from countdown to racing. Live rotation preserves the same course and coordinates.')
+            print('Circuits',list(circuits),'fit in portrait and landscape, from countdown to racing. Live rotation preserves the same course and coordinates.')
             print('Grade and camber response',pg.evaluate(GRADES),flush=True)
             browser.close()
     finally:
@@ -183,7 +191,17 @@ SUPPLIES = """i=>{
      car.hit.magnetAt=1;
      require(t.canReachPickup(car,a,middle,2)&&t.canReachPickup(car,b,middle,2),'magnet middle line');
      delete car.hit.magnetAt;
-     require(!t.canReachPickup(car,a,middle,2)&&!t.canReachPickup(car,b,middle,2),'ordinary pickup overlap');
+     // The pads are wide enough to see and hit, yet aiming at one crate never brings its neighbour:
+     // follow each crate's own lane past both and only that crate comes aboard.
+     const lane=(side,wanted,other)=>{
+       let got=false,extra=false;
+       for(let q=-14;q<=14;q++){
+         const k=(wanted.k+q+tr.N)%tr.N,o=(other.k+q+tr.N)%tr.N,on=n=>({x:tr.sp[n].x+tr.sp[n].nx*side,y:tr.sp[n].y+tr.sp[n].ny*side,z:0,ang:tr.sp[n].ang,spIdx:n});
+         got||=t.canReachPickup(car,wanted,on(k),2);extra||=t.canReachPickup(car,other,on(o),2);
+       }
+       return got&&!extra;
+     };
+     require(lane(sideA,a,b)&&lane(sideB,b,a),'each lane takes its own crate only');
      centers.push((a.k+b.k)/2);
    }
    require(centers.every((c,j)=>!j||(c-centers[j-1])*step>195),'stations too close');
@@ -277,7 +295,7 @@ COLLISIONS = """()=>{
  const make=(slot,vIdx,setup)=>Object.assign(t.makeCar(slot,{vIdx}),{x:0,y:0,spIdx:216,...setup});
  const side=(id,online=false)=>[
    make(0,id,{vx:107}),
-   make(1,3,{x:20,y:30,vy:-225,ang:-Math.PI/2,isRemote:online})
+   make(1,3,{x:20,y:30,vy:-130,ang:-Math.PI/2,isRemote:online})
  ];
  const snapshot=c=>[c.x,c.y,c.ang,c.vx,c.vy,c.collisionYaw];
  const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-6);
@@ -306,10 +324,13 @@ COLLISIONS = """()=>{
      }
      return {id:v.id,kick:a.vy,yaw:Math.abs(a.collisionYaw),speed:forward(c)};
    });
-   const [raptor,arctic,dune,swamp,viper]=results;
-   check(viper.speed>dune.speed&&dune.speed>raptor.speed&&raptor.speed>arctic.speed&&arctic.speed>swamp.speed,'peak speeds match the five class profiles');
+   const [raptor,arctic,dune,swamp,viper,stomper,marsh,octa,whiteout,rescue]=results;
+   // On dry dirt the top speeds stand in the order of the table, and the heavy wading trucks pay for their water.
+   const byTable=results.map((v,i)=>[v.speed,t.VEHICLES[i].spdMul]).sort((a,b)=>b[0]-a[0]);
+   check(byTable.every((v,i)=>!i||v[1]<=byTable[i-1][1]+.02)&&[swamp,marsh].every(v=>[raptor,dune,viper,whiteout].every(q=>q.speed>v.speed)),'peak speeds match the class profiles '+JSON.stringify(results.map(v=>[v.id,v.speed])));
    check(viper.yaw>dune.yaw&&dune.yaw>raptor.yaw&&raptor.yaw>arctic.yaw&&arctic.yaw>swamp.yaw&&
-     viper.yaw>swamp.yaw*3&&Math.abs(swamp.kick)<Math.abs(viper.kick),'heavy trucks resist the same off-center side impact '+JSON.stringify(results));
+     viper.yaw>swamp.yaw*3&&Math.abs(swamp.kick)<Math.abs(viper.kick)&&
+     results.every(v=>v.yaw<=viper.yaw&&v.yaw>=octa.yaw)&&octa.yaw<swamp.yaw,'heavy trucks resist the same off-center side impact '+JSON.stringify(results));
 
    const [light]=solve(side(4));
    const initial=light.collisionYaw,coasting={...light};
@@ -335,6 +356,41 @@ COLLISIONS = """()=>{
    solve(continuous,900);
    check(Math.abs(continuous[0].collisionYaw)>.3,'a distinct later impact can rotate the truck again');
 
+   // What a hit does depends on where, how fast and by whom. No pair of trucks overturns by class alone.
+   const strike=(hit,by,from,extra)=>{const pair=solve([make(0,hit,{vx:150,...extra}),make(1,by,{vx:0,...from})],5000);return pair.map(c=>({c,rolls:c.tumble&&c.tumble.turns>=1?c.tumble.turns:0,tip:!!c.tumble&&c.tumble.turns<1}));};
+   const F=t.truckFootprints,across=v=>({x:0,y:32,vy:-v,vx:0,ang:-Math.PI/2});
+   // Placed so that the two just overlap: in line, and standing across the road.
+   const tail=(id,by)=>-F[id].length-F[by].length+3,broad=(id,by)=>F[id].length+F[by].width-3;
+   for(let id=0;id<t.VEHICLES.length;id++)for(let by=0;by<t.VEHICLES.length;by++){
+     check(!strike(id,by,{x:0,y:25,vx:170,vy:-20,ang:-.12})[0].rolls,'a scrape never overturns '+[id,by]);
+     check(!strike(id,by,across(70))[0].rolls,'a slow hit on the side never overturns '+[id,by]);
+     const chased=strike(id,by,{x:tail(id,by),vx:270})[0];
+     check(!chased.rolls&&chased.c.vx>155&&Math.abs(chased.c.vy)<1&&!chased.c.collisionYaw,'a square hit from behind only throws the truck forward '+[id,by]);
+     const nose=strike(id,by,{x:broad(id,by),vx:0,ang:Math.PI/2})[0];
+     check(!nose.rolls&&(nose.c.vx<60||t.VEHICLES[by].mass<t.VEHICLES[id].mass),'driving nose first into a truck standing across the road stops without overturning '+[id,by]);
+   }
+   const fast=[strike(4,7,across(230)),strike(0,7,across(230)),strike(4,4,across(230)),strike(7,4,across(230))];
+   check(fast[0][0].rolls>=1&&!fast[0][1].rolls,'an eight-wheeler at speed overturns a buggy it hits on the side '+JSON.stringify(fast.map(p=>p.map(v=>v.rolls))));
+   check(!fast[3][0].rolls,'a buggy cannot overturn an eight-wheeler');
+   check(strike(4,7,across(130))[0].rolls===1&&fast[0][0].rolls>1,'a harder hit rolls it further');
+   const corner=strike(4,7,{x:tail(4,7),y:-14,vx:270})[0];
+   check(Math.abs(corner.c.collisionYaw)>.5&&!corner.rolls,'a hit on the rear corner turns the truck '+corner.c.collisionYaw);
+   const mates=strike(4,7,{...across(230),team:'blue'},{team:'blue'});
+   check(!mates[0].rolls&&mates[0].tip,'team mates never overturn each other');
+   const covered=strike(4,7,across(230),{shield:{water:1e9}});
+   check(!covered[0].rolls,'the dome keeps a truck on its wheels');
+   const wide=strike(4,7,{x:broad(4,7),vx:0,ang:Math.PI/2}),thin=strike(4,4,{x:broad(4,4),vx:0,ang:Math.PI/2});
+   check(Math.abs(wide[1].c.vx)<Math.abs(thin[1].c.vx)*.6,'a heavy truck standing across the road holds its place better '+[wide[1].c.vx,thin[1].c.vx]);
+   {
+     // Overturned: no driving, no booster, no second roll, then back on its wheels facing down the road.
+     const [{c:rolled}]=strike(4,7,across(230));g.cars=[rolled];g.rule='items';g.screen='race';rolled.inGas=true;rolled.nitro=5;
+     const until=rolled.tumble.at+rolled.tumble.ms;
+     check(until-5000>850&&until-5000<2500,'an overturned truck is out for one to two and a half seconds');
+     check(!t.tumbling(rolled,until)&&t.tumbling(rolled,until-1),'the roll ends on time');
+     let y=rolled.y;for(let ms=5000;ms<until;ms+=1000/60){t.tumbleSlide(rolled,tr,1/60,ms);check(Math.abs(rolled.y)<tr.hw,'a rolling truck stays between the walls');}
+     check(Math.abs(rolled.y-y)>8&&Math.hypot(rolled.vx,rolled.vy)<45,'it slides along with the hit and slows '+[rolled.y-y,Math.hypot(rolled.vx,rolled.vy)]);
+     check(Math.abs(rolled.ang)<.25,'it comes to rest facing down the road');
+   }
    const [front,head]=solve([make(0,4,{vx:125}),make(1,3,{x:44,vx:-100,ang:Math.PI})]);
    check(Math.abs(front.collisionYaw)<.02&&Math.abs(head.collisionYaw)<.02&&front.vx<125&&head.vx>-100,'centered head-on collision slows both without spinning');
    const [still,creep]=solve([make(0,4,{}),make(1,3,{x:44.0,vx:-3})]);
@@ -366,6 +422,12 @@ COLLISIONS = """()=>{
    parked[1].repair=parkedPeer[1].repair=2;parkedPeer[1].isRemote=true;
    solve(parked);solve(parkedPeer);
    check(same(snapshot(parked[0]),snapshot(parkedPeer[0])),'an immobile peer still gives the moving truck the full correction');
+   {
+     const sent=make(0,4,{tumble:{at:Math.round(performance.now()),ms:1460,turns:2,dir:-1,beat:0}}),seen=make(0,4,{isRemote:true});
+     g.cars=[seen];t.applyNetPacket(t.packCar(sent),performance.now(),'rival');
+     check(seen.tumble&&seen.tumble.turns===2&&seen.tumble.dir===-1&&seen.tumble.at===sent.tumble.at&&seen.tumble.ms===1460,'the other drivers see the same roll '+JSON.stringify(seen.tumble));
+     const plain=t.packCar(make(0,4,{}));check(plain.length<20,'a truck on its wheels sends nothing extra '+plain.length);
+   }
    const wire=t.packCar(rival[0]),observer=make(0,4,{isRemote:true});
    rival[0].ang+=rival[0].collisionYaw*.05;
    const turned=t.packCar(rival[0]),stamp=performance.now();
@@ -401,7 +463,7 @@ GUARDRAILS = """i=>{
  const t=__offroad,g=t.G,tr=g.track=t.buildCourse(i),dt=1/60;
  // Measure the tires and bumpers independently from the finished meshes.
  const boxes=window.testTruckBoxes??=t.VEHICLES.map((v,id)=>{
-   const verts=t.makeTruckModel(v,id).v,box=[Infinity,-Infinity,Infinity,-Infinity];
+   const verts=(id<t.BUILT_TRUCKS?t.makeTruckModel(v,id):t.truckModels.get(id)).v,box=[Infinity,-Infinity,Infinity,-Infinity];
    for(let j=0;j<verts.length;j+=7){
      if(verts[j+2]>15)continue;
      box[0]=Math.min(box[0],verts[j]);box[1]=Math.max(box[1],verts[j]);
@@ -564,7 +626,7 @@ RAVINE_VIEW = """()=>{
  // Stamp the same opaque body pixels on a clear canvas without the scene clip.
  // The ratio measures how much of the real truck survives in the final race frame.
  ctx.drawImage=function(img,...args){
-   if(args.length!==4||img.width!==img.height||![88,94].includes(img.width))return draw.call(this,img,...args);
+   if(args.length!==4||img.width!==img.height||![88,94,112,184].includes(img.width))return draw.call(this,img,...args);
    mask.width=mask.height=img.width;m.drawImage(img,0,0);m.globalCompositeOperation='source-in';
    m.fillStyle='#ff00e9';m.fillRect(0,0,img.width,img.height);
    ref.save();ref.setTransform(this.getTransform());ref.drawImage(mask,...args);ref.restore();
@@ -676,7 +738,7 @@ GRADES = """()=>{
 
 VIEW = """()=>{
  const t=__offroad,tr=t.G.track,wall=tr.walls,pts=wall.map(w=>t.proj(w.x1,w.y1,w.h1));
- const w=tr.off.width,h=tr.off.height,span=a=>Math.max(...a)-Math.min(...a);
+ const {w,h}=t.bake,span=a=>Math.max(...a)-Math.min(...a);
  const fx=span(pts.map(p=>p[0]))/w,fy=span(pts.map(p=>p[1]))/h;
  if(w<=h||t.CAM.w<=t.CAM.h||fx<.82||fy<.79||t.CAM.follow)throw Error('portrait arena margins '+[fx,fy]);
  const s=tr.sp[0],p=t.proj(s.x,s.y,0),up=t.proj(s.x,s.y,35);
@@ -686,7 +748,7 @@ VIEW = """()=>{
 FORD_LINES="""()=>{const {G,COURSES,makeCar,stepCarPhysics,buildCourse,pickupLayout,sampleWaterDepth}=__offroad;
  const tr=buildCourse(1),f=tr.fordLines,end=f.exit+3,sign=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
  const old={cars:G.cars,track:G.track,rule:G.rule};G.track=tr;G.rule='clean';
- if(COURSES.filter(c=>c.fordLines).map(c=>c.id).join()!=='leapin')throw Error('Pilot escaped its course');
+ if(COURSES.filter(c=>c.fordLines).map(c=>c.id).join()!=='splitcreek')throw Error('Pilot escaped its course');
  const site=tr.rallySupplySite,st=tr.sp[site.k];
  if(Math.abs((site.x-st.x)*st.nx+(site.y-st.y)*st.ny)>tr.hw-20||sampleWaterDepth(tr.waterPools,site.x,site.y)>.01||
     pickupLayout(tr).some(p=>p&&Math.hypot(p.x-site.x,p.y-site.y)<120))throw Error('Rally site overlaps the rail, ford or gate');

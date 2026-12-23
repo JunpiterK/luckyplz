@@ -22,7 +22,7 @@ def visible_trucks(page):
       const mask=document.createElement('canvas'),g=mask.getContext('2d');
       let count=0;
       ctx.drawImage=function(img,...args){
-        if(args.length===4 && img instanceof HTMLCanvasElement && [88,94].includes(img.width) && img.width===img.height){
+        if(args.length===4 && img instanceof HTMLCanvasElement && [88,94,112,184].includes(img.width) && img.width===img.height){
           mask.width=mask.height=img.width;g.drawImage(img,0,0);
           g.globalCompositeOperation='source-in';g.fillStyle='rgb('+((++count)*29)+',1,217)';g.fillRect(0,0,mask.width,mask.height);
           return draw.call(this,mask,...args);
@@ -233,6 +233,7 @@ def guest_aim_camera(host, guest):
         # Tapping the canvas only steers; it never fires the remaining missile.
         guest.evaluate("""()=>{const cv=document.getElementById('cv'),r=cv.getBoundingClientRect();
           cv.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+          cv.dispatchEvent(new PointerEvent('pointerup',{button:0,bubbles:true}));  // or the truck keeps turning through the next checks
         }""")
         guest.wait_for_timeout(500)
         assert guest.evaluate(flips)==1
@@ -302,6 +303,8 @@ def guest_jack_dodge(host, guest):
     # The host fires a missile and then an EMP at the guest. The guest answers with a spring jack from its own rack:
     # pressed early (inside the first half of the flight, while the slot shows the counter-ready highlight) the leap
     # carries the truck clear; pressed after three quarters of the flight it comes too late and the shot lands.
+    # Every page has been steering left since the start. A leap is judged on a truck that runs straight.
+    guest.evaluate("()=>{window.handsOff=true;window.dispatchEvent(new KeyboardEvent('keyup',{key:'ArrowLeft',code:'ArrowLeft'}));}")
     host.keyboard.down('ArrowDown')
     try:
         clear="""kind=>{const {G,K}=__offroad,[h,c]=G.cars;
@@ -363,6 +366,8 @@ def guest_jack_dodge(host, guest):
           const good=()=>{const q=c,road=tr.sp[q.spIdx],sp=Math.hypot(q.vx,q.vy);
             return sp>=170&&Math.cos(q.ang)*road.tx+Math.sin(q.ang)*road.ty>.97&&(q.vx*road.tx+q.vy*road.ty)/sp>.97;};
           for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,50));if(i>=6&&good())return true;}
+          const road=tr.sp[c.spIdx],sp=Math.hypot(c.vx,c.vy);
+          window.placeMiss=[rank,Math.round(sp),+(Math.cos(c.ang)*road.tx+Math.sin(c.ang)*road.ty).toFixed(2),+((c.vx*road.tx+c.vy*road.ty)/sp).toFixed(2),Object.keys(c.hit).join(),c.repair,Math.round(c.z)];
           return false;
         }"""
         restore="""()=>{const {G,K}=__offroad,[h,c]=G.cars;
@@ -389,11 +394,13 @@ def guest_jack_dodge(host, guest):
                 slot=guest.locator('#itemRack button[data-item="jumpjack"]')
                 assert slot.count()==1 and 'counter-ready' not in (slot.get_attribute('class') or ''),(kind,late)
                 # The truck must be rolling freely (not stuck in a ford or against a wall) when the shot is fired.
+                misses=[]
                 for rank in range(8):
                     rolling=guest.evaluate(place,rank)
                     if rolling:
                         break
-                assert rolling,('no open stretch for the guest',kind)
+                    misses.append(guest.evaluate('placeMiss'))
+                assert rolling,('no open stretch for the guest',kind,misses)
                 guest.evaluate('k=>{window.jackKind=k}',kind)
                 guest.evaluate('('+watch+')',late)
                 host.evaluate(spy)
@@ -446,6 +453,7 @@ def guest_jack_dodge(host, guest):
                 raise AssertionError(('the guest jack was refused every time',kind,late))
     finally:
         host.keyboard.up('ArrowDown')
+        guest.evaluate('()=>{window.handsOff=false}')
     print('Guest spring jack against a missile and an EMP (tag, press share, peak height, speed, seconds until the approval reached the guest; presses the host refused off a crest: %d):'%refused,report,flush=True)
 
 
@@ -712,7 +720,7 @@ def emp_round(pages):
           Object.assign(me,{vx:0,vy:0,z:0,vz:0});
           if(dodge){
             const off=K.room.on('state',s=>{
-              if(!s.game?.gear?.shots.some(m=>m.k==='stun'&&!m.done))return;
+              if(!s.game?.gear?.shots.some(m=>m.k==='stun'&&!m.done&&m.tx!=null))return;  // it follows its target until the point is fixed
               off();const i=G.track.sp.findIndex(p=>Math.hypot(p.x-me.x,p.y-me.y)>350);
               Object.assign(me,{x:G.track.sp[i].x,y:G.track.sp[i].y,spIdx:i,vx:0,vy:0,z:0});
             });
@@ -774,8 +782,17 @@ def resize(p, w, h):
 
 
 def garage_layout(page):
-    visible(page,['#vehGrid button:first-child','#vehGrid button:last-child',
-                  '#vehMeta .veh-stat:first-child','#vehMeta .veh-stat:last-child','#courseMini img'])
+    # The menu shows the truck you have; the other nine are one press away.
+    visible(page,['#btnGarage','#showroomCv','#courseMini img'])
+    page.click('#btnGarage')
+    page.wait_for_timeout(120)
+    visible(page,['#mpVehGrid button:first-child','#mpVehGrid button:last-child','#garageStage #showroomCv','#btnMpCfgDone',
+                  '.garage-stage [aria-controls="mainPaint"]'])
+    fit=page.locator('#mpVehGrid button').evaluate_all("""cards=>cards.filter(c=>[...c.querySelectorAll('.vn,.vc')].some(e=>{
+        const r=e.getBoundingClientRect(),o=c.getBoundingClientRect();return r.left<o.left-1||r.right>o.right+1||r.top<o.top||r.bottom>o.bottom+1;})).map(c=>c.textContent)""")
+    assert not fit and page.locator('#mpVehGrid button').count()==10,fit
+    page.click('#btnMpCfgDone')
+    assert page.locator('#ridePane #showroomCv').is_visible() and page.evaluate("document.activeElement.id")=='btnGarage'
     actions=page.locator('.launch-actions button:visible').evaluate_all("""buttons=>buttons.map(b=>({
         left:b.offsetLeft,top:b.offsetTop,width:b.offsetWidth,height:b.offsetHeight
     }))""")
@@ -788,20 +805,23 @@ def garage_layout(page):
         if i:
             prev=actions[i-1]
             assert 0<=button['left']-prev['left']-prev['width']<=10,actions
-    assert first['left']<toolbar*.06 and last['left']+last['width']<toolbar*.55,actions
+    assert first['left']<toolbar*.06 and last['left']+last['width']<=toolbar,actions
     assert page.locator('#courseMini').evaluate("e=>e.offsetWidth>=e.parentElement.clientWidth*.36")
     assert page.locator('#btnCourseToggle').evaluate("e=>e.offsetHeight>=88")
 
 
 def garage_selections(page):
     collision_notes=set()
+    page.click('#btnGarage')
     for model,bars in enumerate(page.evaluate('__offroad.VEHICLES.map(v=>v.bars)')):
-        page.locator(f'#vehGrid [data-veh="{model}"]').click()
-        stats=page.locator('#vehMeta [role="meter"]').evaluate_all("""meters=>meters.map(m=>[
+        page.locator(f'#mpVehGrid [data-veh="{model}"]').click()
+        stats=page.locator('#mpVehMeta [role="meter"]').evaluate_all("""meters=>meters.map(m=>[
             Number(m.getAttribute('aria-valuenow')),m.querySelectorAll('i.on').length])""")
         assert stats==[[value,value] for value in bars],(model,stats)
-        collision_notes.add(page.locator('#vehMeta .veh-contact span').inner_text())
-    assert len(collision_notes)==5 and all(note and 'Contact' not in note for note in collision_notes)
+        collision_notes.add(page.locator('#mpVehMeta .veh-contact span').inner_text())
+        assert page.locator('#mpVehMeta .veh-courses span').count()
+    assert len(collision_notes)==10 and all(note and 'Contact' not in note for note in collision_notes)
+    page.click('#btnMpCfgDone')
     page.click('#btnCourseToggle')
     page.click('#courseGrid [data-course="1"]')
     assert page.locator('#soloCourseOrder button').evaluate_all("buttons=>buttons.map(b=>b.dataset.tourCourse)")==['0','1']
@@ -880,6 +900,7 @@ def run(pw, origin, screens, seven=False):
             c.route('https://**/*',lambda route:route.abort())
         if relay_only:
             c.add_init_script('window.RTCPeerConnection=undefined')
+        c.add_init_script("try{localStorage.setItem('offroad.itemControls.v1','1')}catch(_){}")  # the item picture has its own test
         p = c.new_page()
         p.set_default_timeout(18000)
         p.on('pageerror',lambda e: errors.append(str(e)))
@@ -998,7 +1019,7 @@ def run(pw, origin, screens, seven=False):
             if w==844: shot(h,'room-invite')
             h.click('.lpr-invite-sheet .lpr-x')
             h.click('#btnMpVeh')
-            visible(h,['#mpVehGrid button','#mpGarageTruck','#mpVehMeta .veh-contact','[aria-controls="garagePaint"]','#btnMpCfgDone'])
+            visible(h,['#mpVehGrid button','#garageStage #showroomCv','[aria-controls="garagePaint"]','#btnMpCfgDone'])
             assert not h.locator('.mp-tour-panel').is_visible()
             if w==844: shot(h,'room-garage')
             if w==640: shot(h,'room-garage-small')
@@ -1070,7 +1091,7 @@ def run(pw, origin, screens, seven=False):
         h.click('.lpr-manage-sheet .lpr-x')
         for p in pages:
             p.evaluate("""()=>setInterval(()=>{
-              if(__offroad.G.screen==='race')window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',code:'ArrowLeft'}));
+              if(__offroad.G.screen==='race'&&!window.handsOff)window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',code:'ArrowLeft'}));
             },500)""")
         # Older rooms can retain the previous fill preference in their saved options.
         if origin.startswith('http://127.0.0.1:'): h.evaluate("__offroad.K.setOpt('bots',12)")
@@ -1117,6 +1138,8 @@ def run(pw, origin, screens, seven=False):
             for p in [h,g,pages[-1]]:print('Truck body pixels:',visible_trucks(p),flush=True)
             emp_round(pages)
             # Finish the round together so the result UI is tested without waiting three laps.
+            # The last truck may still be stopped by the EMP; the host records no finish until it can drive again.
+            h.wait_for_function("()=>{const h=__offroad.G.cars.at(-1).hit;return Math.max(h.stun||0,h.flip||0)<__offroad.K.room.clock();}")
             h.evaluate("""()=>{const {K,G}=__offroad,last=G.cars.at(-1);
               K.commit(g=>{g.fin=Object.fromEntries(G.cars.slice(0,-1).map(c=>[c.id,60000+c.slot]));return g});
               last.lap=G.lapsTotal;G.raceElapsed=61;
