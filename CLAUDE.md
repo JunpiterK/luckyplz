@@ -333,6 +333,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 땅 그림을 못 받으면 옛 색칠로 그대로 달리고, 달리는 중에 늦게 오면 다음 경기부터 쓴다(보는 중에 땅이 바뀌지 않게). 코스 캔버스 픽셀 수(`tr.off.width`)는 좌표 크기가 아니다 — 좌표는 `__offroad.bake`
 - **난간 높이(`RAIL_H`)를 올리지 말 것** — 11.5 로 했더니 난간 뒤의 차가 23% 만 보였다(시험이 잡는다)
 - PC 아이템 키는 공격 QWER · 수비 ASDF(숫자 1~8 도 표시 없이 계속 듣는다)
+- **도전 길 (2026-12-23, 운영자: "돈보다 다양한 재미와 락인이 먼저")** — 혼자 하는 20칸(4막×5칸, 별 60개)과 오늘의 도전. 코드는 `13. THE ROAD`(`ROAD`·`STAR_GIFTS`·`career`)와 `2C. LOOKS`(무늬·불꽃)
+  - **보상은 겉모습뿐이다.** 별·숙련도·출석으로 성능을 주지 말 것. 저장은 이 기기 localStorage(`lp_offroad_career_v1` · 유령 `lp_offroad_ghost_v1`)뿐이고 로그인을 요구하지 않는다
+  - **칸 `id`(`a1`…)와 `LOOK_SKINS`·`LOOK_FLAMES` 의 순서를 바꾸지 말 것** — 별 저장과 방 메시지(`offroadLook`)가 번호로 가리킨다. 새 무늬는 맨 뒤에 붙인다
+  - 별 기준 시간·점수(`lp-road-marks` 울타리)는 컴퓨터 운전자로 잰 값이다. 차·코스·코인 자리를 고치면 `python scripts/offroad_art/measure_road.py --pin`(약 25초). 길 그림은 `bake_road.py`, 무늬를 입힐 차 좌표 그림은 `bake_trucks.py --maps`(`lp-road-art` 울타리) — 울타리를 손으로 고치지 말 것
+  - 사이트 공통 CSS 가 누른 단추를 `transform` 으로 살짝 옮긴다(`siteFooter.js`). **`transform` 으로 자리를 잡은 단추는 `:active` 에서 그 값을 지켜야 한다** — 안 그러면 누르는 순간 옆으로 튀어 클릭이 사라진다(도전 길 칸이 폰에서 안 눌렸다. 엔진 함수로 부르는 시험은 못 잡는다)
+  - 시험: `python scripts/test-offroad-road.py --only rules|play|kinds|screens|save|room`(로컬 중계)
 - 시험(한 번에 하나): `test-offroad-courses.py --courses=0-3|3-9|9-14` · `-teams` · `-tour` · `-rules`(기본·`--hosting`·`--capacity`·`--rooms`) · `-controls` · `-audio` · `-trucks` · `-results` · `-guide --only keys|start|touch` · `-room-layout` · `-ground`
 
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.

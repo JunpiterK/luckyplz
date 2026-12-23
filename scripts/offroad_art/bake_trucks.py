@@ -1,6 +1,7 @@
 """차 그림 굽기 — 차마다 48각도를 '선명한 한낮' 화풍으로 찍어 webp 로 둔다.
   python scripts/offroad_art/bake_trucks.py [--only raptor,stomper] [--mesh 폴더] [--look OUT.png]   (한 대 약 15초, 나눠 동시에 돌려도 된다)
   python scripts/offroad_art/bake_trucks.py --shadows     땅 그림자 (모든 차 한 장)
+  python scripts/offroad_art/bake_trucks.py --maps [--only raptor]   무늬를 입힐 자리표 (한 대 약 4초)
   python scripts/offroad_art/bake_trucks.py --pin         파일 지문을 게임 HTML 의 lp-truck-art 울타리에 적는다 (굽고 나면 꼭)
 한 장 = 가로 12칸 × 세로 8줄. 위 4줄은 페인트를 뺀 바탕, 아래 4줄은 페인트가 비치는 세기(회색). 게임이 바탕 + 페인트색×세기로 칠한다.
 새 차 5종의 3D 모델은 public/assets/offroad/trucks/<id>.bin (scripts/blender/offroad_trucks.py). 굽기에는 줄이지 않은 .full.bin 을 --mesh 폴더에서 읽는다."""
@@ -18,7 +19,7 @@ from PIL import Image, ImageFilter
 from page import GAME, PUBLIC, game
 
 OUT = PUBLIC / 'assets/offroad/trucks'
-RACE, CLOSE, SHADE = 112, 184, 56
+RACE, CLOSE, SHADE, PLACE = 112, 184, 56, 96
 NEW = ('stomper', 'marsh', 'octa', 'whiteout', 'rescue')
 
 SHOOT = """([type,size,step])=>{const {GFX,truckModels,makeTruckModel,VEHICLES}=lab,v=window.GFXV;
@@ -61,14 +62,60 @@ def shadow_cells(page, i):
         yield Image.fromarray(m).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1.3)).resize((SHADE, SHADE), Image.LANCZOS)
 
 
+# 보이는 점마다 그 점이 차의 어디인지(앞뒤·좌우·높이)를 회색 셋으로 적는다. 게임은 이 자리표로 무늬를 칠한다(차 그림은 그대로).
+WHERE = """([type,size,step])=>{const {truckModels,makeTruckModel,VEHICLES}=lab;if(!truckModels.has(type))truckModels.set(type,makeTruckModel(VEHICLES[type],type));
+ const {v,indices:ix}=truckModels.get(type),t0=step*Math.PI/24,a=Math.cos(t0),b=Math.sin(t0),up=Math.cos(Math.PI/6),dn=Math.sin(Math.PI/6),sc=size/56,oy=size*.5+8.5*sc,n=size*size;
+ const z=new Float32Array(n).fill(-1e5),o=new Uint8Array(n*4),cnt=v.length/7,P=new Float32Array(cnt*3),hold=x=>Math.max(0,Math.min(255,Math.round(x)));
+ for(let i=0;i<cnt;i++){const j=i*7,Y=b*v[j]+a*v[j+1];P[i*3]=size*.5+(a*v[j]-b*v[j+1])*sc;P[i*3+1]=oy+(Y*dn-v[j+2]*up)*sc;P[i*3+2]=Y*up+v[j+2]*dn;}
+ for(let j=0;j<ix.length;j+=3){const q=ix[j],r=ix[j+1],s=ix[j+2];if(v[q*7+6]===14)continue;
+  const x=P[q*3],y=P[q*3+1],ax=P[r*3]-x,ay=P[r*3+1]-y,bx=P[s*3]-x,by=P[s*3+1]-y,det=ax*by-ay*bx;if(Math.abs(det)<1e-4)continue;
+  const x0=Math.max(0,Math.ceil(Math.min(x,x+ax,x+bx)-.5)),x1=Math.min(size-1,Math.floor(Math.max(x,x+ax,x+bx)-.5)),y0=Math.max(0,Math.ceil(Math.min(y,y+ay,y+by)-.5)),y1=Math.min(size-1,Math.floor(Math.max(y,y+ay,y+by)-.5));
+  for(let Y=y0;Y<=y1;Y++)for(let X=x0;X<=x1;X++){const u=((X+.5-x)*by-(Y+.5-y)*bx)/det,w=(ax*(Y+.5-y)-ay*(X+.5-x))/det;if(u<-1e-4||w<-1e-4||u+w>1.0001)continue;
+   const t=1-u-w,i=Y*size+X,d=P[q*3+2]*t+P[r*3+2]*u+P[s*3+2]*w;if(d<z[i])continue;z[i]=d;const at=k=>v[q*7+k]*t+v[r*7+k]*u+v[s*7+k]*w;
+   o[i*4]=hold((at(0)+26)*4.9);o[i*4+1]=hold((at(1)+13)*9.8);o[i*4+2]=hold(at(2)*9.8);o[i*4+3]=255;}}
+ let t='';for(let i=0;i<o.length;i+=8192)t+=String.fromCharCode.apply(null,o.subarray(i,i+8192));return btoa(t);}"""
+
+
+def spread(a, m):
+    """차 바깥은 가장 가까운 값으로 채운다: 압축이 잘 되고 가장자리 값이 번지지 않는다."""
+    a, m = a.astype(np.float32), m.copy()
+    while not m.all():
+        s, w = np.zeros_like(a), np.zeros(m.shape, np.float32)
+        for shift in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            s += np.roll(a * m, shift, (0, 1))
+            w += np.roll(m.astype(np.float32), shift, (0, 1))
+        new = ~m & (w > 0)
+        a[new] = s[new] / w[new]
+        m |= new
+    return a
+
+
+def maps(only):
+    with game('truckModels,makeTruckModel,VEHICLES,truckArt') as page:
+        for i, car in enumerate(page.evaluate('lab.VEHICLES.map(v=>v.id)')):
+            if only and car not in only:
+                continue
+            if car in NEW:
+                page.evaluate("i=>lab.truckArt(i,'mesh')", i)
+            sheet = np.zeros((PLACE * 12, PLACE * 12), np.uint8)
+            for step in range(48):
+                c = np.frombuffer(base64.b64decode(page.evaluate(WHERE, [i, PLACE, step])), np.uint8).reshape(PLACE, PLACE, 4)
+                x, y = step % 12 * PLACE, step // 12 * PLACE
+                for k in range(3):
+                    sheet[y + k * PLACE * 4:y + k * PLACE * 4 + PLACE, x:x + PLACE] = spread(c[..., k], c[..., 3] > 0)
+            Image.fromarray(sheet).convert('RGB').save(OUT / (car + '-map.webp'), 'WEBP', quality=72, method=6)
+            print(car + '-map', (OUT / (car + '-map.webp')).stat().st_size // 1024, 'KB', flush=True)
+        assert not page.errors, page.errors
+
+
 def pin():
     """지문 = 파일 내용 앞 8자. 빌드 스탬프를 쓰면 배포할 때마다 모두가 다시 받게 된다."""
     mark = lambda name: hashlib.sha1((OUT / name).read_bytes()).hexdigest()[:8] if (OUT / name).exists() else None
     ids = re.findall(r"^    id:'(\w+)', icon:", GAME.read_text('utf8'), re.M)
     art = {}
     for car in ids:
-        parts = {'race': mark(car + '.webp'), 'close': mark(car + '-close.webp'), 'mesh': mark(car + '.bin')}
-        assert parts['race'] and parts['close'] and (parts['mesh'] or car not in NEW), (car, parts)
+        parts = {'race': mark(car + '.webp'), 'close': mark(car + '-close.webp'), 'mesh': mark(car + '.bin'), 'map': mark(car + '-map.webp')}
+        assert parts['race'] and parts['close'] and parts['map'] and (parts['mesh'] or car not in NEW), (car, parts)
         art[car] = {k: v for k, v in parts.items() if v}
     art['shadows'] = {'all': mark('shadows.webp')}
     src = GAME.read_bytes().decode('utf8')
@@ -108,10 +155,13 @@ def main():
     ap.add_argument('--mesh', help='줄이지 않은 모델(.full.bin) 폴더. 없으면 게임용 모델로 굽는다')
     ap.add_argument('--look', help='굽지 않고 고른 차들을 세 각도로 크게 찍어 본다')
     ap.add_argument('--shadows', action='store_true')
+    ap.add_argument('--maps', action='store_true')
     ap.add_argument('--pin', action='store_true')
     a = ap.parse_args()
     if a.pin:
         return pin()
+    if a.maps:
+        return maps([x for x in a.only.split(',') if x])
     OUT.mkdir(parents=True, exist_ok=True)
     with game('truckPaints,truckModels,makeTruckModel,VEHICLES,PALETTE') as page:
         page.evaluate('()=>{window.GFXV=VARIANTS.noon(lab.GFX)}')
