@@ -42,6 +42,24 @@ try{
   if(process.env.TURN){const B=process.env.TURN.split(',');let n=0;const t0=Date.now();await sleep(5000);await shot(H,'4turn_host');await shot(A,'4turn_guest');
     while(Date.now()-t0<(+(process.env.WAIT||25))*1000&&!(await H.ev('__st.res()')))for(const P of all)for(const b of B)if(await P.ev(`(()=>{const e=document.querySelector(${JSON.stringify(b)});return !!e&&!e.disabled&&e.getClientRects().length>0&&!__st.res()})()`)){await P.tap(b);n++;await sleep(350)}
     ok('R6b',n>0,'각자 자기 차례에 눌렀다 → '+n+'번')}
+  /* 팀뽑기 눌러서·직접: 방장만 뽑고 셋이 같은 캡슐을 본다. 방장이 쉬면 손님도 기다린다 */
+  if(G==='team'&&await H.ev(`drawMode!=='auto'`)){
+    const N=await H.ev('NM.names().length||memberCount'),L=()=>Promise.all(all.map(P=>P.ev('TD.running?TD.landed:-1')));let mx=0;
+    await Promise.all(all.map(P=>P.wait(`TD.running&&TD._dial()&&TD._dial().wait`,20000)));await shot(H,'4wait_host');await shot(A,'4wait_guest');
+    await A.ev(`(()=>{const c=document.querySelector('canvas');document.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}))})()`);await sleep(2500);
+    ok('T1',(await L()).every(v=>v===0),'방장이 안 누르면 아무도 안 넘어간다(손님이 눌러도)',await L());
+    ok('T2',await A.ev(`!document.querySelector('.tg-auto')||getComputedStyle(document.querySelector('.tg-auto')).display==='none'`),"손님에게는 '자동' 단추가 없다");
+    const lag=[];let D=H;for(let i=0;i<N;i++){
+      if(process.env.DROP&&i===1){   /* 방장이 나갔다 → 새 방장이 이어서 뽑는다 */
+        H.c.send('Page.crash').catch(()=>0);all=[A,B];const t1=Date.now();for(;;){D=null;for(const P of all)if(await P.ev('__st.room()&&__st.room().isHost'))D=P;if(D||Date.now()-t1>60000)break;await sleep(400)}
+        ok('T4',!!D,'방장이 나가면 남은 사람이 이어받는다',D&&D.label+' '+(Date.now()-t1)+'ms');if(!D)break}
+      await D.wait('TD._dial().wait',20000);const d=await D.ev('TD._dial()'),t0=Date.now();if(D===B)for(const ty of ['mousePressed','mouseReleased'])await D.c.send('Input.dispatchMouseEvent',{type:ty,x:d.x,y:d.y,button:'left',clickCount:1});
+      else for(const ty of ['touchStart','touchEnd'])await D.c.send('Input.dispatchTouchEvent',{type:ty,touchPoints:ty==='touchStart'?[{x:d.x,y:d.y}]:[]});
+      if(process.env.LATE&&i===1){await A.nav(url);await A.wait(`(${ST}).room()&&__st.guest()`,30000);await A.wait('TD.running',20000)}   /* 두 번째에서 새로고침한 손님이 따라잡는다 */
+      if(process.env.SKIP&&i===1){await sleep(400);await H.tap('.tg-skip');break}   /* 방장이 '결과 바로 보기' → 손님도 끝까지 간다 */
+      if(i===N-1)break;
+      const k=i+1;for(;;){const v=await L();mx=Math.max(mx,Math.max(...v)-Math.min(...v));if(v.every(x=>x===k))break;if(Date.now()-t0>14000){ok('T3',false,(i+1)+'번째에서 갈렸다',v);break}await sleep(60)}lag.push(Date.now()-t0)}
+    ok('T3',mx<=1||!!process.env.LATE,'셋이 같은 캡슐을 함께 본다(벌어진 최대 '+mx+'개)',lag)}
   q=await same(all,`__st.res()`,+(process.env.WAIT||25)*1000);ok('R7',q.ok,'세 화면 결과가 같다',q.ok?q.v.slice(0,120):q.vals);
   await sleep(3500);await shot(H,'4play_host');await shot(A,'4play_guest');await shot(B,'4play_pc');
   if(process.env.POST)await H.ev(process.env.POST);   /* 사람이 눌러야 끝나는 게임(제비 공개 등) */

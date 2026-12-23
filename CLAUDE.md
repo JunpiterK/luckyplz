@@ -359,7 +359,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 이름 묶음(`groups.js`)은 **로그인 없이 이 기기에 저장**되고 게임끼리 함께 쓴다. 로그인하면 계정 묶음도 같이 보인다
 - 폰에서 떠 있는 단추(메신저·방·도움말)가 판의 칸을 덮으면 그 칸에 둘 수 없다 — 보드게임은 메신저를 윗줄 소리 단추 옆으로 옮겼다. 게임 화면에 무엇을 더하면 판의 모든 칸이 눌리는지 `elementFromPoint` 로 잰다
 - 시험(전부 `node scripts/frontier/shot.mjs <대본>`, `SLOT=a|b|c` 로 2~3개 나란히): `stable.steps.mjs`(자리 고정 — 단추를 하나씩 다 누르고 언어도 바꾼다) · `overflow.steps.mjs`(언어 전부 × 320px·PC) · `groups.steps.mjs`(이름 묶음) · `first_run.steps.mjs`(진짜 입력으로 첫 판부터 '다시'까지, `G=<게임> V=p|s|l|d`). 방은 `G=<게임> node scripts/setup_kit/room_online.mjs`(진짜 페이지 3장, 로컬 중계 — 게임별 환경변수는 파일 머리말). **설정 화면을 고치면 stable·overflow 는 필수, 방 단추·창을 고치면 room_online 까지**
-- 팀뽑기 가챠 기계는 미리 구운 그림이다: `scripts/blender/team_gacha.py` → `scripts/build_team_gacha.py` → `public/assets/team/`
+- 팀뽑기 가챠 기계는 미리 구운 그림이다: `scripts/blender/team_gacha.py` → `scripts/build_team_gacha.py` → `public/assets/team/` (뚜껑·모터·교반 막대는 따로 구운 층, 자리 값은 페이지의 `TG` 울타리 — 손으로 고치지 말 것)
+- **팀뽑기 가챠 방식 3가지 (2026-12-23, 운영자 요청)** — `drawMode` = `auto` 올자동 / `hand` 직접 돌리기 / `tap` 눌러서 뽑기(기본). 어느 방식이든 삼발이 막대가 계속 젓고(`GachaMachine` 의 `sa·sw·on`), 시작할 때 뚜껑이 열려 명단 순서대로 이름표 붙은 캡슐이 들어간다(`TD` 의 `fill` 장면 — 뽑는 순서를 미리 보여 주지 않으려고 명단 순서다). 직접·눌러서는 **사람이 할 때까지 기다린다**(저절로 안 넘어간다), 뽑는 중 '자동' 단추로 바꾼다. 캡슐 색 = 명단의 이름 칩 색이라 뽑히는 캡슐도 그 색을 골라 내보낸다(`M.pick`)
+  - 같이 보기: 방장이 뽑은 순간(경과 초)을 방 상태 `game.draw.tp[]` 에 적고 손님은 그 시각에 같은 캡슐을 뽑는다. 방장이 나가면 새 방장이 이어서 뽑고, 방장이 건너뛰면 남은 신호를 한꺼번에 보낸다. 다시 보기·옛 방(v1)은 올자동. LPV2 공용 블록은 고치지 않았다
+  - 시험: `ONLY=<1..8> node scripts/frontier/shot.mjs scripts/setup_kit/team.steps.mjs` · 방 `G=team WAIT=40 node scripts/setup_kit/room_online.mjs` 에 `LATE=1`(새로고침한 손님) · `DROP=1`(방장 끊김) · `SKIP=1`(방장 건너뛰기) · `PRE="drawMode='hand';syncOptUI()"`
 
 **OG 이미지.** 링크로 공유되는 모든 페이지는 내용에 맞는 OG 이미지를 갖춰야 한다. 생성기는 `scripts/gen-og-games.py`(게임별), `scripts/gen-og-main.py`(사이트 대표). 폰트는 `scripts/og-fonts/`.
 

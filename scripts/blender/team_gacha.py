@@ -4,8 +4,12 @@
 운영자: "가챠뽑기 그래픽을 대폭 개선, 조금 더 리얼하게 가챠를 뽑는 느낌, 세련되면서도 친근하게".
 캔버스 도형으로 그리던 기계·캡슐·두루마리를 전부 이 장면에서 구운 그림으로 바꾼다. 겹쳐 그리는 층마다 따로 굽는다.
 
-  body    기계 몸통(돔 뒤쪽 테 포함, 손잡이·문·유리 빼고)
-  front   돔 유리의 반사 + 앞쪽 크롬 테 + 뚜껑 — 캡슐 '위'에 덮는 층
+  body    기계 몸통(돔 뒤쪽 테 · 입구 뒤쪽 테 포함, 손잡이·문·유리 빼고)
+  front   돔 유리의 반사 + 앞쪽 크롬 테 + 입구 앞쪽 테 — 캡슐 '위'에 덮는 층
+  lid     뚜껑 + 모터(열고 닫힌다 — 교반기와 한 덩어리로 들린다)
+  knob    모터 위에서 도는 노란 바퀴 6장(홈 8개라 45도면 한 바퀴)
+  stir    교반기 축 + 허브
+  leg     교반기 다리 하나를 7.5도씩 돌린 48장 — 세 다리를 따로 그려 캡슐과 앞뒤로 겹친다
   dial    손잡이 24장(7.5도씩, 막대가 대칭이라 180도면 한 바퀴)
   flap    배출구 투명 문 5장(닫힘 → 활짝)
   caps    돔 안의 캡슐 6색 × 16각도(빛은 고정, 캡슐만 돈다)
@@ -32,7 +36,7 @@ from bpy_extras.object_utils import world_to_camera_view
 
 T0 = time.time()
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "og-assets", "team_gacha")
+OUT = os.environ.get("TG_OUT") or os.path.join(HERE, "..", "og-assets", "team_gacha")
 os.makedirs(OUT, exist_ok=True)
 SAMPLES = int(os.environ.get("TG_SAMPLES", "128"))
 PPU = int(os.environ.get("TG_PPU", "250"))      # 기계 1단위 = 몇 px
@@ -45,6 +49,9 @@ RIM_Z = 2.16                                    # 캡슐이 얹히는 바닥 = �
 DIAL_Z, DIAL_R = 1.435, 0.435
 OUT_Z, OUT_W, OUT_H = 0.545, 1.06, 0.56
 FRONT = -0.93                                   # 몸통 앞면 y
+LID_A = .56                                     # 입구가 열린 각도(꼭대기에서) — 교반기 다리가 드나들 만큼 넓다
+MOUTH_R, MOUTH_Z = DOME_R * math.sin(LID_A), DOME_Z + DOME_R * math.cos(LID_A)
+HUB_Z, TIP_Z, TIP_R = 3.36, 2.37, .545          # 교반기: 허브 높이 · 다리 끝 높이 · 다리 끝 반지름
 
 CAP_COLS = [(.80, .055, .045), (.94, .27, .02), (.96, .58, .02), (.04, .50, .22), (.02, .32, .78), (.87, .15, .40)]
 FONT = 'Pretendard-ExtraBold.otf'
@@ -261,9 +268,9 @@ def tor(R, r, loc, m, rot=(0, 0, 0)):
 
 
 def lathe(prof, m, z0=0., steps=128, half=None):
-    """(반지름, 높이) 목록을 z축으로 돌린다. half='front' 면 y<0 쪽만."""
+    """(반지름, 높이) 목록을 z축으로 돌린다. half='front' 면 y<0 쪽만, 'back' 이면 y>0 쪽만."""
     vs, fs = [], []
-    a0, a1 = (math.pi, 2 * math.pi) if half == 'front' else (0, 2 * math.pi)
+    a0, a1 = (math.pi, 2 * math.pi) if half == 'front' else (0, math.pi) if half == 'back' else (0, 2 * math.pi)
     full = half is None
     n = steps if full else steps // 2 + 1
     for i in range(n):
@@ -316,6 +323,9 @@ def stamp(key, build, M):
 RIM_R = math.sqrt(DOME_R ** 2 - (DOME_Z - RIM_Z) ** 2)
 COLLAR = [(RIM_R - .10, -.02), (RIM_R - .06, .035), (RIM_R + .02, .06), (RIM_R + .10, .045), (RIM_R + .155, -.02), (RIM_R + .16, -.075), (RIM_R + .10, -.10)]
 FLANGE = [(RIM_R + .10, -.09), (RIM_R + .23, -.10), (RIM_R + .285, -.15), (RIM_R + .29, -.24)]
+
+
+MOUTH = [(MOUTH_R + .034 * math.cos(math.tau * i / 20), .034 * math.sin(math.tau * i / 20)) for i in range(21)]
 
 
 def body():
@@ -373,23 +383,86 @@ def body():
     lathe(COLLAR, CHROME(), RIM_Z)
     # 돔 바닥(캡슐이 얹히는 회전판)
     lathe([(0, -.045), (RIM_R - .02, .0)], mat('disc', (.72, .70, .66), rough=.3, metal=.4), RIM_Z)
+    lathe(MOUTH, CHROME(), MOUTH_Z, half='back')
 
 
 def front():
     # 돔 앞 유리(앞 반구만 — 반사가 두 겹으로 겹치지 않게)
     a0 = math.asin((RIM_Z - DOME_Z) / DOME_R)
-    prof = [(DOME_R * math.cos(a0 + (math.pi / 2 - .30 - a0) * i / 60), DOME_R * math.sin(a0 + (math.pi / 2 - .30 - a0) * i / 60)) for i in range(61)]
+    prof = [(DOME_R * math.cos(a0 + (math.pi / 2 - LID_A - a0) * i / 60), DOME_R * math.sin(a0 + (math.pi / 2 - LID_A - a0) * i / 60)) for i in range(61)]
     lathe(prof, clear('glass', (.86, .97, 1.0), body=.012, edge=.60, rough=.015, ior=1.75), DOME_Z, half='front')
     # 앞쪽 크롬 테
     lathe(COLLAR, CHROME(), RIM_Z, half='front')
     lathe(FLANGE, RED(), RIM_Z, half='front')
-    # 뚜껑
-    zt = DOME_Z + DOME_R * math.cos(.30)
-    r = DOME_R * math.sin(.30)
-    lathe([(0, .245), (r * .35, .235), (r * .70, .185), (r * .98, .095), (r * 1.10, .03), (r * 1.10, 0)], RED(), zt)
-    tor(r * 1.10, .036, (0, 0, zt), CHROME())
-    cyl(.055, .10, (0, 0, zt + .28), CHROME(), bevel=.01, verts=48)
-    sph(.125, (0, 0, zt + .41), YEL())
+    # 입구 앞쪽 테
+    lathe(MOUTH, CHROME(), MOUTH_Z, half='front')
+
+
+# ════════════ 뚜껑·모터·교반기 ════════════
+LID_H = .20                                     # 뚜껑 두께
+MOT_Z = MOUTH_Z + LID_H + .02                   # 모터 바닥
+MOT_H = .235
+KNOB_Z = MOT_Z + .04 + MOT_H + .055
+
+
+def lid():
+    r, z = MOUTH_R, MOUTH_Z
+    lathe([(0, LID_H + .02), (r * .42, LID_H + .015), (r * .72, LID_H - .025), (r * .92, LID_H - .085), (r * 1.04, .075), (r * 1.075, .025), (r * 1.075, -.02), (r * 1.0, -.03)], RED(), z)
+    tor(r * 1.065, .036, (0, 0, z + .005), CHROME())
+    # 모터 — 받침 · 냉각 핀 · 윗판
+    cyl(.285, .045, (0, 0, MOT_Z + .01), CHROME(), bevel=.014)
+    cyl(.205, MOT_H, (0, 0, MOT_Z + .035 + MOT_H / 2), mat('mot', (.10, .30, .34), rough=.35, coat=.5), bevel=.01)
+    for i in range(22):
+        a = math.tau * i / 22
+        o = plate(.020, MOT_H - .03, .008, .055, (0, 0, 0), mat('fin', (.16, .42, .46), rough=.35, coat=.5), .006, 2)
+        o.matrix_world = Matrix.Translation((0, 0, MOT_Z + .035 + MOT_H / 2)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((0, -.250, 0))
+    cyl(.262, .045, (0, 0, MOT_Z + .035 + MOT_H + .012), CREAM(), bevel=.016)
+    # 앞 명판(노란 별) · 옆 단자함(불빛 자리)
+    cyl(.088, .05, (0, -.245, MOT_Z + .035 + MOT_H * .5), CREAM(), rot=(math.pi / 2, 0, 0), bevel=.012, verts=48)
+    star(.058, .026, .02, (0, -.276, MOT_Z + .035 + MOT_H * .5), YEL(), bevel=.006)
+    plate(.13, .17, .03, .14, (.285, -.16, MOT_Z + .12), CREAM(), .016, 4)
+    cyl(.026, .02, (.285, -.165, MOT_Z + .155), CHROME(), rot=(math.pi / 2, 0, 0), bevel=.004, verts=32)
+
+
+def knob_build():
+    objs = [cyl(.135, .085, (0, 0, 0), YEL(), bevel=.022), cyl(.045, .03, (0, 0, .05), RED(), bevel=.008, verts=32)]
+    for i in range(8):
+        a = math.tau * i / 8
+        objs.append(cyl(.022, .074, (.128 * math.cos(a), .128 * math.sin(a), 0), mat('yel4', (.62, .28, .01), rough=.4), bevel=.006, verts=20))
+    return objs
+
+
+def stir():
+    top = MOUTH_Z + .10
+    cyl(.044, top - HUB_Z, (0, 0, (top + HUB_Z) / 2), CHROME(), bevel=.004, verts=48)
+    cyl(.095, .15, (0, 0, HUB_Z), STEEL(), bevel=.03, verts=64)
+    tor(.092, .018, (0, 0, HUB_Z + .02), YEL())
+    sph(.070, (0, 0, HUB_Z - .085), CHROME(), seg=40)
+
+
+LEG_CZ = 2.80                                   # 다리 칸의 가운데 높이
+
+
+def leg_build():
+    a, b = Vector((.055, 0, HUB_Z - .02 - LEG_CZ)), Vector((TIP_R, 0, TIP_Z - LEG_CZ))
+    d = b - a
+    q = d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    objs = []
+
+    def along(o, u):
+        o.matrix_world = Matrix.Translation(a + d * u) @ q @ o.matrix_world
+        return o
+    objs.append(along(cyl(.043, d.length * .80, (0, 0, 0), CHROME(), bevel=.010, verts=40), .40))
+    objs.append(along(cyl(.060, .075, (0, 0, 0), YEL(), bevel=.014, verts=40), .69))
+    # 고무 주걱 — 비스듬히 틀어 캡슐을 떠올린다
+    pd = plate(.245, .40, .09, .066, (0, 0, 0), mat('padd', (.93, .92, .88), rough=.42, coat=.25), .026, 6)
+    pd.matrix_world = Matrix.Rotation(math.radians(62), 4, "Z") @ Matrix.Translation((0, -.033, 0))
+    objs.append(along(pd, .90))
+    return objs
+
+
+def leg_part(ang, off):
+    stamp('leg', leg_build, Matrix.Translation(Vector(off)) @ Matrix.Rotation(ang, 4, 'Z'))
 
 
 def dial_build():
@@ -484,7 +557,9 @@ def r_body():
               dial=px((0, y - .06, DIAL_Z)) + [round(DIAL_R * PPU, 2)],
               out=px((0, FRONT - .03, OUT_Z)) + [round(OUT_W * PPU, 2), round(OUT_H * PPU, 2)],
               hinge=px((0, FRONT - .10, OUT_Z + OUT_H / 2 - .02)), lip=px((0, FRONT - .16, OUT_Z - OUT_H / 2 + .04))[1],
-              coin=px((.695, y - .04, 1.42)), foot=px((0, -.9, 0))[1], top=px((0, 0, DOME_Z + DOME_R * math.cos(.30) + .54))[1])
+              coin=px((.695, y - .04, 1.42)), foot=px((0, -.9, 0))[1], top=px((0, 0, KNOB_Z + .06))[1],
+              mouth=px((0, 0, MOUTH_Z)) + [round(MOUTH_R * PPU, 2)], led=px((.285, -.175, MOT_Z + .155)), knob=px((0, 0, KNOB_Z)),
+              hub=px((0, 0, HUB_Z)), tip=[round(TIP_R * PPU, 2), px((0, 0, TIP_Z))[1]], legC=px((0, 0, LEG_CZ)))
     shoot(sc, 'body')
 
 
@@ -492,6 +567,18 @@ def r_front():
     sc = machine_scene()
     front()
     shoot(sc, 'front')
+
+
+def r_lid():
+    sc = machine_scene()
+    lid()
+    shoot(sc, 'lid')
+
+
+def r_stir():
+    sc = machine_scene()
+    stir()
+    shoot(sc, 'stir')
 
 
 def grid(cols, rows, cell_u, ppu, tilt, fn, name, samples=None):
@@ -520,6 +607,20 @@ def r_dial():
 def r_flap():
     grid(len(FLAP_A), 1, FLAP_U, PPU, TILT, lambda i, off: flap_part(math.radians(FLAP_A[i]), (off[0], off[1], off[2] + .45)), 'flap')
     save_meta(flapN=len(FLAP_A), flapCell=round(FLAP_U * PPU, 2), flapHinge=round((FLAP_U / 2 - .45) * PPU, 2))
+
+
+KNOB_N, KNOB_U = 6, .40
+LEG_N, LEG_COLS, LEG_U, LEG_PPU = 48, 8, 1.36, 180 / 250
+
+
+def r_knob():
+    grid(KNOB_N, 1, KNOB_U, PPU, TILT, lambda i, off: stamp('knob', knob_build, Matrix.Translation(Vector(off)) @ Matrix.Rotation(math.tau / 8 * i / KNOB_N, 4, 'Z')), 'knob')
+    save_meta(knobN=KNOB_N, knobCell=round(KNOB_U * PPU, 2))
+
+
+def r_leg():
+    grid(LEG_COLS, LEG_N // LEG_COLS, LEG_U, PPU * LEG_PPU, TILT, lambda i, off: leg_part(math.tau * i / LEG_N, off), 'leg', samples=max(48, SAMPLES // 2))
+    save_meta(legN=LEG_N, legCols=LEG_COLS, legCell=round(LEG_U * PPU * LEG_PPU, 2), legU=round(LEG_U * PPU, 2))
 
 
 CAPS_A, CAPS_U = 16, 2.16
@@ -652,7 +753,7 @@ def r_bg():
     shoot(sc, 'bg')
 
 
-ALL = dict(body=r_body, front=r_front, dial=r_dial, flap=r_flap, caps=r_caps, hero=r_hero, scroll=r_scroll, bg=r_bg)
+ALL = dict(body=r_body, front=r_front, lid=r_lid, knob=r_knob, stir=r_stir, leg=r_leg, dial=r_dial, flap=r_flap, caps=r_caps, hero=r_hero, scroll=r_scroll, bg=r_bg)
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for nm in (argv[0].split(',') if argv else list(ALL)):
