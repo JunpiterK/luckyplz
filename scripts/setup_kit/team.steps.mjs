@@ -33,7 +33,7 @@ export default async function(p){
     ok(await E(`document.querySelectorAll('#modeRow .selected').length===1&&drawMode==='tap'`),'뽑는 방식 3가지 · 처음엔 눌러서 뽑기');
     await press('#startBtn');ok(await E(`TD.running&&TD.phase==='fill'&&TD._m().c.length===0`),'빈 기계에 캡슐을 넣는 장면부터');
     const T0=Date.now();await p.waitFor('TD._dial().wait',9000);ok(await E(`TD._m().c.length===NM.names().length&&TD._m().lift===0`),'모두 들어가고 뚜껑이 닫혔다',(Date.now()-T0)+'ms');
-    const a0=await E('TD._m().sa');await p.sleep(2600);const a1=await E('TD._m().sa');ok(a1-a0>2.5,'안 눌러도 교반기는 계속 젓는다',+(a1-a0).toFixed(1)+'rad');ok(await E('TD.landed===0&&TD._dial().wait'),'누를 때까지 기다린다(저절로 안 넘어간다)');
+    const a0=await E('TD._m().sa');await p.sleep(2600);const a1=await E('TD._m().sa');ok(a1-a0>8,'안 눌러도 교반기는 계속 젓는다(2.6초에 두 바퀴 가까이)',+(a1-a0).toFixed(1)+'rad');ok(await E('TD.landed===0&&TD._dial().wait'),'누를 때까지 기다린다(저절로 안 넘어간다)');
     const ms=await poke();ok(ms<1600,'톡 누르면 캡슐이 바로 나온다',ms+'ms');await p.waitFor('TD.landed>=1',9000);ok(true,'첫 사람이 판에 적힌다');
     await poke();await p.waitFor('TD.landed>=2',9000);ok(await E('TD.landed===2'),'한 번에 한 명씩');
     await press('.tg-auto');ok(await E('TD.auto'),"뽑는 중에 '자동' 켜기");await p.waitFor('TD.landed>=4',16000);ok(true,'켜면 저절로 이어진다');
