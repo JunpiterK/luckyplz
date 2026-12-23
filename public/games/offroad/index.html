@@ -7992,7 +7992,7 @@ const track=(name,p)=>{try{window.LpTrack?.(name,{game:'offroad',...p});}catch(_
 const seconds=ms=>(ms/1000).toFixed(2);
 const say=(key,vars)=>L(key).replace(/\{(\w+)\}/g,(all,k)=>vars[k]??all);
 const readStore=key=>{try{const v=JSON.parse(localStorage.getItem(key));return v&&typeof v==='object'&&!Array.isArray(v)?v:null;}catch(_){return null;}};
-const writeStore=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v));}catch(_){}};
+const writeStore=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v));return true;}catch(_){return false;}};
 // Names come from other people's links and rooms: no control or direction marks, no long tails.
 const plainName=(s,max=12)=>[...String(s||'').normalize('NFKC').replace(/\p{C}/gu,'').replace(/\s+/g,' ').trim()].slice(0,max).join('');
 
@@ -8331,7 +8331,7 @@ function packCar(c){
 function mpSendState(force){
   if(!G.online || !K || !K.room || (G.screen !== 'race' && G.screen !== 'count')) return;
   const me = G.cars[G.mySlot]; if(!me || me.isBot || me.retired) return;
-  const now = performance.now();if(me.finished&&!isMpHost()&&!K.S()?.game?.fin?.[me.id]&&now-(me.lastFinish||0)>1100){me.lastFinish=now;mpSendFinish(me.finishMs);}
+  const now = performance.now();mpRepeatFinish(me,now);
   const minGap = Object.keys(RTC.peers).length >= 8 ? 60 : 50;
   if(!force && now - mpLastSendAt < minGap) return;
   mpLastSendAt = now; fastBroadcast({ r:mpRound,k:'s', d: packCar(me) });
@@ -8354,6 +8354,7 @@ function applyNetPacket(arr, rxAt, sender){
     if(advance===0||advance>=32768)return;
   }else{c.netBuf.length=0;c.netNitro=undefined;}
   c.netSession=session;c.netSeq=seq;
+  if(!(arr[9]&16))c.racingAt=raceClock();
   // Keep pre-launch positions out of the interpolation buffer once the driver reports the hop.
   const jumpAt=Number.isFinite(arr[18])?arr[18]:-1;
   if(jumpAt>(c.netJumpAt??-1))c.netBuf.length=0;
@@ -8458,6 +8459,19 @@ function mpClaimPickup(pkId,c,lap){try{K.room.x('cl',{r:mpRound,id:pkId,s:c.slot
 function mpConfirmPickup(){gearSave();}
 function mpSendFinish(ms){ if(!K||!K.room) return; if(isMpHost()) mpHostRecordFinish(K.me.pid, ms); else try{ K.room.x('fin', { r: mpRound, ms }); }catch(_){} }
 
+// Until the room has my time I keep telling it, also when I have become the host myself since I crossed the line.
+function mpRepeatFinish(me,now=performance.now()){
+  if(!me?.finished||me.isBot||K.S()?.game?.fin?.[me.id]||now-(me.lastFinish||0)<=1100)return;
+  me.lastFinish=now;mpSendFinish(me.finishMs);
+}
+// Every device keeps the finishes it hears, so the next host can record one the last host never did.
+// A reported time cannot be older than the last packet in which that truck was still racing. A host that
+// reloaded has heard nothing since heardAt.
+function mpRecordTold(c){
+  if(!(c.toldMs>=0)||c.retired||K.S()?.game?.fin?.[c.id]||G.raceElapsed<=12||!(c.lap>=G.lapsTotal||c.cp>=6&&c.lap>=G.lapsTotal-1))return;
+  mpHostRecordFinish(c.id,Math.max(c.toldMs,(c.racingAt??G.heardAt??c.toldAt)-G.raceStartAt-1200));
+}
+
 function mpSnapKey(){ return K && K.room && K.room.code ? ('lp_offroad_snap_arena4_' + K.room.code) : null; }
 function mpSaveSnap(force){
   try{
@@ -8465,7 +8479,7 @@ function mpSaveSnap(force){
     const now = performance.now(); if(!force && now - mpLastSnapAt < 900) return; mpLastSnapAt = now;
     const me = G.cars[G.mySlot]; if(!me || me.isBot) return;
     const key = mpSnapKey(); if(!key) return;
-    localStorage.setItem(key, JSON.stringify({ r: mpRound, pid: K.me.pid, t: Date.now(), x: me.x, y: me.y, ang: me.ang, lap: me.lap, cp: me.cp, spIdx: me.spIdx, driverAway:localAway,lastAction:localAct,nitro: me.nitro, fin: me.finished, fms: me.finishMs }));
+    localStorage.setItem(key, JSON.stringify({ r: mpRound, pid: K.me.pid, t: Date.now(), x: me.x, y: me.y, ang: me.ang, lap: me.lap, cp: me.cp, spIdx: me.spIdx, at:raceClock(), driverAway:localAway,lastAction:localAct,nitro: me.nitro, fin: me.finished, fms: me.finishMs }));
   }catch(_){}
 }
 function mpLoadSnap(round){
@@ -8802,7 +8816,7 @@ function mpRender(Sk){
     return;
   }
   const g = Sk.game;
-  if(G._hostRole!==isMpHost()){if(isMpHost()&&g.r===mpRound){for(const p of leases.values()){p.seen=p.act=raceClock();p.away=0;}G._restoreGear=true;gearSeen=-1;}G._hostRole=isMpHost();for(const c of G.cars)if(c.isBot)c.isRemote=!G._hostRole;}
+  if(G._hostRole!==isMpHost()){if(isMpHost()&&g.r===mpRound){for(const p of leases.values()){p.seen=p.act=raceClock();p.away=0;}for(const c of G.cars)if(!c.isMe&&!g.fin?.[c.id])c.finished=false;G._restoreGear=true;gearSeen=-1;}G._hostRole=isMpHost();for(const c of G.cars)if(c.isBot)c.isRemote=!G._hostRole;}
   const openingRound=g.r!==mpRound;
   if(openingRound){
     mpRound = g.r; mpResShown = 0;
@@ -8822,7 +8836,7 @@ function mpRender(Sk){
     G.mySlot = mySlot; resetRoundRules();G._restoreGear=!!g.gear;placeGrid(G.track,G.cars,g.gridOrder); requestRaceArt();CAM.ready=false;
     G.raceStartAt = g.startAt; G.raceElapsed = 0; G.countVal = 4;
 
-    const sn = mpLoadSnap(g.r);
+    const sn = mpLoadSnap(g.r);G.heardAt=Number.isFinite(sn?.at)?sn.at:undefined;
     if(sn && [sn.x,sn.y,sn.ang].every(Number.isFinite) && mySlot >= 0 && g.st === 'race'){
       const me = G.cars[mySlot];
       localAct=sn.lastAction||localAct;localAway=sn.driverAway||0;if(localAway&&raceClock()-localAway>=awayLimit())retire(me,'away');else if(localAway&&!document.hidden){localAway=0;localAct=raceClock();}
@@ -8854,7 +8868,7 @@ function mpOnX(k, d, from){
   if(k === 'rtc'){ rtcSignal(d, from); return; }
   if(k === 'f'){ mpOnFastMsg(d, from); return; }
   if(k === 'pl' && from==null && Array.isArray(d.list) && d.list.length){ mpTourList = d.list.map(x => (+x || 0) % COURSES.length); syncMpDock(); if($('mpCfgOv').classList.contains('show')) renderMpCfg(); return; }
-  if(k === 'fin' && isMpHost() && from && d.r === mpRound){ const c=G.cars.find(c=>c.id===from);if(c&&!c.retired&&Number.isFinite(d.ms)&&G.raceElapsed>12&&(c.lap>=G.lapsTotal||c.cp>=6&&c.lap>=G.lapsTotal-1))mpHostRecordFinish(from, Math.max(d.ms,K.room.clock()-G.raceStartAt-1200)); return; }
+  if(k === 'fin' && from && d.r === mpRound){ const c=G.cars.find(c=>c.id===from);if(c&&!c.isMe&&Number.isFinite(d.ms)&&d.ms>=0){c.toldMs=d.ms;c.toldAt??=raceClock();if(isMpHost())mpRecordTold(c);} return; }
 }
 function mpOnLeave(why, o){
   G._hostRole=null;
@@ -8862,11 +8876,33 @@ function mpOnLeave(why, o){
   directoryUnhost();mpClearSnap(); rtcReset(); G.online = false; mpRound = 0; G.screen = 'menu'; SND.stopEngine();
   try{ const u = new URL(location.href); if(u.searchParams.has('r')){ u.searchParams.delete('r'); history.replaceState(null,'',u.pathname+u.search); } }catch(_){}
   showOv('menuOv');
-  if(!(o && o.shown) && why === 'closed') toast('Room closed', 2200);
+  if(!(o && o.shown) && why === 'closed') toast(L('roomClosed'), 2200);
 }
 
 /* ════════════ 11. MAIN 60FPS GAME LOOP ════════════ */
+// A slow phone draws fewer pictures, but its truck drives in real time: a long frame is driven in several short steps.
+// After a real stall (a call, another tab) only the last quarter of a second is driven.
+const PHYSICS_STEP=.035,LONGEST_FRAME=.25;
 let lastTs = 0;
+// One step of driving. now and ts are the race clock and the page clock at the end of the step.
+function driveStep(tr,dt,now,ts){
+  G.raceElapsed = Math.max(0, (now - G.raceStartAt) / 1000);
+  for(const c of G.cars){
+    if(c.retired)continue;
+    if(c.isRemote) stepRemoteInterp(c, tr, dt, ts);
+    else {
+      if(G.rule==='items'){
+        const from=c.pickupFrom??={};
+        from.x=c.x;from.y=c.y;from.z=c.z;from.k=c.spIdx;from.lap=c.lap;from.ang=c.ang;from.valid=true;
+      }
+      if(c.isBot) stepAI(c, tr, dt);
+      stepCarPhysics(c, tr, dt, now, ts);
+      if(G.online&&c.isBot&&c.finished&&isMpHost()&&!K.S().game.fin?.[c.id])mpHostRecordFinish(c.id,c.finishMs);
+    }
+  }
+  resolveCollisions(now); checkPickups();
+  if(!G.online){ const me = G.cars[G.mySlot]; if(G.road)roadTick(dt);else if(me && (me.finished||me.retired)) finishSoloRace(); }
+}
 function loop(ts){
   requestAnimationFrame(loop);
   if(!document.hidden && (checkRaceGraphics||G.track?.graphicsLost) && !ctx.isContextLost?.()){
@@ -8881,22 +8917,22 @@ function loop(ts){
     if(soloPausedAt)render(soloPausedAt);
   }
   if(!lastTs) lastTs = ts;
-  const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+  const spent = Math.min(LONGEST_FRAME, Math.max(0.001, (ts - lastTs) / 1000)), dt = Math.min(0.05, spent);
   lastTs = ts;
   const clkNow = G.online && K && K.room ? K.room.clock() : soloClock(ts);
   BGM.sync();
   if(soloPausedAt)return;
 
-  if(G.shake > 0) G.shake = Math.max(0, G.shake - dt * 16);
+  if(G.shake > 0) G.shake = Math.max(0, G.shake - spent * 16);
   for(let i = G.parts.length - 1; i >= 0; i--){
-    const p = G.parts[i]; p.life += dt;
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + (p.vz || 0) * dt);
-    if(p.kind !== 'puff') p.vz = (p.vz || 0) - 240 * dt;
-    const drag=p.kind==='puff'?Math.exp(-3.8*dt):.94;
+    const p = G.parts[i]; p.life += spent;
+    p.x += p.vx * spent; p.y += p.vy * spent; p.z = Math.max(0, p.z + (p.vz || 0) * spent);
+    if(p.kind !== 'puff') p.vz = (p.vz || 0) - 240 * spent;
+    const drag=p.kind==='puff'?Math.exp(-3.8*spent):.94;
     p.vx*=drag;p.vy*=drag;
     if(p.life >= p.max) G.parts.splice(i, 1);
   }
-  for(let i = G.floats.length - 1; i >= 0; i--){ G.floats[i].life += dt; if(G.floats[i].life >= G.floats[i].max) G.floats.splice(i, 1); }
+  for(let i = G.floats.length - 1; i >= 0; i--){ G.floats[i].life += spent; if(G.floats[i].life >= G.floats[i].max) G.floats.splice(i, 1); }
 
   if(G.screen === 'count'){
     if(G.road?.ghost?.plan&&CAM.ready)driveGhost(G.road,6);
@@ -8909,28 +8945,16 @@ function loop(ts){
   } else if(G.screen === 'race'){
     G.raceElapsed = Math.max(0, (clkNow - G.raceStartAt) / 1000);
     syncControlsToCar();
-    const tr = G.track;
+    const tr = G.track,steps=Math.ceil(spent/PHYSICS_STEP-1e-6),step=spent/steps;
     raceTick(dt);
-    for(const c of G.cars){
-      if(c.retired)continue;
-      if(c.isRemote) stepRemoteInterp(c, tr, dt, ts);
-      else {
-        if(G.rule==='items'){
-          const from=c.pickupFrom??={};
-          from.x=c.x;from.y=c.y;from.z=c.z;from.k=c.spIdx;from.lap=c.lap;from.ang=c.ang;from.valid=true;
-        }
-        if(c.isBot) stepAI(c, tr, dt);
-        stepCarPhysics(c, tr, dt, clkNow, ts);
-        if(G.online&&c.isBot&&c.finished&&isMpHost()&&!K.S().game.fin?.[c.id])mpHostRecordFinish(c.id,c.finishMs);
-      }
+    for(let left=steps-1;left>=0;left--){
+      driveStep(tr,step,clkNow-left*step*1000,ts-left*step*1000);
+      if(G.screen!=='race')break;
     }
-    resolveCollisions(clkNow); checkPickups();
     if(puddles.length)for(const c of G.cars)emitPuddleDrops(c,clkNow);
     updateHoverAudio(clkNow);
-    if(!G.online || isMpHost()){ G.pickupTimer -= dt; if(G.pickupTimer <= 0){ spawnPickup(false); G.pickupTimer = 2.4 + rng() * 1.4; } }
-    if(!G.online){ const me = G.cars[G.mySlot]; if(G.road)roadTick(dt);else if(me && (me.finished||me.retired)) finishSoloRace(); }
-  
-    else { mpSendState(false); mpSendBots(); mpSaveSnap(false); }
+    if(!G.online || isMpHost()){ G.pickupTimer -= spent; if(G.pickupTimer <= 0){ spawnPickup(false); G.pickupTimer = 2.4 + rng() * 1.4; } }
+    if(G.online){ mpSendState(false); mpSendBots(); mpSaveSnap(false); }
     const me = G.cars[G.mySlot];
     SND.updateEngine(
       me ? Math.min(1.25, Math.hypot(me.vx, me.vy) / (275*RACE_PACE)) : 0,
@@ -9791,6 +9815,7 @@ raceMode:['진행 방식','Format','形式','赛制'],firstTrack:['첫 코스','
 helpPublic:['목록에 공개되어 누구나 참가할 수 있어요.','Anyone can find and join this room.','一覧から誰でも参加できます。','任何人都可以从大厅加入。'],
 helpNamed:['정확한 방 제목과 비밀번호를 아는 사람만 참가해요.','Share the exact title and PIN with your friends.','部屋名と暗証番号を友達に伝えましょう。','请与好友分享完整房名和密码。'],
 helpHidden:['목록에 표시되지 않아요. 초대 링크·QR·방 코드로 참가해요.','Unlisted. Share the invite link, QR or room code.','非掲載。リンク・QR・コードで招待できます。','不列入大厅。通过链接、二维码或房间码邀请。'],
+roomClosed:['방이 닫혔어요','Room closed','ルーム終了','房间已关闭'],
 needTwo:['연결된 참가자 2명이 필요합니다. 대기실에서 다시 모일 수 있어요.','Two connected racers required. Return to the lobby to invite more.','接続中の参加者が2人必要です。','至少需要两名在线车手。'],
 leaveRace:['방장을 넘기고 경기를 나갈까요?','Pass hosting and leave this race?','ホストを譲って退出しますか？','移交房主并退出比赛？'],exit:['나가기','Leave','退出','退出'],retry:['잠시 후 다시 시도해 주세요.','Please try again.','もう一度お試しください。','请再试一次。'],
 rules:['경기 규칙','Race rules','レースルール','比赛规则'],clean:['노템전','Pure racing','アイテムなし','无道具'],items:['아이템전','Item battle','アイテム戦','道具赛'],ai:['AI 난이도','AI level','AIレベル','AI 难度'],engine:['엔진 음량','Engine volume','エンジン音量','引擎音量'],guide:['아이템 · 주행 안내','Items and driving tips','アイテム・走行ガイド','道具与驾驶指南'],done:['선택 완료','Done','決定','完成'],next:['다음 경기 규칙','Next race rules','次のレース','下一场规则'],browse:['방 찾기','Find rooms','部屋を探す','查找房间'],public:['공개 대기실','Public rooms','公開ルーム','公开房间'],named:['제목 검색 + 비밀번호','Exact title + PIN','部屋名＋暗証番号','房名＋密码'],hidden:['초대 전용 · QR / 코드','Invite only · QR / code','招待限定 · QR / コード','仅邀请 · QR / 房间码'],access:['공개 범위','Visibility','公開範囲','可见范围'],title:['방 제목','Room title','部屋名','房间名'],pin:['비밀번호 (숫자 4자리)','4-digit PIN','暗証番号（数字4桁）','4位数字密码'],continue:['닉네임 선택 후 만들기','Continue to nickname','名前を選んで作成','设置昵称后创建'],filter:['원하는 경기','Race filter','ルール選択','筛选规则'],any:['모든 경기','All races','全ルール','所有规则'],find:['제목으로 찾기','Find by title','部屋名検索','按名称查找'],empty:['참가 가능한 방이 없습니다.','No rooms available.','参加できる部屋はありません。','暂无可加入的房间。'],network:['대기실 연결에 실패했습니다. 다시 열어 주세요.','Room directory unavailable. Reopen to retry.','再接続してください。','请重新连接。'],searching:['대기실 확인 중…','Checking rooms…','検索中…','正在查找…'],need:['방 제목과 네 자리 비밀번호를 확인해 주세요.','Check the room title and four-digit PIN.','部屋名と暗証番号を確認してください。','请检查房间名及四位密码。'],repair:['침수 수리','Engine repair','浸水修理','涉水维修'],ret:['리타이어 · 관전 중','Retired · spectating','リタイア・観戦中','已退赛 · 观战中'],idle:['조작하면 계속 주행','Steer to stay in the race','操作して走行を継続','操作以继续比赛'],tips:['깊은 물은 가장자리가 얕습니다. 자동 가속만 켜 두면 20초 후 리타이어합니다. 경기 중 화면 이탈은 방장 60초, 참가자 10초까지입니다. 싱글플레이는 화면을 벗어나면 멈춥니다. 돌아와서 RESUME을 누르면 이어집니다.','Use the shallow edges of fords. Auto-gas alone retires after 20 s. During a race the host has 60 s to return and guests have 10 s. Solo play pauses when you leave. Press RESUME when you return.','水たまりの縁は浅めです。自動加速のみは20秒でリタイア。対戦中の離席はホスト60秒、参加者10秒まで。ソロでは画面を離れると一時停止します。戻ったらRESUMEを押して再開します。','水坑边缘较浅。仅自动加速20秒将退赛。比赛中房主可离开60秒，玩家10秒。单人模式切换到后台时会暂停，回来后按 RESUME 继续。']};
@@ -10523,7 +10548,8 @@ function resetRoundRules(){bursts=[];clearAutoAim();clearTimeout(bagWake);G.roun
  pickupSeq=0;pickupReceipts=[];pickupEffects=[];puddles=[];G.supply={publicAt:0,catchupAt:null,lastSlot:null};
  pendingTrapPlacement=null;
  rallySampleAt=rallySaveAt=0;rallySupplyDirty=false;
- const now=G.online?(K?.S()?.game?.startAt||raceClock()):raceClock()+2600;
+ // After a reload in the middle of a race the idle clocks start now. Counted from the start, everyone would be out at once.
+ const now=G.online?Math.max(K?.S()?.game?.startAt||0,raceClock()):raceClock()+2600;
  localAct=now;localCount=0;localAway=document.hidden?now:0;leaseRound=G.online?K.room.code+'/'+mpRound:'solo';
  for(const c of G.cars){
    c.pickupLaps={};c.pickupClaims?.clear();delete c.boostAt;delete c.boostFrom;
@@ -11691,7 +11717,7 @@ function checkLeases(now){
   const p=leases.get(v.id);if(!p)continue;p.act=creditStop(v,now,p.act,p.idleCheck??p.act);p.idleCheck=now;
   if((p.away&&now-p.away>=10000)||now-p.seen>=10000)retire(v,'away');else if(!p.away&&now-p.act>=20000)retire(v,'idle');}
 }
-function pulse(){if(G.screen!=='race')return;const now=raceClock();checkLeases(now);if(G.online&&!isMpHost()&&G.cars[G.mySlot]&&!G.cars[G.mySlot].finished&&!G.cars[G.mySlot].retired){
+function pulse(){if(G.screen!=='race')return;const now=raceClock();checkLeases(now);if(G.online){mpRepeatFinish(G.cars[G.mySlot]);if(isMpHost())for(const c of G.cars)if(!c.isMe&&!c.isBot)mpRecordTold(c);}if(G.online&&!isMpHost()&&G.cars[G.mySlot]&&!G.cars[G.mySlot].finished&&!G.cars[G.mySlot].retired){
  K.room.x('driverPulse',{r:mpRound,seq:localCount,away:!!localAway});}lastPulse=now;}
 const soloPauseDialog=$('soloPause');
 soloPauseDialog.addEventListener('cancel',e=>e.preventDefault());
@@ -12301,8 +12327,8 @@ const starRow=(n,all=3)=>'★'.repeat(n)+'<i>'+'★'.repeat(all-n)+'</i>';
 /* ── What this device remembers ── */
 const ROAD_SAVE='lp_offroad_career_v1',ROAD_GHOSTS='lp_offroad_ghost_v1';
 const countOf=(v,max=1e6)=>Number.isFinite(v)?Math.max(0,Math.min(max,Math.floor(v))):0;
-const career=(()=>{
-  const raw=readStore(ROAD_SAVE)||{},c={v:1,ev:{},xp:{},skin:'plain',flame:'basic',day:{n:0,last:0,on:0,s:0,b:0},seen:[],race:''};
+function readCareer(raw){
+  const c={v:1,ev:{},xp:{},skin:'plain',flame:'basic',day:{n:0,last:0,on:0,s:0,b:0},seen:[],race:''};
   for(const e of ROAD_EVENTS){const o=raw.ev?.[e.id];if(o)c.ev[e.id]={s:countOf(o.s,7),b:countOf(o.b),n:countOf(o.n)};}
   for(const v of VEHICLES)if(raw.xp?.[v.id])c.xp[v.id]=countOf(raw.xp[v.id]);
   if(LOOK_SKINS.some(s=>s.id===raw.skin))c.skin=raw.skin;
@@ -12311,8 +12337,17 @@ const career=(()=>{
   if(Array.isArray(raw.seen))c.seen=raw.seen.filter(s=>typeof s==='string').slice(0,99);
   if(typeof raw.race==='string')c.race=raw.race.slice(0,60);
   return c;
-})();
-const saveCareer=()=>writeStore(ROAD_SAVE,career);
+}
+const career=readCareer(readStore(ROAD_SAVE)||{});
+// Another tab may have raced since this one last looked. Every change starts from what is stored now, so neither tab
+// writes over the other. If the last save did not go through, this tab holds the newer copy and keeps it.
+let careerKept=true;
+function syncCareer(){const raw=careerKept&&readStore(ROAD_SAVE);if(raw)Object.assign(career,readCareer(raw));}
+const saveCareer=()=>{careerKept=writeStore(ROAD_SAVE,career);};
+window.addEventListener('storage',e=>{
+  if(e.key!==ROAD_SAVE&&e.key!==DAY_FRIENDS)return;
+  syncCareer();renderRoadCard();renderRoad();
+});
 const eventStars=e=>bits(career.ev[e.id]?.s||0);
 const roadStars=()=>ROAD_EVENTS.reduce((n,e)=>n+eventStars(e),0);
 const legOpen=l=>roadStars()>=ROAD[l].need;
@@ -12407,7 +12442,7 @@ function readDayLink(raw){
 }
 let dayBook=null;
 function dayFriends(e){
-  dayBook??=readStore(DAY_FRIENDS)||{};
+  dayBook=readStore(DAY_FRIENDS)||dayBook||{};
   if(e.over||dayBook.d!==e.day||!Array.isArray(dayBook.f))return [];
   return dayBook.f.map(f=>({n:plainName(f?.n),v:f?.v})).filter(f=>f.n&&dayFits(e,f.v)).sort((a,b)=>dayOrder(e,a.v,b.v)).slice(0,8);
 }
@@ -12441,6 +12476,7 @@ function dayLeft(){const m=Math.floor((DAY_MS-Date.now()%DAY_MS)/6e4);return Mat
 let roadPick=null,roadLeg=0,roadFrom='menuOv';
 const nextStop=()=>ROAD_EVENTS.find(e=>eventOpen(e)&&!(career.ev[e.id]?.n))||ROAD_EVENTS.find(e=>eventOpen(e)&&eventStars(e)<3)||ROAD_EVENTS[0];
 function openRoad(e){
+  syncCareer();
   if(e?.over)e=dailyEvent();
   roadPick=e||(roadPick&&!roadPick.daily&&eventStars(roadPick)<3&&eventOpen(roadPick)?roadPick:nextStop());
   if(!roadPick.daily)roadLeg=roadPick.leg;
@@ -12448,7 +12484,7 @@ function openRoad(e){
   $('roadInfo').querySelector('.ri-go')?.focus({preventScroll:true});
 }
 function unseenLooks(){return ownedLooks().filter(l=>!career.seen.includes(l.join(':')));}
-function markLooksSeen(){const n=unseenLooks();if(!n.length)return;career.seen.push(...n.map(l=>l.join(':')));saveCareer();}
+function markLooksSeen(){syncCareer();const n=unseenLooks();if(!n.length)return;career.seen.push(...n.map(l=>l.join(':')));saveCareer();}
 const nextGift=(list,n)=>list.find(g=>g[0]>n);
 function paintLook(canvas,kind,index){
   const w=canvas.width,h=canvas.height,g=canvas.getContext('2d');
@@ -12754,6 +12790,7 @@ function drawGhost(o,pt){
 
 /* ── Results ── */
 function finishRoad(){
+  syncCareer();
   const R=G.road,e=R.ev,me=G.cars[G.mySlot],kind=e.kind,ms=me.finishMs,sorted=G.cars.slice().sort((a,b)=>b.progress-a.progress);
   const place=me.cut||sorted.indexOf(me)+1,quit=me.retired&&!me.cut,fast=ms>0&&ms<=lapTarget({...e,laps:e.laps||1});
   const value=quit?0:lowIsBest(e)?ms:kind==='knock'?0:R.score;
@@ -12847,7 +12884,7 @@ function countRace(row){
   $('resXp').hidden=true;$('resRoad').hidden=true;$('resOv').classList.remove('road');delete $('btnResSend').dataset.road;
   const c=G.cars[G.mySlot];if(!row||!c||row.retired||!row.finishMs)return;
   const key=G.online?K.room.code+'/'+mpRound:'s'+Math.round(G.raceStartAt)+'/'+row.finishMs;
-  if(career.race===key)return;career.race=key;
+  syncCareer();if(career.race===key)return;career.race=key;
   const was=career.xp[c.veh.id]||0;gainXp(c.vIdx,10+(row.rank===1?5:0));saveCareer();renderXpLine(c.vIdx,was);
 }
 function sendDaily(e){
@@ -12861,6 +12898,7 @@ function sendDaily(e){
 let lookTry=null;
 const showLook=kind=>lookTry?.[0]===kind?lookIndex(lookList(kind),lookTry[1]):wornLook(kind);
 function wearLook(kind,id){
+  syncCareer();
   if(!lookOwned(kind,id))return;
   career[kind]=id;if(!career.seen.includes(kind+':'+id))career.seen.push(kind+':'+id);
   saveCareer();if(kind==='skin'&&id!=='plain')truckArt(G.myVeh,'map');mpSendLook();

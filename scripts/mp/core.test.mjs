@@ -76,6 +76,22 @@ function stats(N, lat, trials, seed) {
     ok('RP1', JSON.stringify(a) === '[true,false,true,true,false,false]' && !seen0 && !seen1 && take && seen2 && JSON.stringify(b) === '[true,false,true,true,false]',
         'replay window: new/dup/late-in-window/out-of-window; replaySeen is read-only; restored floor rejects everything ≤ saved lastC', { a, peek: [seen0, seen1, take, seen2], floor: b });
 }
+/* TK1 — 남의 승계 선언을 받아들이는 때. 유예가 있는 방(오프로드 경기 중 60초 · 숨긴 방장의 대기실 5분)은 유예가 끝나는 때가
+   기기마다 조금씩 달라, 거의 다 기다린 기기도 첫 승계를 받아들여야 한다. 아직 방장이 들리는 기기는 무시한다. */
+{
+    const at = (gameId, phase, hostHidden, quietSec, wd = 0) => {
+        const r = Object.create(T.Room.prototype);
+        Object.assign(r, { gameId, _S: { gameId, phase, roster: [] }, _hostHidden: hostHidden, _wd: wd, _lastHostAt: Date.now() - quietSec * 1000 });
+        return r._takeoverDue();
+    };
+    const got = [
+        at('offroad', 'playing', false, 59.5), at('offroad', 'playing', true, 59.5), at('offroad', 'playing', false, 30), at('offroad', 'playing', true, 1),
+        at('offroad', 'lobby', false, 299), at('offroad', 'lobby', false, 120), at('yacht', 'lobby', true, 299), at('yacht', 'lobby', true, 60),
+        at('yacht', 'playing', false, 19), at('yacht', 'playing', false, 21, 2), at('yacht', 'playing', false, 3)
+    ];
+    ok('TK1', JSON.stringify(got) === '[true,true,false,false,true,false,true,false,false,true,false]',
+        'takeover accepted when the host grace is nearly over or the watchdog says so, never while the host is heard', got);
+}
 /* Both turn start paths publish a round number to peers through JSON. */
 vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'public', 'js', 'lpRoomsTurn.js'), 'utf8'), { filename: 'lpRoomsTurn.js' });
 for (const method of ['start', 'startGame']) {

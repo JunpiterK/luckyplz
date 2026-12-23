@@ -1109,6 +1109,30 @@
         var ref = Math.max(this._wakeAt || 0, this._netOkAt && this._netDownAt ? this._netOkAt : 0);
         return !!ref && now() - ref < win;
     };
+    /* 방장 신호가 끊긴 지 얼마나 됐나(ms) — 내가 깨어나거나 다시 연결된 뒤부터 잰다 */
+    Room.prototype._hostQuiet = function (t) {
+        return (t || now()) - Math.max(this._lastHostAt, this._wakeAt || 0, this._netDownAt ? (this._netOkAt || 0) : 0);
+    };
+    // A suspended host cannot send heartbeats. Preserve the invitation code and
+    // leave the current host in charge during normal messenger interruptions.
+    // Host leaving on purpose (close / transferHost) arrives as a message and is handled
+    // outside this watchdog, so the grace below only covers a silent (suspended) host.
+    // offroad: any silence in its waiting room. Other games: only when the host's last heartbeat
+    // said its page was hidden (messenger / invite trip) - a visible host that went silent is a
+    // real crash and keeps the normal ~30s takeover.
+    Room.prototype._hostGrace = function () {
+        var S = this._S; if (!S) return 0;
+        if (this.gameId === 'offroad') return graceLobby(S) ? OR_AWAY : (S.phase === 'playing' || S.phase === 'starting' ? 60000 : 0);
+        return graceLobby(S) && this._hostHidden ? OR_AWAY : 0;
+    };
+    /* 남의 승계 선언을 받아들일 만큼 방장이 조용했나. 유예 중에는 _wd 가 0 에 머물고, 유예가 끝나는 때는 기기마다
+       조금씩 다르다 — 거의 다 기다린 기기도 받아들여야 한다. 안 그러면 조금 늦은 기기가 첫 승계를 무시하고
+       10초 뒤 자기도 승계해 방장이 두 번 바뀐다 */
+    Room.prototype._takeoverDue = function () {
+        if (this._wd >= 2) return true;
+        var grace = this._hostGrace();
+        return !!grace && this._hostQuiet() >= Math.max(TM.wd2 * 2, grace - TM.wd1);
+    };
     Room.prototype._guestTick = function () {
         if (this.isHost || this._left || this._state !== 'member') return;
         var t = now();
@@ -1121,20 +1145,9 @@
             return;
         }
         if (t - this._lastGHb >= this._hbInterval() || (this._hbSoon && t >= this._hbSoon)) this._sendGHb();
-        var base = Math.max(this._lastHostAt, this._wakeAt || 0, this._netDownAt ? (this._netOkAt || 0) : 0);
-        var mult = this._hostHidden ? 2 : 1, dt = t - base;
-        // A suspended host cannot send heartbeats. Preserve the invitation code and
-        // leave the current host in charge during normal messenger interruptions.
-        // Host leaving on purpose (close / transferHost) arrives as a message and is handled
-        // outside this watchdog, so the grace below only covers a silent (suspended) host.
-        if(this._S){
-            // offroad: any silence in its waiting room. Other games: only when the host's last heartbeat
-            // said its page was hidden (messenger / invite trip) - a visible host that went silent is a
-            // real crash and keeps the normal ~30s takeover.
-            var grace=this.gameId==='offroad'?(graceLobby(this._S)?OR_AWAY:(this._S.phase==='playing'||this._S.phase==='starting'?60000:0))
-                :(graceLobby(this._S)&&this._hostHidden?OR_AWAY:0);
-            if(grace&&dt<grace)return;
-        }
+        var mult = this._hostHidden ? 2 : 1, dt = this._hostQuiet(t);
+        var grace = this._hostGrace();
+        if (grace && dt < grace) return;
         if (dt >= TM.wd1 * mult && this._wd < 1) { this._wd = 1; this.emit('hostlost', { level: 1 }); this._snapReq(true); }
         if (dt >= TM.wd2 * mult && this._wd < 2) { this._wd = 2; this.emit('hostlost', { level: 2 }); }
         if (dt >= TM.wd3 * mult && this._wd >= 2) {
@@ -2272,7 +2285,7 @@
             dbg('demote: takeover by', p);
             return this._demote(p, d);
         }
-        if (!transfer && this._wd < 2) return;              /* 나는 방장이 아직 들린다 → 무시 */
+        if (!transfer && !this._takeoverDue()) return;      /* 나는 방장이 아직 들린다 → 무시 */
         if (transfer) d.fromTransfer = true;
         if (this._takeBy && this._takeBy !== p) {
             var cur = L.succ.indexOf(this._takeBy);
