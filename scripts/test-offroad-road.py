@@ -1,18 +1,20 @@
 """The challenge road: rules, every kind of challenge, rewards, saving, screens and looks in a room, through real taps and keys.
---only rules|play|kinds|screens|save|room runs one part (several at a time is fine), --shots DIR keeps screenshots. Rooms use the local relay only."""
+--only rules|play|kinds|screens|save|duel|room runs one part (several at a time is fine), --shots DIR keeps screenshots. Rooms use the local relay only."""
 import argparse
 import json
 import runpy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from playwright.sync_api import sync_playwright
 
 layout = runpy.run_path(str(Path(__file__).with_name('test-offroad-room-layout.py')))
 lib = layout['lib']
 args = argparse.ArgumentParser()
 args.add_argument('--shots', type=Path)
-args.add_argument('--only', choices=['rules', 'play', 'kinds', 'screens', 'save', 'room'])
+args.add_argument('--only', choices=['rules', 'play', 'kinds', 'screens', 'save', 'duel', 'room'])
 args.add_argument('--half', type=int, choices=[1, 2], help='with --only screens: every other size, so two halves can run side by side')
+args.add_argument('--day', type=int, choices=range(7), help='with --only duel: one kind of day (0-5), or 6 for the odd links, so they can run side by side')
 args = args.parse_args()
 KNOWS = "try{localStorage.setItem('offroad.driveGuide.v4','1');localStorage.setItem('offroad.itemControls.v1','1');}catch(_){}"
 SAVE = 'lp_offroad_career_v1'
@@ -23,7 +25,14 @@ REACH = """q=>[...document.querySelectorAll(q)].filter(e=>e.checkVisibility({vis
   e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+2,Math.round(r.width)+'x'+Math.round(r.height)]}).filter(v=>!v[1]||!v[2])"""
 
 
-def visit(browser, origin, size=(844, 390), lang='ko', touch=True, know=True, query='', save=None):
+# Anything on the friends' side of the day that is cut off.
+CLIPPED = "[...document.querySelectorAll('.day-board,.day-when,.day-stamps,.day-board li,.day-send')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+1).map(e=>e.className||e.textContent)"
+# What the rival says must not cover anybody's stars.
+UNDER_RIVAL = """()=>{const q=document.querySelector('.road-rival')?.getBoundingClientRect();return !q?[]:[...document.querySelectorAll('.road-stop:not(.shut) .got')].filter(e=>{const r=e.getBoundingClientRect();
+  return Math.min(r.right,q.right)-Math.max(r.left,q.left)>0&&Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)>0}).map(e=>e.parentElement.dataset.ev)}"""
+
+
+def visit(browser, origin, size=(844, 390), lang='ko', touch=True, know=True, query='', save=None, init=''):
     ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=touch, has_touch=touch, reduced_motion='reduce',
                               permissions=['clipboard-read', 'clipboard-write'])
     ctx.route('https://**/*', lambda r: r.abort())
@@ -32,6 +41,8 @@ def visit(browser, origin, size=(844, 390), lang='ko', touch=True, know=True, qu
     if save is not None:
         text = save if isinstance(save, str) else json.dumps(save)
         ctx.add_init_script("try{if(!sessionStorage.seeded){sessionStorage.seeded=1;localStorage.setItem('%s',%s)}}catch(_){}" % (SAVE, json.dumps(text)))
+    if init:
+        ctx.add_init_script(init)
     ctx.add_init_script("window.sent=[];Object.defineProperty(window,'LpTrack',{configurable:true,get:()=>(n,p)=>sent.push([n,p]),set(){}});")
     page = ctx.new_page()
     page.errors = []
@@ -104,6 +115,7 @@ def play(browser, origin):
     p.tap('.ri-go:enabled')
     p.wait_for_function("__offroad.G.screen==='race'")
     assert p.locator('#roadPill').is_visible() and p.evaluate("__offroad.G.cars.length") == 4
+    assert p.locator('#callout small').inner_text() == '순위전 · 완주', 'the goal stands under the start lamps'
     cross_line(p, 65000)
     assert p.locator('#resRoad .got').count() == 3 and p.locator('#resRoad .new').count() == 3
     shot(p, 'result')
@@ -204,7 +216,9 @@ def kinds(browser, origin):
         p.wait_for_selector('#resOv.road.show')
     assert career()['day']['n'] == 1, career()['day']
     p.click('#btnResSend')
-    p.wait_for_function("navigator.clipboard.readText().then(t=>t.includes('?day=1'))")
+    p.fill('#duelName', '민수')
+    p.click('#duelCopy')
+    p.wait_for_function("navigator.clipboard.readText().then(t=>t.includes('?day='))")
     # Every run also feeds the truck that drove it.
     assert sum(career()['xp'].values()) > 60, career()['xp']
     assert not p.errors, p.errors
@@ -214,7 +228,8 @@ def kinds(browser, origin):
 
 def screens(browser, origin):
     """The way in and the way on are always on the glass, in four languages and on every size."""
-    full = stars(a1=7, a2=3, a3=7, a4=3, a5=3, b1=7, b2=1)
+    full = stars(**{leg + str(n): 7 if leg < 'c' else 1 for leg in 'abcd' for n in range(1, 6)})
+    full['ev']['a5']['s'] = full['ev']['b5']['s'] = 3
     sizes = (('ko', 844, 390, True), ('en', 568, 320, True), ('ja', 667, 375, True), ('zh', 390, 844, True), ('en', 740, 360, True), ('ja', 320, 640, True), ('en', 1024, 768, True), ('ko', 1366, 768, False))
     for lang, w, h, touch in sizes[args.half - 1::2] if args.half else sizes:
         p = visit(browser, origin, (w, h), lang, touch, save=full)
@@ -230,7 +245,16 @@ def screens(browser, origin):
             tap('.road-stop[data-ev="%s"]' % ev)
             assert not p.evaluate(REACH, looks), (name, ev, p.evaluate(REACH, looks))
             assert not p.evaluate(HIDDEN_GOALS), (name, ev, p.evaluate(HIDDEN_GOALS))
+            assert not p.evaluate(UNDER_RIVAL), (name, ev, p.evaluate(UNDER_RIVAL))
             shot(p, name + '-' + ev)
+        for leg in 'bcd':
+            tap('.road-legs button:nth-child(%d)' % ('abcd'.index(leg) + 1))
+            tap('.road-stop[data-ev="%s5"]' % leg)
+            assert not p.evaluate(UNDER_RIVAL) and not p.evaluate(REACH, looks), (name, leg, p.evaluate(UNDER_RIVAL), p.evaluate(REACH, looks))
+        # The truck that suits the course is one press away on every size.
+        if p.locator('.ri-swap').count():
+            tap('.ri-swap')
+            assert p.locator('.ri-swap').count() == 0 and p.locator('.ri-truck').is_visible(), name
         text = p.evaluate("[...document.querySelectorAll('#roadOv *')].filter(e=>!e.children.length&&/undefined|NaN|\\{/.test(e.textContent)).map(e=>e.textContent)")
         assert not text, (name, text)
         tap('#roadDaily')
@@ -285,6 +309,175 @@ def save(browser, origin):
     print('Saving passed: six broken saves, blocked storage and the shared link of the day.', flush=True)
 
 
+def finish_day(page, rank):
+    """End the day's race with a good (1), middling (2) or poor (3) result, whatever is being counted."""
+    page.wait_for_function("__offroad.G.screen==='race'")
+    kind = page.evaluate('__offroad.G.road.ev.kind')
+    if kind in ('coins', 'stunt'):
+        page.evaluate("""v=>{const G=__offroad.G,R=G.road;R.score=v;G.raceStartAt-=(R.limit-.5-G.raceElapsed)*1000}""", {'coins': (150, 120, 90), 'stunt': (9000, 7000, 5000)}[kind][rank - 1])
+        page.wait_for_selector('#resOv.road.show')
+    elif kind == 'knock':
+        page.evaluate("n=>{const G=__offroad.G,o=G.cars.slice(1);o.slice(n-1).forEach(c=>c.retired=true);if(n>1){o[0].finished=true;o[0].finishMs=60000}}", rank)
+        if rank == 1:
+            cross_line(page, 60000)
+        page.wait_for_selector('#resOv.road.show')
+    else:
+        cross_line(page, (42000, 52000, 62000)[rank - 1])
+
+
+def duel(browser, origin):
+    """The day against a friend: send a result, open it as a stranger, lose, win, send it back, for every kind of day. Then links that are old, mine, broken or hostile."""
+    ahead = lambda n: "{const now=Date.now.bind(Date);Date.now=()=>now()+%d*864e5}" % n
+
+    def copied(page, tap):
+        assert not page.evaluate(REACH, '#duelSend button'), page.evaluate(REACH, '#duelSend button')
+        tap('#duelCopy')
+        page.wait_for_function("document.querySelector('#duelMsg').textContent.length>3")
+        note = page.evaluate('navigator.clipboard.readText()')
+        assert '★' in note and '{' not in note and 'undefined' not in note, note
+        return '&' + note.split('\n')[-1].split('?')[1]
+
+    sizes = (('en', 780, 360), ('ko', 360, 780), ('ja', 568, 320), ('zh', 844, 390), ('en', 320, 640), ('ko', 1024, 768))
+    for i in range(6) if args.day is None else [args.day] * (args.day < 6):
+        a = visit(browser, origin, (1366, 768), 'ko', touch=False, query='&day=1', init=ahead(i))
+        a.click('.ri-go')
+        finish_day(a, 2)
+        assert a.locator('#btnResSend').inner_text() == '도전장 보내기' and not a.locator('#resDuel').is_visible()
+        a.click('#btnResSend')
+        a.fill('#duelName', '지우\u202e<b>')
+        link = copied(a, a.click)
+        kind = a.evaluate('__offroad.G.road.ev.kind')
+        a.click('#duelClose')
+
+        lang, w, h = sizes[i]
+        b = visit(browser, origin, (w, h), lang, know=i % 2 == 0, query=link, init=ahead(i))
+        name = 'duel-%s-%s-%dx%d' % (kind, lang, w, h)
+        b.locator('#duelCard:modal').wait_for()
+        assert '지우<b>' in b.locator('#duelTitle').inner_text() and b.locator('#duelTitle b').count() == 0
+        assert not b.evaluate(REACH, '#duelCard .btn, #duelInfo'), (name, b.evaluate(REACH, '#duelCard .btn, #duelInfo'))
+        shot(b, name + '-card')
+        b.tap('#duelGo')
+        if i % 2:
+            b.locator('#driveGuide:modal').wait_for()
+            b.tap('#guideDone')
+        b.wait_for_function("__offroad.G.screen==='race'")
+        assert 'day=' not in b.evaluate('location.search')
+        same = "(()=>{const {G}=__offroad;return [G.track.id,G.cars[0].vIdx,G.lapsTotal,G.cars.length,G.road.ev.kind]})()"
+        assert b.evaluate("__offroad.G.road.foe.n") == '지우<b>'
+        b.wait_for_timeout(300)
+        goal = b.evaluate("(()=>{const e=document.querySelector('#sbGoal'),r=e.getBoundingClientRect(),o=document.querySelector('.view-modes, #viewModes, .view-picker')?.getBoundingClientRect();return [e.textContent,r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&Math.max(r.width,r.height)>20]})()")
+        assert goal[0].startswith('vs 지우<b>') and goal[1], (name, goal)
+        shot(b, name + '-race')
+        seen = b.evaluate(same)
+        finish_day(b, 3)
+        line = b.locator('#resDuel')
+        assert line.is_visible() and '지우<b>' in line.inner_text() and not b.evaluate("document.querySelector('#resDuel').classList.contains('won')"), line.inner_text()
+        assert not b.evaluate(REACH, '#resOv .btn, #resDuel'), (name, b.evaluate(REACH, '#resOv .btn, #resDuel'))
+        shot(b, name + '-lost')
+        b.tap('#btnResNext')
+        b.wait_for_function("__offroad.G.screen==='race'")
+        assert b.evaluate(same) == seen, 'the same race again'
+        if kind in ('coins', 'stunt'):
+            b.evaluate("()=>{const R=__offroad.G.road;R.score=R.foe.v+1}")
+            b.wait_for_function("document.querySelector('#callout').textContent.includes('지우<b>')")
+            shot(b, name + '-passed')
+        finish_day(b, 1)
+        assert b.evaluate("document.querySelector('#resDuel').classList.contains('won')"), line.inner_text()
+        text = b.evaluate("document.querySelector('#resOv').innerText")
+        assert '{' not in text and 'undefined' not in text and 'NaN' not in text, text
+        assert not b.evaluate(REACH, '#resOv .btn, #resDuel'), (name, b.evaluate(REACH, '#resOv .btn, #resDuel'))
+        shot(b, name + '-won')
+        b.tap('#btnResSend')
+        assert '님' not in b.locator('#duelSendInfo').inner_text()
+        b.fill('#duelName', 'Hana')
+        back = copied(b, b.tap)
+        b.tap('#duelClose')
+        b.tap('#btnResMenu')
+        b.wait_for_selector('.day-board')
+        rows = b.locator('.day-board li').all_inner_texts()
+        assert len(rows) == 2 and '지우<b>' in rows[1] and b.locator('.day-board li').first.get_attribute('class') == 'me', rows
+        assert not b.evaluate(CLIPPED), (name, b.evaluate(CLIPPED))
+        assert not b.evaluate(REACH, '.day-send, .day-when, .ri-go, .day-board li'), (name, b.evaluate(REACH, '.day-send, .day-when, .ri-go, .day-board li'))
+        shot(b, name + '-board')
+        assert [e[0] for e in b.evaluate('sent') if e[0].startswith('challenge')] == ['challenge_open', 'challenge_start', 'challenge_win', 'challenge_send']
+        assert b.evaluate("JSON.parse(localStorage.%s).day.n" % SAVE) == 1
+
+        # It comes back, and the first driver sees both names. My own link has nothing to tell me.
+        a.evaluate("q=>history.replaceState(null,'',q)", '?lang=ko' + back)
+        a.reload(wait_until='domcontentloaded')
+        a.locator('#duelCard:modal').wait_for()
+        a.click('#duelLater')
+        assert 'Hana' in a.locator('#roadCardLine').inner_text() and 'day=' not in a.evaluate('location.search')
+        a.click('#chooseRoad')
+        a.wait_for_selector('.day-board')
+        assert ['Hana' in r for r in a.locator('.day-board li').all_inner_texts()] == [True, False]
+        shot(a, name + '-back')
+        a.evaluate("q=>history.replaceState(null,'',q)", '?lang=ko' + link)
+        a.reload(wait_until='domcontentloaded')
+        a.wait_for_selector('#roadOv.show')
+        assert not a.locator('#duelCard').is_visible() and a.locator('.day-board li').count() == 2
+
+        # Two days later the link still makes that race, and pays nothing towards today.
+        old = visit(browser, origin, (w, h), lang, query=link, init=ahead(i + 2))
+        old.tap('#duelGo')
+        old.wait_for_function("__offroad.G.screen==='race'")
+        assert old.evaluate(same) == seen
+        finish_day(old, 1)
+        assert old.evaluate("document.querySelector('#resDuel').classList.contains('won')") and old.locator('#btnResSend').is_visible()
+        day = old.evaluate("(JSON.parse(localStorage.%s||'{}').day)||{}" % SAVE)
+        assert not day.get('n') and not day.get('s') and not old.locator('.res-gift').count(), day
+        old.tap('#btnResMenu')
+        old.wait_for_selector('#roadOv.show')
+        assert old.evaluate("document.querySelector('#roadDaily').getAttribute('aria-pressed')") == 'true' and old.locator('.day-board').count() == 0
+        for p in (a, b, old):
+            assert not p.errors, (name, p.errors)
+            p.context.close()
+        print('  day', kind, name, flush=True)
+    if args.day is not None and args.day < 6:
+        return
+    # Broken, faked or hostile links open the ordinary day; eight friends still leave three lines, with me on one of them.
+    p = visit(browser, origin)
+    day, course, kind = p.evaluate("(()=>{const e=__offroad.dailyEvent();return [e.day,e.c,e.kind]})()")
+    b36 = lambda n: (b36(n // 36) if n >= 36 else '') + '0123456789abcdefghijklmnopqrstuvwxyz'[n % 36]
+    good = {'race': 50000, 'time': 50000, 'items': 50000, 'coins': 90, 'stunt': 5000, 'knock': 2}[kind]
+    make = lambda d=day, c=course, v=good, n='a': '&day=' + quote('-'.join([b36(d), c, b36(v), n]))
+    for bad in ('&day=x', '&day=', make(c='nowhere'), make(d=day + 5), make(d=day - 40), make(v=0), make(v=1600000), make(n='\u200b'), make().replace('-', '_')):
+        p.goto(origin + '/games/offroad/?lang=ko' + bad, wait_until='domcontentloaded')
+        p.wait_for_selector('#roadOv.show')
+        assert not p.locator('#duelCard').is_visible() and p.locator('.day-when').is_visible() and p.locator('.day-board').count() == 0, bad
+    p.goto(origin + '/games/offroad/?lang=ko' + make(n='<img src=x onerror=alert(1)>'), wait_until='domcontentloaded')
+    p.locator('#duelCard:modal').wait_for()
+    p.tap('#duelLater')
+    p.tap('#chooseRoad')
+    assert p.locator('#duelCard img[src="x"], .day-board img').count() == 0 and p.locator('.day-board li').count() == 2
+    for n in range(8):
+        p.goto(origin + '/games/offroad/?lang=ko' + make(v=good + (0 if kind == 'knock' else n), n='친구이름이아주길다%d' % n), wait_until='domcontentloaded')
+        p.locator('#duelCard:modal').wait_for()
+    p.tap('#duelLater')
+    p.tap('#chooseRoad')
+    assert p.locator('.day-board li').count() == 3 and p.locator('.day-board li.me').count() == 1
+    shot(p, 'duel-crowd')
+    book = json.dumps({'d': day, 'f': [{'n': '친구이름이아주길다%d' % n, 'v': good + (0 if kind == 'knock' else n)} for n in range(5)]})
+    mine = {'v': 1, 'ev': {}, 'day': {'on': day, 's': 3, 'b': 0 if kind == 'knock' else good + 2, 'n': 1, 'last': day}}
+    for lang, w, h in (('en', 568, 320), ('ja', 740, 360), ('zh', 667, 375), ('ko', 320, 640)):
+        q = visit(browser, origin, (w, h), lang, save=mine, query='&day=1', init='try{localStorage.lp_offroad_day_friends_v1=%s}catch(_){}' % json.dumps(book))
+        q.wait_for_selector('.day-board')
+        assert q.locator('.day-board li').count() == 3 and not q.evaluate(CLIPPED) and not q.evaluate(REACH, '.day-board li, .day-send, .ri-go'), (w, h, q.evaluate(CLIPPED), q.evaluate(REACH, '.day-board li, .day-send, .ri-go'))
+        shot(q, 'crowd-%dx%d' % (w, h))
+        q.tap('.ri-go')
+        q.wait_for_function("document.querySelector('#callout').textContent.includes('친구이름')")
+        box = q.locator('#callout').bounding_box()
+        assert box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= w and box['y'] + box['height'] <= h, (w, h, box)
+        shot(q, 'count-%dx%d' % (w, h))
+        q.context.close()
+    p.evaluate("localStorage.setItem('lp_offroad_day_friends_v1','{\"d\":%d,\"f\":[null,7,{\"n\":{},\"v\":\"x\"},{\"n\":\"b\",\"v\":-4}]}')" % day)
+    p.goto(origin + '/games/offroad/?lang=ko&day=1', wait_until='domcontentloaded')
+    p.wait_for_selector('#roadOv.show')
+    assert p.locator('.day-board').count() == 0 and not p.errors, p.errors
+    p.context.close()
+    print('Duel passed: every kind of day sent, lost, won and sent back; old, own, broken and hostile links behave.', flush=True)
+
+
 def room(browser, origin):
     """Two devices: everyone sees the look the other one earned, and a made-up look is refused."""
     h = visit(browser, origin, save={**stars(a1=7, a2=7, a3=7, a4=7, a5=7), 'skin': 'tiger', 'flame': 'violet'})
@@ -332,7 +525,7 @@ with TemporaryDirectory(dir=lib['PUBLIC'].parent, prefix='.offroad-test-') as te
     with layout['local_relay'](fixture) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome', args=['--disable-renderer-backgrounding', '--mute-audio'])
         try:
-            for part in (rules, play, kinds, screens, save, room):
+            for part in (rules, play, kinds, screens, save, duel, room):
                 if args.only in (None, part.__name__):
                     part(browser, origin)
         finally:

@@ -338,7 +338,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - **칸 `id`(`a1`…)와 `LOOK_SKINS`·`LOOK_FLAMES` 의 순서를 바꾸지 말 것** — 별 저장과 방 메시지(`offroadLook`)가 번호로 가리킨다. 새 무늬는 맨 뒤에 붙인다
   - 별 기준 시간·점수(`lp-road-marks` 울타리)는 컴퓨터 운전자로 잰 값이다. 차·코스·코인 자리를 고치면 `python scripts/offroad_art/measure_road.py --pin`(약 25초). 길 그림은 `bake_road.py`, 무늬를 입힐 차 좌표 그림은 `bake_trucks.py --maps`(`lp-road-art` 울타리) — 울타리를 손으로 고치지 말 것
   - 사이트 공통 CSS 가 누른 단추를 `transform` 으로 살짝 옮긴다(`siteFooter.js`). **`transform` 으로 자리를 잡은 단추는 `:active` 에서 그 값을 지켜야 한다** — 안 그러면 누르는 순간 옆으로 튀어 클릭이 사라진다(도전 길 칸이 폰에서 안 눌렸다. 엔진 함수로 부르는 시험은 못 잡는다)
-  - 시험: `python scripts/test-offroad-road.py --only rules|play|kinds|screens|save|room`(로컬 중계)
+  - **오늘의 도전 도전장 (2026-12-23)** — 링크 `?day=<날짜 36진수>-<코스 id>-<기록 36진수>-<이름>` 하나에 기록이 다 들어 있고 서버는 쓰지 않는다. 받은 기록은 이 기기 `lp_offroad_day_friends_v1`(그날 것만). 지난 날짜 링크(30일까지)도 그날 경기를 열지만 별·도장·기록을 주지 않는다(`e.over`). 기록은 `dayRecord(e)`·`recordOf(e)` 로만 읽을 것 — `career.day` 를 직접 읽으면 지난 날짜 경기가 오늘 기록에 섞인다. **`dailyEvent` 가 고르는 순서를 바꾸면 이미 보낸 링크가 다른 경기를 가리킨다**(코스가 다르면 그냥 오늘의 도전으로 열린다)
+  - 시험: `python scripts/test-offroad-road.py --only rules|play|kinds|screens|save|duel|room`(로컬 중계 · `duel` 은 `--day 0~6` 으로 나눠 동시에)
 - 시험(한 번에 하나): `test-offroad-courses.py --courses=0-3|3-9|9-14` · `-teams` · `-tour` · `-rules`(기본·`--hosting`·`--capacity`·`--rooms`) · `-controls` · `-audio` · `-trucks` · `-results` · `-guide --only keys|start|touch` · `-room-layout` · `-ground`
 
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
