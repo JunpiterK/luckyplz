@@ -1455,7 +1455,8 @@
     });
     const inviteAction = btn('',()=>{ const f = accepted(selected); if (f) invite(f); }, 'lp-m-invite');
     thread.prepend(inviteAction);
-    function updateLanguage() { inviteAction.textContent = t(14); paint(true); }
+    // ui-ko: Korean lines break between words only (lp-messenger.css). <html lang> is always ko, so :lang() cannot tell.
+    function updateLanguage() { sheet.classList.toggle('ui-ko',locale() === 'ko'); inviteAction.textContent = t(14); paint(true); }
     log.addEventListener('scroll',()=>{
         followTail = log.scrollHeight-log.scrollTop-log.clientHeight < 60;
         readVisible();

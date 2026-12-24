@@ -133,7 +133,8 @@
             '.lpmod-n{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:#101c2b;border:1px solid #365874;border-left:4px solid #f7b263;box-shadow:0 8px 28px #020b1ca6;font-size:14px;line-height:1.4;color:#e7f3fe}',
             '.lpmod-n[data-kind=ban]{border-left-color:#ff8a80}.lpmod-n[data-kind=chat_mute],.lpmod-n[data-kind=mp_suspend]{border-left-color:#00D9FF}',
             '.lpmod-n p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}',
-            '.lpmod-n .lpmod-btn{min-height:44px;padding:6px 12px;font-size:14px;flex:none}'
+            '.lpmod-n .lpmod-btn{min-height:44px;padding:6px 12px;font-size:14px;flex:none}',
+            '.ui-ko:is(.lpmod-dlg,#lpmod-notice){word-break:keep-all;overflow-wrap:break-word;overflow-wrap:anywhere}'   /* Korean breaks between words only */
         ].join('\n');
         var el = document.createElement('style'); el.id = 'lpmod-style'; el.textContent = css;
         (document.head || document.documentElement).appendChild(el);
@@ -177,7 +178,7 @@
         var userId = typeof opts.userId === 'string' && /^[0-9a-f-]{36}$/i.test(opts.userId) ? opts.userId : '';
         var name = String(opts.name || '').slice(0, 40);
         var prevFocus = document.activeElement;
-        var dlg = el('dialog', 'lpmod-dlg');
+        var dlg = el('dialog', 'lpmod-dlg' + (lang() === 'ko' ? ' ui-ko' : ''));
         var uid = 'lpmod' + Math.random().toString(36).slice(2, 7);
         dlg.setAttribute('aria-labelledby', uid + 'h');
         var head = el('div', 'lpmod-h'), h2 = el('h2', '', t('reportTitle', { name: name || '' }));
@@ -364,6 +365,7 @@
             if ('popover' in host) { host.setAttribute('popover', 'manual'); }
             noticeParent().appendChild(host);
         } else { host.textContent = ''; place(host); }
+        host.classList.toggle('ui-ko', lang() === 'ko');
         items.slice(0, 3).forEach(function (it) {
             var card = el('div', 'lpmod-n'); card.dataset.kind = it.kind;
             card.setAttribute('role', it.kind === 'ban' ? 'alert' : 'status');

@@ -72,7 +72,11 @@
         'background:transparent;color:rgba(255,255,255,.7);font:700 .86em "Noto Sans KR",sans-serif;cursor:pointer}' +
         '.lp-help-body .lp-game-about{display:block!important;position:static!important;margin:14px 0 0!important;' +
         'padding:0!important;background:none!important;z-index:auto!important;min-height:0!important;width:auto!important;font-size:13.5px}' +
-        '.lp-help-body .lp-game-about .lp-about-inner{max-width:none}';
+        '.lp-help-body .lp-game-about .lp-about-inner{max-width:none}' +
+        /* 한국어는 낱말 가운데에서 줄을 바꾸지 않는다('분/사'). <html lang> 이 늘 ko 라 :lang(ko) 로는 못 가려서 render() 가 ui-ko 를 단다.
+           긴 글(.lp-help-body)은 어느 언어 화면에서나 한국어다. 표의 칸은 가장 긴 낱말보다 좁아지지 않게 break-word */
+        '.lp-help-sheet.ui-ko,.lp-help-body{word-break:keep-all;overflow-wrap:break-word;overflow-wrap:anywhere}' +
+        '.lp-help-body :is(td,th){overflow-wrap:break-word}';
     document.head.appendChild(css);
 
     var btn = document.createElement('button');
@@ -120,6 +124,7 @@
         var l = lang(), e = d && (d[l] || d.en);
         var fallbackTitle = (document.querySelector('h1') || {}).textContent || document.title.split('|')[0];
         titleEl.textContent = (e && e.t) || String(fallbackTitle).trim();
+        ov.firstChild.classList.toggle('ui-ko', l === 'ko');
         listEl.innerHTML = '';
         (e && e.l || []).forEach(function (s) { var li = document.createElement('li'); li.textContent = s; listEl.appendChild(li); });
         listEl.style.display = e ? '' : 'none';
