@@ -89,7 +89,7 @@ def paper():
 
 def chars():
     s = set(''.join(chr(c) for c in range(32, 127)) + '’‘“”…—·×÷「」『』♪↑↓←→✓✕％℃')
-    files = list(HERE.glob('ep*.txt')) + [HERE / 'meta.json'] + list((ROOT / 'scripts/mystery/src').glob('*s1*.js'))
+    files = list(HERE.glob('ep*.txt')) + [HERE / 'meta.json'] + list((ROOT / 'scripts/mystery/src').glob('*s1*.js')) + list((ROOT / 'scripts/mystery/src').glob('8*-ring*.js'))
     for f in files:
         s |= {c for c in f.read_text(encoding='utf-8') if ord(c) > 126 and not c.isspace()}
     return ''.join(sorted(s))

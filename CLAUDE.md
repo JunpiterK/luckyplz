@@ -320,6 +320,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 그림은 구글 AI 스튜디오에서 뽑아(원본은 저장소 밖 `C:\code\python\luckyplz_art\mystery_s1\raw`) `season1/art_build.py` 로 다듬은 82장 → `public/assets/mystery/s1/`, 주소 뒤는 `art.json` 의 내용 지문 — **빌드 스탬프를 붙이지 말 것.** 달의 모양(`MOON`)은 네 그림이 같이 쓴다. 소리는 전부 그 자리에서 합성한다(`64-s1-sound.js`)
 - 방: 판 이름표는 `번호:화:방장 세대`이고 앞뒤는 (세대, 번호·단계)로만 정한다(기기 시계로 정하지 말 것). 같은 원칙의 옛 기록은 README 의 c01 절. 서버 SQL 없음 · 답은 각자 기기가 안다
 - 시험(동시에 둘까지, `SLOT=a|b`): `EP=1..6 V=p|s|l|d L=ko|en node scripts/frontier/shot.mjs scripts/mystery/tests/s1_play.steps.mjs`(진짜 누르기로 끝까지 · `WRONG=1` 틀리며 · `QUICK=1` 빨리 넘기기) · 놀이 하나만 `s1_toy1.steps.mjs`(`T=이름`) · `s1_cards` · `s1_boot` · 방 `node --test scripts/mystery/tests/s1_group.test.mjs` · `ONLY=make|drop node scripts/mystery/tests/s1_room.mjs`. 등록은 `python scripts/mystery/register.py --check`
+- **「한 획 도둑」 — 이야기 옆에 사는 두 번째 놀이 (2026-12-24, 운영자: "답만 알고 끝나면 확장성·유입·락인이 없다").** 불이 꺼진 몇 초 동안 도둑이 걸은 길을 한 획으로 긋는다. **훔치는 것(문제 만들기)과 잡는 것이 같은 손놀림**이라 사람이 올 때마다 문제가 는다: 오늘의 어둠(모두 같은 세 판) · 야간 순찰 · 내가 훔치기 → 링크 → 답장 · 방 「모두가 도둑」 2~12명 · 도둑 게시판(서버). 왜 이 안인지·무엇을 잴지는 [SOCIAL_LOOP.md](docs/mystery/season1/SOCIAL_LOOP.md), 코드·규칙·시험은 [README](scripts/mystery/README.md) 의 같은 이름 절
+  - 코드 `src/80`~`85-ring-*`. 규칙은 `80`(`G`)·`81`(`K`) 두 파일의 순수 함수뿐이고 화면은 다시 구현하지 않는다. **`G.VER`·단계 표·날짜 소금을 고치면 이미 보낸 링크와 오늘의 판이 바뀐다.** 두 파일은 일꾼(Worker)에서도 돌아야 하니 DOM 을 부르지 말 것
+  - 만든 판은 모든 길을 걸어 보고 범인이 한 명일 때만 내놓는다. 받은 링크도 같은 검사를 다시 한다. 사건에는 **글자가 들어가지 않는다**(판·한 획·고른 거짓말뿐 — 신고를 볼 사람이 없다). 결과·도전장 글에 범인을 적지 않는다
+  - 계급·훔친 시간은 이 기기에만 남고 유리함을 주지 않는다. 모르는 사람과 즉석 대전·이름 걸린 전 세계 순위표는 만들지 않기로 했다
+  - **게시판은 운영자가 `supabase/migrations/2026-12-24-ring-wall.sql` 을 넣어야 열린다**([docs/OPERATOR_SQL_2026-12-24.md](docs/OPERATOR_SQL_2026-12-24.md)). 넣기 전에는 카드가 안 보인다. 시험은 실제 SQL 을 올린 로컬 서버로만(`ring_wall.steps.mjs`) — 운영 DB 에 붙이지 말 것
 
 **방구차 레이스 (`/games/offroad/`, id `offroad`, 2026-12-23 개편).** 운영자 규칙: **다른 게임의 이름·코스 이름을 글·공지·코드·주석 어디에도 적지 않는다.** 코스 이름(`COURSES` 의 `name`)도 코스 생김새에서 딴 우리 이름만 쓰고, `id` 는 결과 겨루기 주소(`?ch=`)·최고 기록·땅 그림 파일 이름이라 배포 뒤에는 바꾸지 말 것.
 - **성능은 돈으로 갈리지 않는다.** 상금 → 차 강화는 혼자 하는 연속 레이스에만 있다. 멀티 연속 레이스는 모두 같은 성능(`upg` 2/2/2/2)이고, 뒤 순위부터 앞에서 출발(`tourGrid`)하고 마지막 코스는 점수 2배(`tourWeight`)

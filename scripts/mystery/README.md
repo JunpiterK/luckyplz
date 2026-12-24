@@ -21,6 +21,28 @@
    - `tests/s1_toy1.steps.mjs` — `T=cabinet,circle V=p,s,d L=en` 놀이만 골라 진짜 손으로 풀기 · `s1_cards` 끝 카드·목록 넘침 · `s1_props` 소품 · `s1_boot` 첫 화면
    - `node --test scripts/mystery/tests/s1_group.test.mjs`(방 규칙) · `ONLY=make|drop node scripts/mystery/tests/s1_room.mjs`(진짜 페이지 세 장, 로컬 중계)
 
+## 한 획 도둑 (시즌 1 옆에 사는 놀이)
+
+왜 만들었고 무엇을 재는지는 [SOCIAL_LOOP.md](../../docs/mystery/season1/SOCIAL_LOOP.md). 불이 꺼진 몇 초 동안 도둑이 걸은 길을 한 획으로 긋는다. 훔치는 것도 잡는 것도 같은 한 획이다.
+
+1. **코드**: `80` 규칙(`MYS.ringRules`, DOM·시계·난수 없음 = 같은 입력이면 같은 판) · `81` 링크·날짜·계급(`MYS.ringCode`) · `82` 판(그리기·긋기·재연) · `82a` 글 · `83` 혼자(연습·오늘의 어둠·야간 순찰·훔치기·링크·답장) · `84` 방 「모두가 도둑」 · `85` 도둑 게시판. 첫 화면 입구는 `66`, 방 고르기는 `67`.
+2. **규칙 한 벌**
+   - 지어낸 말은 정확히 하나(도둑). 만든 판은 **모든 길을 걸어 보고** 증언을 다 맞출 수 있는 사람이 한 명뿐일 때만 내놓는다. 훔친 사건을 링크로 받을 때도 `K.check` 가 같은 검사를 다시 한다
+   - 손님의 기억 방식: `t` 몇 초인지 다 · `d` 어느 쪽 · `n` 몇 번 · `f` 처음 초 · `l` 마지막 초. 답이 안 갈리면 `theft()` 가 그 손님을 `t` 로 바꾸므로, 화면은 늘 `b.g[i].k` 를 본다(인물의 원래 방식을 가정하지 말 것)
+   - 긋는 동안 꼬리표 색은 `G.fit` 하나가 정한다: 초록 ✓ = 딱 맞음 · 빨강 = 이미 틀린 길(더 그어도 못 돌아온다) · 흰색 = 아직 모름
+   - 점수는 **초 단위**(`K.sec`). 되찾은 시간 = 10분 − 쓴 시간 − 헛다리(1분, 2분, 3분…). 화면의 모든 수가 이 식에서 나온다
+   - **`G.VER` 를 올리거나 단계 표·날짜 소금을 고치면 이미 보낸 링크와 오늘의 판이 바뀐다**
+3. **판 만들기는 일꾼(Worker)이 미리 한다**(`83` 의 `ahead`·`withCase`·`many`). 페이지에서 `80`·`81` 의 `<script>` 글자를 그대로 꺼내 쓰므로, 두 파일은 `self.MYS` 만 있으면 도는 상태를 지킬 것(DOM·다른 모듈을 부르면 일꾼이 죽고 화면에서 직접 만든다 — 느린 폰에서 1초쯤 멈춘다)
+4. **저장**: `lp_mys_ring`(기록·계급·풀다 만 사건의 시계 `hold`) · `lp_mys_wall`(게시판) · 받은 링크는 이 탭의 `lp_mys_ring_in`. 시계는 1초마다·숨길 때·나갈 때 적어 두어 새로고침으로 되감기지 않는다
+5. **게시판(서버)**: `supabase/migrations/2026-12-24-ring-wall.sql` 을 운영자가 넣어야 열린다([OPERATOR_SQL_2026-12-24.md](../../docs/OPERATOR_SQL_2026-12-24.md)). 함수가 없으면(404) 카드가 아예 안 보이고 6시간 동안 다시 묻지 않는다. 로컬에서는 `?dev=1&wall=http://127.0.0.1:포트` 로 시험 서버를 붙일 때만 켜진다 — **시험을 운영 DB 에 붙이지 말 것**
+6. **바로 가기**: `?dev=1&lang=ko&ring=home|day[:호]|night[:밤]|steal[:씨앗]`
+7. **시험**
+   - `node --test scripts/mystery/tests/ring.test.mjs`(규칙·링크·계급 · `make() 시간` 은 PC 가 바쁘면 실패할 수 있다 → 혼자 다시) · `ring_room.test.mjs`(방 규칙) · `ring_wall_sql.test.mjs`(실제 SQL 을 PGlite 로)
+   - `SLOT=a ONLY=1..7 V=p|s|l|m|d|t L=ko|en NIGHTS=3,9 node scripts/frontier/shot.mjs scripts/mystery/tests/ring.steps.mjs --timeout 172`(진짜 긋기 — 1 처음 온 사람 · 2 야간 순찰 · 3 오늘의 어둠과 도전장 · 4 훔치기→링크→답장 · 5 손버릇(톡톡·지우기·키보드·헛다리) · 6 규칙·넘침 · 7 시계를 되감지 못한다)
+   - `SLOT=b V=s node scripts/frontier/shot.mjs scripts/mystery/tests/ring_wall.steps.mjs --timeout 172`(게시판 — 실제 SQL 을 올린 `ring_wall_server.mjs` 에 붙는다)
+   - `node scripts/mystery/tests/ring_room_live.mjs`(진짜 페이지 세 장, 로컬 중계)
+8. **아직 그림이 없는 것**은 벡터로 그려 두었다. 무엇을 어떤 이름으로 넣으면 저절로 바뀌는지는 [ART_TODO.md](../../docs/mystery/season1/ART_TODO.md)
+
 ---
 
 ## 옛 사건 c01 (소스만 남음)

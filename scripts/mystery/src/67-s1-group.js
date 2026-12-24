@@ -71,7 +71,7 @@
   };
 
   /* ═══ 방 연결 ═══ */
-  var R = null, UIREF = null, ready = false, wantHub = false, offs = [], cur = null, prog = {}, off = {}, hi = { ep: 0, s: 0 }, seenRd = 0, lastEp = 0, mg = { v: 0, ep: 0, since: 0 }, snapAt = 0, tmr = 0, wake = false, pick = 0, ran = '';
+  var R = null, UIREF = null, ready = false, wantHub = false, want = '', offs = [], cur = null, prog = {}, off = {}, hi = { ep: 0, s: 0 }, seenRd = 0, lastEp = 0, mg = { v: 0, ep: 0, since: 0 }, snapAt = 0, tmr = 0, wake = false, pick = 0, ran = '';
   function now() { return Date.now(); }
   function clk() { return R.clock(); }
   function game() { var s = R && R.state(), g = s && s.game; return g && g.v === 2 ? g : null; }
@@ -93,6 +93,7 @@
   Gp.start = function (n, room) {
     room = room || R; if (!room || !room.isHost) return false;
     var st = room.state(); if (!st || st.phase === 'starting' || st.phase === 'playing') return false;
+    if (S.ringRoom && S.ringRoom.takes(st.game)) return S.ringRoom.start(room);      // 「한 획 도둑」 은 84 가 연다
     var g0 = st.game && st.game.v === 2 ? st.game : {}, ent = [], nm = {};
     n = n || g0.nx || pick || S.save.next() || 1;
     (st.roster || []).forEach(function (m) { if ((m.r === 'host' || m.r === 'player') && m.c !== 'off') { ent.push(m.p); nm[m.p] = m.n; } });
@@ -104,6 +105,7 @@
   };
   function onIntent(from, a, x) {
     if (!R || !R.isHost) return { reject: 'nothost' };
+    if ((a === 'case' || a === 'caught') && S.ringRoom) return S.ringRoom.intent(from, a, x);
     var g = game(), p = from && from.p; if (!g) return { reject: 'closed' };
     if (a === 'done') {
       var r = Core.accept(g, p, x, clk()); if (!r.ok) return { reject: r.reason };
@@ -205,6 +207,7 @@
       if (R.isHost && g && (g.st === 'res' || (g.st === 'run' && ran === Core.rk(g)))) R.setState(function (x) { var q = x.game; if (q && q.rd === g.rd && (q.st === 'res' || q.st === 'run') && x.phase === 'lobby') x.game = { v: 2, st: 'setup', rd: q.rd | 0, ep: q.ep, nx: q.nx || q.n, bet: q.bet || '', ev: q.ev || {} }; });
       lob(); return;
     }
+    if (s.game && s.game.v === 3) { if (cur) dropCur(); hideBoard(); return; }
     if (!g || g.st === 'setup' || !g.rd) return; if (g.st === 'run' && s.phase === 'playing') ran = Core.rk(g);
     var o = Core.ord(g); if (Core.cmp(o, hi) < 0) return; hi = o;
     var rk = Core.rk(g);
@@ -218,6 +221,7 @@
   /* 방장보다 뒤처진 채 남지 않게 */
   function converge() {
     if (!R || R.isHost || !mg.v) return; var s = R.state(), g = game(), t = now(); if (!s) return;
+    if (s.game && s.game.v === 3 && (mg.v >> 2) <= (s.game.rd | 0)) { mg.since = 0; return; }
     if (Core.cmp({ ep: mg.ep, s: mg.v }, Core.ord(g)) > 0) { if (!mg.since) mg.since = t; if (t - mg.since >= CFG.behind && t - snapAt >= CFG.snap) { snapAt = t; try { if (R._snapReq) R._snapReq(true); } catch (e) {} } return; }
     mg.since = 0; if (g && inIt(g) && (!cur || cur.rk !== Core.rk(g))) sync();
   }
@@ -322,21 +326,30 @@
   function lob() {
     var at = document.querySelector('.lpr-lobby .lpr-lb') || document.querySelector('.lpr-lobby'); if (!at || !R) return;
     if (!lb) lb = el('div', { class: 's1-lob', 'data-k': 's1lob' }); if (lb.parentNode !== at) at.insertBefore(lb, at.firstChild);
-    var g = game(), h = host(), n = sel(), bet = (g && g.bet) || '', z = JSON.stringify([h, n, h ? 0 : bet, S.lang()]); if (z === lbSig) return; lbSig = z; lb.textContent = '';
+    var g = game(), h = host(), n = sel(), bet = (g && g.bet) || '', ring = !!(g && g.kind === 'ring'), z = JSON.stringify([h, n, h ? 0 : bet, S.lang(), ring]); if (z === lbSig) return; lbSig = z; lb.textContent = '';
     var ep = S.ep(n), t = S.menu.TEASE[n];
+    if (S.ringRoom) lb.appendChild(el('div', { class: 'kinds', role: 'group', 'aria-label': L('놀이 고르기', 'Pick a game') }, [false, true].map(function (k) {
+      var b = el('button', { type: 'button', 'data-k': k ? 'kring' : 'kstory', class: k === ring ? 'on' : '', 'aria-pressed': k === ring ? 'true' : 'false', text: k ? L('한 획 도둑', 'One-Line Thief') : L('이야기', 'Story'), onclick: function () { if (host()) setup(function (q) { if (k) q.kind = 'ring'; else delete q.kind; }); } });
+      if (!h) b.disabled = true; return b;
+    })));
+    if (ring) {
+      lb.appendChild(el('div', { class: 'hd' }, [el('b', { text: L('모두가 도둑', "Everyone's a Thief") }), el('span', { text: L('다 같은 방에서 훔치고, 남의 도둑질을 잡아요.', 'Steal on the same floor, then catch each other.') })]));
+      lb.appendChild(el('p', { text: L('되찾은 시간 + 훔친 시간이 점수. 적으면 꼴찌!', 'Score is time won back plus time stolen. Least loses!') }));
+    } else {
     lb.appendChild(el('div', { class: 'hd' }, [el('b', { text: L(n + '화 ', 'Ep. ' + n + ' · ') + S.tx(ep) }), el('span', { text: L(t[0], t[1]) })]));
     lb.appendChild(el('div', { class: 'eps', role: 'group', 'aria-label': L('화 고르기', 'Pick an episode') }, S.eps.map(function (e) {
       var ok = canPick(e.n), b = el('button', { type: 'button', 'data-k': 'ep' + e.n, class: (e.n === n ? 'on' : '') + (ok ? '' : ' no'), 'aria-pressed': e.n === n ? 'true' : 'false', 'aria-label': L(e.n + '화', 'Episode ' + e.n), onclick: function () { if (!host() || !canPick(e.n)) return; pick = e.n; setup(function (q) { q.nx = e.n; }); } }, String(e.n));
       if (!h || !ok) b.disabled = true; return b;
     })));
     lb.appendChild(el('p', { text: L('각자 폰으로 같은 사건을 동시에 풀어요. 헛다리가 많으면 꼴찌!', 'Same case, own phone, same start. Most wrong turns loses!') }));
+    }
     if (h) {
       var inp = el('input', { type: 'text', maxlength: '20', value: bet, placeholder: L('꼴찌 벌칙 (예: 커피 사기)', 'Last place… (e.g. buys coffee)'), 'aria-label': L('꼴찌 벌칙', 'What last place does'), 'data-k': 'bet' }); inp.value = bet;
       var push2 = function () { var v = Core.cleanBet(inp.value); if (v === ((game() || {}).bet || '')) { inp.value = v; return; } setup(function (q) { q.bet = v; }); inp.value = v; };
       inp.addEventListener('blur', push2); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); }); lb.appendChild(inp);
     } else if (bet) lb.appendChild(el('p', { class: 'bet', text: L('꼴찌 벌칙: ', 'Last place: ') + bet }));
   }
-  function setup(fn) { if (!host()) return; R.setState(function (s) { if (s.phase !== 'lobby') return; if (!s.game || s.game.v !== 2) s.game = { v: 2, st: 'setup', rd: 0, bet: '', ev: {} }; fn(s.game); }); lob(); }
+  function setup(fn) { if (!host()) return; R.setState(function (s) { if (s.phase !== 'lobby') return; if (s.game && s.game.v === 3 && S.ringRoom) s.game = S.ringRoom.core.toSetup(s.game); if (!s.game || s.game.v !== 2) s.game = { v: 2, st: 'setup', rd: 0, bet: '', ev: {} }; fn(s.game); }); lob(); }
 
   /* ── 붙이기·떼기 ── */
   function bind(room) {
@@ -345,6 +358,7 @@
     document.documentElement.classList.add('mys-inroom', 's1-room'); if (S.run.on) S.run.stop();
     if (S.sound && S.sound.room) S.sound.room(true);
     offs.push(room.on('state', function () { if (room.ep !== lastEp) epMoved(); sync(); lob(); }));
+    if (S.ringRoom) S.ringRoom.bind(room);
     offs.push(room.on('phase', function () { sync(); })); offs.push(room.on('roster', function () { paint(); }));
     offs.push(room.on('hb', function (from, d) {
       if (!d) return; var p = from == null ? hostPid() : from;
@@ -358,6 +372,7 @@
   }
   /* 방이 끝났다. 풀던 사람은 이야기를 잃지 않게 혼자 하기로 이어 간다 */
   function unbind(quiet) {
+    if (S.ringRoom) S.ringRoom.unbind();
     offs.forEach(function (f) { try { f(); } catch (e) {} }); offs = []; clearInterval(tmr); lock(false); hideStrip(); var playing = cur && cur.on; if (cur) { clearTimeout(cur.rt); if (cur.box) cur.box.remove(); } cur = null; R = null; prog = {};
     document.documentElement.classList.remove('mys-inroom', 's1-room'); if (lb) { lb.remove(); lbSig = ''; } hideBoard(); if (S.sound && S.sound.room) S.sound.room(false);
     if (playing) { S.run.toSolo(); toast(L('방이 끝났어요. 혼자 이어서 볼 수 있어요.', 'The room has closed. You can finish on your own.')); } else if (!quiet) S.menu.show();
@@ -374,12 +389,12 @@
   Gp.on = function () { return !!R; };
   Gp.room = function () { return R; };
   Gp.menu = function () { if (R && UIREF && UIREF.openRoom) UIREF.openRoom(R); };
-  Gp.open = function () { if (!UIREF) { wantHub = true; return false; } try { UIREF.openHub({ gameId: 'mystery' }); return true; } catch (e) { MYS.dev.err('s1g:hub', e); return false; } };
+  Gp.open = function (kind) { want = kind || ''; if (!UIREF) { wantHub = true; return false; } try { UIREF.openHub({ gameId: 'mystery' }); return true; } catch (e) { MYS.dev.err('s1g:hub', e); return false; } };
   (window.LpRoomsQ = window.LpRoomsQ || []).push(function (LpRooms, UI) {
     try {
-      LpRooms.adapter({ gameId: 'mystery', kind: 'draw', seats: null, max: 12, lateJoin: 'anytime', migratable: true, delta: true, canStart: function () { return true; }, initGame: function () { return { v: 2, st: 'setup', rd: 0, bet: '', ev: {}, nx: pick || S.save.next() || 1 }; } });
+      LpRooms.adapter({ gameId: 'mystery', kind: 'draw', seats: null, max: 12, lateJoin: 'anytime', migratable: true, delta: true, canStart: function () { return true; }, initGame: function () { var g = { v: 2, st: 'setup', rd: 0, bet: '', ev: {}, nx: pick || S.save.next() || 1 }; if (want === 'ring' && S.ringRoom) g.kind = 'ring'; return g; } });
       UI.config({ gameId: 'mystery', lobby: 'full', minPlayers: 1, createOpts: function () { return { max: 12 }; }, onStart: function (room) { Gp.start(0, room); return false; } });
-      UIREF = UI; ready = true; UI.on('room', bind); UI.on('left', function () { if (R) unbind(false); }); var c = UI.room && UI.room(); if (c) bind(c); if (wantHub) { wantHub = false; Gp.open(); }
+      UIREF = UI; ready = true; UI.on('room', bind); UI.on('left', function () { if (R) unbind(false); }); var c = UI.room && UI.room(); if (c) bind(c); if (wantHub) { wantHub = false; Gp.open(want); }
     } catch (e) { MYS.dev.err('s1g:init', e); }
   });
   MYS.bus.on('lang', function () { lbSig = ''; sig = ''; if (R) { lob(); paint(); } });

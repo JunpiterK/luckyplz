@@ -31,11 +31,11 @@
     h.appendChild(el('div', { class: 's1-keyshade' }));
     h.appendChild(el('div', { class: 's1-logo' }, [el('i', { text: L('시즌 1 · 자정 10분 전', 'Season 1 · Ten to Midnight') }), el('h1', null, [el('b', { text: L('10분', 'TEN') }), el('span', { text: L('사건부', 'MINUTES') })])]));
     var main = btn('s1-go', 'go', [el('b', { text: all ? L('다시 보기', 'Play again') : first ? L('시작하기', 'Start') : L('이어 하기', 'Continue') }), el('span', { text: all ? L('여섯 화 모두 해결', 'All six cases solved') : L(ep.n + '화 ', 'Ep. ' + ep.n + ' · ') + S.tx(ep) })], function () { if (all) return M.list(); go(epN, at ? { scene: at.scene, miss: at.miss, ms: at.ms, choices: at.ch } : {}); });
-    var foot = el('div', { class: 's1-foot' }, [el('p', { class: 's1-hook', text: L('누가 10분을 훔쳐 갔다.', 'Somebody stole ten minutes.') }), main, el('div', { class: 's1-two' }, [
+    var foot = el('div', { class: 's1-foot' }, [el('p', { class: 's1-hook', text: L('누가 10분을 훔쳐 갔다.', 'Somebody stole ten minutes.') }), main, S.ring ? btn('s1-ringb', 'ring', [el('i', { 'aria-hidden': 'true' }), el('span', null, [el('b', { text: L('한 획 도둑', 'One-Line Thief') }), el('em', { text: L('훔치고, 보내고, 서로 잡기', 'Steal it, send it, catch each other') })])], function () { S.ring.home(); }) : null, el('div', { class: 's1-two' }, [
       btn('s1-sub', 'list', L('화 고르기', 'Episodes'), function () { M.list(); }),
       btn('s1-sub', 'group', L('같이 하기', 'With friends'), function () { S.group.open(); })
     ])]);
-    h.appendChild(foot); MYS.dev.reg('s1.go', main); MYS.dev.reg('entry.solo', main); MYS.dev.reg('s1.list', foot.querySelector('[data-k=list]')); MYS.dev.reg('entry.group', foot.querySelector('[data-k=group]'));
+    h.appendChild(foot); MYS.dev.reg('s1.go', main); MYS.dev.reg('entry.solo', main); MYS.dev.reg('s1.list', foot.querySelector('[data-k=list]')); MYS.dev.reg('s1.ring', foot.querySelector('[data-k=ring]')); MYS.dev.reg('entry.group', foot.querySelector('[data-k=group]'));
     return h;
   }
   /* 제목 그림 속 시계는 진짜로 간다. 그런데 이 기기의 시계보다 10분 빠르다 — 6화를 풀고 나면 맞아 있다 */
@@ -50,6 +50,7 @@
   function keyFit() { if (!kbox || !kbox.parentNode) return; var W = kbox.parentNode.clientWidth, H = kbox.parentNode.clientHeight, w = Math.max(W, H * kbox._ar); if (!W) return; kbox.style.width = w + 'px'; kbox.style.height = w / kbox._ar + 'px'; kbox.style.marginLeft = -w / 2 + 'px'; }
   window.addEventListener('resize', keyFit);
   function sides(src) { var q = S.stage.d && S.stage.d.sides; if (!q) { q = document.querySelector('.s1-sides') || el('div', { class: 's1-sides', 'aria-hidden': 'true' }); document.body.insertBefore(q, document.body.firstChild); S.stage.build(); S.stage.d.sides = q; } q.hidden = false; q.style.backgroundImage = 'url("' + src + '")'; }
+  M.sides = sides;
   function drop() { [home, list, card].forEach(function (x) { if (x) x.remove(); }); home = list = card = null; listing(false); }
   function listing(b) { document.documentElement.classList.toggle('s1-listing', b); }
 
@@ -130,8 +131,9 @@
     card.appendChild(el('div', { class: 'pap' }, rows));
     var bs = el('div', { class: 'bs' });
     if (nx) { var b = btn('s1-go', 'next', [el('b', { text: L('다음 화', 'Next episode') }), el('span', { text: L(TEASE[n + 1][0], TEASE[n + 1][1]) })], function () { go(n + 1, {}); }); bs.appendChild(b); MYS.dev.reg('s1.next', b); }
+    else if (S.ring) bs.appendChild(btn('s1-go', 'ring', [el('b', { text: L('이번엔 내가 훔칠 차례', 'Now you be the thief') }), el('span', { text: L('한 획 도둑 · 날마다 새 사건', 'One-Line Thief · new cases daily') })], function () { S.ring.home(); }));
     else bs.appendChild(btn('s1-go', 'share', [el('b', { text: L('친구도 풀어 보게 하기', 'Dare a friend') }), el('span', { text: L('줄거리는 안 새요', 'No spoilers inside') })], function () { share(res); }));
-    if (nx) bs.appendChild(el('div', { class: 's1-two' }, [btn('s1-sub', 'share', L('친구에게 보내기', 'Send to a friend'), function () { share(res); }), btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); })]));
+    if (nx || S.ring) bs.appendChild(el('div', { class: 's1-two' }, [btn('s1-sub', 'share', L('친구에게 보내기', 'Send to a friend'), function () { share(res); }), btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); })]));
     else bs.appendChild(btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); }));
     card.appendChild(bs); layer().appendChild(card); listing(true); S.sfx('stamp'); MYS.dev.reg('s1.endcard', card);
   };
