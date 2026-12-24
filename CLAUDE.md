@@ -407,6 +407,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 같이 보기: 방장이 뽑은 순간(경과 초)을 방 상태 `game.draw.tp[]` 에 적고 손님은 그 시각에 같은 캡슐을 뽑는다. 방장이 나가면 새 방장이 이어서 뽑고, 방장이 건너뛰면 남은 신호를 한꺼번에 보낸다. 다시 보기·옛 방(v1)은 올자동. LPV2 공용 블록은 고치지 않았다
   - 시험: `ONLY=<1..8> node scripts/frontier/shot.mjs scripts/setup_kit/team.steps.mjs` · 방 `G=team WAIT=40 node scripts/setup_kit/room_online.mjs` 에 `LATE=1`(새로고침한 손님) · `DROP=1`(방장 끊김) · `SKIP=1`(방장 건너뛰기) · `PRE="drawMode='hand';syncOptUI()"`
 
+**떠 있는 대화(메신저) 단추 자리 (2026-12-25).** 기본 자리(오른쪽 가운데 46px)가 폰에서 거의 모든 게임의 판이나 누를 것 위였다. 게임마다 옮기지 않고 `public/js/lpChrome.js` 의 '대화 단추 자리'(`placeMsg`)가 화면마다 빈 자리를 고른다. **새 게임에서 `#lpMessengerLauncher` 를 자기 CSS 로 옮기지 말 것** — 자기 CSS 로 정한 게임(공용 설정 화면 13종·은하 개척·방구차 레이스·윷놀이 등)과 사용자가 끌어다 놓은 자리는 공용 규칙이 건드리지 않는다.
+- 폰의 놀이 중: '← 전체 홈' 옆 ▦ 칸(놀이 중에는 ▦ 가 쉰다) → 윗줄 빈 틈 → 기본 자리 → 판 옆 여백 → 정 없으면 ⋮ 손잡이 안(새 메시지 수는 손잡이에 붙는다). 말이 긴 언어(영어·독일어 등)에서 ▦ 칸이 모자라면 놀이 중에만 '← 전체 홈' 이 `←` 로 줄어든다. 눕힌 폰·PC 는 기본 자리가 비어 있으면 그대로 둔다. 첫 화면은 누를 것 위일 때만 오른쪽 가장자리의 가까운 빈 높이로 비킨다
+- 한 번 고른 자리는 막히거나 첫 화면으로 돌아갈 때까지 지킨다 — 놀이 중에 단추가 돌아다니지 않게. 판이 열렸는지는 `LpAutoPauseQ` 등록 · 화면을 채우는 캔버스 · body 클래스 `BOARD_CLASSES` 로 안다. **캔버스 없이 판을 그리는 새 게임은 판을 열 때 `body` 에 `ingame` 을 단다**. 단추를 오래 눌러도 10px 넘게 끌지 않았으면 자리를 저장하지 않는다 — 저장하면 그 게임의 윗줄 자리가 홈과 다른 게임에도 박힌다
+- 시험: `G=<게임,…> S=360x640,844x390 node scripts/frontier/shot.mjs scripts/setup_kit/messenger.steps.mjs --timeout 110`(`TOUCH=1` 은 열기·닫기·새 메시지 수·끌어 옮기기까지). 윗줄을 고치면 `L=ko,en,de` 로 좁은 폰(360px)을 꼭 본다. 새 게임은 그 대본의 `START` 에 한 줄을 넣는다
+
 **OG 이미지.** 링크로 공유되는 모든 페이지는 내용에 맞는 OG 이미지를 갖춰야 한다. 생성기는 `scripts/gen-og-games.py`(게임별), `scripts/gen-og-main.py`(사이트 대표). 폰트는 `scripts/og-fonts/`.
 
 **운영 상황판 `/ops/` (2026-11-12).** GA4 는 운영자가 보기 어려워 1st-party 방문 통계를 따로 쌓는다. 흐름: `public/js/lpTrack.js` 의 `LpStat`(모든 페이지) → `POST /api/p` = **Cloudflare Pages Function `functions/api/p.js`**(국가·도시·통신사·기기·유입·검색어를 붙이고 봇 UA 는 버림) → Supabase RPC `lp_stat_ingest` → `lp_hits`/`lp_events`. 화면은 관리자(`is_admin()`)만 RPC `lp_ops_board`·`lp_ops_sessions`·`lp_ops_live`·`lp_ops_days` 로 읽는다. SQL 원본 `supabase/migrations/2026-11-12-ops-stats.sql`.

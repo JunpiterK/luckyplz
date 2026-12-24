@@ -41,6 +41,8 @@
  *
  * 👥(.lp-rooms-btn, 2026-09-30) — Rooms v2 페이지에서 lpRoomsUI 가 붙이는 방 버튼. 독의 4번째 칸(⛶ → 🔊 → ? → 👥).
  *   방 HUD 알약(.lpr-hud)은 우상단 따로 — 'lp-chrome-change'(playing) 를 듣고 점 하나로 접힌다.
+ * 💬(#lpMessengerLauncher, 2026-12-25) — 메신저 단추는 독 밖에 떠 있지만 '어디에 앉으면 아무것도 안 덮는가'는 여기서 고른다
+ *   (아래 '대화 단추 자리'). 게임이 자기 CSS 로 자리를 정했거나 사용자가 끌어다 놓은 단추는 건드리지 않는다.
  * API: LpChrome.setPlaying(v) · isPlaying() · expand() · collapse() · refresh() · state()
  */
 (function () {
@@ -113,6 +115,10 @@
         '.lp-dock-handle:hover,.lp-dock-handle:focus-visible,.lp-dock-handle:active{opacity:1}' +
         '.lp-dock-handle svg{width:14px;height:14px;display:block;pointer-events:none}' +
         '.lp-dock.is-compact:not(.is-empty)>.lp-dock-handle{display:flex}' +
+        /* 대화 단추가 손잡이 안에 접힌 동안의 새 메시지 수 */
+        '.lp-dock-handle[data-n]{opacity:1}' +
+        '.lp-dock-handle[data-n]::after{content:attr(data-n);position:absolute;top:-7px;left:15px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;' +
+        'border-radius:9px;background:#95e5ff;color:#06223e;font:700 11px/17px system-ui,sans-serif;text-align:center}' +
         '.lp-dock.is-scrolling{opacity:0}' +
         '.lp-dock.is-ghost>.lp-dock-handle{visibility:hidden;pointer-events:none}' +
         '.lp-dock.is-scrolling>*{pointer-events:none!important}' +
@@ -389,6 +395,335 @@
                 hm.classList.toggle('lp-home-obstructed', on);
             }
         }
+        try { placeMsg(hard, heavy); } catch (_) {}
+    }
+    /* ---------- 💬 대화 단추 자리 (2026-12-25) ----------
+     * 기본 자리(오른쪽 가운데 46px)는 폰에서 거의 모든 게임의 판이나 누를 것 위였다. 게임마다 고치지 않고 여기서 빈 자리를 고른다.
+     *   판이 열린 동안 · 좁은 화면   '← 전체 홈' 옆 ▦ 자리(놀이 중에는 ▦ 가 쉰다) → 윗줄 빈 틈 → 기본 자리 → 판 옆 여백 → ⋮ 손잡이 안
+     *   판이 열린 동안 · 눕힌 폰     기본 자리 → ▦ 자리 → 윗줄 빈 틈 → 판 옆 여백 → ⋮ 손잡이 안
+     *   판이 열린 동안 · PC          기본 자리 → 판 옆 여백(가장 가까운 높이) → ▦ 자리 → 윗줄 빈 틈 → ⋮ 손잡이 안
+     *   첫 화면·설정·대기실          기본 자리가 누를 것 위일 때만 오른쪽 가장자리에서 가장 가까운 빈 높이로
+     * 앞에서부터 '아무것도 안 덮는' 첫 자리를 쓴다. 고른 자리는 막히거나 화면이 바뀔 때까지 지키고, 결과·일시정지·확인 창이
+     * 떠도 첫 화면으로 돌아가기 전까지는 그대로다 — 놀이 중에 단추가 돌아다니지 않게.
+     * 공용 설정 화면을 쓰는 게임(html.st-kit)은 자기 규칙이 있어 제외한다. */
+    var BOARD_CLASSES = ['ingame', 'qsolo-in', 'qlive-in'];   /* 큰 캔버스 없이 판을 그리는 게임(요트·퀴즈)이 판을 열 때 다는 body 클래스 */
+    var MSG_SIZES = [36, 34, 32];
+    var MSG_SETTLE_MS = 1400;                       /* 화면이 바뀐 직후 배치가 자리 잡는 동안은 다시 고를 수 있다 */
+    var msgOn = false, msgMode = '', msgHard = false, msgOpen = false, msgW = 0, msgH = 0, msgLang = '', msgUntil = 0, msgBackAt = 0, msgAt = 0, msgCut = 0;
+    var msgSpot = null, msgHome = null, msgDetour = false, msgNav = null, msgRow = null, msgCv = null;
+
+    function shownNow(el) {
+        return el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : effectivelyVisible(el);
+    }
+    function overlaps(r, z) { return r.left < z.right && r.right > z.left && r.top < z.bottom && r.bottom > z.top; }
+    function box(x, y, size) { return { left: x, top: y, right: x + size, bottom: y + size }; }
+    function isLauncher(el) { return el.id === 'lpMessengerLauncher' || !!(el.closest && el.closest('#lpMessengerLauncher')); }
+    /* 거의 화면 전체를 덮는 것 — '아무 데나 누르기' 층이라 그 한구석을 덮는 것은 문제가 아니다 */
+    function huge(r) { return r.width * r.height > innerWidth * innerHeight * 0.6; }
+    function fillAlpha(cs) {
+        var m = cs.backgroundColor.match(/rgba?\(([^)]+)\)/), p = m ? m[1].split(',') : [];
+        return cs.backgroundImage !== 'none' ? 1 : p.length > 3 ? +p[3] : p.length ? 1 : 0;
+    }
+    function painted(cs) { return fillAlpha(cs) > 0.06 || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none'); }
+    /* 글자 모양으로만 칠한 배경(그라데이션 제목)은 상자가 아니라 글자다 */
+    function textFill(cs) { return (cs.webkitBackgroundClip || cs.backgroundClip) === 'text'; }
+    /* 화면 전체 효과 층(색종이 등) */
+    function effectLayer(r, cs) { return cs.pointerEvents === 'none' && r.width >= innerWidth * 0.98 && r.height >= innerHeight * 0.98; }
+    /* 놀이 중에 피할 것들의 사각형. elementsFromPoint 는 pointer-events:none 인 판·글자를 못 보므로(벽돌깨기 판) 직접 훑는다.
+       row = 윗줄의 기준 단추: 그 줄을 담은 상자와 줄 뒤에 깔린 배경 캔버스는 세지 않는다 */
+    function solids(z, row) {
+        var out = [], W = innerWidth, rng = document.createRange(), all = document.body.getElementsByTagName('*');
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i], r = el.getBoundingClientRect();
+            if (r.width < 2 || r.height < 2 || !overlaps(r, z) || el.ownerSVGElement || isLauncher(el) || !shownNow(el)) continue;
+            var cs = getComputedStyle(el);
+            if (el.tagName === 'CANVAS') {
+                if (!effectLayer(r, cs) && !(row && huge(r))) out.push(r);
+                continue;
+            }
+            if (/^(IMG|VIDEO|svg)$/.test(el.tagName) || el.matches(INTERACTIVE) || isPointerRoot(el)) { if (!huge(r)) { out.push(r); continue; } }
+            else if (r.width < W * 0.6 && !(row && el.contains(row)) && !textFill(cs) && painted(cs)) { out.push(r); continue; }
+            for (var c = el.firstChild; c; c = c.nextSibling) {
+                if (c.nodeType !== 3 || !/\S/.test(c.nodeValue)) continue;
+                rng.selectNodeContents(c);
+                for (var q = 0, rs = rng.getClientRects(); q < rs.length; q++) if (rs[q].width > 1 && overlaps(rs[q], z)) out.push(rs[q]);
+            }
+        }
+        return out;
+    }
+    /* 그 점 맨 위에 보이는 것 — 2 누를 것·드러난 판, 1 글자·그림, 0 빈 곳 */
+    function under(x, y) {
+        var stack = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [], veiled = false, lv = 0;
+        for (var i = 0; i < stack.length; i++) {
+            var el = stack[i];
+            if (el === document.body || el === document.documentElement) break;
+            if (isLauncher(el)) continue;
+            var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+            if (el.tagName === 'CANVAS') { if (!veiled && !huge(r)) return 2; }
+            else if (!huge(r) && (el.matches(INTERACTIVE) || isPointerRoot(el)) && effectivelyVisible(el)) return 2;
+            else if (!lv && (/^(IMG|VIDEO|svg)$/.test(el.tagName) || textAt(el, x, y))) lv = 1;
+            if (opaqueBg(el)) break;
+            if (!veiled && fillAlpha(cs) >= (huge(r) ? 0.25 : 0.5)) veiled = true;
+        }
+        return lv;
+    }
+    function textAt(el, x, y) {
+        var rng = document.createRange();
+        for (var c = el.firstChild; c; c = c.nextSibling) {
+            if (c.nodeType !== 3 || !/\S/.test(c.nodeValue)) continue;
+            rng.selectNodeContents(c);
+            for (var q = 0, rs = rng.getClientRects(); q < rs.length; q++) if (x >= rs[q].left - 2 && x <= rs[q].right + 2 && y >= rs[q].top && y <= rs[q].bottom) return true;
+        }
+        return false;
+    }
+    function covers(z, level) {
+        for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) {
+            var x = z.left + 2 + i * (z.right - z.left - 4) / 3, y = z.top + 2 + j * (z.bottom - z.top - 4) / 3;
+            if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && under(x, y) >= level) return true;
+        }
+        return false;
+    }
+    function boardUnder(z) {
+        for (var cv = document.getElementsByTagName('canvas'), i = 0; i < cv.length; i++) {
+            var r = cv[i].getBoundingClientRect();
+            if (overlaps(r, z) && shownNow(cv[i]) && !effectLayer(r, getComputedStyle(cv[i]))) return true;
+        }
+        return false;
+    }
+    /* 등록하지 않은 게임(루도 등) — 화면 폭을 채우는 캔버스가 창에 가리지 않고 드러나 있으면 판이 열린 것으로 본다.
+       첫 화면의 장식 그림(프리즘 헥스의 보석 띠)은 짧은 변이 화면의 60% 에 못 미쳐 걸러진다 */
+    function canvasOpen() {
+        var cv = document.getElementsByTagName('canvas'), best = null, area = 0, side = Math.min(innerWidth, innerHeight) * 0.6;
+        for (var i = 0; i < cv.length; i++) {
+            var r = cv[i].getBoundingClientRect(), a = r.width * r.height;
+            if (a > area && Math.min(r.width, r.height) >= side && r.bottom > 0 && r.top < innerHeight && getComputedStyle(cv[i]).pointerEvents !== 'none' && shownNow(cv[i])) { area = a; best = { el: cv[i], r: r }; }
+        }
+        if (!best) return false;
+        for (var n = 0, k = 0; k < 5; k++) {
+            var px = best.r.left + best.r.width * [0.5, 0.25, 0.75, 0.25, 0.75][k], py = best.r.top + best.r.height * [0.5, 0.25, 0.25, 0.75, 0.75][k];
+            if (document.elementFromPoint(px, py) === best.el && ++n > 2) return true;
+        }
+        return false;
+    }
+    function onTop(cv) { var r = cv.getBoundingClientRect(); return r.width > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === cv; }
+    /* 지금 맨 앞에 보이는 가장 큰 캔버스 = 놀고 있는 판 */
+    function boardCanvas() {
+        for (var cv = document.getElementsByTagName('canvas'), best = null, area = 0, i = 0; i < cv.length; i++) {
+            var a = cv[i].clientWidth * cv[i].clientHeight;
+            if (a > area && onTop(cv[i])) { area = a; best = cv[i]; }
+        }
+        return best;
+    }
+    /* 첫 화면으로 돌아왔는가 — '← 전체 홈' 줄이 창에 가리지 않고 다시 드러났을 때. 이동 줄([data-lp-nav2])이 있는 결과·일시정지 창은 아직 그 판이다 */
+    function entryBack() {
+        var ap = window.LpAutoPause;
+        if (ap && ap.isShowing && ap.isShowing()) return false;
+        var rows = document.querySelectorAll('[data-lp-nav2]'), homes = document.querySelectorAll('.lp-game-entry-nav>[data-lp-site-home]');
+        for (var i = 0; i < rows.length; i++) if (shownNow(rows[i]) && rows[i].getBoundingClientRect().width) return false;
+        /* 놀던 판이 아직 맨 앞에 보이면 끝난 뒤의 마무리 연출이다(테트로미노) — 결과 창은 아직 안 떴다 */
+        if (msgCv && onTop(msgCv)) return false;
+        for (i = 0; i < homes.length; i++) {
+            var r = homes[i].getBoundingClientRect(), hit = r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+            if (hit && homes[i].contains(hit)) return true;
+        }
+        return false;
+    }
+
+    /* 윗줄에서 잘린 것의 수 — 화면 밖으로 밀린 단추, 말줄임이 되거나 옆 단추 밑으로 들어간 제목 */
+    function cutOff(nav) {
+        var all = nav.parentElement.getElementsByTagName('*'), q = nav.getBoundingClientRect(), n = 0;
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i], r = el.getBoundingClientRect();
+            if (!r.width || r.bottom < q.top || r.top > q.bottom || !shownNow(el)) continue;
+            if (r.right > innerWidth + 1 || (el.scrollWidth > el.clientWidth + 1 && (el.tagName === 'H1' || getComputedStyle(el).overflowX !== 'visible'))) n++;
+        }
+        return n;
+    }
+    /* ▦ 자리 — 놀이 중에는 목록 단추가 쉬므로 그 칸을 그대로 두고 대화 단추를 앉힌다 */
+    function navSpot(recheck) {
+        var navs = document.querySelectorAll('.lp-game-entry-nav:not(.lp-entry-card)');
+        for (var i = 0; i < navs.length; i++) {
+            var nav = navs[i], home = nav.querySelector('[data-lp-site-home]'), list = nav.querySelector('[data-lp-game-list]');
+            if (!home || !list || !visible(home)) continue;
+            if (recheck !== true && !roomFor(nav)) { nav.classList.remove('lp-msg-slot', 'lp-msg-tight'); continue; }
+            var r = list.getBoundingClientRect(), size = Math.max(32, Math.min(36, Math.round(r.height)));
+            if (r.width >= 30 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom < innerHeight && (recheck === true || !solids(r, nav).length)) {
+                if (msgNav !== nav) dropNav();
+                msgNav = nav;
+                return { kind: 'nav', x: Math.round(r.width > size + 8 ? r.left : r.left + (r.width - size) / 2), y: Math.round(r.top + (r.height - size) / 2), size: size };
+            }
+            nav.classList.remove('lp-msg-slot', 'lp-msg-tight');
+        }
+        return null;
+    }
+    /* 칸을 남기느라 윗줄이 두꺼워지거나(긴 제목이 줄바꿈 → 판이 밀린다) 끝이 잘리면(요트 영어판) '← 전체 홈' 을 ← 로 줄여 본다.
+       그래도 전보다 나빠지면 이 자리는 쓰지 않는다 */
+    function roomFor(nav) {
+        nav.classList.remove('lp-msg-slot', 'lp-msg-tight');
+        var bar = nav.parentElement, had = bar.offsetHeight, cut = cutOff(nav);
+        function flaw() { return (bar.offsetHeight > had + 1 ? 99 : 0) + cutOff(nav); }
+        nav.classList.add('lp-msg-slot');
+        var full = flaw(), tight = full;
+        if (full) {
+            nav.classList.add('lp-msg-tight');
+            tight = flaw();
+            if (tight >= full) nav.classList.remove('lp-msg-tight');
+        }
+        msgCut = Math.min(full, tight);
+        return msgCut <= cut;
+    }
+    function dropNav() { if (msgNav) { msgNav.classList.remove('lp-msg-slot', 'lp-msg-tight'); msgNav = null; } }
+    /* 윗줄 빈 틈 — 뒤로 가기 단추와 같은 줄에서 그 오른쪽의 첫 빈칸 */
+    function rowSpot() {
+        var backs = document.querySelectorAll('.lp-game-entry-nav>[data-lp-site-home],' + HOME_SEL + ',header>.back'), a = null, ar;
+        for (var i = 0; i < backs.length && !a; i++) {
+            ar = backs[i].getBoundingClientRect();
+            if (visible(backs[i]) && ar.top < 64 && ar.left < innerWidth / 2) a = backs[i];
+        }
+        if (!a) return null;
+        var mid = (ar.top + ar.bottom) / 2, z = { left: ar.right, right: innerWidth, top: mid - 19, bottom: mid + 19 };
+        var s = solids(z, a).sort(function (p, q) { return p.left - q.left; });
+        for (i = 0; i < MSG_SIZES.length; i++) {
+            var size = MSG_SIZES[i], x = ar.right + 3;
+            for (var j = 0; j < s.length && s[j].left - 2 < x + size; j++) x = Math.max(x, s[j].right + 2);
+            if (x + size > innerWidth - 4) continue;
+            msgRow = { el: a, right: ar.right, top: ar.top };
+            return { kind: 'row', x: Math.round(x), y: Math.round(Math.max(3, mid - size / 2)), size: size };
+        }
+        return null;
+    }
+    /* 오른쪽 가장자리 여백 — 같은 높이에서 가까운 순, 조금 작아져도 된다 */
+    function edgeSpot(base) {
+        var W = innerWidth, H = innerHeight, mid = base.y + base.size / 2, best = null;
+        var s = solids({ left: W - 60, right: W, top: 0, bottom: H });
+        [base.size, 40].concat(MSG_SIZES).forEach(function (size) {
+            var x = size === base.size ? base.x : W - size - (W < 700 ? 2 : 4);
+            for (var d = 0; d < H; d += 4) for (var k = -1; k < 2; k += 2) {
+                var y = mid - size / 2 + d * k, cost = d + (base.size - size) * 4, z = box(x - 1, y - 2, size + 2);
+                if (y < 4 || y + size > H - 4 || (best && cost >= best.cost) || s.some(function (r) { return overlaps(r, z); })) continue;
+                best = { cost: cost, spot: { kind: 'edge', x: Math.round(x), y: Math.round(y), size: size } };
+            }
+        });
+        return best && best.spot;
+    }
+    /* 결과·일시정지 창에 가리지 않고 판이 그대로 보이는 동안인가 */
+    function boardSeen() { return msgHard || !!(msgCv && onTop(msgCv)); }
+    /* 접기는 놀고 있는데 정말 빈 자리가 없을 때만 — 창이 떠 있는 동안에는 가장자리로 비킨다(slideSpot) */
+    function foldSpot() {
+        return !boardSeen() || dock.classList.contains('is-empty') || !dock.classList.contains('is-compact') || ghost ? null : { kind: 'fold' };
+    }
+    function baseSpot(base) { return solids(box(base.x, base.y, base.size)).length ? null : { kind: 'base' }; }
+    /* null = 기본 자리 그대로 · undefined = 빈 자리가 없다 */
+    function boardSpot(base) {
+        /* 폰은 윗줄이 먼저다 — 판 옆이 지금 비어 있어도 다음 장면(퀴즈의 보기 단추)이 그 자리에 올 수 있다.
+           눕힌 폰은 기본 자리가 막혔을 때 옆 여백보다 윗줄이 먼저다 — 옆은 화면을 쥔 엄지가 닿는 곳이다 */
+        var sp, order = innerWidth < 700 ? [navSpot, rowSpot, baseSpot, edgeSpot, foldSpot]
+            : innerHeight < 521 ? [baseSpot, navSpot, rowSpot, edgeSpot, foldSpot] : [baseSpot, edgeSpot, navSpot, rowSpot, foldSpot];
+        for (var i = 0; i < order.length; i++) {
+            sp = order[i](base) || undefined;
+            if (sp && (!sp.size || !covers(box(sp.x, sp.y, sp.size), 2))) break;
+            sp = undefined;
+        }
+        if (!sp || sp.kind !== 'nav') dropNav();
+        return sp && sp.kind === 'base' ? null : sp;
+    }
+    /* 고른 자리가 아직 비어 있는가 (가벼운 검사 — 손이 바쁜 게임은 2초에 한 번, 차례를 두는 게임은 0.45초마다) */
+    function boardOk(base) {
+        var k = msgSpot ? msgSpot.kind : 'edge', at = msgSpot || base, z;
+        if (k === 'fold') return !!foldSpot() || (boardSeen() && !dock.classList.contains('is-compact'));
+        /* 늦게 붙은 단추(요트의 👥)로 윗줄이 새로 넘치면 처음부터 다시 고른다 */
+        if (k === 'nav') { at = navSpot(true); if (!at || cutOff(msgNav) > msgCut) return false; msgSpot = at; }
+        if (k === 'row') { var r = msgRow.el.getBoundingClientRect(); if (!visible(msgRow.el) || Math.abs(r.right - msgRow.right) > 1 || Math.abs(r.top - msgRow.top) > 1) return false; }
+        z = box(at.x, at.y, at.size);
+        return !covers(z, k === 'row' && boardSeen() ? 1 : 2) && !(k === 'edge' && boardUnder(z));
+    }
+    /* 첫 화면·설정·결과 — 오른쪽 가장자리를 위아래로 훑어 누를 것이 없는 가장 가까운 높이(글자도 되도록 피하고, 그러느라 조금 작아져도 된다).
+       null = 기본 자리 그대로 · undefined = 빈 높이가 없다 */
+    function slideSpot(base) {
+        var step = 6, H = innerHeight, best = null;
+        [base.size, 40, 36].forEach(function (size) {
+            var x = base.x + base.size - size, from = base.y + (base.size - size) / 2, small = (base.size - size) * 3, rows = [];
+            function level(i) {
+                if (rows[i] === undefined) for (var k = rows[i] = 0; k < 4 && rows[i] < 2; k++) rows[i] = Math.max(rows[i], under(x - 1 + k * (size + 2) / 3, 4 + i * step));
+                return rows[i];
+            }
+            function cost(y) {
+                for (var c = 0, i = Math.max(0, Math.floor((y - 6) / step)), e = Math.min(Math.floor((H - 8) / step), Math.ceil((y + size - 2) / step)); i <= e; i++) {
+                    if (level(i) === 2) return Infinity;
+                    c += level(i) * 20;
+                }
+                return c;
+            }
+            for (var d = 0; d < H; d += step) for (var k = -1; k < 2; k += 2) {
+                var y = from + d * k;
+                if ((best && d + small >= best.cost) || y < 4 || y + size > H - 4) continue;
+                var c = d + small + cost(y);
+                if (c < (best ? best.cost : Infinity)) best = { cost: c, x: x, y: y, size: size };
+            }
+        });
+        return !best ? undefined : best.size === base.size && best.y === base.y ? null : { kind: 'edge', x: Math.round(best.x), y: Math.round(best.y), size: best.size };
+    }
+
+    function blocked(sp, base) { sp = sp || base; return covers(box(sp.x, sp.y, sp.size), 2); }
+    function placeMsg(hard, heavy) {
+        var M = window.LpMessengerPanel && window.LpMessengerPanel.spot, now = Date.now(), b = document.body.classList;
+        var sheet = b.contains('lp-help-open') && document.querySelector('.lp-help-sheet');
+        if (!M || document.documentElement.classList.contains('st-kit') || (scrolling && !hard)) return;
+        if (hard !== msgHard) { msgHard = hard; heavy = true; }
+        var folded = !!msgSpot && msgSpot.kind === 'fold';
+        if (msgOn && now > msgUntil && !folded && !sheet) {
+            if (!heavy && (hard || msgMode === 'menu')) return;
+            /* 손이 바쁜 동안에는 신호(몸통 클래스·알림)가 잦아도 2초에 한 번만 잰다 */
+            if (hard && msgMode === 'board' && now - msgAt < 1900 && innerWidth === msgW) return;
+        }
+        msgAt = now;
+        var base = M.base();
+        if (base === undefined) return;                /* 메신저가 열려 있거나 끄는 중 */
+        if (!base) { msgOn = false; msgMode = ''; msgSpot = null; dropNav(); M.set(null); return; }
+
+        if (heavy) {
+            msgOpen = hard || canvasOpen();
+            for (var i = 0; !msgOpen && i < BOARD_CLASSES.length; i++) msgOpen = b.contains(BOARD_CLASSES[i]);
+            if (msgOpen) msgCv = boardCanvas() || msgCv;
+        }
+        /* 0.6초 넘게 첫 화면이어야 돌아온 것으로 친다 — 마지막 연출과 결과 창 사이의 틈에 단추가 튀지 않게 */
+        if (msgMode !== 'board' || msgOpen || !entryBack()) msgBackAt = 0; else if (!msgBackAt) msgBackAt = now;
+        var mode = msgOpen || (msgMode === 'board' && !(msgBackAt && now - msgBackAt > 600)) ? 'board' : 'menu';
+        var W = innerWidth, H = innerHeight, lang = '';
+        try { lang = localStorage.getItem('luckyplz_lang') || ''; } catch (_) {}
+        /* 주소창이 접히며 높이만 조금 바뀐 것은 새 화면이 아니다 */
+        var fresh = !msgOn || mode !== msgMode || W !== msgW || Math.abs(H - msgH) > 120 || lang !== msgLang;
+        if (fresh) { msgOn = true; msgMode = mode; msgW = W; msgH = H; msgLang = lang; msgUntil = now + MSG_SETTLE_MS; }
+        /* 도움말이 떠 있는 동안은 다시 고르지 않는다 — 아래에서 잠깐 비키기만 하고, 닫으면 제자리다 */
+        if (fresh || (!sheet && (heavy || now < msgUntil || mode === 'board'))) {
+            if (mode === 'menu') {
+                dropNav();
+                if (fresh || now < msgUntil) msgHome = msgSpot = slideSpot(base) || null;
+                else if (blocked(msgSpot, base)) msgSpot = slideSpot(base) || null;
+                /* 비키게 한 창(순위·언어 등)이 걷히면 제자리로. 그 사이에 화면을 굴렸으면 지금 자리가 새 제자리다 */
+                else if (msgSpot !== msgHome && !blocked(msgHome, base)) msgSpot = msgHome;
+            } else if (fresh || now < msgUntil || msgDetour || !boardOk(base)) {
+                msgSpot = boardSpot(base);
+                /* 결과 창 단추 따위가 고른 자리까지 덮은 동안만 가장자리로 비켜 있는다 */
+                msgDetour = msgSpot === undefined;
+                if (msgDetour) msgSpot = slideSpot(base) || null;
+            }
+        }
+
+        var use = msgSpot, d = dock.getBoundingClientRect();
+        if (sheet) {   /* 도움말 시트가 단추 자리까지 올라오면 시트 바로 위로 잠깐 비킨다 */
+            var top = sheet.getBoundingClientRect(), cur = use && use.size ? use : base, size = Math.min(cur.size, Math.round(top.top) - 8);
+            if (top.width && size >= 30 && overlaps(top, box(cur.x, cur.y, cur.size))) use = { kind: 'edge', x: Math.round(cur.x + cur.size - size), y: Math.round(top.top) - size - 4, size: size };
+        }
+        folded = !!use && use.kind === 'fold';
+        if (folded && !dock.classList.contains('is-compact')) {   /* 손잡이를 펼쳤다 → 독의 맨 아래 칸 */
+            var kids = dock.querySelectorAll(KIDS_SEL), end = 0;
+            for (var k = 0; k < kids.length; k++) if (visible(kids[k])) end = Math.max(end, kids[k].offsetTop + kids[k].offsetHeight);
+            use = { kind: 'dock', x: Math.round(d.left) + 1, y: Math.round(d.top + end) + 6, size: 38 };
+        }
+        M.set(use);
+        var n = folded ? M.count() : '';
+        if (n) handle.setAttribute('data-n', n); else handle.removeAttribute('data-n');
     }
     /* rAF 로 한 프레임에 한 번 — 백그라운드 탭처럼 rAF 가 멈추는 곳을 위해 타이머 폴백도 건다 */
     /* 2026-10-01 성능: 0.45s 폴링은 '플레이 중인가'만 가볍게 본다. 겹침 검사(elementsFromPoint 격자·배치 강제 계산)는
@@ -448,6 +783,7 @@
         /* 화면 대부분을 차지하는 스크롤 영역만 — 카드 안 작은 목록이 굴러가는 건 무시 */
         if (el !== document.scrollingElement && el !== document.documentElement && el.clientHeight < innerHeight * 0.45) return;
         scrollEl = el;
+        msgHome = msgSpot;
         if (!scrolling) { scrolling = true; expandedUntil = 0; schedule(); }
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(function () { scrolling = false; schedule(); }, SCROLL_END_MS);
@@ -491,6 +827,7 @@
                 enabled: true, override: override, playing: playingHard(), soft: dock ? playingSoft() : false,
                 scrolling: scrolling, scrolledAway: scrolledAway(), collide: collide,
                 compact: !!(dock && dock.classList.contains('is-compact')),
+                msg: { mode: msgMode, spot: msgSpot, detour: msgDetour },
                 members: dock ? [].map.call(dock.querySelectorAll(':scope>' + MEMBER_SEL.split(',').join(',:scope>')), function (b) { return b.className.split(' ')[0]; }) : []
             };
         })

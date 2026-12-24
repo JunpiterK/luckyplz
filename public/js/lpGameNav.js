@@ -317,6 +317,14 @@
         '.lp-game-entry-nav [data-lp-list-label]{font-size:12px}' +
         '.lp-game-entry-nav>a:hover{border-color:#ffe66d;color:#ffe66d}.lp-game-entry-nav>a:focus-visible{outline:2px solid #ffe66d;outline-offset:2px}' +
         '.lp-game-entry-nav:has(>[data-lp-site-home].lp-home-obstructed)>[data-lp-game-list],body.lp-chrome-playing .lp-game-entry-nav>[data-lp-game-list]{display:none!important}' +
+        /* 놀이 중 ▦ 칸에 대화 단추가 앉는다(lpChrome.js navSpot) — 칸은 그대로 두고 ▦ 만 쉰다 */
+        'html body .lp-game-entry-nav.lp-msg-slot>[data-lp-game-list]{display:inline-flex!important;visibility:hidden!important;pointer-events:none!important}' +
+        'html body .lp-game-entry-nav.lp-msg-slot>[data-lp-site-home]{margin-right:0!important}' +   /* 프리즘 헥스: 음수 여백이 칸을 2px 덮는다 */
+        /* 말이 긴 언어에서 그 칸이 모자라면 놀이 중에만 '← 전체 홈' 을 ← 로 줄인다(lpChrome roomFor) — 자리와 하는 일은 그대로 */
+        'html body .lp-game-entry-nav.lp-msg-tight>[data-lp-site-home]{font-size:0!important;letter-spacing:0!important;gap:0!important;min-width:36px}' +
+        'html body .lp-game-entry-nav.lp-msg-tight>[data-lp-site-home]::before{content:"←";font-size:16px}' +
+        /* 폰의 아케이드 윗줄(제목 h1 이 바로 든 header.topbar — 버거·스페이스-Z·닷 러너·애벌레·테트로미노) — '← 전체 홈 | ▦' 와 순위·로그인 사이에서 제목이 석 줄로 꺾여 윗줄이 두꺼워지지 않게 */
+        '@media(max-width:480px){header.topbar:has(>.lp-game-entry-nav):has(>h1){gap:6px;padding-inline:8px}header.topbar:has(>.lp-game-entry-nav)>h1{min-width:0;font-size:clamp(.72rem,3.4vw,1rem);line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}}' +
         '@media(min-width:900px){body.has-top-nav .lp-game-entry-nav.lp-entry-fixed{display:none}}' +
         '@media(max-width:899px){.lp-game-entry-nav [data-lp-list-label]{display:none}.lp-game-entry-nav>a:where([data-lp-site-home],[data-lp-game-list]){min-height:34px;padding-inline:6px}.lp-game-entry-nav.lp-entry-card>a{min-width:38px;min-height:38px}}' +
         '.lp-nav2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 auto;gap:6px;box-sizing:border-box;width:100%;max-width:390px;margin:12px auto 0}' +

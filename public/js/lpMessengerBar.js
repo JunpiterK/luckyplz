@@ -279,8 +279,11 @@
         if (!(mode in savedPositions)) {
             let point;
             try { point = JSON.parse(localStorage.getItem(positionKey+mode)); } catch (_) {}
+            // A slow tap used to save the untouched default spot. That is not a
+            // place the player chose, so it must not switch off the free spots.
+            const still = point => point[0] > .985 && Math.abs(point[1]-(innerHeight*.46-8)/(innerHeight-62)) < .015;
             savedPositions[mode] = Array.isArray(point) && point.length===2 &&
-                point.every(v => Number.isFinite(v) && v>=0 && v<=1) ? point : null;
+                point.every(v => Number.isFinite(v) && v>=0 && v<=1) && !still(point) ? point : null;
         }
         return savedPositions[mode];
     }
@@ -315,8 +318,58 @@
         place(point,box);
         return point;
     }
+    // Game pages: lpChrome.js picks a spot that covers no board cell or button.
+    // It only ever replaces the shared default anchor of lp-messenger.css. A
+    // game's own CSS anchor and a position saved by dragging always win.
+    let spot = null, spotKey = '';
+    function clearSpot() {
+        launcher.style.removeProperty('--lp-m-size');
+        delete launcher.dataset.spot;
+    }
+    function onDefaultAnchor() {
+        const css = getComputedStyle(launcher);
+        if (css.display === 'none' || css.visibility === 'hidden') return false;
+        const top = launcher.computedStyleMap?.().get('top');
+        if (top) return top.unit === 'percent' && Math.abs(top.value-46) < .01;
+        const y = launcher.getBoundingClientRect().top;   // Firefox has no computedStyleMap
+        return [window.innerHeight,document.documentElement.clientHeight].some(h=>Math.abs(y-h*.46) < 2);
+    }
+    function applySpot() {
+        if (!spot || !onDefaultAnchor()) return;
+        launcher.dataset.spot = spot.kind;
+        if (spot.kind === 'fold') return;
+        launcher.style.setProperty('--lp-m-size',spot.size+'px');
+        launcher.style.inset = spot.y+'px auto auto '+spot.x+'px';
+    }
+    const launcherSpot = {
+        // The shared default rect. null: a game anchor, a saved position or the
+        // home header owns the launcher. undefined: it cannot be measured now.
+        base() {
+            if (homeEntry) return null;
+            if (expanded || launcher.hidden || !launcher.isConnected || gesture?.dragging) return undefined;
+            if (readPosition(bounds().mode)) return null;
+            const inset = launcher.style.inset, size = launcher.style.getPropertyValue('--lp-m-size'), kind = launcher.dataset.spot;
+            clearSpot();
+            launcher.style.removeProperty('inset');
+            const free = onDefaultAnchor(), r = launcher.getBoundingClientRect();
+            if (inset) launcher.style.inset = inset;
+            if (size) launcher.style.setProperty('--lp-m-size',size);
+            if (kind) launcher.dataset.spot = kind;
+            return free ? {x:r.left,y:r.top,size:r.width} : null;
+        },
+        // null = default anchor, {kind:'fold'} = kept inside the dock handle,
+        // {kind,x,y,size} = physical viewport pixels.
+        set(next) {
+            const key = next ? JSON.stringify(next) : '';
+            if (key === spotKey) return;
+            spotKey = key; spot = next;
+            layoutLauncher();
+        },
+        count: () => badge.hidden ? '' : badge.textContent
+    };
     function layoutLauncher() {
         if (expanded || !launcher.isConnected || gesture?.dragging) return;
+        clearSpot();
         const box = bounds();
         launcher.style.setProperty('--lp-m-turn',(90*box.turn)+'deg');
         const point = readPosition(box.mode);
@@ -324,10 +377,11 @@
             place(point,box);
         } else {
             launcher.style.removeProperty('inset');
+            applySpot();
             const v = window.visualViewport;
             // Preserve game-specific CSS anchors; clamp only when the on-screen
             // keyboard or zoom actually moves them outside the visible viewport.
-            if (v) {
+            if (v && launcher.dataset.spot !== 'fold') {
                 const r = launcher.getBoundingClientRect();
                 if (r.x < v.offsetLeft || r.y < v.offsetTop ||
                     r.right > v.offsetLeft+v.width || r.bottom > v.offsetTop+v.height) {
@@ -420,16 +474,22 @@
         }
         if (!g || event.pointerId !== g.id) return;
         if (event.type === 'pointermove') {
+            const away = Math.hypot(event.clientX-g.startX,event.clientY-g.startY)>10;
             if (g.dragging) {
-                placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,bounds());
-            } else if (Math.hypot(event.clientX-g.startX,event.clientY-g.startY)>10) {
+                g.moved ||= away;
+                if (g.moved) placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,bounds());
+            } else if (away) {
                 clearTimeout(g.timer);
                 skipPointerClick = true;
             }
         } else {
             if (g.dragging && event.type === 'pointerup') {
-                const box = bounds();
-                savePosition(box,placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,box));
+                // Held but never moved: a slow tap, not a drag. Saving it would
+                // pin the button to the spot this game happened to pick.
+                if (g.moved) {
+                    const box = bounds();
+                    savePosition(box,placeAt(event.clientX-g.offsetX,event.clientY-g.offsetY,box));
+                } else skipPointerClick = false;
             }
             if (event.type !== 'pointerup') skipPointerClick = true;
             cancelGesture();
@@ -1424,10 +1484,13 @@
         if (owner || hasSession()) open();
         else location.href = '/auth/?return='+encodeURIComponent(location.pathname+location.search+location.hash);
     });
-    window.LpMessengerPanel = {open,openChat:open,openGroup:id=>open('group:'+id),collapse};
+    window.LpMessengerPanel = {open,openChat:open,openGroup:id=>open('group:'+id),collapse,spot:launcherSpot};
+    // The default anchor is measurable only once the stylesheet applies.
+    style.addEventListener('load',()=>window.LpChrome?.refresh());
     window.LpMessengerBar = true;
     document.documentElement.classList.add('lp-has-messenger');
     updateLanguage(); buttonState(); moveLauncher();
+    window.LpChrome?.refresh();
     if (hasSession() || window.LpNotify) ready().catch(()=>{});
     if (!window.lpMemberNotifyReady && window.supabase && typeof getSupabase === 'function') {
         getSupabase().auth.onAuthStateChange((_event,session)=>{ if (session) setTimeout(()=>ready().catch(()=>{}),0); });
