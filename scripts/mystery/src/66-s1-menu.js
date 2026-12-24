@@ -30,7 +30,8 @@
     S.img('bg_key').then(function (im) { if (im) { keyArt(art, im, all); art.classList.add('on'); sides(im.src); } });
     h.appendChild(el('div', { class: 's1-keyshade' }));
     h.appendChild(el('div', { class: 's1-logo' }, [el('i', { text: L('시즌 1 · 자정 10분 전', 'Season 1 · Ten to Midnight') }), el('h1', null, [el('b', { text: L('10분', 'TEN') }), el('span', { text: L('사건부', 'MINUTES') })])]));
-    var main = btn('s1-go', 'go', [el('b', { text: all ? L('다시 보기', 'Play again') : first ? L('시작하기', 'Start') : L('이어 하기', 'Continue') }), el('span', { text: all ? L('여섯 화 모두 해결', 'All six cases solved') : L(ep.n + '화 ', 'Ep. ' + ep.n + ' · ') + S.tx(ep) })], function () { if (all) return M.list(); go(epN, at ? { scene: at.scene, miss: at.miss, ms: at.ms, choices: at.ch } : {}); });
+    var pn = all && S.pencil && S.pencil.open() && S.pencil.got() < S.pencil.total;
+    var main = btn('s1-go', 'go', [el('b', { text: pn ? L('빨간 연필로 다시 보기', 'Red-pencil replay') : all ? L('다시 보기', 'Play again') : first ? L('시작하기', 'Start') : L('이어 하기', 'Continue') }), el('span', { text: pn ? L('숨은 흔적 ' + S.pencil.got() + '/' + S.pencil.total, 'Hidden traces ' + S.pencil.got() + '/' + S.pencil.total) : all ? L('여섯 화 모두 해결', 'All six cases solved') : L(ep.n + '화 ', 'Ep. ' + ep.n + ' · ') + S.tx(ep) })], function () { if (all) return M.list(); go(epN, at ? { scene: at.scene, miss: at.miss, ms: at.ms, choices: at.ch } : {}); });
     var foot = el('div', { class: 's1-foot' }, [el('p', { class: 's1-hook', text: L('누가 10분을 훔쳐 갔다.', 'Somebody stole ten minutes.') }), main, S.ring ? btn('s1-ringb', 'ring', [el('i', { 'aria-hidden': 'true' }), el('span', null, [el('b', { text: L('한 획 도둑', 'One-Line Thief') }), el('em', { text: L('훔치고, 보내고, 서로 잡기', 'Steal it, send it, catch each other') })])], function () { S.ring.home(); }) : null, el('div', { class: 's1-two' }, [
       btn('s1-sub', 'list', L('화 고르기', 'Episodes'), function () { M.list(); }),
       btn('s1-sub', 'group', L('같이 하기', 'With friends'), function () { S.group.open(); })
@@ -69,10 +70,12 @@
     if (list) list.remove(); var d = S.save.get(), nx = S.save.next();
     list = el('div', { class: 's1 s1-list', 'data-lang': S.lang() }); list.style.setProperty('--u', (Math.min(layer().clientWidth || 390, 620) / 100) + 'px');
     list.appendChild(el('div', { class: 'h' }, [btn('s1-back', 'back', '‹', function () { if (list) { list.remove(); list = null; } listing(false); if (!home) M.show(); }), el('b', { text: L('자정 10분 전', 'Ten to Midnight') }), el('i', { text: L('여섯 화 · 한 화 3~5분', 'Six episodes · 3 to 5 min each') })]));
+    var pen = S.pencil && S.pencil.open(), full = pen && S.pencil.got() === S.pencil.total;
+    if (pen) list.appendChild(el(full ? 'button' : 'div', { class: 's1-penbar', type: full ? 'button' : null, 'data-k': 'pen', onclick: full ? function () { S.pencil.reward(); } : null }, [S.pencil.icon(), el('b', { text: full ? L('흔적을 다 찾았어요. 사진 뒷면 다시 보기', 'All found. Turn the photo over again') : L('다시 보다가 이상한 순간에 빨간 연필을 누르세요', 'Play one again. When something feels off, press the red pencil') }), el('em', { text: S.pencil.got() + '/' + S.pencil.total })]));
     var rows = el('div', { class: 'rows' });
     S.eps.forEach(function (ep, i) {
       var o = S.save.open(ep.n), r = d.ep[ep.n], b = btn('s1-ep' + (o ? '' : ' lock') + (ep.n === nx ? ' next' : ''), 'ep' + ep.n, [
-        el('i', { class: 'n', text: String(ep.n) }), el('span', { class: 't' }, [el('b', { text: S.tx(ep), 'aria-hidden': o ? null : 'true' }), el('em', { text: L(TEASE[ep.n][0], TEASE[ep.n][1]) })]),
+        el('i', { class: 'n', text: String(ep.n) }), el('span', { class: 't' }, [el('b', { text: S.tx(ep), 'aria-hidden': o ? null : 'true' }), pen && S.pencil.of(ep.n).length ? el('em', { class: 'mk' }, [L('흔적', 'Traces')].concat(S.pencil.of(ep.n).map(function (o) { return el('i', { class: S.pencil.has(o.id) ? 'on' : '' }); }))) : el('em', { text: L(TEASE[ep.n][0], TEASE[ep.n][1]) })]),
         r ? el('span', { class: 'st', 'aria-label': L('추리 3점 만점에 ' + r.s + '점', r.s + ' of 3') }, [0, 1, 2].map(function (k) { return el('i', { class: k < r.s ? 'on' : '' }); })) : null,
         S.art('u_eps') ? el('span', { class: 'th', 'aria-hidden': 'true', style: { backgroundImage: 'url("' + S.url('u_eps') + '")', backgroundPosition: '0 ' + i * 20 + '%' } }) : null
       ], function () { if (!o) { S.sfx('nope'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); lockNote(b); return; } go(ep.n, {}); });
@@ -123,10 +126,11 @@
       if (ex > 1000) rows.push(row(L('되찾은 시간', 'Given back'), C.dur(ex), L('벽시계가 빨리 간 만큼', 'what the clocks ran ahead')));
       if (d.guess != null && isFinite(d.guess)) { var gv = d.guess < 43200 ? d.guess + 86400 : d.guess, ga = d.guessAt || 23 * 3600 + 42 * 60, gt = C.fmt(ga, false), df = Math.round(Math.abs(gv - ga) / 60); rows.push(row(L('5화의 봉투', 'Envelope'), C.fmt(gv).slice(0, 5), df ? [L('진짜는 ' + gt, 'real: ' + gt), L(' · ' + df + '분 차이', ' · off by ' + df)] : L('진짜 ' + gt + '. 딱 맞혔어요', 'spot on'))); }
       if (got.length) rows.push(row(L('걸렸던 것', 'Hunches'), el('b', { class: 'ics' }, got.map(function (g) { var i = icon(g); if (g === 'clock' || g === 'piano') i.classList.add('hit'); return i; })), knew ? L(knew + '화에 눈치챔', 'right in ep. ' + knew) : '', 'hun'));
-    } else rows.push(row(L('걸린 시간', 'Time taken'), el('b', { class: 'tm', text: C.dur(wallMs) }), L('호텔 시계로', 'hotel time')));
+    } else if (res.pencil) { var ph = [], pi; for (pi = 0; pi < res.pencil.n; pi++) ph.push(el('i', { class: pi < res.pencil.got ? 'on' : '' })); rows.push(row(L('숨은 흔적', 'Traces'), el('b', { class: 'tr' }, ph), res.pencil.hint ? L('놓친 곳: ', 'Missed: ') + res.pencil.hint : L('다 찾았어요', 'All found'))); }
+    else rows.push(row(L('걸린 시간', 'Time taken'), el('b', { class: 'tm', text: C.dur(wallMs) }), L('호텔 시계로', 'hotel time')));
     rows.push(row(L('추리', 'Deduction'), el('b', { class: 'dots' }, [0, 1, 2].map(function (i) { return el('i', { class: i < res.stars ? 'on' : '', style: { animationDelay: 0.35 + i * 0.16 + 's' } }); })), res.miss ? L('헛다리 ' + res.miss + '번', res.miss + ' wrong turn' + (res.miss > 1 ? 's' : '')) : L('한 번에 다 맞혔어요', 'Flawless')));
     if (n === 6) rows.push(el('p', { class: 'ps', text: L('첫 화면의 시계도 10분 빨랐어요. 이제 맞아요.', 'The clock on the title screen was ten minutes fast, too. Not anymore.') }));
-    if (n >= 2 && n <= 4) { var hu = btn('s1-hunch', 'hunch', [], function () { if (!S.save.get().env[n]) envelope(n).then(paint); }), paint = function () { var v = S.save.get().env[n]; hu.textContent = ''; hu.classList.toggle('done', !!v); hu.appendChild(v ? icon(v) : el('i', { class: 'en' })); hu.appendChild(el('span', { text: v ? L('봉해 뒀어요. 6화에서 열어요', 'Sealed. We open it in Episode 6') : L('걸리는 것 하나 봉해 두기', 'Seal one hunch') })); }; paint(); rows.push(hu); MYS.dev.reg('s1.hunch', hu); G8.forEach(function (g) { if (CROP[g[0]]) S.img(CROP[g[0]][0]); }); }
+    if (n >= 2 && n <= 4 && !res.pencil) { var hu = btn('s1-hunch', 'hunch', [], function () { if (!S.save.get().env[n]) envelope(n).then(paint); }), paint = function () { var v = S.save.get().env[n]; hu.textContent = ''; hu.classList.toggle('done', !!v); hu.appendChild(v ? icon(v) : el('i', { class: 'en' })); hu.appendChild(el('span', { text: v ? L('봉해 뒀어요. 6화에서 열어요', 'Sealed. We open it in Episode 6') : L('걸리는 것 하나 봉해 두기', 'Seal one hunch') })); }; paint(); rows.push(hu); MYS.dev.reg('s1.hunch', hu); G8.forEach(function (g) { if (CROP[g[0]]) S.img(CROP[g[0]][0]); }); }
     rows.push(el('i', { class: 's1-stampx', text: lose ? L('미해결', 'UNSOLVED') : L('해결', 'SOLVED') }));
     card.appendChild(el('div', { class: 'pap' }, rows));
     var bs = el('div', { class: 'bs' });
@@ -134,7 +138,7 @@
     else if (S.ring) bs.appendChild(btn('s1-go', 'ring', [el('b', { text: L('이번엔 내가 훔칠 차례', 'Now you be the thief') }), el('span', { text: L('한 획 도둑 · 날마다 새 사건', 'One-Line Thief · new cases daily') })], function () { S.ring.home(); }));
     else bs.appendChild(btn('s1-go', 'share', [el('b', { text: L('친구도 풀어 보게 하기', 'Dare a friend') }), el('span', { text: L('줄거리는 안 새요', 'No spoilers inside') })], function () { share(res); }));
     if (nx || S.ring) bs.appendChild(el('div', { class: 's1-two' }, [btn('s1-sub', 'share', L('친구에게 보내기', 'Send to a friend'), function () { share(res); }), btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); })]));
-    else bs.appendChild(btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); }));
+    else bs.appendChild(btn('s1-sub pen', 'home', S.pencil && S.pencil.open() ? [S.pencil.icon(), el('span', null, [el('b', { text: L('빨간 연필로 다시 보기', 'Red-pencil replay') }), el('i', { text: L('숨은 흔적 ' + S.pencil.got() + '/' + S.pencil.total, 'Hidden traces ' + S.pencil.got() + '/' + S.pencil.total) })])] : L('목록으로', 'Episodes'), function () { M.show(); M.list(); }));
     card.appendChild(bs); layer().appendChild(card); listing(true); S.sfx('stamp'); MYS.dev.reg('s1.endcard', card);
   };
   function share(res) {

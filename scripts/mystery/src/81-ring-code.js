@@ -49,7 +49,7 @@
   K.lost = function (ms, miss, stake) { stake = stake || K.STAKE; return Math.min(stake, K.sec(ms) + K.fine(miss, stake)); };
   K.back = function (ms, miss, stake) { stake = stake || K.STAKE; return stake - K.lost(ms, miss, stake); };
   var M = 60000;
-  K.RANKS = [[0, '투숙객', 'Guest'], [10, '분실물 조수', 'Lost & Found Temp'], [60, '야간 당직', 'Night Clerk'], [180, '복도의 눈', 'Eyes of the Hall'], [420, '시계 담당', 'Clock Keeper'], [900, '금고지기', 'Vault Keeper'], [1800, '총지배인', 'General Manager'], [3600, '자정지기', 'Keeper of Midnight']];
+  K.RANKS = [[0, '투숙객', 'Guest'], [9, '분실물 조수', 'Lost & Found Temp'], [60, '야간 당직', 'Night Clerk'], [180, '복도의 눈', 'Eyes of the Hall'], [420, '시계 담당', 'Clock Keeper'], [900, '금고지기', 'Vault Keeper'], [1800, '총지배인', 'General Manager'], [3600, '자정지기', 'Keeper of Midnight']];
   K.HANDS = [[0, '서툰 손', 'Clumsy Hands'], [5, '소심한 손', 'Shy Hands'], [30, '빠른 손', 'Quick Hands'], [120, '소리 없는 손', 'Silent Hands'], [420, '그림자', 'Shadow'], [1200, '자정 도둑', 'Midnight Thief']];
   K.rank = function (ms, tab) { tab = tab || K.RANKS; var i = 0; while (i + 1 < tab.length && ms >= tab[i + 1][0] * M) i++; var a = tab[i][0] * M, z = tab[i + 1] ? tab[i + 1][0] * M : null; return { i: i, ko: tab[i][1], en: tab[i][2], at: a, next: z, k: z ? Math.min(1, (ms - a) / (z - a)) : 1 }; };
 
@@ -65,7 +65,9 @@
   function enc(s) { return encodeURIComponent(s); }
   function n36(v) { return Math.max(0, Math.round(v)).toString(36); }
   function p36(s, max) { if (!/^[0-9a-z]{1,8}$/.test(s || '')) return -1; var v = parseInt(s, 36); return v <= max ? v : -1; }
-  K.qCase = function (code, by) { return '?c=' + code + (by ? '&n=' + enc(by) : ''); };
+  /* 갚아 주기: 새 사건(c)에 지난 사건의 답장(b=지난 사건 꼬리표.시간.헛다리.내 번호)을 붙인다 */
+  K.tagOf = function (code) { return G.hash('made' + code).toString(36); };
+  K.qCase = function (code, by, back) { return '?c=' + code + (back ? '&b=' + [K.tagOf(back.code), n36(back.ms / 100), n36(back.miss), back.id].join('.') : '') + (by ? '&n=' + enc(by) : ''); };
   K.qAns = function (code, r) { return '?c=' + code + '&a=' + [n36(r.ms / 100), n36(r.miss), r.id].join('.') + (r.by ? '&n=' + enc(r.by) : ''); };
   K.qDay = function (n, r) { return '?d=' + [n36(n), n36(r.ms / 100), n36(r.miss)].join('.') + (r.by ? '&n=' + enc(r.by) : ''); };
   K.fromUrl = function (search) {
@@ -73,6 +75,7 @@
     o.by = K.name(q.n);
     if (q.c) { var cs = K.unpack(q.c); o.code = q.c; o.cs = cs; if (!cs) o.broken = true; }
     if (q.a && o.cs) { var a = q.a.split('.'), ms = p36(a[0], 864000), mi = p36(a[1], 99); if (ms >= 0 && mi >= 0 && /^[0-9a-z]{4}$/.test(a[2] || '')) o.ans = { ms: ms * 100, miss: mi, id: a[2], by: o.by }; }
+    if (q.b && o.cs && !o.ans) { var b = q.b.split('.'), bt = p36(b[1], 864000), bm = p36(b[2], 99); if (/^[0-9a-z]{1,7}$/.test(b[0]) && bt >= 0 && bm >= 0 && /^[0-9a-z]{4}$/.test(b[3] || '')) o.back = { tag: b[0], ms: bt * 100, miss: bm, id: b[3], by: o.by }; }
     if (q.d) { var d = q.d.split('.'), n = p36(d[0], 99999), t = p36(d[1], 864000), m = p36(d[2], 99); if (n > 0 && t >= 0 && m >= 0) o.day = { n: n, ms: t * 100, miss: m, by: o.by }; }
     return o.cs || o.broken || o.day ? o : null;
   };

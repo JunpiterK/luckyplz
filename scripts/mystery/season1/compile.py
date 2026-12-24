@@ -13,6 +13,8 @@
     @see 한국어 | English          방금 띄운 소품에 적힌 글(화면에 겹쳐 적지 않는다). 누르면 넘어간다
     @pick 꼬리표 [뺄 것,…] [물음]   수첩에서 고르기   @push 자리 ms   카메라를 천천히 밀어 넣는다
     @witness                      조수(보는 사람)의 화면 시계를 벽시계 옆에 나란히 세운다
+    @mark 이름 n 자리 | ko | en | 귀띔 ko | hint en   뒤따르는 명령 n 개 동안 '숨은 흔적'이 화면에 있다(다시 보기의 빨간 연필).
+                                  자리: box 말 상자 · prop 소품 · hud 윗줄 시계 · staff 오른손 오선 · star 별 · face:<인물>
     @star on|gone|back            달 옆의 별: 있다 · 달 뒤에 있다 · 툭 튀어나온다
     @ask … @endask                세 칸 답. '?' 칸 이름, '+' 정답, '-' 오답 :: 이름.표정: 반응
 """
@@ -166,6 +168,14 @@ def parse(path):
                     if b:
                         o['ko'], o['en'] = two(b, where)
                     ops.append(o)
+                elif cmd == 'mark':
+                    a = [x.strip() for x in rest.split(' | ')]
+                    m = re.match(r'(\w+) (\d+) (box|prop|hud|staff|star|face:\w+)$', a[0])
+                    if len(a) != 5 or not m:
+                        raise Err(f'{where}: @mark 이름 n 자리 | ko | en | 귀띔 | hint — {rest}')
+                    if len(a[1]) > 34 or len(a[2]) > 76:
+                        raise Err(f'{where}: 흔적 글이 길다(ko {len(a[1])} · en {len(a[2])})')
+                    ops.append({'op': 'mark', 'id': m.group(1), 'k': int(m.group(2)), 'at': m.group(3), 'ko': a[1], 'en': a[2], 'h': a[3:5]})
                 elif cmd in PLAIN:
                     if cmd != 'endtoy':
                         o = {'op': cmd}

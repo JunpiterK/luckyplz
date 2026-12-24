@@ -40,7 +40,7 @@
     return new Promise(function (ok) {
       var t0 = performance.now(), me = st = { tap: function () { if (g !== S.gen) return; if (!ty.isDone()) { ty.full(); return; } if (performance.now() - t0 < 120) return; if (st === me) st = null; ok(); } };
       if (S.fast) setTimeout(function () { ty.full(); t0 = 0; me.tap(); }, S.auto || 60);
-      else if (S.quick) setTimeout(function () { if (S.quick && st === me) { ty.full(); t0 = 0; me.tap(); } }, 260);
+      else if (S.quick) setTimeout(function () { if (S.quick && st === me) { ty.full(); t0 = 0; me.tap(); } }, S.pencil && S.pencil.on ? 800 + text.length * (S.lang() === 'ko' ? 45 : 24) : 260);   // 빨간 연필을 든 사람은 읽으며 찾는다
     });
   }
   T.tap = function () { if (st) st.tap(); };

@@ -8,7 +8,8 @@
 1. **이야기 원천**: `scripts/mystery/season1/ep1.txt … ep6.txt`(대본 — 한 줄 = 한 명령, `한국어 | English`). 설계는 [docs/mystery/season1/BIBLE.md](../../docs/mystery/season1/BIBLE.md), 손놀이는 [TOYS.md](../../docs/mystery/season1/TOYS.md). **말이 다르면 대본이 맞다.**
 2. **그림**: `python scripts/mystery/season1/art_build.py`(원본은 저장소 밖 `luckyplz_art/mystery_s1/raw`) → `public/assets/mystery/s1/*.webp` + `art.json`(내용 지문). 한글이 바뀌면 `python scripts/mystery/season1/ui_art.py font`(쓰는 글자만 담은 손글씨 글꼴)를 다시 돌린다. 초대 링크 그림은 `og_key.py` → `python scripts/gen-og-games.py mystery`. 주소 뒤에는 지문만 붙인다(빌드 스탬프 금지).
 3. **빌드**: `python scripts/mystery/build.py`(대본을 `compile.py` 로 묶고 `src/6*·7*·98` 과 함께 페이지 펜스에 넣는다. `--check` = 페이지가 원천과 같은지). **펜스 안을 손으로 고치지 말 것.**
-4. **코드**: `61` 데이터·저장·호텔 시계 · `62` 무대(배경·인물·소품) · `63` 말·고르기·살펴보기·수첩 · `64` 소리(전부 합성) · `65` 대본 해석기 · `66` 첫 화면·화 고르기·끝 카드 · `67` 같이 하기 · `65b` 연결 고르기·흔적 숫자·증인 화면 · `70~73` 손놀이 19가지 · `74` 소품 덧그림.
+4. **코드**: `61` 데이터·저장·호텔 시계 · `62` 무대(배경·인물·소품) · `63` 말·고르기·살펴보기·수첩 · `64` 소리(전부 합성) · `65` 대본 해석기 · `66` 첫 화면·화 고르기·끝 카드 · `67` 같이 하기 · `65b` 연결 고르기·흔적 숫자·증인 화면 · `70~73` 손놀이 19가지 · `74` 소품 덧그림 · `76` 빨간 연필로 다시 보기.
+   - **빨간 연필(76)**: 여섯 화를 다 푼 사람이 다시 볼 때만 켜진다. 대본의 `@mark 이름 n 자리 | 한 줄 ko | en | 귀띔 ko | en` 이 '지금 여기 흔적이 있다'는 창을 열고(뒤따르는 명령 n 개 동안), 그 사이 연필을 누르면 동그라미와 한 줄이 나온다. 열두 개를 다 찾으면 두 사람 사진의 뒷면. 처음 보는 사람에게는 아무 일도 하지 않는다. 대본을 고칠 때 `@mark` 줄이 붙어 있는 대사를 옮기면 표시도 같이 옮긴다
 5. **지킬 것**
    - 호텔 시계는 2화 (딸깍) 뒤로 7/6 배로 간다(`S.clock`). 화면 맨 위 시계, 배경 속 괘종시계 바늘, 대사 속 시각이 모두 이 규칙을 따른다. 시각을 고치면 BIBLE 의 환산식으로 전부 다시 맞춘다.
    - 필요한 단서는 답을 고르기 전에 모두 보여 준다. 오답 보기에는 반박 대사가 있어야 한다. 이야기의 핵심 한마디는 플레이어가 누른다.
@@ -17,7 +18,7 @@
    - 놀이를 고치면 `api.fast`(시험용 빨리 감기)와 '빨리 넘기기'(이미 푼 화) 두 길도 끝나는지 본다.
    - 같이 하기의 판 이름표는 `번호:화:방장 세대`, 앞뒤는 (세대, 번호·단계) 순서로만 정한다(시계로 정하지 않는다).
 6. **시험**(`SLOT=a|b node scripts/frontier/shot.mjs <대본> --timeout 초`, 동시에 둘까지)
-   - `tests/s1_play.steps.mjs` — `EP=1..6 V=p|s|l|m|d|t L=ko|en SCENE=<표식>` 처음부터 끝까지 진짜 누르기. `WRONG=1` 일부러 틀리기 · `SKIP=1` 놀이 건너뛰기 · `QUICK=1` 빨리 넘기기
+   - `tests/s1_play.steps.mjs` — `EP=1..6 V=p|s|l|m|d|t L=ko|en SCENE=<표식>` 처음부터 끝까지 진짜 누르기. `WRONG=1` 일부러 틀리기 · `SKIP=1` 놀이 건너뛰기 · `QUICK=1` 빨리 넘기기 · `PEN=1` 빨간 연필로 다시 보기(`PEN=last` = 이 화의 흔적만 남긴 상태 → 사진 뒷면까지)
    - `tests/s1_toy1.steps.mjs` — `T=cabinet,circle V=p,s,d L=en` 놀이만 골라 진짜 손으로 풀기 · `s1_cards` 끝 카드·목록 넘침 · `s1_props` 소품 · `s1_boot` 첫 화면
    - `node --test scripts/mystery/tests/s1_group.test.mjs`(방 규칙) · `ONLY=make|drop node scripts/mystery/tests/s1_room.mjs`(진짜 페이지 세 장, 로컬 중계)
 
@@ -33,15 +34,17 @@
    - 점수는 **초 단위**(`K.sec`). 되찾은 시간 = 10분 − 쓴 시간 − 헛다리(1분, 2분, 3분…). 화면의 모든 수가 이 식에서 나온다
    - **`G.VER` 를 올리거나 단계 표·날짜 소금을 고치면 이미 보낸 링크와 오늘의 판이 바뀐다**
 3. **판 만들기는 일꾼(Worker)이 미리 한다**(`83` 의 `ahead`·`withCase`·`many`). 페이지에서 `80`·`81` 의 `<script>` 글자를 그대로 꺼내 쓰므로, 두 파일은 `self.MYS` 만 있으면 도는 상태를 지킬 것(DOM·다른 모듈을 부르면 일꾼이 죽고 화면에서 직접 만든다 — 느린 폰에서 1초쯤 멈춘다)
-4. **저장**: `lp_mys_ring`(기록·계급·풀다 만 사건의 시계 `hold`) · `lp_mys_wall`(게시판) · 받은 링크는 이 탭의 `lp_mys_ring_in`. 시계는 1초마다·숨길 때·나갈 때 적어 두어 새로고침으로 되감기지 않는다
-5. **게시판(서버)**: `supabase/migrations/2026-12-24-ring-wall.sql` 을 운영자가 넣어야 열린다([OPERATOR_SQL_2026-12-24.md](../../docs/OPERATOR_SQL_2026-12-24.md)). 함수가 없으면(404) 카드가 아예 안 보이고 6시간 동안 다시 묻지 않는다. 로컬에서는 `?dev=1&wall=http://127.0.0.1:포트` 로 시험 서버를 붙일 때만 켜진다 — **시험을 운영 DB 에 붙이지 말 것**
-6. **바로 가기**: `?dev=1&lang=ko&ring=home|day[:호]|night[:밤]|steal[:씨앗]`
-7. **시험**
+4. **링크와 답장**(`81` 의 `qCase`·`fromUrl`): `c=` 사건 · `a=` 답장(걸린 시간·헛다리·만든 이의 표) · `d=` 오늘의 도전장 · `b=` **갚아 주기**(새 사건 `c=` 에 앞 사건의 답장을 붙인 것 — 받는 사람이 열면 훔친 시간이 쌓이고 곧바로 새 사건이 뜬다). `r=` 는 방 주소라 쓰지 말 것. 같은 사람의 답장은 한 번만 센다
+   - 보내는 주소는 **미리보기 그림이 다른 작은 페이지**다: `/games/mystery/c|a|d/[en/]?…` → 본 페이지로 넘어간다(noindex, `utm_source=thief`). 글·그림은 `season1/og_ring.json` 이 원천이고 `node scripts/frontier/shot.mjs scripts/mystery/season1/og_ring.steps.mjs` 로 찍은 뒤 `python scripts/mystery/season1/og_ring.py` 가 페이지와 그림을 다시 쓴다(손으로 고치지 말 것)
+5. **저장**: `lp_mys_ring`(기록·계급·풀다 만 사건의 시계 `hold`) · `lp_mys_wall`(게시판) · 받은 링크는 이 탭의 `lp_mys_ring_in`. 시계는 1초마다·숨길 때·나갈 때 적어 두어 새로고침으로 되감기지 않는다
+6. **게시판(서버)**: `supabase/migrations/2026-12-24-ring-wall.sql` 을 운영자가 넣어야 열린다([OPERATOR_SQL_2026-12-24.md](../../docs/OPERATOR_SQL_2026-12-24.md)). 함수가 없으면(404) 카드가 아예 안 보이고 6시간 동안 다시 묻지 않는다. 로컬에서는 `?dev=1&wall=http://127.0.0.1:포트` 로 시험 서버를 붙일 때만 켜진다 — **시험을 운영 DB 에 붙이지 말 것**
+7. **바로 가기**: `?dev=1&lang=ko&ring=home|day[:호]|night[:밤]|steal[:씨앗]`
+8. **시험**
    - `node --test scripts/mystery/tests/ring.test.mjs`(규칙·링크·계급 · `make() 시간` 은 PC 가 바쁘면 실패할 수 있다 → 혼자 다시) · `ring_room.test.mjs`(방 규칙) · `ring_wall_sql.test.mjs`(실제 SQL 을 PGlite 로)
-   - `SLOT=a ONLY=1..7 V=p|s|l|m|d|t L=ko|en NIGHTS=3,9 node scripts/frontier/shot.mjs scripts/mystery/tests/ring.steps.mjs --timeout 172`(진짜 긋기 — 1 처음 온 사람 · 2 야간 순찰 · 3 오늘의 어둠과 도전장 · 4 훔치기→링크→답장 · 5 손버릇(톡톡·지우기·키보드·헛다리) · 6 규칙·넘침 · 7 시계를 되감지 못한다)
+   - `SLOT=a ONLY=1..7 V=p|s|l|m|d|t L=ko|en NIGHTS=3,9 node scripts/frontier/shot.mjs scripts/mystery/tests/ring.steps.mjs --timeout 172`(진짜 긋기 — 1 처음 온 사람 · 2 야간 순찰 · 3 오늘의 어둠과 도전장 · 4 훔치기→링크→답장→갚아 주기 · 5 손버릇(톡톡·지우기·키보드·헛다리) · 6 규칙·넘침 · 7 시계를 되감지 못한다)
    - `SLOT=b V=s node scripts/frontier/shot.mjs scripts/mystery/tests/ring_wall.steps.mjs --timeout 172`(게시판 — 실제 SQL 을 올린 `ring_wall_server.mjs` 에 붙는다)
    - `node scripts/mystery/tests/ring_room_live.mjs`(진짜 페이지 세 장, 로컬 중계)
-8. **아직 그림이 없는 것**은 벡터로 그려 두었다. 무엇을 어떤 이름으로 넣으면 저절로 바뀌는지는 [ART_TODO.md](../../docs/mystery/season1/ART_TODO.md)
+9. **아직 그림이 없는 것**은 벡터로 그려 두었다. 무엇을 어떤 이름으로 넣으면 저절로 바뀌는지는 [ART_TODO.md](../../docs/mystery/season1/ART_TODO.md)
 
 ---
 

@@ -84,7 +84,7 @@
   };
   function tops(box, r) {
     var no = get().no, t = (r.thieves || []).slice(0, 5); box.hidden = false; box.appendChild(el('h3', { text: L('이번 주 큰손', 'Biggest hands this week') }));
-    if (!t.length) { box.appendChild(el('p', { text: L('아직 자리가 비어 있어요. 다섯 번 풀리면 오를 수 있어요.', 'Still empty. Five solves of your cases get you on it.') })); return; }
+    if (!t.length) { box.appendChild(el('p', { text: L('아직 비어 있어요. 세 사람 넘게, 다섯 번 풀리면 올라요.', 'Still empty. Five solves by three people get you on it.') })); return; }
     box.appendChild(el('ol', null, t.map(function (q, i) { return el('li', { class: q.no === no ? 'me' : '' }, [el('i', { text: String(i + 1) }), el('b', { text: guest(q.no) }), el('span', { text: L('판당 ' + U.mmss(q.avg), U.mmss(q.avg) + ' a case') })]); }))); if (r.stolen) box.appendChild(el('p', { text: L('이번 주에 털린 시간 ' + U.dur(r.stolen), U.dur(r.stolen) + ' stolen in all this week') }));
   }
   function mine(d) {

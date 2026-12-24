@@ -261,6 +261,7 @@ test('names are cleaned', () => {
 test('fromUrl(): case, answer and day links', () => {
   const z = made(2)[0], code = K.pack(z);
   const c = K.fromUrl(K.qCase(code, '은하 & co'));
+  { const bk = K.fromUrl(K.qCase(code, '연', { code: 'OLD-case_1', ms: 67300, miss: 2, id: 'ab12' })); assert.deepEqual(bk.back, { tag: K.tagOf('OLD-case_1'), ms: 67300, miss: 2, id: 'ab12', by: '연' }); assert.equal(bk.code, code); assert.ok(!bk.ans); for (const bad of ['', '1', 'x.y', '1.2.3', '1.2.3.toolong', 'ZZ.1.1.ab12', '1.zzzzzzzz.1.ab12']) assert.ok(!K.fromUrl('?c=' + code + '&b=' + bad).back, bad); }
   assert.equal(c.code, code); same(c.cs, z); assert.equal(c.by, '은하 co'); assert.equal(c.ans, undefined);
   const a = K.fromUrl(K.qAns(code, { ms: 83400, miss: 2, id: 'a1b2', by: 'Kim' }));
   assert.deepEqual(a.ans, { ms: 83400, miss: 2, id: 'a1b2', by: 'Kim' });

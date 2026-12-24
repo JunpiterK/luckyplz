@@ -215,7 +215,7 @@
     var i = nextCase(g); if (cur.view && cur.view.kind === 'solve' && cur.view.i === i) return;
     var key = g.as[me()][i], cs = K.unpack(g.cs[key]), c = cur;
     if (!c.at || c.at.i !== i) { c.at = { i: i, off: Math.round(clk() - g.t0) }; keep(); }
-    if (!cs || caseLeft(g) <= 0) { record(i, false, CFG.stake, 0); push(); step(); return; }
+    var fine = c.at.miss | 0; if (!cs || caseLeft(g) - K.fine(fine, CFG.stake) <= 0) { record(i, false, CFG.stake, fine); push(); step(); return; }      // 헛다리 값까지 빼면 이미 끝난 사건은 열지 않는다
     var v = open({ kind: 'solve', i: i }), by = g.nm[key] || null;
     v.h = S.ring.solve(S.host(), {
       cs: cs, stake: CFG.stake, room: true, by: by, title: L('사건 ' + (i + 1) + '/' + g.as[me()].length, 'Case ' + (i + 1) + '/' + g.as[me()].length), sub: by ? L(by + '의 짓', by + "'s job") : L('호텔에 남은 사건', 'A case from the hotel'),
@@ -289,10 +289,12 @@
   function btn(cls, k, kids, fn) { var b = el('button', { type: 'button', class: cls, 'data-k': k, onclick: function () { held = 0; S.sfx('tag'); MYS.ui.vib(10); fn(b); } }, kids); MYS.dev.reg('ring.' + k, b); return b; }
   function mins(ms) { var s = Math.round(ms / 1000), m = Math.floor(s / 60); s %= 60; return m ? L(m + '분 ' + s + '초', m + 'm ' + s + 's') : L(s + '초', s + 's'); }
   function av(g, p) { var COL = ['#f2b441', '#e4633c', '#5b9bdc', '#5fb49c', '#b98ad0', '#ef8fa3', '#9cc04a', '#e9dcb8', '#d98c5f', '#7fa8d9', '#c9d96f', '#c65b7c']; return el('i', { class: 'c', style: { background: COL[Math.max(0, g.ent.indexOf(p)) % COL.length] }, text: Array.from(String(g.nm[p] || '?').trim() || '?')[0].toUpperCase() }); }
+  /* 내 사건을 푼 사람 가운데 한 번이라도 헛다리를 짚었거나 못 잡은 사람 */
+  function fooled(g) { var n = 0, f = 0; if (g.st === 'res' || g.ph === 'solve') (g.ent || []).forEach(function (p) { ((g.as || {})[p] || []).forEach(function (key, i) { var v = ((g.fin || {})[p] || [])[i]; if (key !== me() || !v) return; n++; if (v[2] > 0 || !v[0]) f++; }); }); return [f, n]; }
   function paint() {
     if (!bd || !R || (held && now() - held < 1200)) return; bdAt = now(); var g = game(), top = bd.scrollTop; if (!g) return;
     var res = g.st === 'res', h = host(), mine = inIt(g), gone = goneMap(g), quit = !!(cur && cur.quit), sure = sureK === Core.rk(g) + g.ph && now() < sureT;
-    var z = JSON.stringify([g.st, g.ph, g.ent, res ? g.res : g.ent.map(function (p) { return [Core.done(g, p), Core.doneCount(g, p), gone[p] || 0]; }), h, quit, sure, g.bet, S.lang()]); if (z === sig) return; sig = z;
+    var fool = fooled(g), z = JSON.stringify([fool, g.st, g.ph, g.ent, res ? g.res : g.ent.map(function (p) { return [Core.done(g, p), Core.doneCount(g, p), gone[p] || 0]; }), h, quit, sure, g.bet, S.lang()]); if (z === sig) return; sig = z;
     bd.setAttribute('data-lang', S.lang()); bd.textContent = '';
     var waiting = res ? 0 : g.ent.filter(function (p) { return !Core.done(g, p) && !gone[p]; }).length, items;
     if (res) items = g.res.rows.map(function (a) {
@@ -309,6 +311,7 @@
       el('i', { class: 'k', text: L('모두가 도둑', "Everyone's a Thief") }), el('h2', { text: res ? L('되찾은 시간 + 훔친 시간', 'Time won back + time stolen') : g.ph === 'steal' ? L('도둑들이 움직이는 중', 'Thieves at work') : L('범인을 잡는 중', 'Catching thieves') }),
       el('ol', null, items),
       best ? el('p', { class: 'best' }, [el('span', { text: L('오늘 밤의 도둑', 'Thief of the night') }), el('b', { text: (g.nm[best[0]] || '?') + L(' · 한 사람당 ' + mins(best[1]), ' · ' + mins(best[1]) + ' per catcher') })]) : null,
+      fool[1] ? el('p', { class: 'best' }, [el('span', { text: L('내 거짓말', 'Your lie') }), el('b', { text: fool[0] ? L(fool[1] + '명 중 ' + fool[0] + '명이 속았어요', 'fooled ' + fool[0] + ' of ' + fool[1]) : L(fool[1] + '명 모두 안 속았어요', 'nobody fell for it (' + fool[1] + ')') })]) : null,
       g.bet ? el('p', { class: 'bet' }, [el('span', { text: L('꼴찌 벌칙', 'Last place') }), el('b', { text: g.bet })]) : null
     ]));
     var bs = el('div', { class: 'bs' });

@@ -127,6 +127,7 @@
     var q = /[?&]lang=([a-zA-Z-]+)/.exec(location.search);
     var l = q ? q[1] : '';
     if (!l) { try { l = window.localStorage.getItem('luckyplz_lang') || ''; } catch (e) {} }
+    if (!l) l = navigator.languages && navigator.languages[0] || navigator.language || '';      // 언어를 고른 적 없는 사람(링크로 처음 온 친구)은 기기 언어로
     return /^ko/i.test(l) ? 'ko' : 'en';
   }
   lang = detectLang();

@@ -135,10 +135,11 @@
       tut: [
         ['불 꺼진 6초. 케이크가 사라졌어요!', 'Six seconds of dark. The cake is gone!'],
         ['도둑은 1초에 한 칸. 집어 들고 다시 앉았죠.', 'One square a second: took it, sat back down.'],
-        ['바로 옆을 지나가면, 앉은 사람은 알아요.', 'Walk right beside somebody and they feel it.'],
-        ['도둑 말만 지어낸 거예요. 누굴까요?', 'Only the thief is making it up. So who?'],
+        ['바로 옆을 지나면 느껴요. “2초” = 2초째에 스쳤단 말.', 'Pass beside them and they feel it. “2s” = second 2.'],
+        ['도둑 말만 가짜. 나머지 말이 다 맞게 걸어 보세요!', 'Only the thief lies. Make everyone else right!'],
         ['수상한 얼굴에서 그어요. 케이크 들렀다 제자리로!', 'Draw from your suspect: grab the cake, come home.']
       ],
+      why: ['제 “조용”만 거짓말이었어요! 나머지는 다 맞죠?', 'My “quiet” was the only fib! See? The others all fit.'],
       match: ['초록 ✓! 손님 말이랑 딱 맞았어요.', 'Green ✓! Exactly what they said.'],
       off: ['빨강은 손님 말이랑 안 맞는 길이에요.', 'Red means it can\'t be what they said.'],
       open: [
@@ -152,8 +153,8 @@
       empty: ['빈손으로 왔네요? 물건은 집어야죠.', 'Back empty-handed? You forgot the loot.'],
       late: ['그럼 서 있다가 불이 켜져요. 더 짧게!', 'You\'d still be standing when the light comes on. Shorter!'],
       steal: [
-        ['오늘 밤 도둑은 조수예요. 전 못 본 걸로.', 'Tonight you\'re the thief. I saw nothing.'],
-        ['누가 될지 고르고, 물건 들러 한 바퀴 그어요.', 'Pick a guest. One loop: out, loot, home.'],
+        ['오늘 밤 도둑은 당신이에요. 전 못 본 걸로.', 'Tonight you\'re the thief. I saw nothing.'],
+        ['손님 하나를 골라, 물건 집고 제자리까지 한 획!', 'Pick a guest. One loop: out, loot, home.'],
         ['누구 옆을 스치면, 그 사람은 기억해요.', 'Brush past someone and they\'ll remember it.'],
         ['이제 거짓말 시간. 뭘 \'느꼈다\'고 할래요?', 'Now the fib. What did you supposedly feel?'],
         ['깔끔해요. 얼굴 본 사람 아무도 없어요.', 'Clean job. Nobody saw your face.'],
@@ -207,6 +208,10 @@
     ],
 
     share: {
+      back: [
+        ['{t} 만에 잡았다. 이번엔 네 차례. 사라진 것: {item}.', 'Caught you in {t}. Your turn. Now missing: {item}.'],
+        ['잡았다, {t}. 그래서 나도 하나 훔쳤어: {item}.', 'Got you in {t}. So I took something too: {item}.']
+      ],
       steal: [
         ['불 꺼진 {L}초. 사라진 것: {item}. 누굴까?', 'Lights out for {L} seconds. Now missing: {item}. Who did it?'],
         ['내가 한 건 했어. {item}, 단 {L}초. 잡아 봐.', 'I pulled a job. {L} seconds, one prize: {item}. Catch me.'],
@@ -219,7 +224,7 @@
       ],
       ans: [
         ['잡았다. {t} 걸렸어. 다음엔 더 잘 숨어.', 'Caught you. It took me {t}. Hide better next time.'],
-        ['네 짓인 거 다 알아. 자백까지 {t}.', 'I know it was you. Time to crack your story: {t}.']
+        ['네 짓인 거 다 알아. 자백까지 {t}.', 'I know it was you. Cracked your story in {t}.']
       ]
     }
   };

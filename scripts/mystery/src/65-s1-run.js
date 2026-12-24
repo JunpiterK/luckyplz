@@ -49,7 +49,7 @@
     function next() {
       if (g !== S.gen) return new Promise(function () {});
       if (i >= ops.length) return Promise.resolve();
-      var o = ops[i++], f = X[o.op]; R.at = o; if (ops === R.def.ops) R.prog = i / ops.length; if (!f) { MYS.dev.err('s1:op', o.op); return next(); }
+      var o = ops[i++], f = X[o.op]; R.at = o; if (ops === R.def.ops) R.prog = i / ops.length; if (S.pencil) S.pencil.step(o); if (!f) { MYS.dev.err('s1:op', o.op); return next(); }
       var p; try { p = f(o, ops, i); } catch (e) { MYS.dev.err('s1:' + o.op, e); p = null; }
       return Promise.resolve(p).catch(function (e) { MYS.dev.err('s1:' + o.op, e); }).then(next);
     }
@@ -111,6 +111,7 @@
   X.ask = function (o) { T.hide(); return T.ask(o.slots, function () { miss(1); }).then(function (r) { R.asked += o.slots.length; R.picks = r.picks; }); };
   X.toy = function (o) { return runToy(o.a[0], o.a.slice(1)); };
   X.end = function () { return finish(); };
+  X.mark = function (o) { if (S.pencil) S.pencil.mark(o); };       // 다 푼 뒤 다시 볼 때만 뜻이 있다(76)
 
   /* ── 장난감 판 ── */
   /* 판의 단축키가 위에 뜬 시트·글자 칸·판 밖 단추(메뉴·수첩·방)·'도와주세요' 의 키를 빼앗지 않게 */
@@ -181,6 +182,7 @@
     var prev = []; S.eps.forEach(function (e) { if (e.n < n) S.walk(e.ops, function (q) { if (q.op === 'tag') prev.push(q.a[0]); }); }); T.setTags(prev);
     /* 시계: 2화 (딸깍) 뒤로는 7/6 배 */
     C.pause(); C.setMode('wall'); C.setLag(null); C.setRate(n >= 3 ? C.FAST : 1); C.set(ep.start, ep.cap); C.resume(); lastSec = -1;
+    if (S.pencil) S.pencil.begin(n);
     h.staves.hidden = n < 3; h.staves.className = 'staves'; R.clockShow(false); S.timer.start(o.ms || 0);
     document.documentElement.classList.add('mys-run', 's1-on'); document.documentElement.classList.remove('mys-entry');
     if (!R.ticking) { R.ticking = true; requestAnimationFrame(tick); }
@@ -204,7 +206,7 @@
   /* ── 끝 ── */
   function finish() {
     S.quick = false; T.hide(); var ms = Math.round(S.timer.ms()), star = Math.max(1, 3 - R.miss); S.timer.pause();
-    var res = { ep: R.ep, miss: R.miss, stars: star, ms: ms, choices: R.choices };
+    var res = { ep: R.ep, miss: R.miss, stars: star, ms: ms, choices: R.choices, pencil: S.pencil ? S.pencil.result() : null };
     if (R.mode === 'solo') S.save.put(function (d) { var p = d.ep[R.ep]; d.ep[R.ep] = { s: Math.max(star, p ? p.s : 0), ms: ms, miss: R.miss, ch: R.choices }; d.at = null; });
     MYS.bus.emit('s1:end', res);
     if (R.o && R.o.onend) { R.o.onend(res); return new Promise(function () {}); }
