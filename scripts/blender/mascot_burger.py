@@ -356,60 +356,6 @@ def f_cheese():
     return yp._fin(o, cheese) and T
 
 
-def f_cheese_side():
-    """주문서 레퍼런스(정측면) 전용 치즈 — 운영자(2026-10-02): "치즈는 그냥 얇게. 가운데가 아래로 뾰족해 두께를 많이 차지해 보인다."
-    게임 스택용 f_cheese 는 45° 돌린 정사각이라 앞 모서리가 가운데로 흘러내린다(옆에서 보면 V). 여기선 축 정렬 정사각 한 장을
-    바닥 바로 위에 얹고, 좌우 모서리만 살짝 처지게 한다. 두께 = 장 두께뿐."""
-    th = 0.085
-    cheese = yp.mat('cheese', (1.0, 0.64, 0.06), rough=0.22, coat=0.9)
-    try:
-        b = cheese.node_tree.nodes["Principled BSDF"]
-        b.inputs["Subsurface Weight"].default_value = 0.15
-        b.inputs["Subsurface Radius"].default_value = (1.0, 0.6, 0.2)
-    except Exception:
-        pass
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=2.2, location=(0, 0, 0))
-    o = bpy.context.object
-    for v in o.data.vertices:
-        x, y = v.co.x, v.co.y
-        e = max(abs(x), abs(y))
-        droop = 1.4 * max(0.0, abs(x) - 0.9) ** 2 + 0.012 * math.sin(y * 9) * max(0.0, e - 0.8)
-        v.co = Vector((x, y, th - droop))
-    md = o.modifiers.new("sol", 'SOLIDIFY')
-    md.thickness = th * 0.9
-    md.offset = -1
-    sub = o.modifiers.new("sub", 'SUBSURF')
-    sub.levels = 1
-    sub.render_levels = 1
-    yp._fin(o, cheese)
-    return th
-
-
-def f_lettuce_side():
-    """주문서 레퍼런스(정측면) 전용 양상추 — 아래층 위에 얹힌 잎은 아래층 윗면 밑으로 못 내려간다(운영자 2026-10-02:
-    "치즈 위 양상추가 치즈를 뚫고 아래에서 보인다"). 게임 스택용 f_lettuce 의 모양·재질 그대로, 높이만 바닥(0) 위로 눌러 둔다 —
-    물결 프릴은 위로만 일렁인다."""
-    T = T_of(16)
-    g1 = yp.mat('lettuce', (0.28, 0.66, 0.1), rough=0.3, coat=0.7)
-    g2 = yp.mat('lettuce_hi', (0.52, 0.86, 0.22), rough=0.3, coat=0.7)
-    R = 1.14
-    floor = 0.05      # 시트 두께(0.05, 아래로 붙는 solidify)만큼 띄워 바닥면이 z=0 에 오게
-
-    def zf1(r, th):
-        u = r / R
-        z = T * 0.78 * (1 - u * u) ** 0.6 + 0.085 * u ** 2.5 * math.sin(11 * th + 1.7 * math.sin(3 * th)) - 0.1 * u ** 4
-        return max(floor + 0.03 * u ** 2.5 * (1 + math.sin(11 * th + 1.7 * math.sin(3 * th))), z)
-    polar_sheet(R, 16, 132, zf1, g1, thick=0.05)
-
-    def zf2(r, th):
-        u = r / (R * 0.9)
-        z = T * 0.95 * (1 - min(1, u) ** 2) ** 0.5 + 0.07 * u ** 2.5 * math.sin(9 * th + 0.8) - 0.06 * u ** 4 + 0.02
-        return max(floor + 0.02, z)
-    s = polar_sheet(R * 0.9, 14, 110, zf2, g2, thick=0.045)
-    s.rotation_euler = (0, 0, 0.5)
-    return T
-
-
 def f_lettuce():
     T = T_of(16)
     g1 = yp.mat('lettuce', (0.28, 0.66, 0.1), rough=0.3, coat=0.7)
@@ -463,6 +409,214 @@ def f_onion():
 
 FOOD_FN = dict(bunBottom=f_bunBottom, bunTop=f_bunTop, patty=f_patty, cheese=f_cheese,
                lettuce=f_lettuce, tomato=f_tomato, onion=f_onion)
+# ════════════════════════ 주문서 견본 버거(정측면) 전용 모델 ════════════════════════
+# 2026-12-25 — 처음 온 사람 셋이 모두 주문서를 잘못 읽었다(맨 아래가 패티인지 양파인지, 빵 위에 치즈가 있는지). 폰에서
+# 치즈가 2.9px, 양파·토마토가 5~6px 이라 색도 모양도 남지 않았기 때문이다. 그래서 견본은 얇은 재료를 두툼하게,
+# 재료마다 윤곽과 색이 다르게 만든다. 두꺼운 순서(패티 > 양상추 > 토마토 > 양파 > 치즈)는 조립 버거와 같다.
+# 지킬 것(운영자 2026-10-02): 가운데가 아래로 뾰족한 치즈 금지 · 아래층 윗면(z=0) 밑으로 내려가는 양상추 금지.
+SIDE_T = dict(bunBottom=0.36, bunTop=0.0, patty=0.50, lettuce=0.42, tomato=0.34, onion=0.30, cheese=0.24)
+
+
+def z_mat(name, stops, z1, rough=0.35, coat=0.6, glow=0.0):
+    """높이(z 0~z1)로 색이 바뀌는 재질. glow = 자체 발광 — 정측면에서는 옆면이 빛을 덜 받아 색이 죽는다"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = coat
+    b.inputs["Coat Roughness"].default_value = 0.1
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Max'].default_value = z1
+    cr = nt.nodes.new('ShaderNodeValToRGB')
+    el = cr.color_ramp.elements
+    el[0].position, el[0].color = stops[0][0], (*stops[0][1], 1)
+    el[1].position, el[1].color = stops[-1][0], (*stops[-1][1], 1)
+    for p, c in stops[1:-1]:
+        el.new(p).color = (*c, 1)
+    nt.links.new(tc.outputs['Object'], sep.inputs[0])
+    nt.links.new(sep.outputs['Z'], mr.inputs['Value'])
+    nt.links.new(mr.outputs['Result'], cr.inputs[0])
+    nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
+    if glow:
+        nt.links.new(cr.outputs['Color'], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = glow
+    return m
+
+
+def puck(R, T, rb, rt, n=8, z0=0.0):
+    """납작한 원판의 옆 윤곽 [(반지름, 높이)…] — rb·rt = 아래·위 모서리 둥글기"""
+    p = [(0.0, z0)]
+    for k in range(n + 1):
+        a = -math.pi / 2 + k / n * math.pi / 2
+        p.append((R - rb + rb * math.cos(a), z0 + rb + rb * math.sin(a)))
+    for k in range(n + 1):
+        a = k / n * math.pi / 2
+        p.append((R - rt + rt * math.cos(a), z0 + T - rt + rt * math.sin(a)))
+    p.append((0.0, z0 + T))
+    return p
+
+
+def lathe(prof, m, seg=128, wob=None):
+    """옆 윤곽을 한 바퀴 돌린 몸. wob(th, i, r, z) → (r, z) 로 둘레를 일렁이게 한다"""
+    bm = bmesh.new()
+    rows = []
+    for i, (r, z) in enumerate(prof):
+        if r <= 1e-5:
+            rows.append([bm.verts.new((0, 0, z))])
+            continue
+        row = []
+        for j in range(seg):
+            th = j / seg * math.tau
+            rr, zz = wob(th, i, r, z) if wob else (r, z)
+            row.append(bm.verts.new((rr * math.cos(th), rr * math.sin(th), zz)))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for j in range(max(len(a), len(b))):
+            q = []
+            for v in (a[j % len(a)], a[(j + 1) % len(a)], b[(j + 1) % len(b)], b[j % len(b)]):
+                if v not in q:
+                    q.append(v)
+            if len(q) >= 3:
+                bm.faces.new(q)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("lathe")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("lathe", me)
+    bpy.context.collection.objects.link(o)
+    return yp._fin(o, m)
+
+
+def f_bunBottom_side():
+    """아래빵 — 노릇한 껍질 + 위쪽에 자른 면(크림색) 한 줄. 예전엔 아래를 보는 면이라 패티처럼 어두웠다"""
+    T = SIDE_T['bunBottom']
+    m = z_mat('heel', [(0.0, (0.40, 0.16, 0.04)), (0.30, (0.62, 0.29, 0.08)), (0.72, (0.74, 0.40, 0.14)),
+                       (0.76, (1.0, 0.80, 0.45)), (1.0, (1.0, 0.87, 0.56))], T, rough=0.4, coat=0.35, glow=0.22)
+    lathe(puck(1.0, T, 0.22, 0.03), m)
+    return T
+
+
+def f_patty_side():
+    """패티 — 가장 두꺼운 고기 덩어리. 끝이 뾰족한 타원이 아니라 도톰한 원판, 겉은 거칠다"""
+    T = SIDE_T['patty']
+    meat = bpy.data.materials.new('patty_side')
+    meat.use_nodes = True
+    nt = meat.node_tree
+    bs = nt.nodes["Principled BSDF"]
+    bs.inputs["Roughness"].default_value = 0.55
+    bs.inputs["Coat Weight"].default_value = 0.12
+    bs.inputs["Coat Roughness"].default_value = 0.3
+    tc = nt.nodes.new('ShaderNodeTexCoord')      # 물체 좌표 — 기본(Generated)은 납작한 몸에 맞춰 늘어나 나무껍질이 된다
+    nz = nt.nodes.new('ShaderNodeTexNoise')
+    nz.inputs['Scale'].default_value = 7.5
+    nz.inputs['Detail'].default_value = 3.0
+    cr = nt.nodes.new('ShaderNodeValToRGB')
+    cr.color_ramp.elements[0].position = 0.38
+    cr.color_ramp.elements[0].color = (0.085, 0.028, 0.012, 1)
+    cr.color_ramp.elements[1].position = 0.62
+    cr.color_ramp.elements[1].color = (0.37, 0.145, 0.055, 1)
+    bump = nt.nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 0.45
+    nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+    nt.links.new(nz.outputs['Fac'], cr.inputs[0])
+    nt.links.new(cr.outputs['Color'], bs.inputs['Base Color'])
+    nt.links.new(cr.outputs['Color'], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = 0.12
+    nt.links.new(nz.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], bs.inputs['Normal'])
+
+    def wob(th, i, r, z):
+        return r, z + (0.014 * math.sin(11 * th + 0.7) + 0.010 * math.sin(19 * th + 2.1)) * (1 if z > T / 2 else 0)
+    lathe(puck(1.03, T, 0.21, 0.21, n=12), meat, seg=180, wob=wob)
+    return T
+
+
+def f_cheese_side():
+    """치즈 — 넓은 노란 한 장. 두께는 가장 얇고, 양 끝만 바깥으로 녹아 처진다(가운데는 평평)"""
+    T = SIDE_T['cheese']
+    # 빵(누런 갈색)과 붙어 있어도 갈리게 샛노랗다 — 반짝임(coat)을 올리면 하얗게 떠서 빵 색이 된다
+    cheese = z_mat('cheese_side', [(0.0, (1.0, 0.44, 0.0)), (0.55, (1.0, 0.58, 0.0)), (1.0, (1.0, 0.66, 0.01))], T,
+                   rough=0.5, coat=0.12, glow=0.34)
+
+    def bez(p0, p1, p2, p3, n=14):
+        out = []
+        for k in range(1, n + 1):
+            t = k / n
+            c = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
+            out.append(tuple(sum(w * q[i] for w, q in zip(c, (p0, p1, p2, p3))) for i in (0, 1)))
+        return out
+    # 오른쪽 끝의 옆 윤곽: 윗면 → 둥글게 꺾여 처진 끝 → 안쪽으로 돌아와 바닥
+    right = [(0.84, T)] + bez((0.84, T), (1.04, T), (1.155, T * 0.62), (1.155, -0.035)) \
+        + bez((1.155, -0.035), (1.155, -0.085), (1.075, -0.085), (1.065, -0.035)) + bez((1.065, -0.035), (1.06, -0.005), (1.04, 0.0), (1.0, 0.0))
+    ring = right + [(-x, z) for x, z in right[::-1]]
+    bm = bmesh.new()
+    f = [bm.verts.new((x, -1.0, z)) for x, z in ring]
+    k2 = [bm.verts.new((x, 1.0, z)) for x, z in ring]
+    m = len(ring)
+    for k in range(m):
+        bm.faces.new((f[k], f[(k + 1) % m], k2[(k + 1) % m], k2[k]))
+    bm.faces.new(f[::-1])
+    bm.faces.new(k2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("cheese")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("cheese", me)
+    bpy.context.collection.objects.link(o)
+    yp._fin(o, cheese, bevel=0.03)
+    return T
+
+
+def f_lettuce_side():
+    """양상추 — 가장 넓은 초록 주름 치마. 밑단만 물결치고, 아래층 윗면(z=0) 밑으로는 내려가지 않는다"""
+    T = SIDE_T['lettuce']
+    g = z_mat('lettuce_side', [(0.0, (0.46, 0.86, 0.16)), (0.45, (0.26, 0.66, 0.09)), (1.0, (0.36, 0.78, 0.13))], T,
+              rough=0.32, coat=0.65, glow=0.10)
+    dark = yp.mat('lettuce_in', (0.09, 0.30, 0.035), rough=0.5, coat=0.2)
+    lathe(puck(0.88, T * 0.66, 0.04, 0.12), dark)                       # 물결 틈으로 종이가 비치지 않게 속을 채운다
+    lathe(puck(1.01, T * 0.24, 0.02, 0.04), dark)
+
+    def ph(th):
+        return 15 * th + 1.5 * math.sin(3 * th + 0.4) + 0.7 * math.sin(5 * th + 1.0)
+    N = 16
+    prof = [(0.0, T)] + [(0.55 + 0.57 * (k / N) ** 0.75, T * (1 - 0.86 * (k / N) ** 2.2)) for k in range(N + 1)]
+
+    def wob(th, i, r, z):
+        s = max(0, i - 1) / N
+        return r + 0.045 * s ** 2 * math.sin(ph(th)), max(0.004, z + 0.21 * T * s ** 2.5 * math.cos(ph(th) + 0.5))
+    o = lathe(prof, g, seg=260, wob=wob)
+    md = o.modifiers.new("sol", 'SOLIDIFY')
+    md.thickness = 0.03
+    md.offset = 1
+    return T
+
+
+def f_tomato_side():
+    """토마토 — 반들반들한 새빨간 원판, 모서리가 둥글다"""
+    T = SIDE_T['tomato']
+    m = z_mat('tomato_side', [(0.0, (0.62, 0.02, 0.012)), (0.5, (0.90, 0.055, 0.03)), (1.0, (0.98, 0.12, 0.07))], T,
+              rough=0.16, coat=1.0, glow=0.16)
+    lathe(puck(0.95, T, 0.13, 0.13), m)
+    return T
+
+
+def f_onion_side():
+    """양파 — 흰 원판에 보라 테. 윤곽은 하나로 둔다(두 겹으로 나누면 양파 두 장으로 읽힌다)"""
+    T = SIDE_T['onion']
+    w, p = (0.97, 0.90, 0.98), (0.47, 0.10, 0.45)
+    m = z_mat('onion_side', [(0.0, p), (0.10, p), (0.20, w), (0.44, w), (0.48, p), (0.55, p), (0.59, w), (0.82, w), (0.92, p), (1.0, p)],
+              T, rough=0.22, coat=0.9, glow=0.18)
+    lathe(puck(0.92, T, T * 0.46, T * 0.46), m)
+    return T
+
+
+SIDE_FN = dict(bunBottom=f_bunBottom_side, bunTop=f_bunTop, patty=f_patty_side, cheese=f_cheese_side,
+               lettuce=f_lettuce_side, tomato=f_tomato_side, onion=f_onion_side)
+
+
 FOOD_W, FOOD_H = 512, 320
 FOOD_ORTHO = 2.9
 
@@ -494,8 +648,7 @@ FOODSIDE_H, FOODSIDE_TZ = 256, 0.16
 
 def render_food(name, side=False):
     sc = food_studio(0.0, FOODSIDE_H, FOODSIDE_TZ) if side else food_studio()
-    SIDE_FN = dict(cheese=f_cheese_side, lettuce=f_lettuce_side)
-    T = (SIDE_FN[name]() if (side and name in SIDE_FN) else FOOD_FN[name]())
+    T = (SIDE_FN if side else FOOD_FN)[name]()
     dd = os.path.join(OUT, "foodside" if side else "food")
     os.makedirs(dd, exist_ok=True)
     sc.render.filepath = os.path.join(dd, name + ".png")

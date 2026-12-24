@@ -263,12 +263,12 @@ window.LP_HELP_TEXT = {
     pt: {t:'Dot Runner', l:['Coma todos os pontos do labirinto; um fantasma tira uma vida','Celular: deslize ou use o direcional. PC: setas','Com o biscoito de poder, fantasmas azuis: 200·400·800·1600 em sequência','Guarde os biscoitos de poder até dois ou mais fantasmas chegarem perto']}
   },
   'burger': {
-    ko: {t:'버거 셰프', l:['주문서와 같은 순서로 재료를 탭해 버거를 쌓아요','폰은 접시 탭, PC는 클릭이나 숫자 키 1~5','틀리면 2초 감점, 한 번도 안 틀리면 PERFECT 보너스','재료가 5개를 넘으면 덩어리로 묶어 외우세요']},
-    en: {t:'Burger Chef', l:['Tap ingredients in the order on the ticket to build the burger','Phone: tap the plates. PC: click or number keys 1–5','A wrong tap costs 2 seconds; no mistakes earns PERFECT','Past five ingredients, memorize them in chunks']},
-    ja: {t:'バーガーシェフ', l:['注文票と同じ順番で具材をタップしてバーガーを積みます','スマホは皿をタップ、PCはクリックか数字キー1〜5','間違えると2秒減、ノーミスならPERFECTボーナス','具材が5つを超えたら、まとまりで覚えましょう']},
-    zh: {t:'汉堡厨师', l:['按订单顺序点食材，把汉堡叠起来','手机点盘子，电脑点击或按数字键1～5','点错扣2秒，全程不错得 PERFECT 奖励','食材超过5种时，分组来记更稳']},
-    es: {t:'Chef Burger', l:['Toca los ingredientes en el orden del pedido para armar la hamburguesa','Móvil: toca los platos. PC: clic o teclas 1–5','Un error resta 2 segundos; sin fallos, bonus PERFECT','Con más de cinco ingredientes, memorízalos en bloques']},
-    pt: {t:'Chef Burger', l:['Toque os ingredientes na ordem do pedido para montar o lanche','Celular: toque nos pratos. PC: clique ou teclas 1–5','Um erro tira 2 segundos; sem erros, bônus PERFECT','Com mais de cinco ingredientes, decore em blocos']}
+    ko: {t:'버거 셰프', l:['주문서의 맨 아래 재료부터 같은 순서로 탭해 버거를 쌓아요','폰은 접시 탭, PC는 클릭이나 숫자 키 1~5','틀리면 2초 감점, 한 번도 안 틀리면 PERFECT 보너스','재료가 5개를 넘으면 덩어리로 묶어 외우세요']},
+    en: {t:'Burger Chef', l:['Tap the ingredients on the order from the bottom up to build the burger','Phone: tap the plates. PC: click or number keys 1–5','A wrong tap costs 2 seconds; no mistakes earns PERFECT','Past five ingredients, memorize them in chunks']},
+    ja: {t:'バーガーシェフ', l:['注文のいちばん下の具材から同じ順にタップしてバーガーを積みます','スマホは皿をタップ、PCはクリックか数字キー1〜5','間違えると2秒減、ノーミスならPERFECTボーナス','具材が5つを超えたら、まとまりで覚えましょう']},
+    zh: {t:'汉堡厨师', l:['照着订单，从最下面的食材开始依次点，把汉堡叠起来','手机点盘子，电脑点击或按数字键1～5','点错扣2秒，全程不错得 PERFECT 奖励','食材超过5种时，分组来记更稳']},
+    es: {t:'Chef Burger', l:['Toca los ingredientes del pedido de abajo hacia arriba para armar la hamburguesa','Móvil: toca los platos. PC: clic o teclas 1–5','Un error resta 2 segundos; sin fallos, bonus PERFECT','Con más de cinco ingredientes, memorízalos en bloques']},
+    pt: {t:'Chef Burger', l:['Toque os ingredientes do pedido de baixo para cima para montar o lanche','Celular: toque nos pratos. PC: clique ou teclas 1–5','Um erro tira 2 segundos; sem erros, bônus PERFECT','Com mais de cinco ingredientes, decore em blocos']}
   },
   'quiz': {
     ko: {t:'라이브 퀴즈', l:['진행자가 방을 열고 카테고리·문제 수·제한 시간을 정해요','참가자는 6자리 코드나 메신저 링크로, 닉네임만 넣고 입장','빨리 맞힐수록 점수가 크고, 연속 정답엔 보너스','튕겨도 같은 링크를 다시 열면 점수 그대로 이어져요','혼자 풀기 — 방 없이 바로, 주제별 최고 기록에 도전']},

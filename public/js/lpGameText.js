@@ -142,24 +142,12 @@
             pt: 'O biscoito de poder deixa os fantasmas azuis — pegue um por <b>+200</b>. Limpe tudo e ganhe <b>+500</b> de bônus.'
         },
 
-        /* Burger Chef */
-        '왼쪽 샘플 버거와 <b>같은 순서</b>로<br> 아래 5개 재료 접시를 <b>탭</b>해요.<br> <b>시간 안에</b> 완성하면 레벨 업!<br> 틀리면 <b>시간 -2초</b>.': {
-            en: 'Tap the five ingredient plates below in the <b>same order</b> as the sample burger.<br> Finish <b>in time</b> to level up.<br> A mistake costs <b>2 seconds</b>.',
-            ja: '左のサンプルバーガーと<b>同じ順番</b>で<br>下の5つの材料プレートを<b>タップ</b>。<br><b>時間内</b>に完成でレベルアップ！<br>間違えると<b>-2秒</b>。',
-            es: 'Toca los cinco platos en el <b>mismo orden</b> que la hamburguesa de muestra.<br> Termina <b>a tiempo</b> para subir de nivel.<br> Cada error cuesta <b>2 segundos</b>.',
-            pt: 'Toque nos cinco pratos na <b>mesma ordem</b> do hambúrguer de exemplo.<br> Termine <b>a tempo</b> para subir de nível.<br> Cada erro custa <b>2 segundos</b>.'
-        },
+        /* Burger Chef — 시작 글·안내 줄은 게임의 BURGER_I18N(howTo·hintLine)이 맡는다 */
         '<kbd>탭</kbd> 또는 <kbd>1</kbd>-<kbd>5</kbd> · <kbd>Space</kbd> 일시정지': {
             en: '<kbd>Tap</kbd> or <kbd>1</kbd>-<kbd>5</kbd> · <kbd>Space</kbd> Pause',
             ja: '<kbd>タップ</kbd> または <kbd>1</kbd>-<kbd>5</kbd> · <kbd>Space</kbd> 一時停止',
             es: '<kbd>Toca</kbd> o <kbd>1</kbd>-<kbd>5</kbd> · <kbd>Space</kbd> Pausa',
             pt: '<kbd>Toque</kbd> ou <kbd>1</kbd>-<kbd>5</kbd> · <kbd>Space</kbd> Pausa'
-        },
-        '샘플과 <b>동일한 순서</b>로 재료 접시 5개를 탭! 완성할수록 시간이 짧아지고 재료도 길어져요.': {
-            en: 'Tap the five plates in the <b>same order</b> as the sample. Each round gets shorter and the stack gets longer.',
-            ja: 'サンプルと<b>同じ順番</b>で材料プレート5つをタップ！進むほど時間は短く、材料は長くなります。',
-            es: 'Toca los cinco platos en el <b>mismo orden</b> que la muestra. Cada ronda es más corta y la pila más larga.',
-            pt: 'Toque nos cinco pratos na <b>mesma ordem</b> da amostra. Cada rodada fica mais curta e a pilha maior.'
         },
 
         /* 아래 5개는 게임이 자체 i18n 으로 <li> 를 다시 그린 뒤의 형태다.
