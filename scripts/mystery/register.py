@@ -88,7 +88,7 @@ STEPS = [
 ]
 
 MANUAL = [
-    'public/index.html: I18N 16개 언어 mystery/mysteryDesc · GAMES_* 배열 · LP_CATS(mission) · LP_TINT_MORE · LP_MP_GAMES(M 배지) — 타일 그림 뒤',
+    'public/index.html: I18N 16개 언어 mystery/mysteryDesc · GAMES_* 배열 · LP_CATS(미션게임 분류는 2026-12-25 에 없앴다 — scripts/hidden-games.py 머리말) · LP_TINT_MORE · LP_MP_GAMES(M 배지) — 타일 그림 뒤',
     '타일 그림: scripts/blender/tiles_toybox.py 에 toy-mystery 추가 → python scripts/build_tiles.py --sizes',
     'public/games/index.html: 목록 카드(타일 그림 뒤)',
     'docs/multiplayer/DESIGN.md: 멀티 게임 표에 mystery 한 줄(kind draw · lobby full · follow lobbyOnly)',

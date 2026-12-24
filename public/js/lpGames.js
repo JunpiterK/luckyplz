@@ -173,8 +173,8 @@
         g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true, follow: FOLLOW.race })),
         g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false, follow: FOLLOW.gummy })),
         g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 12], max: 12, late: 'nextRound', migr: false, follow: FOLLOW.lobbyOnly })),
-        /* 미션 */
-        g('quiz', 'mission', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate', follow: FOLLOW.legacy })),
+        g('quiz', 'arcade', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate', follow: FOLLOW.legacy })),
+        /* 미션 — 지금은 모두 숨김(표는 scripts/hidden-games.py). 홈의 미션게임 분류도 2026-12-25 에 없앴다 — 라이브 퀴즈는 /arcade/ 처럼 아케이드로 */
         g('orbit', 'mission', null),
         g('frontier', 'mission', null),
         /* 열 분 사건부(그룹 추리, 2026-12-18) — 좌석 없는 추첨형(draw): 시드·시각만 공유하고 각자 폰에서 수사. 대기실 전체 화면(UI.config lobby:'full'). 진행 중 합류는 다음 판 */

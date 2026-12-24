@@ -19,6 +19,8 @@
   8. 등록 스크립트의 HIDDEN    scripts/mystery/register.py · scripts/frontier/register.py
   9. 이 파일의 TABLE
 지운 카드와 줄은 숨긴 커밋에서 되찾는다: git log --oneline --grep "<TABLE 의 commit>" → git show <커밋> -- public/games/index.html
+홈의 '미션게임' 분류는 2026-12-25 에 없앴다(라이브 퀴즈 하나만 남아서). 숨긴 게임을 되살리며 그 분류도 살리려면
+git log --oneline --grep "Home: drop the Missions category" → git show <커밋> -- public/index.html 의 LP_CATS 줄·LP_CAT_LABEL·.lp-cats 칸 수.
 """
 import re
 import subprocess
