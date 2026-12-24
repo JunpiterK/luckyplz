@@ -23,6 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SEP = '\n'
+# 2026-12-24 저녁 운영자가 사이트에서 숨겼다. 숨긴 동안 검색용 두 목록에는 다시 넣지 않는다. 되살릴 때 False 로 바꾸고, 홈 LP_CATS·/games/ 카드·lpGames 의 later·페이지 robots 는 손으로 되돌린다
+HIDDEN = True
+HIDDEN_STEPS = ('sitemap 목록', 'llms.txt')
 
 
 class Step:
@@ -111,6 +114,8 @@ def main():
     bad = 0
     for s in STEPS:
         st = s.state()
+        if HIDDEN and s.name in HIDDEN_STEPS:
+            print('  [숨김    ] %s — 숨긴 게임이라 넣지 않는다%s' % (s.name, ' (지금 들어 있다!)' if st == 'done' else '')); bad += st == 'done'; continue
         if s.name == 'lpGames 이름표':
             print('  [%-8s] %s (이미 적용된 공용 줄 — 이 스크립트는 만지지 않는다)' % (st, s.name)); bad += st != 'done'; continue
         if check:

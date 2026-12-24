@@ -61,10 +61,10 @@ const EXPECT = {
     'lucky-merge': 'race', tetris: 'race', 'starship-lander': 'race', brick: 'race', burger: 'race', 'mahjong-solitaire': 'race',
     yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot', 'frontier-war': 'takeBot',
     reversi: 'duel', omok: 'duel', janggi: 'duel',
-    gummy: 'gummy', offroad: 'lobbyOnly', mystery: 'lobbyOnly'
+    gummy: 'gummy', offroad: 'lobbyOnly'
 };
 /* 따라가기를 지원하지 않는 멀티 게임(옛 채널 · 멀티 예정) — 어떤 상황에서도 null */
-const NEVER = ['dodge', 'quiz', 'lobby', 'snake', 'pacman', 'bubble'];
+const NEVER = ['dodge', 'quiz', 'lobby', 'snake', 'pacman', 'mystery', 'bubble'];
 
 /* 1) 등록 검사 */
 ok('issues', L.followIssues().length === 0, L.followIssues());

@@ -37,7 +37,7 @@ LANG_HOMES = [("en", "/"), ("es", "/es/"), ("pt", "/pt/"), ("ja", "/ja/"), ("ko"
 GAMES_MAIN = list(CLUSTERS.keys())
 GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "orbit", "frontier", "dodge", "tetris",
               "starship-lander", "brick", "snake", "pacman", "burger", "quiz", "bubble",
-              "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi", "mystery"]
+              "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi"]
 
 # 간판 게임 - weekly / 0.8. 2026-12-02 에 sitemap.xml 에만 손으로 넣어 두어서, 다시 생성하면 빠졌다(2026-12-11 발견).
 GAMES_TOP = ["offroad"]

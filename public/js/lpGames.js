@@ -178,7 +178,7 @@
         g('orbit', 'mission', null),
         g('frontier', 'mission', null),
         /* 열 분 사건부(그룹 추리, 2026-12-18) — 좌석 없는 추첨형(draw): 시드·시각만 공유하고 각자 폰에서 수사. 대기실 전체 화면(UI.config lobby:'full'). 진행 중 합류는 다음 판 */
-        g('mystery', 'mission', mp('draw', 'v2', { late: 'nextRound', follow: FOLLOW.lobbyOnly })),
+        g('mystery', 'mission', mp('draw', 'v2', { late: 'nextRound', later: true, follow: FOLLOW.lobbyOnly })),   /* later = 숨김(2026-12-24 운영자): 초대·따라가기 목록에 안 나온다. 받은 방 링크는 그대로 열린다 */
         /* 보드 — turn (§6.2.6) */
         g('yut', 'board', mp('turn', 'v2', { v1: true, seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
             choices: { picks: [{ key: 'char', unique: true, botYield: true }], options: [TURN_SEC] } })),
