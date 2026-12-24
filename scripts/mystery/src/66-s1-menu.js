@@ -38,7 +38,8 @@
       btn('s1-sub', 'list', L('화 고르기', 'Episodes'), function () { M.list(); }),
       btn('s1-sub', 'group', L('같이 하기', 'With friends'), function () { S.group.open(); })
     ])]);
-    h.appendChild(foot); MYS.dev.reg('s1.go', main); MYS.dev.reg('entry.solo', main); MYS.dev.reg('s1.list', foot.querySelector('[data-k=list]')); MYS.dev.reg('s1.ring', foot.querySelector('[data-k=ring]')); MYS.dev.reg('entry.group', foot.querySelector('[data-k=group]'));
+    h.appendChild(foot); if (S.ring && S.ring.wall) S.ring.wall.tell(function (t) { var m = foot.querySelector('[data-k=ring] em'); if (m) m.textContent = t; });
+    MYS.dev.reg('s1.go', main); MYS.dev.reg('entry.solo', main); MYS.dev.reg('s1.list', foot.querySelector('[data-k=list]')); MYS.dev.reg('s1.ring', foot.querySelector('[data-k=ring]')); MYS.dev.reg('entry.group', foot.querySelector('[data-k=group]'));
     return h;
   }
   /* 제목 그림 속 시계는 진짜로 간다. 그런데 이 기기의 시계보다 10분 빠르다 — 6화를 풀고 나면 맞아 있다 */

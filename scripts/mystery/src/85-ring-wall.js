@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var MYS = window.MYS, S = MYS && MYS.s1, K = MYS && MYS.ringCode, G = MYS && MYS.ringRules, Q = S && S.ring, U = Q && Q.kit; if (!U || !K || !G) return;
-  var el = S.el, L = S.L, W = Q.wall = {}, KEY = 'lp_mys_wall', N = 4, HOUR = 36e5;
+  var el = S.el, L = S.L, W = Q.wall = {}, KEY = 'lp_mys_wall', N = 4, REST = 6e5;
   /* 공개 키 — public/js/supabase-config.js 와 같은 값 */
   var PUB = 'sb_publishable_Ypa1NMQCVGxFWidBOd5iEA_ECBldTAb', dv = MYS.dev.on && /[?&]wall=(http:\/\/127\.0\.0\.1:\d+)/.exec(location.search), base = dv ? dv[1] : /(^|\.)luckyplz\.com$/.test(location.hostname) ? 'https://jkrpxijybuljdxkrbsan.supabase.co' : '';
 
@@ -17,7 +17,8 @@
     if (!base) return Promise.reject(new Error('off')); var ac = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
     return fetch(base + '/rest/v1/rpc/' + fn, { method: 'POST', cache: 'no-store', headers: { apikey: PUB, Authorization: 'Bearer ' + PUB, 'Content-Type': 'application/json' }, body: JSON.stringify(a || {}), signal: ac ? ac.signal : undefined }).then(function (r) { clearTimeout(t); if (r.status === 404) put(function (d) { d.off = Date.now(); d.ok = 0; }); if (!r.ok) throw new Error(fn + ' ' + r.status); return r.json(); }, function (e) { clearTimeout(t); throw e; });
   }
-  function closed(d) { return !base || d.off && Date.now() - d.off < 6 * HOUR; }
+  /* 함수가 없다는 답(404)을 받으면 10분 쉰다. 길게 쉬면 게시판이 열린 뒤에도 그 기기에서만 안 보인다(여섯 시간으로 뒀다가 여는 날 그랬다) */
+  function closed(d) { return !base || d.off && Date.now() - d.off < REST; }
   /* 게시판이 있나. 있으면 내 장부까지 받아 둔다(1분에 한 번) → 장부 또는 null */
   W.sync = function (force) {
     if (!base) return Promise.resolve(null); var d = get(); if (closed(d)) return Promise.resolve(null); if (!force && d.ok && Date.now() - d.at < 60000) return Promise.resolve(d);
@@ -28,6 +29,9 @@
   W.on = function () { if (!base) return false; var d = get(); return !!d.ok && !closed(d); };
   W.stole = function () { return base ? +get().stole || 0 : 0; };
   function gain(d) { return Math.max(0, (+d.stole || 0) - (+d.seen || 0)); }
+  /* 이야기 첫 화면: 사건을 붙여 본 사람에게만 한 번 물어, 자리 비운 사이 훔친 시간이 있으면 그 말부터 한다 */
+  W.badge = function () { var g = W.on() ? gain(get()) : 0; return g ? L('자리 비운 사이 ' + S.ring.dur(g) + ' 훔쳤어요', S.ring.dur(g) + ' stolen while you were out') : null; };
+  W.tell = function (fn) { if (!W.on() || !get().no) return; W.sync().then(function (d) { var t = d && W.badge(); if (t) fn(t); }); };
   function guest(no) { return no ? L('투숙객 ' + no, 'Guest ' + no) : L('분실물 센터', 'Lost & Found'); }
   /* 푼 결과는 적혔다는 답이 올 때까지 들고 있는다 */
   function flush() {

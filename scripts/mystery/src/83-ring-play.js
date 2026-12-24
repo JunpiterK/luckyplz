@@ -63,7 +63,7 @@
   function titled(i, tab, by) { var r = i && tab[i]; return r ? ' · ' + L(r[1], r[2]) + (by ? ' ' + by : '') : ''; }
   Q.rank = function () { var d = St.get(); return d.got ? { got: d.got, rk: K.rank(d.got) } : null; };
   /* 게임 첫 화면의 '한 획 도둑' 단추에 적는 오늘의 한 줄(해 본 사람에게만) */
-  Q.badge = function () { var d = St.get(), n = Q.today(), dn = d.day[n] ? d.day[n].r.length : 0, st = d.streak > 0 && d.last >= n - 1 ? d.streak : 0; if (!d.tut) return null; return dn > 2 ? L('오늘 세 판 끝' + (st > 1 ? ' · ' + st + '일째' : ' · 내일 새 판'), 'Tonight’s three done' + (st > 1 ? ' · day ' + st : '')) : L('오늘의 어둠 ' + dn + '/3' + (st ? ' · ' + (st + (d.last === n ? 0 : 1)) + '일째 도전' : ''), 'Tonight’s Dark ' + dn + '/3' + (st ? ' · day ' + (st + (d.last === n ? 0 : 1)) : '')); };
+  Q.badge = function () { var w = Q.wall && Q.wall.badge(); if (w) return w; var d = St.get(), n = Q.today(), dn = d.day[n] ? d.day[n].r.length : 0, st = d.streak > 0 && d.last >= n - 1 ? d.streak : 0; if (!d.tut) return null; return dn > 2 ? L('오늘 세 판 끝' + (st > 1 ? ' · ' + st + '일째' : ' · 내일 새 판'), 'Tonight’s three done' + (st > 1 ? ' · day ' + st : '')) : L('오늘의 어둠 ' + dn + '/3' + (st ? ' · ' + (st + (d.last === n ? 0 : 1)) + '일째 도전' : ''), 'Tonight’s Dark ' + dn + '/3' + (st ? ' · day ' + (st + (d.last === n ? 0 : 1)) : '')); };
   function dur(ms) { var s = Math.max(0, Math.floor(ms / 1000 + 0.02)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? L(h + '시간 ' + m + '분', h + 'h ' + m + 'm') : m ? L(m + '분 ' + s % 60 + '초', m + 'm ' + s % 60 + 's') : L(s + '초', s + 's'); }
   function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000 - 0.001)); return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
   Q.dur = tidy;

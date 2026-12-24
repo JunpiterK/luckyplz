@@ -38,7 +38,7 @@
    - 보내는 주소는 **미리보기 그림이 다른 작은 페이지**다: `/games/mystery/c|a|d/[en/]?…` → 본 페이지로 넘어간다(noindex, `utm_source=thief`). 글·그림은 `season1/og_ring.json` 이 원천이고 `node scripts/frontier/shot.mjs scripts/mystery/season1/og_ring.steps.mjs` 로 찍은 뒤 `python scripts/mystery/season1/og_ring.py` 가 페이지와 그림을 다시 쓴다(손으로 고치지 말 것)
    - **계급은 하나다**: 이야기 한 화를 처음 풀면 `Q.story(화, 헛다리)` 가 되찾은 시간을 보탠다(화마다 10분 − 헛다리, 5화는 없음, 마지막 화 두 배 → 다 풀면 1시간 = '야간 당직'). 표는 `81` 의 `K.RANKS`·`K.HANDS`, 화면은 끝 카드 왼쪽 위 표(`s1-rkp`)·첫 화면 한 줄(`s1-hook rk`)·계급표(`Q.ladder`)
 5. **저장**: `lp_mys_ring`(기록·계급·풀다 만 사건의 시계 `hold`) · `lp_mys_wall`(게시판) · 받은 링크는 이 탭의 `lp_mys_ring_in`. 시계는 1초마다·숨길 때·나갈 때 적어 두어 새로고침으로 되감기지 않는다
-6. **게시판(서버)**: `supabase/migrations/2026-12-24-ring-wall.sql` 을 운영자가 넣어야 열린다([OPERATOR_SQL_2026-12-24.md](../../docs/OPERATOR_SQL_2026-12-24.md)). 함수가 없으면(404) 카드가 아예 안 보이고 6시간 동안 다시 묻지 않는다. 로컬에서는 `?dev=1&wall=http://127.0.0.1:포트` 로 시험 서버를 붙일 때만 켜진다 — **시험을 운영 DB 에 붙이지 말 것**
+6. **게시판(서버)**: `supabase/migrations/2026-12-24-ring-wall.sql` 을 운영자가 넣어야 열린다([OPERATOR_SQL_2026-12-24.md](../../docs/OPERATOR_SQL_2026-12-24.md)). **2026-12-24 14:15 에 운영 DB 에 들어갔다**(함수 여섯 개 응답·표 직접 읽기 막힘을 실제 주소로 확인). 함수가 없으면(404) 카드가 아예 안 보이고 10분 동안 다시 묻지 않는다(6시간으로 뒀더니, 여는 날 먼저 열어 본 기기에서만 안 보였다). 사건을 붙인 사람에게는 이야기 첫 화면의 「한 획 도둑」 카드가 자리 비운 사이 훔친 시간을 먼저 말한다(`W.tell`). 로컬에서는 `?dev=1&wall=http://127.0.0.1:포트` 로 시험 서버를 붙일 때만 켜진다 — **시험을 운영 DB 에 붙이지 말 것**
 7. **바로 가기**: `?dev=1&lang=ko&ring=home|day[:호]|night[:밤]|steal[:씨앗]`
 8. **시험**
    - `node --test scripts/mystery/tests/ring.test.mjs`(규칙·링크·계급 · `make() 시간` 은 PC 가 바쁘면 실패할 수 있다 → 혼자 다시) · `ring_room.test.mjs`(방 규칙) · `ring_wall_sql.test.mjs`(실제 SQL 을 PGlite 로)
