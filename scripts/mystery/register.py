@@ -79,7 +79,7 @@ STEPS = [
     Step('운영 화면 이름표', 'public/ops/index.html', "mystery:'10분 사건부'", "gummy:'구미 체인'}", "gummy:'구미 체인',mystery:'10분 사건부'}"),
     Step('sitemap 목록', 'scripts/gen-sitemap.py', '"mystery"', '"lots", "janggi"]', '"lots", "janggi", "mystery"]'),
     Step('llms.txt', 'public/llms.txt', '/games/mystery/',
-         "bloc strategy mode. Free, no login.\n", "bloc strategy mode. Free, no login.\n- [Ten-Minute Casebook](https://luckyplz.com/games/mystery/): a story mystery in six short episodes (3-5 minutes each) set in one fog-bound hotel on New Year's Eve — someone files a lost-property slip for \"ten minutes\". Hands-on puzzles, fair clues, no gore; solo, or up to 12 people racing through the same episode by link. English and Korean; no login.\n"),
+         "\n\n## About\n", "\n- [Ten-Minute Casebook](https://luckyplz.com/games/mystery/): a story mystery in six short episodes (3-5 minutes each) set in one fog-bound hotel on New Year's Eve — someone files a lost-property slip for \"ten minutes\". Hands-on puzzles, fair clues, no gore; solo, or up to 12 people racing through the same episode by link. English and Korean; no login.\n\n## About\n"),
     Step('OG 항목', 'scripts/gen-og-games.py', '"mystery":', '"wrestling":       dict(',
          '"mystery":         dict(title="TEN-MINUTE CASEBOOK", sub="10분 사건부 — 누가 10분을 훔쳐 갔다", cat="MISSION", top=(20, 22, 44), bot=(10, 11, 24), accent=(242, 180, 65)),\n    "wrestling":       dict('),
     Step('하단 콘텐츠 연결', 'scripts/inject-game-about.py', 'game_about_content_mystery',

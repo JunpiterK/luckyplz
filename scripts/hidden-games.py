@@ -138,7 +138,7 @@ def check(read, live):
             bad.append('%s 에서 게임 목록을 읽지 못했다 — 페이지 모양이 바뀌었으면 slugs_in() 을 고친다' % path)
         shown[path] = got
         bad += ['%s: %s 에 아직 있다' % (hid[i], path) for i in sorted(got & set(hid))]
-    bad += ['%s: /llms.txt 에 이름이 남아 있다' % g['name'] for g in TABLE if g['en'] in (text['/llms.txt'] or '')]
+    bad += ['%s: /llms.txt 에 이름이 남아 있다' % g['name'] for g in TABLE if g['en'].lower() in (text['/llms.txt'] or '').lower()]
     for i in hid:
         page = text['/games/%s/' % i]
         if page is None:
@@ -153,21 +153,29 @@ def check(read, live):
         bad += ['%s: %s 와 /games/ 중 한쪽에만 있다' % (i, h) for i in sorted(shown[h] ^ seen)]
     bad += ['%s: 보이는 게임인데 sitemap.xml 에 없다' % i for i in sorted(seen - shown['/sitemap.xml'])]
     bad += ['%s: 보이는 게임인데 lpGames.js 에 later:true 가 남아 있다' % i for i, e in sorted(registry(text['/js/lpGames.js'].replace('\r\n', '\n')).items())
-            if i in seen and "'v2'" in e and LATER.search(e)]
+            if (i in seen or ROOMS.get(i) in seen) and "'off'" not in e and LATER.search(e)]
     bad += ['%s: /arcade/ 의 타일과 ItemList 중 한쪽에만 있다' % i for i in sorted(linked(arcade, 'tile') ^ item_list(arcade))]
     for where, want, nums in (('/games/', len(seen), re.findall(r'(?:모음|게임) (?:<span data-lp-count="all">)?(\d+)(?:</span>)?가지', text['/games/'])),
                               ('/arcade/', len(linked(arcade, 'tile')), re.findall(r'Retro Arcade — (\d+) ', arcade))):
         if set(nums) != {str(want)}:
             bad.append('%s 제목·설명의 게임 수 %s 가 실제 %d 와 다르다' % (where, '·'.join(sorted(set(nums))) or '없음', want))
+    if sum(map(int, re.findall(r'data-lp-count="\d">(\d+)<', text['/games/']))) != len(seen):
+        bad.append('/games/ 구역별 게임 수를 더하면 실제 %d 와 다르다' % len(seen))
     if live:
         return bad
     bad += ['%s: 보이는 게임인데 페이지에 noindex 가 남아 있다' % i for i in sorted(seen) if noindex(read('/games/%s/' % i) or '')]
-    link = re.compile(r'/games/(%s)(?![\w-])' % '|'.join(sorted(map(re.escape, hid), key=len, reverse=True)))
+    for i in hid:
+        for p in sorted((ROOT / 'public' / 'games' / i).rglob('*.html')):
+            if not noindex(p.read_text(encoding='utf-8', errors='replace')):
+                bad.append('%s: /%s 에 noindex 가 없다' % (hid[i], p.relative_to(ROOT / 'public').as_posix().replace('index.html', '')))
+    link = re.compile(r'/games/(%s)(?![\w-])' % ('|'.join(sorted(map(re.escape, hid), key=len, reverse=True)) or '(?!)'))
     for f in sorted(p for ext in ('html', 'js', 'json') for p in (ROOT / 'public').rglob('*.' + ext)):
         rel = f.relative_to(ROOT / 'public').as_posix()
-        if rel.startswith('assets/') or rel == 'games/dodge/index.html' or rel.startswith(tuple('games/%s/' % i for i in hid)):
-            continue   # dodge 의 주소는 은하 개척에서 들어온 판이 돌아가는 길이다
+        if rel.startswith('assets/') or rel.startswith(tuple('games/%s/' % i for i in hid)):
+            continue
         s = f.read_text(encoding='utf-8', errors='replace')
+        if rel == 'games/dodge/index.html':
+            s = ' '.join(re.findall(r'<a\b[^>]*>', shown_html(s)))   # 스크립트 속 주소는 은하 개척에서 들어온 판이 돌아가는 길이라 봐준다
         if '/' + rel.replace('index.html', '') in HOMES:
             s = re.sub(r"\{ id: '[^']+',[^\n]*?url: '[^\n]*", '', s)   # GAMES_* 재료는 남겨 둔다 — 보이는 것은 LP_CATS 가 정한다
         bad += ['%s: /%s 에 주소가 남아 있다' % (hid[i], rel.replace('index.html', '')) for i in sorted(set(link.findall(s)))]
