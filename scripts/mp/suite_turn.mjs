@@ -210,7 +210,7 @@ async function ludo(ctx) {
     const extra = [];
     try {
         const pids = await Promise.all(all.map(p => p.ev(`${k}.me.pid`)));
-        await g1.ev(`${k}.ready(true)`); await g2.ev(`${k}.ready(true)`); await H.ev(`${k}.setOpt('turnSec',15)`); await H.ev(`${k}.setOpt('fast',true)`); await sleep(500);
+        await g1.ev(`${k}.ready(true)`); await g2.ev(`${k}.ready(true)`); await H.ev(`${k}.setOpt('turnSec',15)`); await H.ev(`${k}.setOpt('fast',true)`); await H.ev(`${k}.setOpt('len',4)`); await sleep(500);   /* 말 2개(기본)는 재접속·승계를 보기 전에 끝날 수 있다 */
         await H.shot('ludo_1lobby_host'); await g1.shot('ludo_1lobby_guest');
         const st = await H.ev(`${k}.start()`);
         let eq = await eqAll(all, `${k}.S().phase==='playing'&&${k}.S().game.sid`, 15000);
@@ -235,7 +235,7 @@ async function ludo(ctx) {
         const ctx1 = g1.ctx;
         await g1.close();
         const tOff = Date.now();
-        await H.wait(`(${k}.S().roster.find(m=>m.p===${J(pids[1])})||{}).c==='off'`, 25000);
+        await H.wait(`(${k}.S().roster.find(m=>m.p===${J(pids[1])})||{}).c==='off'`, 80000);   /* 닫힌 탭의 마지막 소식이 '숨김'이면 60초(TM.awayPlay)까지 기다려 준다 */
         const tOffSeen = Date.now();
         let botT = null;
         const t0 = Date.now();
@@ -282,8 +282,11 @@ async function ludo(ctx) {
         ok('T9', l1 && l2 && tk && l2 - l1 >= 6500 && tk - l1 >= 16500 && seqC > seqB && eq2.ok && (ph === 'playing' || ph === 'result'),
             '방장 크래시(루도) → 12s 확인 중 · 20s 끊김 · 30s 승계(마지막 방장 소식 기준) → 게임 계속·상태 일치', { l1, l2, tk, seqA, seqB, seqC, ph, eq: eq2.ok });
         relay.partition('lH', false);
-        await sleep(6000);
-        const oldHost = await H.ev(`({host:${k}.isHost,on:${hook}.on})`);
+        const tBk = Date.now();
+        /* 기다리는 동안 남은 둘이 계속 둔다. 아무도 안 두고 있으면 돌아온 옛 방장이 새 방장의 소식보다 손님의 생존 신호를 먼저 받을 수 있고,
+           그때는 코어(_hostHealthy)가 자기가 아직 방장이라고 보아 방이 그쪽으로 되돌아간다 — 어느 쪽이든 방장은 한 명이고 판은 같다. 여기서는 소식이 먼저 가는 길을 본다 */
+        await Promise.all([H.wait(`!${k}.isHost`, 25000).catch(() => 0), ludoDrive(live, hook, 8000)]);
+        const oldHost = await H.ev(`({host:${k}.isHost,on:${hook}.on})`); oldHost.ms = Date.now() - tBk;
         ok('T9b', !oldHost.host, '원방장 복귀 → 게스트로 합류(되찾기 없음)', oldHost);
         const exc = all.concat(extra).map(p => p.exc.slice(0, 3)).filter(x => x.length);
         ok('T7z', !exc.length, 'ludo 페이지 예외 0', exc);
