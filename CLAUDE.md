@@ -387,7 +387,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 친구에게 보내는 도전장: `/games/orbit/?ch=<임무>.<기록>` · `/games/starship-lander/?ch=<단계>.<점수>.<바람 씨앗>`. 임무·단계 번호나 점수 식을 바꾸면 이미 보낸 링크가 어긋난다
 
 **버거 셰프(`burger`) — 주문서와 결과 카드 (2026-12-25).** 처음 온 사람 셋이 모두 주문서를 잘못 읽어 고쳤다. 되돌리지 말 것:
-- **주문서의 견본 버거는 접시·조립 버거와 다른 그림이다.** 정측면 전용 모델(`scripts/blender/mascot_burger.py` 의 `f_*_side` → `-- foodside` 로 굽고 `python scripts/build_arcade_mascots.py burger_side`, 나오는 숫자는 `SIDE_META` 에). 실제 비율로 얇게 만들면 폰에서 치즈가 2.9px 이라 빵 위에 있는지 안 보인다 → 한 층은 `SIDE_MIN`(폰에서 약 8px)보다 얇아지지 않고, 재료마다 윤곽과 색이 다르다. 운영자 규칙: 가운데가 뾰족한 치즈 금지 · 아래층을 뚫고 내려오는 양상추 금지
+- **주문서의 견본 버거는 접시·조립 버거와 다른 그림이다.** 정측면 전용 모델(`scripts/blender/mascot_burger.py` 의 `f_*_side` → `-- foodside` 로 굽고 `python scripts/build_arcade_mascots.py burger_side`, 나오는 숫자는 `SIDE_META` 에, **그림 주소 뒤 `?v=` 지문도 새로** — `/assets` 는 하루 캐시라 어제 해 본 사람에게 옛 그림과 새 숫자가 섞인다). 실제 비율로 얇게 만들면 폰에서 치즈가 2.9px 이라 빵 위에 있는지 안 보인다 → 한 층은 `SIDE_MIN`(폰에서 약 8px)보다 얇아지지 않고, 재료마다 윤곽과 색이 다르다. 운영자 규칙: 가운데가 뾰족한 치즈 금지 · 아래층을 뚫고 내려오는 양상추 금지
 - **새 주문서 위에는 아무것도 덮지 않는다.** 완성 도장과 끝난 주문서는 시계가 다시 가기 전(0.46초)에 치우고, 레벨 알림판은 주문서 옆에 띄운다 — 도장이 0.3초 남아 있던 것 때문에 처음 온 사람 둘이 재료를 잘못 읽었다
 - 시작 글·안내 줄은 `BURGER_I18N`(`howTo`·`hintLine`)에만 둔다. `lpGameText.js` 에 다시 넣으면 두 곳이 어긋난다. 점수판 이름은 공용 사전에서 오니 `score`·`level`·`best` 를 이 표에 넣지 말 것
 - 윗줄 제목은 `fitTitle()` 이 한 줄 → 두 줄 → 감춤으로 맞추고, 결과 카드의 긴 순위 글은 그 상자 안에서만 스크롤한다(아래 단추가 밀리지 않게). 글·크기를 고치면 `node scripts/firstplay/fit_burger.mjs <칸>`
