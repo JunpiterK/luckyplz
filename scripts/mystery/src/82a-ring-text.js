@@ -93,7 +93,7 @@
         ['내 나이에 이 정도면 빠르지?', 'Not bad for my age, eh?']
       ],
       yeon: [
-        ['맡아 드린 건데요? 아직 아무도 안 맡겼지만!', 'I was checking it in! Just before anyone handed it over!'],
+        ['맡아 드린 건데요? 아직 아무도 안 맡겼지만!', 'I was logging it as lost property! Just… before it got lost.'],
         ['꼬리표를 달고, 제 주머니에 보관했어요!', 'I tagged it properly! Then I stored it in my pocket!'],
         ['누가 잃어버릴까 봐 제가 먼저 잃어버렸어요!', 'Someone was bound to lose it, so I lost it for them!'],
         ['훔치는 거랑 맡는 거, 헷갈릴 수 있잖아요!', 'Stealing, checking in. They\'re so easy to mix up!'],
@@ -134,20 +134,22 @@
     bom: {
       tut: [
         ['불 꺼진 6초. 케이크가 사라졌어요!', 'Six seconds of dark. The cake is gone!'],
-        ['도둑은 1초에 한 칸. 집어 들고 다시 앉았죠.', 'One square a second: took it, sat back down.'],
-        ['바로 옆을 지나면 느껴요. “2초” = 2초째에 스쳤단 말.', 'Pass beside them and they feel it. “2s” = second 2.'],
+        ['셋 중 하나가 일어나, 케이크 집고 돌아가 앉았어요.', 'One of these three got up, took it, sat back down.'],
+        ['한 칸에 1초. “2초” = 2초째에 누가 옆을 지났단 말.', '1 square = 1 second. “2s” = brushed past me at second 2.'],
         ['도둑 말만 가짜. 나머지 말이 다 맞게 걸어 보세요!', 'Only the thief lies. Make everyone else right!'],
-        ['수상한 얼굴에서 그어요. 케이크 들렀다 제자리로!', 'Draw from your suspect: grab the cake, come home.']
+        ['수상한 얼굴에서 그어, 케이크 지나, 같은 얼굴로!', 'From a suspect’s face, over the cake, back to that face!']
       ],
       why: ['제 “조용”만 거짓말이었어요! 나머지는 다 맞죠?', 'My “quiet” was the only fib! See? The others all fit.'],
-      go: ['물건을 들렀다가 출발한 자리로 돌아오세요!', 'Go over the item, then back to where you began!'],
-      far: ['너무 멀어요! 출발한 자리로 돌아올 시간도 남겨야 해요.', 'Too far! Leave time to get back to your seat.'],
+      go: ['물건을 지나, 출발한 자리로 돌아오세요!', 'Cross the item, then return to the seat you started from!'],
+      home: ['집었어요! 이제 출발한 자리로 돌아가요.', 'Got it! Now back to the seat you started from.'],
+      loot: ['계속 그어요. 물건을 지나야 해요.', 'Keep going. Your line has to cross the item.'],
+      far: ['너무 멀어요! 제자리로 돌아올 시간이 없어요. 뒤로 그으면 지워져요.', 'Too far to get home in time! Drag back to undo.'],
       wall: ['가구랑 남의 자리는 못 지나가요. 돌아가야 해요.', 'Furniture and other seats block the way. Go around.'],
       match: ['딱 맞았어요! {who} 말 그대로예요.', 'A match! Just what {who} said.'],
       off: ['빨강! {who} 말이랑 안 맞는 길이에요.', 'Red! That\'s not what {who} said.'],
       open: [
         ['사라진 것: {item}. 거짓말쟁이는 하나.', 'Gone: {item}. One liar.'],
-        ['{item}, 실종. 발 달린 건 아닐 텐데.', 'Missing: {item}. It has no legs.'],
+        ['{item}, 실종. 발 달린 건 아닐 텐데.', 'Missing: {item}. It didn’t walk off by itself.'],
         ['또예요. 이번엔 {item}.', 'Again. This time: {item}.'],
         ['{item}. 방금까지 있었대요.', '{item}. It was here a second ago.'],
         ['다들 앉아만 있었대요. {item}, 없는데.', 'Everyone “just sat”. So where is {item}?'],
@@ -157,7 +159,7 @@
       late: ['그럼 서 있다가 불이 켜져요. 더 짧게!', 'You\'d still be standing when the light comes on. Shorter!'],
       steal: [
         ['오늘 밤 도둑은 당신이에요. 전 못 본 걸로.', 'Tonight you\'re the thief. I saw nothing.'],
-        ['손님 하나로 변장하세요. 물건 집고 제자리까지 한 획!', 'Pose as any guest. One loop: out, loot, home.'],
+        ['손님 하나로 변장하세요. 물건 집고 제자리까지 한 획!', 'Pick a guest to pose as. Walk to the loot and back in one line.'],
         ['누구 옆을 스치면, 그 사람은 기억해요.', 'Brush past someone and they\'ll remember it.'],
         ['이제 거짓말 시간. 뭘 \'느꼈다\'고 할래요?', 'Now the fib. What did you supposedly feel?'],
         ['깔끔해요. 얼굴 본 사람 아무도 없어요.', 'Clean job. Nobody saw your face.'],
@@ -171,15 +173,15 @@
         ch: ['회장님은 마지막 초만 기억해요. 끝을 좋아하셔서.', 'The Chairman only recalls the last time. He likes the final word.']
       },
       tips: [
-        ['홀수 초의 도둑은 자기 자리와 다른 색 칸에 있어요.', 'On odd seconds, the thief is on the other colour from their own seat.'],
-        ['갔다 올 시간이 모자란 자리는 바로 지워요.', 'Can\'t reach the loot and get home in time? Cross that chair off.'],
-        ['\'조용했다\'가 참이면, 그 옆 네 칸은 못 지나가요.', 'Believe a quiet guest, and nobody stepped on the four squares beside them.'],
+        ['얼굴 하나를 고르고, 그 사람이 다녀올 수 있는지 그어 봐요.', 'Pick a face and draw it: could they get there and back in time?'],
+        ['의심하는 사람의 말은 빼고 그어요. 지어낸 거라.', 'Testing a suspect? Ignore what they say. They made it up.'],
         ['제일 늦은 초부터 보세요. 돌아갈 시간이 빠듯해요.', 'Check the latest second first. It leaves the least time to get home.'],
-        ['의심하는 사람의 말은 빼고 그어요. 지어낸 거라.', 'Testing a suspect? Ignore their words. They would be invented.'],
-        ['훔치고 앉기까지는 언제나 짝수 초예요.', 'A round trip always takes an even number of seconds.'],
-        ['두 칸 넘게 떨어진 둘이 같은 초면, 하나는 거짓.', 'Same second from chairs more than two steps apart? One of them is lying.'],
+        ['갔다 올 시간이 모자란 자리는 바로 지워요.', 'Can\'t reach the loot and get home in time? Rule that guest out.'],
+        ['\'조용했다\'가 참이면, 그 옆 네 칸은 못 지나가요.', 'Quiet guest telling the truth? Skip the four squares by them.'],
+        ['홀수 초의 도둑은 자기 자리와 다른 색 칸에 있어요.', 'At odd seconds, the thief is on the other colour from home.'],
+        ['두 칸 넘게 떨어진 둘이 같은 초면, 하나는 거짓.', 'Same second, seats over two steps apart? One is lying.'],
         ['한 사람 옆을 2초 연달아 지날 수는 없어요.', 'Nobody can be beside the same guest two seconds running.'],
-        ['같은 색 칸에 앉은 둘이 홀수 초, 짝수 초로 갈리면 둘 중 하나가 도둑.', 'Same-colour chairs, one odd second, one even? One of those two is the thief.'],
+        ['같은 색 칸에 앉은 둘이 홀수 초, 짝수 초로 갈리면 둘 중 하나가 도둑.', 'Two on same-colour squares, one odd, one even? One did it.'],
         ['주 씨가 말한 쪽은 꼭 밟고, 나머지 쪽은 비워요.', 'Walk every side Ju names. Keep off the sides Ju leaves out.']
       ]
     },

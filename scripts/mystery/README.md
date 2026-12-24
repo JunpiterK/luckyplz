@@ -6,7 +6,7 @@
 ## 시즌 1 (지금 게임)
 
 1. **이야기 원천**: `scripts/mystery/season1/ep1.txt … ep6.txt`(대본 — 한 줄 = 한 명령, `한국어 | English`). 설계는 [docs/mystery/season1/BIBLE.md](../../docs/mystery/season1/BIBLE.md), 손놀이는 [TOYS.md](../../docs/mystery/season1/TOYS.md). **말이 다르면 대본이 맞다.**
-2. **그림**: `python scripts/mystery/season1/art_build.py`(원본은 저장소 밖 `luckyplz_art/mystery_s1/raw`) → `public/assets/mystery/s1/*.webp` + `art.json`(내용 지문). 한글이 바뀌면 `python scripts/mystery/season1/ui_art.py font`(쓰는 글자만 담은 손글씨 글꼴)를 다시 돌린다. 초대 링크 그림은 `og_key.py` → `python scripts/gen-og-games.py mystery`. 주소 뒤에는 지문만 붙인다(빌드 스탬프 금지).
+2. **그림**: `python scripts/mystery/season1/art_build.py`(원본은 저장소 밖 `luckyplz_art/mystery_s1/raw`) → `public/assets/mystery/s1/*.webp` + `art.json`(내용 지문). 한글이 바뀌면 `python scripts/mystery/season1/ui_art.py font`(쓰는 글자만 담은 손글씨 글꼴)를 다시 돌린다. 초대 링크 그림은 `og_key.py` → `python scripts/gen-og-games.py mystery`. 주소 뒤에는 지문만 붙인다(빌드 스탬프 금지). **손이 단서인 그림은 방향을 지킨다** — 차 실장 두 장과 주 씨 첫 장은 좌우를 뒤집어 넣는다(반지·셰이커를 든 손 = 왼손). 다시 뽑으면 어느 손인지부터 본다
 3. **빌드**: `python scripts/mystery/build.py`(대본을 `compile.py` 로 묶고 `src/6*·7*·98` 과 함께 페이지 펜스에 넣는다. `--check` = 페이지가 원천과 같은지). **펜스 안을 손으로 고치지 말 것.**
 4. **코드**: `61` 데이터·저장·호텔 시계 · `62` 무대(배경·인물·소품) · `63` 말·고르기·살펴보기·수첩 · `64` 소리(전부 합성) · `65` 대본 해석기 · `66` 첫 화면·화 고르기·끝 카드 · `67` 같이 하기 · `65b` 연결 고르기·흔적 숫자·증인 화면 · `70~73` 손놀이 19가지 · `74` 소품 덧그림 · `76` 빨간 연필로 다시 보기.
    - **빨간 연필(76)**: 여섯 화를 다 푼 사람이 다시 볼 때만 켜진다. 대본의 `@mark 이름 n 자리 | 한 줄 ko | en | 귀띔 ko | en` 이 '지금 여기 흔적이 있다'는 창을 열고(뒤따르는 명령 n 개 동안), 그 사이 연필을 누르면 동그라미와 한 줄이 나온다. 열두 개를 다 찾으면 두 사람 사진의 뒷면. 처음 보는 사람에게는 아무 일도 하지 않는다. 대본을 고칠 때 `@mark` 줄이 붙어 있는 대사를 옮기면 표시도 같이 옮긴다

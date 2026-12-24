@@ -71,10 +71,10 @@
   T.reset = function () { T.hide(); log = []; tags = []; met = {}; if (S.stage.d.talk) [].forEach.call(S.stage.d.talk.querySelectorAll('.s1-seen'), function (m) { m.remove(); }); };
 
   /* ── 짐표 단추 ── */
-  /* 대사를 연달아 넘기던 손가락이 막 뜬 보기를 고르지 않게: 뜨고 0.45초, 그 사이에 또 누르면 조금 더(길어도 1.4초) */
+  /* 대사를 연달아 넘기던 손가락이 막 뜬 보기를 고르지 않게: 뜨고 0.7초, 그 사이에 또 누르면 조금 더(길어도 1.9초) */
   var born = 0, shut = 0;
-  function fresh() { born = performance.now(); shut = born + 450; }
-  function early(e) { var n = performance.now(); if (!e.isTrusted || S.fast || n >= shut || n > born + 1400) return false; shut = n + 300; return true; }
+  function fresh() { born = performance.now(); shut = born + 700; }
+  function early(e) { var n = performance.now(); if (!e.isTrusted || S.fast || n >= shut || n > born + 1900) return false; shut = n + 350; return true; }
   function tagBtn(o, i, fn, cls) {
     var b = el('button', { type: 'button', class: 's1-tag ' + (cls || ''), 'data-i': i, style: { animationDelay: (i * 55) + 'ms' } }, [el('i', { class: 'hole' }), el('span', { text: S.tx(o) })]);
     b.addEventListener('click', function (e) { e.stopPropagation(); if (b.disabled || early(e)) return; fn(b, i); }); return b;
@@ -161,10 +161,10 @@
   function card(id) { var m = S.meta.tag[id]; return el('div', { class: 's1-card', 'data-id': id }, [el('i', { class: 'hole' }), el('b', { text: S.tx(m) }), el('span', { text: S.L(m.ko2, m.en2) })]); }
   /* 수첩에서 하나 고르기(정답 꼬리표를 찾을 때까지). no = 이번에는 빼고 보일 꼬리표(방금 본 것이라 물으나 마나 한 것) */
   T.pick = function (want, onWrong, title, no) {
-    var g = S.gen; return new Promise(function (ok) {
+    var g = S.gen; fresh(); return new Promise(function (ok) {
       var sh = sheet(title || S.L('어느 꼬리표일까?', 'Which tag?'), tags.filter(function (id) { return id === want || !no || no.indexOf(id) < 0; }).reverse().map(function (id) {
         var c = card(id); c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); c.click(); } }); if (id === want && MYS.dev.on) { c.setAttribute('data-ok', '1'); MYS.dev.reg('s1.pickok', c); }
-        c.addEventListener('click', function (e) { e.stopPropagation(); if (g !== S.gen || c.classList.contains('no')) return; if (id === want) { c.classList.add('yes'); S.sfx('tagon'); MYS.ui.vib(16); S.wait(420).then(function () { sh.close(); ok(id); }); } else { c.classList.add('no'); S.sfx('nope'); MYS.ui.vib([10, 30, 10]); if (onWrong) onWrong(id); } }); return c;
+        c.addEventListener('click', function (e) { e.stopPropagation(); if (g !== S.gen || c.classList.contains('no') || early(e)) return; if (id === want) { c.classList.add('yes'); S.sfx('tagon'); MYS.ui.vib(16); S.wait(420).then(function () { sh.close(); ok(id); }); } else { c.classList.add('no'); S.sfx('nope'); MYS.ui.vib([10, 30, 10]); if (onWrong) onWrong(id); } }); return c;
       }), { lock: true });
       if (S.fast) setTimeout(function () { var c = sh.e.querySelector('[data-id="' + want + '"]'); if (c) c.click(); }, 80);
     });

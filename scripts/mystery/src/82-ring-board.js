@@ -168,7 +168,7 @@
       if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null; if (locked || e.type === 'pointercancel') return;
       if (d.home && !d.moved) { tapTo(path[0]); return; }
       if (d.cut != null && !d.moved) { cut(d.cut); return; }
-      if (d.tap && !d.moved && path.length) tapTo(d.at);
+      if (d.tap && !d.moved && path.length) tapTo(d.at); if (o.lift && !locked && path.length > 1 && (d.moved || d.tap)) o.lift();
     }
     root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });

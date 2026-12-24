@@ -178,7 +178,8 @@
     }
     function revealed() {
       state = 'glow'; glowT = performance.now(); api.sfx('reveal'); api.vib([14, 60, 20]);
-      api.wait(1250).then(function () { if (api.alive()) api.done(); });
+      var over = false; function end() { if (over || !api.alive()) return; over = true; api.done(); }
+      api.wait(1250).then(function () { if (!api.alive()) return; if (api.fast) return end(); api.hint('눌러서 계속', 'Tap to go on'); api.on(el, 'pointerdown', end); api.on(document, 'keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') end(); }); api.wait(6000).then(end); });
     }
     api.raf(function (now) {
       if (state === 'rub' && covered >= COLS * ROWS * 0.6) finish();

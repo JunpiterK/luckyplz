@@ -306,7 +306,7 @@ def main():
     def spr(im, out):
         put(clean(down(cut(im), (768, 1024))), out, 80)
 
-    def sprx(k):
+    def sprx(k, i=0):
         def f(im, out):
             if k == 'chef':
                 im = hat(im)
@@ -317,6 +317,8 @@ def main():
                 o = keys(o)
             if k == 'ju':
                 o = hair(o)
+                if i == 1:          # 셰이커를 든 손이 왼손이 되게(3화의 단서). 둘째 장은 원래 왼손이다
+                    o = o.transpose(Image.FLIP_LEFT_RIGHT)
             put(o, out, 80)
         return f
 
@@ -327,7 +329,7 @@ def main():
         job('bg_' + k, src, f'b-{k}.webp', bg(box, k))
     for k, (pat, cnt) in CH.items():
         for i in range(1, cnt + 1):
-            job(f'c_{k}_{i}', pat % i, f'c-{k}-{i}.webp', sprx(k) if k in ('chef', 'cha', 'pi', 'ju') else spr)
+            job(f'c_{k}_{i}', pat % i, f'c-{k}-{i}.webp', sprx(k, i) if k in ('chef', 'cha', 'pi', 'ju') else spr)
     for k, src in PR.items():
         job('p_' + k, src, f'p-{k}.webp', prop)
 
