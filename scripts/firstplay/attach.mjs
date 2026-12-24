@@ -1,5 +1,6 @@
 /* 이미 떠 있는 시험용 브라우저(host.mjs)에 탭 하나를 더 열어 실제 시간으로 잰다 — 새 브라우저를 띄우지 않는다.
    쓰는 법: const A = await attach('fpa'), t = await A.tab({ w, h, base, url, save }); await t.ev('…'); await t.close(); A.end();
+   처음 온 사람(고른 언어 없음)은 save: { luckyplz_lang: null }, 기기 언어는 accept: 'ja-JP,ja'. before = 페이지보다 먼저 돌릴 글.
    탭마다 저장소가 따로이고, 운영 서버·통계로 가는 요청은 막는다. LIMIT 초(기본 80)가 지나면 탭을 닫고 끝난다 */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +25,9 @@ export async function attach(slot) {
       c.on('Page.loadEventFired', () => { if (loaded) { loaded(); loaded = null; } });
       await c.send('Page.enable'); await c.send('Runtime.enable'); await c.send('Network.enable');
       await c.send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*googletagmanager*', '*google-analytics*', '*googlesyndication*', '*doubleclick*', '*/api/p*'] });
-      if (!pc) await c.send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', acceptLanguage: 'ko-KR,ko' });
+      if (!pc) await c.send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', acceptLanguage: o.accept || 'ko-KR,ko' });
+      else if (o.accept) await c.send('Emulation.setUserAgentOverride', { userAgent: String(v['User-Agent']).replace('Headless', ''), acceptLanguage: o.accept });
+      if (o.before) await c.send('Page.addScriptToEvaluateOnNewDocument', { source: o.before });
       await c.send('Emulation.setDeviceMetricsOverride', { width: o.w, height: o.h, deviceScaleFactor: o.dpr || (pc ? 1 : 2), mobile: !pc }); await c.send('Emulation.setTouchEmulationEnabled', { enabled: !pc });
       const t = {
         errors, c, pc, async ev(js) { const r = await c.send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text); return r.result.value; },
@@ -34,7 +37,7 @@ export async function attach(slot) {
         async close() { OPEN_TABS.delete(t); try { c.ws.close(); } catch (e) {} await br.send('Target.closeTarget', { targetId: tid }).catch(() => {}); await br.send('Target.disposeBrowserContext', { browserContextId: ctx }).catch(() => {}); },
       };
       OPEN_TABS.add(t); const B = o.base || 'https://luckyplz.com'; await t.go(B + '/build.json');
-      await t.ev(`(function(){localStorage.clear();var s=${JSON.stringify({ lp_stat_me: '1', luckyplz_lang: 'ko', ...(o.save || {}) })};for(var k in s)localStorage.setItem(k,typeof s[k]==='string'?s[k]:JSON.stringify(s[k]));})()`);
+      await t.ev(`(function(){localStorage.clear();var s=${JSON.stringify({ lp_stat_me: '1', luckyplz_lang: 'ko', ...(o.save || {}) })};for(var k in s)s[k]===null?localStorage.removeItem(k):localStorage.setItem(k,typeof s[k]==='string'?s[k]:JSON.stringify(s[k]));})()`);
       await t.go(/^https?:/.test(o.url) ? o.url : B + o.url); await sleep(o.settle == null ? 1500 : o.settle); return t;
     },
     end() { try { br.ws.close(); } catch (e) {} },

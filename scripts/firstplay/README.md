@@ -50,6 +50,16 @@ $D note "여기서 뭘 눌러야 할지 몰랐다"                  $D reload ·
 `<이름>/` 안: `N.png` 사진 · `log.jsonl` 손길과 놀이 시간 · `notes.txt` 메모 · `errors.txt` 페이지 오류.
 한눈에 보기: `python scripts/firstplay/sheet.py <이름> out.jpg [부터] [까지] [열] [폭]`
 
+### 처음 온 사람에게 어느 말로 열리나
+
+`start.sh` 는 언어를 골라 둔 채로 연다. **아무 말도 고른 적 없는 사람**은 `first_visit.mjs` 로 본다(2026-12-25 — 게임 열세 개가 한국 사람에게 영어로 열리고 있었다).
+
+```bash
+node scripts/firstplay/first_visit.mjs fpa ko-KR,ko brick,snake,tetris 360x640 C:/tmp/seen     # 저장된 말 · 남은 영어 · 사진
+```
+
+`attach.mjs` 로 직접 짤 때는 `tab({ accept: 'ja-JP,ja', save: { luckyplz_lang: null } })`. 언어를 바꿔 가며 잴 때는 `LpI18n.setLang('es')` 를 부른다 — 저장값만 바꾸면 화면이 안 바뀐다.
+
 ## 4. 사람에게 맡길 때
 
 - 안내문은 [BRIEF.md](BRIEF.md) 한 장이면 된다. 소스를 못 보게 하고(본 순간 처음 온 사람이 아니다), 화면 크기 셋(360×640 · 390×844 · 1280×800)을 차례로, **끝까지 → '다시'** 를 시킨다

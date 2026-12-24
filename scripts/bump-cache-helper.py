@@ -32,7 +32,23 @@ START = '<!--lp-build-check:start-->'
 END = '<!--lp-build-check:end-->'
 
 
-def snippet(version: str, *, auth_page: bool = False) -> str:
+def first_lang() -> str:
+    """처음 온 사람은 기기 언어로. 저장된 언어(luckyplz_lang)가 없을 때만, 게임 스크립트보다 먼저 적어 둔다.
+
+    홈을 거치지 않고 게임 주소로 바로 들어온 한국 사람에게 게임 열 종이 통째로 영어로 열렸다(2026-12-24):
+    게임마다, 공용 스크립트마다 '없으면 en' 이라고 따로 정해 두었기 때문이다. 한 게임씩 고치면 새 게임에서
+    또 빠지므로 모든 게임 머리말에 들어가는 이 울타리에서 한 번에 푼다. 주소의 ?lang= 은 각 게임이 먼저 읽는다.
+    검색 로봇은 기기 언어가 en-US 라 지금처럼 영어 화면을 본다.
+    """
+    return (
+        '<script>try{if(!localStorage.getItem("luckyplz_lang"))(navigator.languages||[navigator.language||""]).some(function(v){'
+        'var c=String(v).toLowerCase().split(/[-_]/)[0];'
+        'return" en ko ja zh es pt de fr ru ar hi th id vi tr ".indexOf(" "+c+" ")>=0&&(localStorage.setItem("luckyplz_lang",c),true)'
+        '})}catch(e){}</script>\n'
+    )
+
+
+def snippet(version: str, *, auth_page: bool = False, game_page: bool = False) -> str:
     """Inline build-check HTML block. Fences are stable comment markers
     so the bumper can rewrite the contents on every run.
 
@@ -83,15 +99,16 @@ def snippet(version: str, *, auth_page: bool = False) -> str:
     return (
         f'{START}\n'
         f'<meta name="lp-build" content="{version}">\n'
+        f'{first_lang() if game_page else ""}'
         f'{kakao}\n'
         f'<script>(function(){{var B="{version}";try{{{callback_guard}fetch("/build.json?_="+Date.now(),{{cache:"no-store"}}).then(function(r){{return r.ok?r.json():null}}).then(function(d){{if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}}catch(e){{}}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}}).catch(function(){{}});}}catch(e){{}}}})();</script>\n'
         f'{END}'
     )
 
 
-def update_or_inject(html: str, version: str, *, auth_page: bool = False) -> str:
+def update_or_inject(html: str, version: str, *, auth_page: bool = False, game_page: bool = False) -> str:
     block_re = re.compile(re.escape(START) + r'.*?' + re.escape(END), re.DOTALL)
-    new_block = snippet(version, auth_page=auth_page)
+    new_block = snippet(version, auth_page=auth_page, game_page=game_page)
     if block_re.search(html):
         return block_re.sub(new_block, html, count=1)
 
@@ -159,7 +176,8 @@ def main(version: str) -> None:
     count = 0
     for p in ROOT.rglob('*.html'):
         s = p.read_text(encoding='utf-8')
-        s2 = update_or_inject(s, version, auth_page=(p == ROOT / 'auth' / 'index.html'))
+        s2 = update_or_inject(s, version, auth_page=(p == ROOT / 'auth' / 'index.html'),
+                              game_page=p.parts[1] in ('games', 'arcade'))
         if s != s2:
             # Preserve LF line endings — git is configured for LF on this
             # repo and CRLF would re-trigger the warning loop on every
