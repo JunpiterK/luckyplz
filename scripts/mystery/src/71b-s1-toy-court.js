@@ -12,12 +12,12 @@
 
   /* ════ rebut ════ */
   var ROUNDS = [
-    { hko: '숨긴 게 아니라 누가 재웠죠. 왜 재웠을까요?', hen: "He didn't hide it. Someone put it to sleep. Why?", ko: '시계를 잃어버렸다더니, 보관장에 있었소! 숨긴 거요!', en: 'He says his watch was lost, yet it was in the cabinet! He hid it!', ok: 'rulecard', no: ['exempt', 'bigclock', 'flask'], t: 9, who: 'yeon', ex: 'oops', wko: '제가 넣었어요! 제가요!', wen: 'I put it there! Me!' },
-    { hko: '반지 낀 손, 몇 명이 잡았죠?', hen: 'How many people held that ringed hand?', ko: '불이 꺼졌을 때 손을 놓은 자가 있소! 이자요!', en: 'Someone let go in the dark! This man!', ok: 'tworings', no: ['knot', 'flask', 'torn'], t: 8, who: 'cha', ex: 'caught', wko: '…제 손이었습니다.', wen: '…That was my hand.' },
-    { hko: '그 오븐, 열면 흔적이 남지 않아요?', hen: "Wouldn't opening that oven leave a mark?", ko: '부엌의 오븐도 이자가 건드렸소!', en: 'He tampered with the kitchen oven too!', ok: 'seal', no: ['wall12', 'china', 'bigclock'], t: 7, who: 'chef', ex: 'fury', wko: '내 오븐은 아무도 못 열어!', wen: 'NOBODY opens my oven!' }
+    { hko: '숨긴 게 아니라 누가 재웠죠. 왜 재웠을까요?', hen: "He didn't hide it. Someone put it to sleep. Why?", ko: '시계를 잃어버렸다더니, 보관장에 있었소! 숨긴 거요!', en: 'He says his watch was lost, yet it was in the cabinet! He hid it!', ok: 'rulecard', no: ['exempt', 'bigclock', 'flask'], t: 11, who: 'yeon', ex: 'oops', wko: '제가 넣었어요! 제가요!', wen: 'I put it there! Me!' },
+    { hko: '반지 낀 손, 몇 명이 잡았죠?', hen: 'How many people held that ringed hand?', ko: '불이 꺼졌을 때 손을 놓은 자가 있소! 이자요!', en: 'Someone let go in the dark! This man!', ok: 'tworings', no: ['knot', 'flask', 'torn'], t: 10, who: 'cha', ex: 'caught', wko: '…제 손이었습니다.', wen: '…That was my hand.' },
+    { hko: '그 오븐, 열면 흔적이 남지 않아요?', hen: "Wouldn't opening that oven leave a mark?", ko: '부엌의 오븐도 이자가 건드렸소!', en: 'He tampered with the kitchen oven too!', ok: 'seal', no: ['wall12', 'china', 'bigclock'], t: 9, who: 'chef', ex: 'fury', wko: '내 오븐은 아무도 못 열어!', wen: 'NOBODY opens my oven!' }
   ];
   /* 6화의 마지막 한 판(@toy rebut final): 시즌이 여기로 모인다 */
-  var FINAL = { hko: '그 숫자, 오늘 밤 또 어디서 봤죠?', hen: 'Where else did we see that number tonight?', ko: '그건 내가 곡을 끝낸 시각이오!', en: 'That is the moment I finished it!', ok: 'star7', no: ['boast', 'china', 'tworings'], t: 9, who: 'bom', ex: 'serious', wko: '그 시각에 별이 꺼졌어요. 오늘 밤.', wen: 'A star went out at that very second. Tonight.', face: 'angry', burn: '23:32:00' };
+  var FINAL = { hko: '그 숫자, 오늘 밤 또 어디서 봤죠?', hen: 'Where else did we see that number tonight?', ko: '그건 내가 곡을 끝낸 시각이오!', en: 'That is the moment I finished it!', ok: 'star7', no: ['boast', 'china', 'tworings'], t: 11, who: 'bom', ex: 'serious', wko: '그 시각에 별이 꺼졌어요. 오늘 밤.', wen: 'A star went out at that very second. Tonight.', face: 'angry', burn: '23:32:00' };
   S.toyArt = S.toyArt || {};
   S.toyArt.rebut = ['c_ch_2', 'c_ch_3', 'c_ch_4', 'c_ch_5', 'c_yeon_2', 'c_cha_2', 'c_chef_2', 'c_bom_6'];
 
@@ -164,7 +164,7 @@
       cutIn('ch', null, api.L('하! 그게 어쨌단 말이오?', 'Ha! And what of it?'), false, 1150, again);
     }
     function timeout() {
-      state = 'miss'; api.miss(); api.sfx('nope'); api.vib([20, 50, 20]); tip.style.opacity = 0; hand.classList.add('lock'); fuse.classList.add('off'); claimbox.classList.remove('late');
+      state = 'miss'; api.sfx('nope'); api.vib([20, 50, 20]); tip.style.opacity = 0;      /* 늦은 것은 헛다리로 세지 않는다: 귀띔을 얻고 시간만 잃는다 */ hand.classList.add('lock'); fuse.classList.add('off'); claimbox.classList.remove('late');
       cards.forEach(function (c) { c.e.classList.remove('held', 'ready'); });
       chair('cold'); recoil('loom');
       cutIn('ch', null, api.L('대답이 없군.', 'No answer, I see.'), false, 1050, again);
@@ -188,7 +188,7 @@
 
     function begin(retry) {
       var R = list[round]; if (!retry) { wrongs = {}; wantHelp = false; }
-      state = 'intro'; dur = R.t; left = dur; lastSec = 9;
+      state = 'intro'; dur = R.t + (retry ? 3 : 0); left = dur; lastSec = 9;
       /* 한 번 놓치면 설명 줄 자리에 봄이 귀띔한다. 그 판이 끝날 때까지 남는다 */
       tip.classList.toggle('whisper', !!retry); tip.textContent = '';
       if (retry) { tip.appendChild(mk('b', { text: api.L('봄: ', 'Bom: ') })); tip.appendChild(document.createTextNode(api.L(R.hko, R.hen))); }
@@ -203,7 +203,7 @@
       var mine = claimbox;
       /* 도움 단추는 판마다 한 번만 건다: 틀리거나 시간이 다 돼도 25초는 계속 흐른다 */
       if (!retry) api.help(function () { wantHelp = true; helpNow(); });
-      api.wait(380).then(function () {
+      api.wait(!retry && round === 0 ? 950 : 480).then(function () {      /* 말을 넘기던 손이 첫 꼬리표를 던지지 않게 처음엔 더 기다린다 */
         if (!api.alive() || mine !== claimbox || state !== 'intro') return; state = 'aim'; t0 = performance.now();
         if (api.fast || wantHelp) helpNow();
       });

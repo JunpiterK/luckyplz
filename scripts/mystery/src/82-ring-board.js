@@ -148,6 +148,7 @@
         else drag.guest = i;
         if (o.guest) o.guest(seat[i]); return;
       }
+      if (wall[i]) { bump('furn'); drag = null; return; }
       if (!path.length) { bump('seat'); drag = null; return; }
       if (k >= 0) { drag.cut = k; if (k === path.length - 1) drag.on = true; return; }
       drag.tap = true; if (G.dist(b, path[path.length - 1], i) === 1) { drag.on = true; drag.tap = false; var r = step(i); if (r === 'end') return; drag.moved = true; }

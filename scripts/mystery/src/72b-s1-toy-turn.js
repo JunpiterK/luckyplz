@@ -12,7 +12,7 @@
   var H = S.turn, el = H.el;
 
   /* ══════════ ratio — 열쇠 하나로 자물쇠 셋 ══════════ */
-  var LO = 0.8, HI = 1, GOAL = 6 / 7, TOL = 0.006;
+  var LO = 0.8, HI = 1, GOAL = 6 / 7, TOL = 0.006, NEAR = 0.016;
   var ICON = {
     chicken: '<path d="M8 22c0-7 5-10 10-9 1-5 4-8 8-7-1 1-1 2 0 3 3 1 4 4 3 7l3 2-4 2c-1 7-5 10-11 10s-9-3-9-8z"/><path d="M26 6c-1-3 2-4 3-2M15 33v3M21 33v3"/><circle cx="24" cy="13" r="1.2" class="f"/>',
     steps: '<path d="M12 6c5-1 6 6 4 11-1 3-6 3-7 0C7 12 7 7 12 6zM10 22h6c1 4-1 7-3 7s-4-3-3-7zM27 13c5 1 5 6 3 11-1 3-6 3-7 0-2-5-1-12 4-11zM23 29h6c1 4-1 7-3 7s-4-3-3-7z"/>',
@@ -144,7 +144,10 @@
       var kr = knob.getBoundingClientRect(), cx = kr.left + kr.width / 2;
       /* 손잡이를 잡으면 튀지 않게 그 자리에서, 레일 다른 곳을 누르면 그쪽으로 */
       if (Math.abs(e.clientX - cx) < kr.width * 0.8) grab = e.clientX - cx; else { grab = 0; set(fromX(e.clientX)); }
-    }, function (e) { if (down) set(fromX(e.clientX - grab)); }, function () { down = false; rail.classList.remove('held'); });
+    }, function (e) { if (down) set(fromX(e.clientX - grab)); }, function () {
+      down = false; rail.classList.remove('held');
+      if (!locked && Math.abs(k - GOAL) <= NEAR) lock();      /* 눈으로 맞는 자리(막대 끝 3px 안)에서 손을 떼면 붙는다 */
+    });
     api.on(rail, 'keydown', function (e) {
       var d = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.006 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.006 : 0;
       if (d) { e.preventDefault(); endGuide(); set(k + d); }

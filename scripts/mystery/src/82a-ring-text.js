@@ -147,6 +147,7 @@
       wall: ['가구랑 남의 자리는 못 지나가요. 돌아가야 해요.', 'Furniture and other seats block the way. Go around.'],
       match: ['딱 맞았어요! {who} 말 그대로예요.', 'A match! Just what {who} said.'],
       off: ['빨강! {who} 말이랑 안 맞는 길이에요.', 'Red! That\'s not what {who} said.'],
+      first: ['거짓말쟁이가 도둑! 숫자는 누가 옆을 스친 초예요.', 'The liar is the thief. Numbers = when someone passed by.'],
       open: [
         ['사라진 것: {item}. 거짓말쟁이는 하나.', 'Gone: {item}. One liar.'],
         ['{item}, 실종. 발 달린 건 아닐 텐데.', 'Missing: {item}. It didn’t walk off by itself.'],
@@ -159,7 +160,7 @@
       late: ['그럼 서 있다가 불이 켜져요. 더 짧게!', 'You\'d still be standing when the light comes on. Shorter!'],
       steal: [
         ['오늘 밤 도둑은 당신이에요. 전 못 본 걸로.', 'Tonight you\'re the thief. I saw nothing.'],
-        ['손님 하나로 변장하세요. 물건 집고 제자리까지 한 획!', 'Pick a guest to pose as. Walk to the loot and back in one line.'],
+        ['손님 한 명으로 변장! 물건 집고 제자리로, 한 획에.', 'Pick a guest to pose as. Walk to the loot and back in one line.'],
         ['누구 옆을 스치면, 그 사람은 기억해요.', 'Brush past someone and they\'ll remember it.'],
         ['이제 거짓말 시간. 뭘 \'느꼈다\'고 할래요?', 'Now the fib. What did you supposedly feel?'],
         ['깔끔해요. 얼굴 본 사람 아무도 없어요.', 'Clean job. Nobody saw your face.'],

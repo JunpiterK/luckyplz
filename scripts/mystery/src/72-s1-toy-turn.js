@@ -100,7 +100,7 @@
     var needle = el('i', { class: 'needle' }), time = el('b', { class: 'time', text: '0' });
     var reel = el('div', { class: 'reel', role: 'slider', tabindex: '0', 'aria-label': L('테이프', 'Tape'), 'aria-valuemin': '0', 'aria-valuemax': String(LEN), 'aria-valuenow': '0' }, [
       tape, needle, el('span', { class: 'hand r' }, [el('em', { text: L('오른손', 'Right hand') }), vuR]), el('span', { class: 'hand l' }, [el('em', { text: L('왼손', 'Left hand') }), vuL]), time]);
-    reel.appendChild(burst); reel.appendChild(cap); host.appendChild(el('div', { class: 'wrap' }, [el('b', { class: 'title', text: L('어둠 속 40초', 'Forty seconds of dark') }), reel]));
+    reel.appendChild(burst); reel.appendChild(cap); reel.appendChild(el('i', { class: 'ar' })); host.appendChild(el('div', { class: 'wrap' }, [el('b', { class: 'title', text: L('어둠 속 40초', 'Forty seconds of dark') }), reel]));
     MYS.dev.reg('toy.rewind.reel', reel);
     var gs = tape.querySelectorAll('.n'), ringEl = tape.querySelector('.ring');
     var pos = 0.0, vel = 0, down = false, lx = 0, sx = 0, sy = 0, moved = 0, lt = 0, inGap = false, dwell = 0, solved = false, last = performance.now(), stop = null, shown = -1, flashes = 0;
@@ -140,24 +140,28 @@
         if (!played && pos >= (GAP0 + GAP1) / 2) { played = true; api.sfx('clack'); api.vib([14, 60, 8]); pulse(cap); pulse(burst); }
         if (k < 1) { requestAnimationFrame(f); return; }
         pos = (GAP0 + GAP1) / 2; place(); light(); time.textContent = Math.round(pos) + L('초', 's'); reel.classList.add('gap'); ringEl.classList.add('draw'); api.sfx('pen'); api.vib(20);
-        setTimeout(function () { if (api.alive()) api.done(); }, 900);
+        setTimeout(function () { if (api.alive()) api.done(); }, 1300);
       })();
     }
     function endGuide() { if (stop) { stop(); stop = null; } }
+    function guide() { endGuide(); stop = S.finger(reel, [[0.78, 0.52], [0.2, 0.52]], { ms: 1100, loop: 3 }); }
+    /* 밀지 않고 누르기만 하면 띠가 스스로 조금 미끄러지고 손짓이 다시 나온다(열 번을 눌러도 아무 일이 없어 고장인 줄 알았다) */
+    function nudge() { vel = pos > GAP0 ? -6 : 6; if (!reel.classList.contains('moved')) guide(); }
     H.drag(api, host, function (e) {
       if (solved) return false;
       down = true; lx = sx = e.clientX; sy = e.clientY; moved = 0; vel = 0; lt = performance.now(); endGuide(); reel.classList.add('held');
     }, function (e) {
       if (!down || solved) return;
       var dx = e.clientX - lx, now = performance.now(), dt = Math.max(8, now - lt), d = -dx / PX; lx = e.clientX; lt = now; moved += Math.abs(dx);
-      vel = vel * 0.4 + (d / dt * 1000) * 0.6; to(pos + d);
+      vel = vel * 0.4 + (d / dt * 1000) * 0.6; to(pos + d); if (moved > 24) reel.classList.add('moved');
     }, function (e) {
       down = false; reel.classList.remove('held'); if (solved) return;
       if (moved < 8 && Math.abs(e.clientY - sy) < 12) {
         /* 누르기: 빈 곳이면 바로 정답, 다른 곳이면 거기로 바늘을 옮긴다 */
         var r = reel.getBoundingClientRect(), at = pos + (e.clientX - r.left - W / 2) / PX, inside = e.clientY > r.top && e.clientY < r.bottom;
         if (gapped() || (inside && at > GAP0 && at < GAP1 && e.clientY < r.top + r.height * 0.5)) { if (!inGap) enter(); solve(); }
-        else if (inside) vel = (at - pos) * 4.2;
+        else if (inside && Math.abs(at - pos) > 1.2) vel = (at - pos) * 4.2;
+        else nudge();
         return;
       }
       if (performance.now() - lt > 90) vel = 0;
@@ -176,8 +180,8 @@
       }
     });
     api.bus('s1:layout', measure); measure(); light(); shown = 0; time.textContent = '0' + L('초', 's');
-    api.hint('비어 있는 곳을 찾으세요', 'Find the silence');
-    stop = S.finger(reel, [[0.78, 0.52], [0.2, 0.52]], { ms: 1100, loop: 3 });
+    api.hint('띠를 밀어, 한 손이 멈춘 곳을 찾으세요', 'Slide the tape. Which hand stops?');
+    guide(); api.wait(8000).then(function () { if (api.alive() && !solved && !down && !reel.classList.contains('moved')) guide(); });
     setTimeout(function () { if (api.alive() && !solved && pos === 0) { sweep(-0.1, 0.01); } }, 260);
     api.help(function () {
       endGuide(); var from = pos, t0 = performance.now(), mid = (GAP0 + GAP1) / 2, dur = 1100;

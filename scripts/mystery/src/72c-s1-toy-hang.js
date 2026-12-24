@@ -27,7 +27,7 @@
     var dev = MYS.dev.on || api.fast;
 
     el.appendChild(q = mk('div', { class: 'q' }));
-    q.innerHTML = L('<b>루바토</b>는 누구일까요?', 'Who is <b>Rubato</b>?');
+    q.innerHTML = L('도둑 <b>루바토</b>는 누구일까요?', 'Who is <b>Rubato</b>, the thief?');
     el.appendChild(lamp = mk('i', { class: 'lamp' }));
     el.appendChild(grid = mk('div', { class: 'grid' }));
     P.forEach(function (p, i) {
