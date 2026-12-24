@@ -83,7 +83,7 @@
         'lucky-merge': {ko:'행성 키우기',en:'Planet Merge'},
         'dodge': {ko:'스페이스-Z',en:'Space-Z',ja:'スペースZ',es:'Space-Z',pt:'Space-Z',zh:'太空-Z',de:'Space-Z',fr:'Space-Z',ru:'Спейс-Z',ar:'سبيس-Z',hi:'स्पेस-Z',th:'สเปซ-Z',id:'Space-Z',vi:'Space-Z',tr:'Space-Z'},
         'tetris': {ko:'테트로미노 쌓기',en:'Tetromino Stack'},
-        'starship-lander': {ko:'스타십 착륙',en:'Starship Lander'},
+        'starship-lander': {ko:'로켓 착륙',en:'Rocket Lander'},
         'brick': {ko:'벽돌깨기',en:'Brick Breaker',ja:'ブロック崩し',zh:'打砖块',fr:'Casse-briques'},
         'snake': {ko:'냠냠 애벌레',en:'Munchy Caterpillar',ja:'もぐもぐあおむし',zh:'萌萌毛毛虫',es:'Oruguita Glotona',pt:'Lagartinha Gulosa'},
         'pacman': {ko:'닷 러너',en:'Dot Runner'},

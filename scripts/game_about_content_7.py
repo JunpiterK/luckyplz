@@ -88,5 +88,5 @@ CONTENT_7["orbit"] = {
         ("미션 속 사건은 실제인가요?",
          "연표와 미션 연도는 실제 민간 우주 개발의 사건을 따랐습니다. 다만 회사·기체 이름은 쓰지 않고, 수치는 게임에 맞게 단순화했습니다. 예를 들어 약 8분 걸리는 궤도 발사를 80초로 줄였습니다."),
     ],
-    "footer": '다른 우주 게임도 있습니다 — <a href="/games/dodge/">스페이스-Z</a>·<a href="/games/starship-lander/">우주선 착륙</a>·<a href="/games/lucky-merge/">행성 키우기</a>. 모두 무료이며 로그인이 필요 없습니다.',
+    "footer": '다른 우주 게임도 있습니다 — <a href="/games/dodge/">스페이스-Z</a>·<a href="/games/starship-lander/">로켓 착륙</a>·<a href="/games/lucky-merge/">행성 키우기</a>. 모두 무료이며 로그인이 필요 없습니다.',
 }

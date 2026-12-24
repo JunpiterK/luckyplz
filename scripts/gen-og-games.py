@@ -114,7 +114,7 @@ GAMES = {
     "car-racing":      dict(title="CAR RACE", sub="카레이싱 — 랜덤 레이스 내기", cat="RETRO", top=(20, 8, 12), bot=(8, 3, 5), accent=(235, 64, 84)),
     "glory-racing":    dict(title="BRAWL RUN", sub="Brawl Run — 달리고 빼앗는 내기", cat="RETRO", top=(20, 16, 6), bot=(8, 7, 3), accent=(255, 206, 92)),
     "dodge":           dict(title="SPACE-Z", sub="스페이스-Z — 레서판다 럭키와 우주 끝까지", cat="ARCADE", top=(6, 10, 24), bot=(3, 4, 10), accent=(0, 217, 255)),
-    "starship-lander": dict(title="STARSHIP LANDER", sub="우주선 착륙 — 추력 조절의 미학", cat="RETRO", top=(8, 12, 24), bot=(3, 5, 10), accent=(255, 160, 60)),
+    "starship-lander": dict(title="ROCKET LANDER", sub="로켓 착륙 — 늦게, 세게, 살살", cat="ARCADE", top=(8, 12, 24), bot=(3, 5, 10), accent=(255, 160, 60)),
     "lucky-merge":     dict(title="LUCKY MERGE", sub="행성 합체 — 우주 2048 퍼즐", cat="PUZZLE", top=(14, 10, 28), bot=(6, 4, 12), accent=(167, 139, 250)),
     "orbit":           dict(title="DELTA-V", sub="델타-브이 — 로켓 회사 연대기 6미션", cat="SIM", top=(4, 6, 14), bot=(1, 2, 5), accent=(56, 232, 200)),
     # 2026-12-03 유입 진단 — 카톡 공유가 몰리는 HOT 게임인데 공용 그림을 쓰고 있었다. 그림은 홈 타일 원화

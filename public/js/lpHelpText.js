@@ -231,12 +231,12 @@ window.LP_HELP_TEXT = {
     pt: {t:'Tetraminós', l:['Gire e mova os blocos; linhas completas somem','Celular: botões embaixo movem, giram e guardam; DROP = queda instantânea, segure SOFT para descer','PC: ← → mover, ↑ girar, ↓ descer, Espaço queda instantânea','Deixe uma coluna livre e limpe 4 linhas de uma vez com a barra longa']}
   },
   'starship-lander': {
-    ko: {t:'스타십 착륙', l:['연료를 아끼며 착륙장에 느리고 똑바로 내려앉혀요','⟲ ⟳ 누르는 동안 회전, MAIN·화면 탭은 분사 (PC: 방향키)','늦게, 강하게: STOP 표시가 땅에 닿을 때 길게 분사','점선 끝 = 지금 분사를 멈추면 닿을 지점']},
-    en: {t:'Starship Lander', l:['Set the ship down slowly and upright on the pad, saving fuel','Hold ⟲ ⟳ to rotate; tap MAIN or anywhere to fire (PC: ← →, ↑/Space)','Late and hard: burn long when the STOP marker touches the ground','The end of the dotted line is where you land if you cut thrust now']},
-    ja: {t:'スターシップ着陸', l:['燃料を節約しながら、着陸場にゆっくりまっすぐ降ろします','⟲ ⟳ 長押しで回転、MAINか画面タップで噴射（PC：← →・↑/Space）','遅く強く：STOPマークが地面に触れたら長く噴射','点線の先＝今噴射をやめたときの着地点']},
-    zh: {t:'星舰着陆', l:['节省燃料，让飞船缓慢、竖直地落在着陆台上','按住 ⟲ ⟳ 旋转，点 MAIN 或屏幕喷射（电脑：方向键）','晚而猛：STOP 标记碰到地面时长按喷射','虚线末端＝现在停止喷射会落到的位置']},
-    es: {t:'Starship Lander', l:['Posa la nave lento y recto en la plataforma, ahorrando combustible','Mantén ⟲ ⟳ para girar; toca MAIN o la pantalla para empujar (PC: flechas)','Tarde y fuerte: quema largo cuando la marca STOP toque el suelo','El final de la línea punteada es donde caes si cortas el empuje']},
-    pt: {t:'Starship Lander', l:['Pouse a nave devagar e reta na plataforma, poupando combustível','Segure ⟲ ⟳ para girar; toque em MAIN ou na tela para acelerar (PC: setas)','Tarde e forte: queime longo quando a marca STOP tocar o chão','O fim da linha pontilhada é onde você pousa se cortar o empuxo agora']}
+    ko: {t:'로켓 착륙', l:['착륙장에 천천히, 똑바로 내려놓아요','⟲ ⟳ 누르면 기울고 놓으면 저절로 서요. 🔥 나 화면을 누르면 분사 (PC: 방향키 · Space)','늦게, 세게: STOP 선이 땅에 닿기 직전에 길게 분사','점선 끝의 ✕ = 이대로 떨어질 자리']},
+    en: {t:'Rocket Lander', l:['Set the rocket down slowly and upright on the pad','Hold ⟲ ⟳ to tilt, let go and it straightens. Hold 🔥 or the screen to fire (PC: ← →, ↑/Space)','Late and hard: burn long just before the STOP line meets the ground','The ✕ at the end of the dotted line is where you will fall']},
+    ja: {t:'ロケット着陸', l:['着陸場にゆっくり、まっすぐ降ろそう','⟲ ⟳ を押すとかたむき、はなすと直る。🔥 か画面を押すと噴射（PC：← →・↑/Space）','遅く強く：STOPの線が地面に触れる直前に長く噴射','点線の先の ✕ ＝ このまま落ちる場所']},
+    zh: {t:'火箭着陆', l:['慢慢地、笔直地落到着陆场上','按住 ⟲ ⟳ 倾斜，松开自动扶正。按 🔥 或屏幕喷射（电脑：方向键 · Space）','晚而猛：STOP 线快碰到地面时长按喷射','虚线末端的 ✕ ＝ 照这样会落到的地方']},
+    es: {t:'Aterriza el cohete', l:['Posa el cohete lento y recto en la plataforma','Mantén ⟲ ⟳ para inclinar; suelta y se endereza. Mantén 🔥 o la pantalla para encender (PC: flechas, Espacio)','Tarde y fuerte: enciende largo justo antes de que la línea STOP toque el suelo','La ✕ al final de la línea punteada es donde vas a caer']},
+    pt: {t:'Pouse o foguete', l:['Pouse o foguete devagar e reto na plataforma','Segure ⟲ ⟳ para inclinar; solte e ele endireita. Segure 🔥 ou a tela para ligar (PC: setas, Espaço)','Tarde e forte: ligue por mais tempo logo antes de a linha STOP tocar o chão','O ✕ no fim da linha pontilhada é onde você vai cair']}
   },
   'brick': {
     ko: {t:'벽돌깨기', l:['패들로 공을 튕겨 벽돌을 다 깨면 다음 스테이지(총 50)','드래그로 패들 이동, 탭으로 발사 (PC: 마우스·← →)','패들 끝에 맞힐수록 공이 옆으로 크게 꺾여요','제한시간 없음 — 빨리 깨면 보너스. 축소 아이템은 함정']},

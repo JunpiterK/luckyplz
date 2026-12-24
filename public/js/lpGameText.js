@@ -113,13 +113,6 @@
         '버거 셰프': { en: 'Burger Chef', ja: 'バーガーシェフ',
                        es: 'Chef Burger', pt: 'Chef Burger' },
 
-        /* ── Starship Lander ───────────────────────────────────── */
-        'SpaceX 우주선을 발사장·달·화성에 안전하게 착륙시키세요. 연료를 아끼며 속도와 각도를 조절하면 보너스 점수.': {
-            en: 'Land the ship on the pad, the Moon and Mars. Save fuel and nail your speed and angle for bonus points.',
-            ja: '発射場・月・火星に宇宙船を安全に着陸させましょう。燃料を節約し、速度と角度を合わせるとボーナス点。',
-            es: 'Aterriza la nave en la plataforma, la Luna y Marte. Ahorra combustible y ajusta velocidad y ángulo para puntos extra.',
-            pt: 'Pouse a nave na plataforma, na Lua e em Marte. Economize combustível e acerte velocidade e ângulo para pontos extras.'
-        },
         '점진적 난이도': { en: 'Rising difficulty', ja: '段階的な難易度',
                            es: 'Dificultad creciente', pt: 'Dificuldade crescente' },
         '점수':          { en: 'Score', ja: 'スコア', es: 'Puntuación', pt: 'Pontuação' },
@@ -169,15 +162,8 @@
             pt: 'Toque nos cinco pratos na <b>mesma ordem</b> da amostra. Cada rodada fica mais curta e a pilha maior.'
         },
 
-        /* Starship Lander */
         /* 아래 5개는 게임이 자체 i18n 으로 <li> 를 다시 그린 뒤의 형태다.
            그 코드가 T.feat(한국어)로 채우므로 여기서 언어별로 덮는다. */
-        '<b>1</b>Falcon 9 → Heavy → Starship → 달 → 화성': {
-            en: '<b>1</b>Falcon 9 → Heavy → Starship → Moon → Mars',
-            ja: '<b>1</b>Falcon 9 → Heavy → Starship → 月 → 火星',
-            es: '<b>1</b>Falcon 9 → Heavy → Starship → Luna → Marte',
-            pt: '<b>1</b>Falcon 9 → Heavy → Starship → Lua → Marte'
-        },
         '<b>2</b>중력·바람·연료 압박': {
             en: '<b>2</b>Gravity, wind and fuel pressure',
             ja: '<b>2</b>重力・風・燃料のプレッシャー',
@@ -202,12 +188,6 @@
             es: '<b>5</b>Flechas / espacio / toque',
             pt: '<b>5</b>Setas / espaço / toque'
         },
-        '<b>5</b>스테이지 — Falcon 9 → Heavy → Starship → 달 → 화성': {
-            en: '<b>5</b> stages — Falcon 9 → Heavy → Starship → Moon → Mars',
-            ja: '<b>5</b>ステージ — Falcon 9 → Heavy → Starship → 月 → 火星',
-            es: '<b>5</b> etapas — Falcon 9 → Heavy → Starship → Luna → Marte',
-            pt: '<b>5</b> estágios — Falcon 9 → Heavy → Starship → Lua → Marte'
-        },
         '<b>점진적 난이도</b> — 중력·바람·연료 압박': {
             en: '<b>Rising difficulty</b> — gravity, wind and fuel pressure',
             ja: '<b>段階的な難易度</b> — 重力・風・燃料のプレッシャー',
@@ -219,12 +199,6 @@
             ja: '<b>スコア</b> — 燃料 + 速度 + 角度の正確さ',
             es: '<b>Puntuación</b> — combustible + velocidad + precisión del ángulo',
             pt: '<b>Pontuação</b> — combustível + velocidade + precisão do ângulo'
-        },
-        '<b>SpaceX 팩트</b> — 각 스테이지마다 실제 데이터': {
-            en: '<b>SpaceX facts</b> — real data at every stage',
-            ja: '<b>SpaceX の豆知識</b> — 各ステージに実データ',
-            es: '<b>Datos de SpaceX</b> — datos reales en cada etapa',
-            pt: '<b>Fatos da SpaceX</b> — dados reais em cada estágio'
         },
         '친구들과 실시간으로 대결하는 멀티플레이 퀴즈예요. 호스트가 방을 만들고 게스트는 방 코드 + 4자리 PIN으로 <b>회원가입 없이</b> 참가합니다. 최대 <b>100명</b>까지, <b>최소 2명</b> (호스트 1 + 게스트 1) 부터 시작 가능.': {
             en: 'A live multiplayer quiz. The host opens a room and guests join with the room code and a 4-digit PIN &mdash; <b>no sign-up</b>. Up to <b>100 players</b>, and <b>2 is enough</b> (one host, one guest) to start.',

@@ -53,6 +53,8 @@
         if(l==='ko')return '📋 복사됨! 카카오톡 열고 붙여넣으세요';
         if(l==='ja')return '📋 コピー完了！LINE/カカオに貼り付けて共有';
         if(l==='zh')return '📋 已复制！打开聊天应用粘贴即可';
+        if(l==='es')return '📋 ¡Copiado! Pégalo en tu chat';
+        if(l==='pt')return '📋 Copiado! Cole no seu chat';
         return '📋 Copied! Open Kakao/chat and paste to share';
     }
 

@@ -67,8 +67,8 @@ GAME_DEFS = {
                  '5×5 빙고 카드. 단체방에서 1대1 대결·인원 제한 없는 멀티플레이.'),
     'quiz':     ('VideoGame', 'GameApplication', 'Trivia', '퀴즈',
                  '상식·역사·과학 등 다양한 주제의 퀴즈 게임. 점수 누적.'),
-    'starship-lander': ('VideoGame', 'GameApplication', 'Simulation', 'Starship Lander',
-                        '스페이스X 스타십 착륙 시뮬레이터. 중력·연료·자세 관리 게임.'),
+    'starship-lander': ('VideoGame', 'GameApplication', 'Simulation', '로켓 착륙 (Rocket Lander)',
+                        '떨어지는 로켓을 착륙장에 살살 내려놓는 게임. 중력·바람·연료가 다른 다섯 곳.'),
 }
 
 
