@@ -167,7 +167,7 @@
         var v = attrs[k]; if (v == null || v === false) return;
         if (k === 'class') e.className = v;
         else if (k === 'text') e.textContent = v;
-        else if (k === 'style' && typeof v === 'object') Object.keys(v).forEach(function (s) { e.style[s] = v[s]; });
+        else if (k === 'style' && typeof v === 'object') Object.keys(v).forEach(function (s) { if (s.charAt(0) === '-') e.style.setProperty(s, v[s]); else e.style[s] = v[s]; });   /* '--nc' 같은 색 변수는 setProperty 로만 들어간다 */
         else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
         else e.setAttribute(k, v === true ? '' : v);
       });

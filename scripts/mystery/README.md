@@ -1,4 +1,29 @@
-# 그룹 미스터리 (id `mystery`) — 만들고 시험하고 그리는 법
+# 10분 사건부 (id `mystery`) — 만들고 시험하고 그리는 법
+
+> 2026-12-24 부터 이 게임의 본문은 **시즌 1 「자정 10분 전」**(여섯 화 이야기 추리)이다. 아래 "시즌 1" 절이 지금 게임이고,
+> 그 아래 옛 절(사건 c01 「아홉 시 십오 분의 유리」 — 눈높이로 증명하는 6분 수사)은 소스만 남아 있다(`build.py --legacy` 로만 실린다).
+
+## 시즌 1 (지금 게임)
+
+1. **이야기 원천**: `scripts/mystery/season1/ep1.txt … ep6.txt`(대본 — 한 줄 = 한 명령, `한국어 | English`). 설계는 [docs/mystery/season1/BIBLE.md](../../docs/mystery/season1/BIBLE.md), 손놀이는 [TOYS.md](../../docs/mystery/season1/TOYS.md). **말이 다르면 대본이 맞다.**
+2. **그림**: `python scripts/mystery/season1/art_build.py`(원본은 저장소 밖 `luckyplz_art/mystery_s1/raw`) → `public/assets/mystery/s1/*.webp` + `art.json`(내용 지문). 한글이 바뀌면 `python scripts/mystery/season1/ui_art.py font`(쓰는 글자만 담은 손글씨 글꼴)를 다시 돌린다. 초대 링크 그림은 `og_key.py` → `python scripts/gen-og-games.py mystery`. 주소 뒤에는 지문만 붙인다(빌드 스탬프 금지).
+3. **빌드**: `python scripts/mystery/build.py`(대본을 `compile.py` 로 묶고 `src/6*·7*·98` 과 함께 페이지 펜스에 넣는다. `--check` = 페이지가 원천과 같은지). **펜스 안을 손으로 고치지 말 것.**
+4. **코드**: `61` 데이터·저장·호텔 시계 · `62` 무대(배경·인물·소품) · `63` 말·고르기·살펴보기·수첩 · `64` 소리(전부 합성) · `65` 대본 해석기 · `66` 첫 화면·화 고르기·끝 카드 · `67` 같이 하기 · `65b` 연결 고르기·흔적 숫자·증인 화면 · `70~73` 손놀이 19가지 · `74` 소품 덧그림.
+5. **지킬 것**
+   - 호텔 시계는 2화 (딸깍) 뒤로 7/6 배로 간다(`S.clock`). 화면 맨 위 시계, 배경 속 괘종시계 바늘, 대사 속 시각이 모두 이 규칙을 따른다. 시각을 고치면 BIBLE 의 환산식으로 전부 다시 맞춘다.
+   - 필요한 단서는 답을 고르기 전에 모두 보여 준다. 오답 보기에는 반박 대사가 있어야 한다. 이야기의 핵심 한마디는 플레이어가 누른다.
+   - 실존 인물·회사·연도 금지. 유혈 금지. 화면 전체 흔들림 금지.
+   - `MYS.ui.el` 의 style 은 `--이름` 꼴 사용자 속성도 받는다(2026-12-24 부터 — 그 전에는 조용히 버려졌다). `.s1-over` 층은 `pointer-events:none` 이라 그 안에 누를 것을 두면 그 요소에 `pointer-events:auto` 를 준다.
+   - 놀이를 고치면 `api.fast`(시험용 빨리 감기)와 '빨리 넘기기'(이미 푼 화) 두 길도 끝나는지 본다.
+   - 같이 하기의 판 이름표는 `번호:화:방장 세대`, 앞뒤는 (세대, 번호·단계) 순서로만 정한다(시계로 정하지 않는다).
+6. **시험**(`SLOT=a|b node scripts/frontier/shot.mjs <대본> --timeout 초`, 동시에 둘까지)
+   - `tests/s1_play.steps.mjs` — `EP=1..6 V=p|s|l|m|d|t L=ko|en SCENE=<표식>` 처음부터 끝까지 진짜 누르기. `WRONG=1` 일부러 틀리기 · `SKIP=1` 놀이 건너뛰기 · `QUICK=1` 빨리 넘기기
+   - `tests/s1_toy1.steps.mjs` — `T=cabinet,circle V=p,s,d L=en` 놀이만 골라 진짜 손으로 풀기 · `s1_cards` 끝 카드·목록 넘침 · `s1_props` 소품 · `s1_boot` 첫 화면
+   - `node --test scripts/mystery/tests/s1_group.test.mjs`(방 규칙) · `ONLY=make|drop node scripts/mystery/tests/s1_room.mjs`(진짜 페이지 세 장, 로컬 중계)
+
+---
+
+## 옛 사건 c01 (소스만 남음)
 
 1. **빌드**: `python scripts/mystery/build.py` — `src/NN-*.js|css` 와 `case01/*.json` 을 `public/games/mystery/index.html` 의 펜스(`mys:css|data|js`)에 인라인한다. `--check` 는 페이지가 원천과 같은지. 펜스 안을 손으로 고치지 말 것.
 2. **단위 시험**(브라우저 없음): `node --test scripts/mystery/tests/*.test.mjs` (폴더째 `node --test scripts/mystery/tests/` 는 이 Node 에서 실패한다 — 파일 글롭으로). 파일 5개: `rules.test.mjs`(규칙) · `data.test.mjs`(사건 데이터) · `room.test.mjs`(메모리 안 가짜 방) · `views-geom.test.mjs`(배치 계산 순수 함수, 두 벌 × 폭 320~500) · `shell-static.test.mjs`(셸 정적 검사 + 절약 모드 가드). 개수는 시험이 늘 때마다 바뀌니 세지 말고 '전부 통과'만 본다. `room.test.mjs` 는 단언이 실패하면 타이머가 남아 끝나지 않는다 — `timeout 200 node --test --test-force-exit …` 로 돌리고 출력은 파일로 받는다.

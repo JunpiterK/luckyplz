@@ -211,8 +211,8 @@ window.LP_HELP_TEXT = {
     pt: {t:'Space-Z: Fronteira Galáctica', l:['Toque num destino para decolar: até 3 estrelas por missão','Funde um posto em mundos vencidos; ele produz mesmo sem você','Estrelas e propelente abrem o salto ao próximo setor','Guerra de elos: envie frotas e ligue nós à sua rede']}
   },
   'mystery': {
-    ko: {t:'열 분 사건부', l:['같은 현장을 각자 폰으로 6분 수사 — 직접 서서 눈높이로 증명하세요','범인을 지목해요 · 판마다 새로 뽑고, 틀린 사람이 벌칙','혼자 하기도 되고, 같이 하기는 링크·QR 로 최대 12명']},
-    en: {t:'Ten-Minute Casebook', l:['Investigate the same scene on your own phone for 6 minutes — prove it by standing there','Name the culprit · drawn fresh every round, wrong guesses take the forfeit','Play solo, or together by link or QR with up to 12']}
+    ko: {t:'10분 사건부', l:['화면을 누르면 이야기가 넘어가요 · 빛나는 곳은 직접 눌러 살펴보기','막히면 오른쪽 위 꼬리표 수첩에서 단서를 다시 보세요 · 틀려도 끝나지 않아요','손놀이에서 오래 막히면 도와주는 단추가 나와요','같이 하기: 링크·QR 로 최대 12명이 같은 화를 동시에 · 헛다리가 많은 사람이 꼴찌']},
+    en: {t:'Ten-Minute Casebook', l:['Tap to move the story on; tap whatever glows to look closer','Stuck? The tag book at the top right keeps every clue. A wrong answer never ends the game','If a hands-on puzzle stalls, a help button appears','Together: up to 12 play the same episode at once by link or QR; most wrong turns comes last']}
   },
   'dodge': {
     ko: {t:'스페이스-Z', l:['운석을 피해 버틴 시간이 점수 · 링크로 👥 동시 대결(최대 8) · 🤝 2인 협동','폰: 빈 곳 어디든 끌어서 조종 · BEAM·SAT 꾹(⚙ 배치 편집·감도·클래식) / PC: 방향키, F = BEAM, R = SAT, 1~5 = 아이템','BEAM = 보급 끌기 · SAT = 위성 미션 때 가운데 버튼을 따닥 누른 채로 = SAT(꾹 = BEAM, 둘레 위·옆 5칸 = 아이템, 맨 아래 줄 3칸 = 보상), 노란 슬롯을 1.2초 비춰 설치 · 2번 연속 놓치면 보급 영구 차단','자기 스쿠프로 갇힌 반양성자(p̄)를 모으고 운석을 스치면 트랩이 차요 → ⚛ 소멸장 5초, 닿는 운석이 쌍소멸로 증발','🤝 협동: 격추되면 캡슐 — 파트너가 6초 안에 스치면 부활(구조한 쪽 ❤ −1)','📖 시작 화면 「게임방법」 — 위성·BEAM·피버·아이템을 실제 영상으로','연료(메탄·산소)는 저절로 증발하고 움직이면 더 닳아요 — 서리 낀 탱커를 BEAM으로 끌어 급유, 바닥나면 헤더 탱크 8초 뒤 우주 미아']},

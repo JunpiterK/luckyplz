@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""열 분 사건부(mystery)를 사이트에 등록한다 — 멱등. 새 게임 체크리스트(home_categories_2026_09)의 기계적인 부분.
+"""10분 사건부(mystery)를 사이트에 등록한다 — 멱등. 새 게임 체크리스트(home_categories_2026_09)의 기계적인 부분.
 
   python scripts/mystery/register.py --check      등록 상태만 본다(고칠 것이 있으면 종료코드 1)
   python scripts/mystery/register.py --dry-run    무엇을 바꿀지 보여 주기만 한다(파일 안 씀)
@@ -64,24 +64,24 @@ class Step:
 
 HELP_ENTRY = (
     "  'mystery': {\n"
-    "    ko: {t:'열 분 사건부', l:['같은 현장을 각자 폰으로 6분 수사 — 직접 서서 눈높이로 증명하세요','범인을 지목해요 · 판마다 새로 뽑고, 틀린 사람이 벌칙','혼자 하기도 되고, 같이 하기는 링크·QR 로 최대 12명']},\n"
-    "    en: {t:'Ten-Minute Casebook', l:['Investigate the same scene on your own phone for 6 minutes — prove it by standing there','Name the culprit · drawn fresh every round, wrong guesses take the forfeit','Play solo, or together by link or QR with up to 12']}\n"
+    "    ko: {t:'10분 사건부', l:['화면을 누르면 이야기가 넘어가요 · 빛나는 곳은 직접 눌러 살펴보기','막히면 오른쪽 위 꼬리표 수첩에서 단서를 다시 보세요 · 틀려도 끝나지 않아요','손놀이에서 오래 막히면 도와주는 단추가 나와요','같이 하기: 링크·QR 로 최대 12명이 같은 화를 동시에 · 헛다리가 많은 사람이 꼴찌']},\n"
+    "    en: {t:'Ten-Minute Casebook', l:['Tap to move the story on; tap whatever glows to look closer','Stuck? The tag book at the top right keeps every clue. A wrong answer never ends the game','If a hands-on puzzle stalls, a help button appears','Together: up to 12 play the same episode at once by link or QR; most wrong turns comes last']}\n"
     "  },\n"
 )
 
 STEPS = [
-    Step('lpGames 이름표', 'public/js/lpGames.js', "'mystery': {ko:'열 분 사건부'", "  'lobby':", "  'lobby':"),   # 적용됨(검사만)
+    Step('lpGames 이름표', 'public/js/lpGames.js', "'mystery': {ko:'10분 사건부'", "  'lobby':", "  'lobby':"),   # 적용됨(검사만)
     Step('lpBgm 건너뛰기', 'public/js/lpBgm.js', "'mystery':true", "'frontier-war':true\n  };", "'frontier-war':true,'mystery':true\n  };"),
     Step('도움말', 'public/js/lpHelpText.js', "  'mystery': {", "  'dodge': {", HELP_ENTRY + "  'dodge': {"),
-    Step('운영 화면 이름표', 'public/ops/index.html', "mystery:'열 분 사건부'", "gummy:'구미 체인'}", "gummy:'구미 체인',mystery:'열 분 사건부'}"),
+    Step('운영 화면 이름표', 'public/ops/index.html', "mystery:'10분 사건부'", "gummy:'구미 체인'}", "gummy:'구미 체인',mystery:'10분 사건부'}"),
     Step('sitemap 목록', 'scripts/gen-sitemap.py', '"mystery"', '"lots", "janggi"]', '"lots", "janggi", "mystery"]'),
     Step('llms.txt', 'public/llms.txt', '/games/mystery/',
-         "bloc strategy mode. Free, no login.\n", "bloc strategy mode. Free, no login.\n- [Ten-Minute Casebook](https://luckyplz.com/games/mystery/): a group mystery for 1-12 people — everyone investigates the same scene on their own phone for six minutes, names the culprit, and the wrong guesses take a forfeit. The culprit is drawn fresh each round; no login.\n"),
+         "bloc strategy mode. Free, no login.\n", "bloc strategy mode. Free, no login.\n- [Ten-Minute Casebook](https://luckyplz.com/games/mystery/): a story mystery in six short episodes (3-5 minutes each) set in one fog-bound hotel on New Year's Eve — someone files a lost-property slip for \"ten minutes\". Hands-on puzzles, fair clues, no gore; solo, or up to 12 people racing through the same episode by link. English and Korean; no login.\n"),
     Step('OG 항목', 'scripts/gen-og-games.py', '"mystery":', '"wrestling":       dict(',
-         '"mystery":         dict(title="TEN-MINUTE CASEBOOK", sub="열 분 사건부 — 같은 현장, 각자의 눈높이, 범인은 매 판 새로", cat="MISSION", top=(20, 22, 44), bot=(10, 11, 24), accent=(242, 180, 65)),\n    "wrestling":       dict('),
+         '"mystery":         dict(title="TEN-MINUTE CASEBOOK", sub="10분 사건부 — 누가 10분을 훔쳐 갔다", cat="MISSION", top=(20, 22, 44), bot=(10, 11, 24), accent=(242, 180, 65)),\n    "wrestling":       dict('),
     Step('하단 콘텐츠 연결', 'scripts/inject-game-about.py', 'game_about_content_mystery',
          'CONTENT.update(_load("game_about_content_wrestling", "CONTENT_WRESTLING"))',
-         'CONTENT.update(_load("game_about_content_wrestling", "CONTENT_WRESTLING"))\nCONTENT.update(_load("game_about_content_mystery", "CONTENT_MYSTERY"))  # 2026-12-18 열 분 사건부'),
+         'CONTENT.update(_load("game_about_content_wrestling", "CONTENT_WRESTLING"))\nCONTENT.update(_load("game_about_content_mystery", "CONTENT_MYSTERY"))  # 2026-12-18 10분 사건부'),
 ]
 
 MANUAL = [
