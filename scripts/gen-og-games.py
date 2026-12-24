@@ -119,6 +119,8 @@ GAMES = {
     "orbit":           dict(title="DELTA-V", sub="델타-브이 — 로켓 회사 연대기 6미션", cat="SIM", top=(4, 6, 14), bot=(1, 2, 5), accent=(56, 232, 200)),
     # 2026-12-03 유입 진단 — 카톡 공유가 몰리는 HOT 게임인데 공용 그림을 쓰고 있었다. 그림은 홈 타일 원화
     "offroad":         dict(title="NITRO OFF ROAD", sub="방구차 레이스 — 흙길 트럭 레이스, 최대 12명", cat="RACING", top=(40, 22, 10), bot=(14, 8, 4), accent=(255, 176, 56)),
+    "kaboomoon":       dict(title="KABOOMOON", sub="카붐문 — 달 위에서 최대 12명이 한꺼번에", cat="ARCADE", top=(20, 10, 46), bot=(6, 3, 18), accent=(150, 108, 255),
+                            photo="scripts/og-assets/kaboomoon-key.jpg"),   # 실제 게임 화면(네온) — 홈 타일(펠트)과 그림체가 달라서
     "bingo":           dict(title="BINGO", sub="빙고 — 친구와 실시간 한 판", cat="PARTY", top=(24, 10, 18), bot=(10, 4, 8), accent=(255, 99, 132)),
     "quiz":            dict(title="LIVE QUIZ", sub="라이브 퀴즈 — 같이 풀고 겨루기", cat="PARTY", top=(14, 10, 30), bot=(6, 4, 13), accent=(167, 139, 250)),
     "mystery":         dict(title="TEN-MINUTE CASEBOOK", sub="10분 사건부 — 누가 10분을 훔쳐 갔다", cat="MISSION", top=(20, 22, 44), bot=(10, 11, 24), accent=(242, 180, 65),

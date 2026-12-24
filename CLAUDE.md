@@ -366,6 +366,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 시험: `python scripts/test-offroad-recovery.py --only pace|tabs|reload|crash`
 - 시험(한 번에 하나): `test-offroad-courses.py --courses=0-3|3-9|9-14` · `-teams` · `-tour` · `-rules`(기본·`--hosting`·`--capacity`·`--rooms`) · `-controls` · `-audio` · `-trucks` · `-results` · `-guide --only keys|start|touch` · `-room-layout` · `-ground`
 
+**카붐문 (`/games/kaboomoon/`, id `kaboomoon`, 2026-12-25 공개).** 작은 달 하나에 최대 12명이 올라서서 동시에 쏘는 네온 포격전(한 판 2분쯤). 원천은 `scripts/kaboomoon/game/` 이고 `python scripts/kaboomoon/build.py` 가 페이지 울타리(`kbm:css|body|js`)와 소리를 넣는다(`--check`). **울타리 안을 손으로 고치지 말 것.** 규칙·방·수치·시험은 [game/README.md](scripts/kaboomoon/game/README.md)
+- **주인공은 네온 색과 이펙트다(운영자, 2026-12-25). 동물·캐릭터 그림을 다시 입히지 말 것.** 그림 파일은 없고 전부 코드로 그린다. 홈 타일만 펠트 한 벌에 맞췄다
+- 계급은 표시일 뿐 성능을 주지 않는다. 시즌은 진짜 보름달 주기(약 29.5일)이고 저장은 이 기기에만(`lp_kaboomoon_*`)
+- 점수·배수(`CURL`)·로봇(`BOT`·`TUNE`)·먼지(`HAZE`)를 고치면 `game/tests/spam.cjs` 로 '똑같이만 당기는 사람'이 다 이기지 않는지 다시 재고, 소개 글(`game_about_content_kaboomoon.py`)·`lpHelpText.js` 의 숫자를 맞춘다
+- 방 시험은 로컬 중계로만, 한 번에 하나: `CASE=basic|relay|late|leave|drop|reload|hide|twelve node scripts/kaboomoon/game/tests/room.mjs`
+
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
 **Auth / backend.** Supabase 가 유일한 백엔드. 공용 클라이언트는 [public/js/supabase-config.js](public/js/supabase-config.js) 에 있고 `getSupabase()`, `signUp/signIn/signOut`, `getUser`, `onAuthChange`, `getDisplayName` 를 노출한다. anon/publishable 키는 공개 설계라 의도적으로 커밋돼 있다. **핵심 게임은 로그인 없이 플레이 가능해야 한다** — 인증은 소셜/멀티플레이 전용(`public/auth/`). 기존 게임에 로그인 게이트를 추가하지 말 것.

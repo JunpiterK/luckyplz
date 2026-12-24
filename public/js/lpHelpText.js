@@ -2,6 +2,14 @@
    키 = public/games/<id>/ 디렉토리명. 언어 ko·en·ja·zh·es·pt, 그 밖의 언어는 코드에서 en 폴백.
    t = 게임이 실제로 쓰는 표시명(상표 중립명 유지: 닷 러너·테트로미노 쌓기·브롤 런), l = 무엇을 / 어떻게 / 쓸모 있는 팁 한 줄. */
 window.LP_HELP_TEXT = {
+  'kaboomoon': {
+    ko: {t:'카붐문', l:['아무 데나 당겼다 놓으면 반대쪽으로 쏩니다. 많이 당길수록 멀리 갑니다.','톡 치면 친 쪽으로 폴짝 뛰어 피합니다. PC는 A·D나 ← → 키도 됩니다.','정통 3점 · 가까이 2점 · 스침 1점. 달을 돌려 맞히면 두 배, 세 배입니다.','달이 깨질 때마다 카드를 한 장 고릅니다. 마지막 달은 점수가 두 배입니다.']},
+    en: {t:'Kaboomoon', l:['Pull back anywhere and let go to fire the other way. The harder you pull, the farther it flies.','Tap to hop toward that side and dodge. On a keyboard, A · D or ← → also hop.','Direct hit 3 points, near 2, graze 1. Curve the shot around the moon for double or triple.','Each time the moon breaks, pick a card. Points count double on the last moon.']},
+    ja: {t:'カブームーン', l:['どこでも引っぱって放すと、反対側へ発射します。強く引くほど遠くへ飛びます。','タップした側へぴょんと跳んでよけます。PCでは A・D か ← → キーでも跳べます。','直撃3点・近く2点・かすり1点。月を回り込んで当てると2倍、3倍です。','月が割れるたびにカードを1枚選びます。最後の月は点数が2倍です。']},
+    zh: {t:'Kaboomoon', l:['在任意位置往后拉再松手，炮弹会朝相反方向飞出。拉得越用力，飞得越远。','轻点一侧就往那边跳开躲避。电脑上也可以按 A · D 或 ← → 键。','正中 3 分，靠近 2 分，擦到 1 分。绕过月亮打中，分数翻两倍或三倍。','月亮每碎一次就选一张卡。最后一个月亮的得分翻倍。']},
+    es: {t:'Kaboomoon', l:['Tira hacia atrás en cualquier sitio y suelta: disparas hacia el lado contrario. Cuanto más tires, más lejos llega.','Toca un lado para saltar hacia allí y esquivar. En el teclado también sirven A · D o ← →.','Impacto directo 3 puntos, cerca 2, roce 1. Si el tiro rodea la luna, vale doble o triple.','Cada vez que la luna se rompe eliges una carta. En la última luna los puntos valen el doble.']},
+    pt: {t:'Kaboomoon', l:['Puxe para trás em qualquer lugar e solte: o tiro sai para o lado oposto. Quanto mais puxar, mais longe vai.','Toque em um lado para pular para lá e desviar. No teclado, A · D ou ← → também funcionam.','Acerto em cheio 3 pontos, perto 2, de raspão 1. Se o tiro der a volta na lua, vale o dobro ou o triplo.','Cada vez que a lua quebra, escolha uma carta. Na última lua os pontos valem o dobro.']}
+  },
   'offroad': {
     ko: {t:'방구차 레이스', l:['트럭은 자동으로 가속합니다. 화면 왼쪽이나 오른쪽을 길게 눌러 조향하세요. PC는 ← → 키입니다.','아이템은 왼쪽 위에 쌓입니다. 위 줄은 공격(PC는 Q W E R), 아래 줄은 수비(PC는 A S D F)입니다.','방어 실드의 방패 아이콘을 한 번 누르면 5초 동안 미사일 직격·폭압과 물대포를 여러 번 막습니다. EMP에는 절연 모듈을 쓰세요.','기름통과 로드 스파이크는 한 번 누르면 내 차가 지나는 노면에 바로 설치됩니다.']},
     en: {t:'Nitro Off Road', l:['Your truck accelerates automatically. Hold the left or right side of the screen to steer, or use ← → on a keyboard.','Items collect at the top left. The top row attacks (Q W E R on a keyboard) and the bottom row defends (A S D F).','Tap the Defense shield icon to block missile hits, blast pressure and water jets for 5 seconds, even on repeated hits. Use the Insulator against EMP.','Tap an oil drum or road spikes once to drop the trap where your truck is.']},

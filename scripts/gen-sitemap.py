@@ -38,7 +38,7 @@ GAMES_MAIN = list(CLUSTERS.keys())
 # 숨긴 게임(10분 사건부·델타-브이·은하 개척)은 넣지 않는다 — 표는 scripts/hidden-games.py
 GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "dodge", "tetris",
               "starship-lander", "brick", "snake", "pacman", "burger", "quiz", "bubble",
-              "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi"]
+              "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi", "kaboomoon"]
 
 # 간판 게임 - weekly / 0.8. 2026-12-02 에 sitemap.xml 에만 손으로 넣어 두어서, 다시 생성하면 빠졌다(2026-12-11 발견).
 GAMES_TOP = ["offroad"]

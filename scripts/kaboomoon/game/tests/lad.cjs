@@ -1,0 +1,3 @@
+/* 로봇 난이도끼리: a 두 명 대 b 두 명 → a 가 이기는 비율(짝마다) */
+const K=require('../src/10-rules.js');const [,,a,b,sec]=process.argv,T0=Date.now();let w=0,t=0;for(let g=0;Date.now()-T0<sec*1000;g++){const cfg={v:3,tune:-1,seats:[a,b,a,b].map(l=>({bot:1,lv:+l,team:-1})),order:[K.MK[g%10],K.MK[(g*3+1)%10],['iron','star','heart'][g%3]],dur:100,seed:g+3};const A=new K.Auth(cfg,g*131+7);let c=A.k;while(!A.over&&c<130*120){c+=2;A.think(3);A.advance(c);A.take();}const s=A.units.map(u=>u.score);for(const i of[0,2])for(const j of[1,3]){t++;w+=s[i]>s[j]?1:s[i]===s[j]?.5:0;}}
+const p=w/t;console.log(a,'<',b,'짝',t,(1-p).toFixed(2),'점수 차',Math.round(400*Math.log10((1-p)/p)));

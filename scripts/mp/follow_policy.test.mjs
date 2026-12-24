@@ -57,7 +57,7 @@ const ROWS = {
 /* 게임 → 기준 묶음. 방 v2 로 서비스 중인 게임은 전부 여기 있어야 한다 */
 const EXPECT = {
     roulette: 'draw', 'car-racing': 'draw', 'glory-racing': 'draw', dice: 'draw', ladder: 'draw', team: 'draw', lots: 'draw', lotto: 'draw',
-    bingo: 'bingo', balloon: 'round',
+    bingo: 'bingo', balloon: 'round', kaboomoon: 'round',
     'lucky-merge': 'race', tetris: 'race', 'starship-lander': 'race', brick: 'race', burger: 'race', 'mahjong-solitaire': 'race',
     yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot',
     reversi: 'duel', omok: 'duel', janggi: 'duel',

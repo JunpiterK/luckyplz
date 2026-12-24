@@ -1,0 +1,3 @@
+/* 마지막 달이 뜰 때 1등이 끝까지 지키는 비율(로봇끼리, 난이도 섞지 않음) */
+const K=require('../src/10-rules.js');const [,,n,sec]=process.argv,T0=Date.now();let k=0,t=0,ch=0;for(let g=0;Date.now()-T0<sec*1000;g++){const A=new K.Auth({v:3,tune:-1,seats:Array.from({length:+n},()=>({bot:1,lv:1,team:-1})),order:[K.MK[g%10],K.MK[(g*3+1)%10],['iron','star','heart'][g%3]],dur:100,seed:g+3+n*100},g*131+7+ +n);let c=A.k,L=null;while(!A.over&&c<130*120){c+=2;A.think(3);A.advance(c);A.take();if(L===null&&A.oi>=2){const s=A.units.map(u=>u.score),m=Math.max(...s);L=s.map((x,i)=>x===m?i:-1).filter(i=>i>=0);}}const s=A.units.map(u=>u.score),m=Math.max(...s);t++;k+=L&&L.some(i=>s[i]===m)?1:0;}
+console.log(n+'명',t+'판','지킴',Math.round(100*k/t)+'%');

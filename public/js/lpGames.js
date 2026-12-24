@@ -94,6 +94,7 @@
         'frontier-war': {ko:'링크 워',en:'Link War',ja:'リンクウォー',zh:'链路战',es:'Guerra de Enlaces',pt:'Guerra de Elos'},
         'bubble': {ko:'버블 버스트',en:'Bubble Burst',ja:'バブルバースト',es:'Revienta Burbujas',pt:'Estoura Bolhas',zh:'泡泡爆破',de:'Bubble Burst',fr:'Éclate-Bulles',ru:'Лопай пузыри',ar:'انفجار الفقاعات',hi:'बबल बर्स्ट',th:'บับเบิลเบิสต์',id:'Bubble Burst',vi:'Bắn Bong Bóng',tr:'Balon Patlat'},
         'gummy': {ko:'구미 체인',en:'Gummy Chain',ja:'グミチェイン',es:'Gummy Chain',pt:'Gummy Chain',zh:'软糖连锁',de:'Gummy Chain',fr:'Gummy Chain',ru:'Мармеладная цепь',ar:'سلسلة الجيلي',hi:'गमी चेन',th:'กัมมี่เชน',id:'Gummy Chain',vi:'Gummy Chain',tr:'Gummy Chain'},
+        'kaboomoon': {ko:'카붐문',en:'Kaboomoon',ja:'カブームーン',es:'Kaboomoon',pt:'Kaboomoon',zh:'Kaboomoon',de:'Kaboomoon',fr:'Kaboomoon',ru:'Kaboomoon',ar:'Kaboomoon',hi:'Kaboomoon',th:'Kaboomoon',id:'Kaboomoon',vi:'Kaboomoon',tr:'Kaboomoon'},
         'offroad': {ko:'방구차 레이스',en:'Nitro Off Road',ja:'ニトロオフロード',es:'Nitro Off Road',pt:'Nitro Off Road',zh:'氮气越野车',de:'Nitro Off Road',fr:'Nitro Off Road',ru:'Нитро Офф-Роуд',ar:'نيترو أوف رود',hi:'नाइट्रो ऑफ रोड',th:'ไนโตร ออฟโรด',id:'Nitro Off Road',vi:'Đua Xe Địa Hình',tr:'Nitro Off Road'},
         'yut': {ko:'윷놀이',en:'Yut Nori',ja:'ユンノリ',es:'Yut Nori',pt:'Yut Nori',zh:'尤茨游戏',de:'Yut Nori',fr:'Yut Nori',ru:'Yut Nori',ar:'Yut Nori',hi:'Yut Nori',th:'Yut Nori',id:'Yut Nori',vi:'Yut Nori',tr:'Yut Nori'},
         'ludo': {ko:'루도',en:'Ludo',ja:'ルドー',es:'Ludo',pt:'Ludo',zh:'鲁多棋',de:'Ludo',fr:'Ludo',ru:'Лудо',ar:'لودو',hi:'लूडो',th:'ลูโด',id:'Ludo',vi:'Ludo',tr:'Ludo'},
@@ -172,6 +173,8 @@
         g('burger', 'arcade', mp('race', 'v2', { seats: [2, 8], late: 'nextRound', follow: FOLLOW.race })),
         g('bubble', 'arcade', mp('race', 'off', { seats: [2, 8], late: 'nextRound', later: true, follow: FOLLOW.race })),
         g('gummy', 'arcade', mp('realtime', 'v2', { v1: true, seats: [2, 2], late: 'nextRound', migr: false, follow: FOLLOW.gummy })),
+        /* 카붐문(2026-12-25) — 방장 판정 실시간. 따라온 사람은 게임이 로봇 자리에 바로 앉히고, 자리가 없으면 다음 판에 낀다 */
+        g('kaboomoon', 'arcade', mp('realtime', 'v2', { seats: [1, 12], max: 12, late: 'nextRound', follow: FOLLOW.round })),
         g('offroad', 'arcade', mp('realtime', 'v2', { seats: [2, 12], max: 12, late: 'nextRound', migr: false, follow: FOLLOW.lobbyOnly })),
         g('quiz', 'arcade', mp('db', 'v1', { v1: true, adapter: 'qlive', late: 'spectate', follow: FOLLOW.legacy })),
         /* 미션 */   /* 지금은 모두 숨김(표는 scripts/hidden-games.py). 홈의 미션게임 분류도 2026-12-25 에 없앴다 — 라이브 퀴즈는 /arcade/ 처럼 아케이드로 */

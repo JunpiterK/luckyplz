@@ -2076,6 +2076,96 @@ def mystery_toy():
 
 TOYS['mystery'] = mystery_toy
 
+def kaboomoon_toy():
+    """카붐문 (2026-12-25) — 금이 간 보라 펠트 달 위에서 하늘색·분홍 로봇 대포 둘이 함께 쏘아 머리 위에서 펑."""
+    g = group("kaboomoon", 0)
+    bpy.context.scene.render.use_freestyle = False      # 펠트 타일에는 잉크 테가 없다
+    for o in bpy.data.objects:                          # 떠 있는 달이라 바닥 그림자도 없다
+        if o.type == 'MESH' and o.is_shadow_catcher:
+            o.hide_render = True
+    MO = _felt('moon', (0.36, 0.20, 0.66))
+    MD = _felt('moondark', (0.17, 0.08, 0.36))
+    CY = _felt('cy', (0.05, 0.62, 0.78))
+    PK = _felt('pk', (0.92, 0.16, 0.50))
+    CR = _felt('cream', (0.93, 0.85, 0.70))
+    ST = _felt('stitch', (0.97, 0.92, 0.80))
+    MU = _felt('mustard', (0.98, 0.64, 0.10))
+    OR = _felt('orange', (0.95, 0.30, 0.06))
+    hot = mat('hot', (1.0, 0.93, 0.62), emit=(1.0, 0.82, 0.38), estr=1.7, coat=0)
+    lava = mat('lava', (1.0, 0.55, 0.15), emit=(1.0, 0.42, 0.08), estr=1.8, coat=0)
+    C = Vector((0, 0, 0.98))
+    R = 0.84
+    sph(R, tuple(C), MO, parent=g, seg=64)
+    # 화면(카메라)을 보는 면 위의 점 — u 오른쪽, v 위. 카메라가 위에서 내려다보므로 그만큼 눕힌다
+    e = math.radians(20)
+    ux, uy, un = Vector((1, 0, 0)), Vector((0, math.sin(e), math.cos(e))), Vector((0, -math.cos(e), math.sin(e)))
+
+    def on(u, v, out=0.0):
+        w = math.sqrt(max(0.0, 1 - u * u - v * v))
+        n = (ux * u + uy * v + un * w).normalized()
+        return C + n * (R + out), n
+
+    def flat(o, n):
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = n.to_track_quat('Z', 'Y')
+    # 분화구 — 어두운 펠트 동그라미 + 도톰한 테
+    for u, v, r in ((-0.56, 0.16, 0.18), (0.50, -0.40, 0.16), (-0.36, -0.56, 0.12), (0.58, 0.24, 0.10)):
+        p, n = on(u, v)
+        flat(sph(r, tuple(p), MD, scale=(1, 1, 0.16), parent=g, seg=28), n)
+        flat(torus(r, 0.035, tuple(p), MO, parent=g), n)
+    # 금 — 안쪽이 달아올라 비친다
+    zig = [(0.06, 0.62), (-0.08, 0.34), (0.12, 0.12), (-0.10, -0.12), (0.10, -0.36), (-0.02, -0.60)]
+    for (a, b) in zip(zig, zig[1:]):
+        capsule(tuple(on(*a, 0.0)[0]), tuple(on(*b, 0.0)[0]), 0.045, lava, parent=g)
+    for a, b in (((0.12, 0.12), (0.36, 0.20)), ((-0.10, -0.12), (-0.38, -0.08)), ((0.10, -0.36), (0.30, -0.30))):
+        capsule(tuple(on(*a, 0.0)[0]), tuple(on(*b, 0.0)[0]), 0.032, lava, parent=g)
+    # 달 둘레 바느질
+    for k in range(30):
+        a0, a1 = (k + 0.2) / 30 * 2 * math.pi, (k + 0.7) / 30 * 2 * math.pi
+        capsule(tuple(on(math.cos(a0) * 0.955, math.sin(a0) * 0.955, 0.006)[0]), tuple(on(math.cos(a1) * 0.955, math.sin(a1) * 0.955, 0.006)[0]), 0.013, ST, parent=g)
+
+    def bot(ang, body, side):
+        """달 표면에 선 로봇 대포. ang = 화면에서의 각도, side = 포신이 향하는 쪽(+1 오른쪽)"""
+        up = (ux * math.cos(ang) + uy * math.sin(ang)).normalized()
+        tan = (ux * math.sin(ang) - uy * math.cos(ang)) * side
+        at = lambda a, b, c=0.0: C + up * (R + a) + tan * b + un * c
+        q = up.to_track_quat('Z', 'Y')
+        for s in (-1, 1):
+            for c in (0.11, -0.12):
+                sph(0.15, tuple(at(0.05, s * 0.20, c)), CR, parent=g, seg=24)
+        o = sph(0.36, tuple(at(0.36, 0)), body, scale=(1, 1, 0.94), parent=g, seg=40)
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = q
+        # 포신 — 몸통 위에서 가운데 위로 뻗는다
+        a, b = at(0.52, 0.10, -0.02), at(0.74, 0.55, -0.02)
+        capsule(tuple(a), tuple(b), 0.135, body, parent=g)
+        o = torus(0.145, 0.058, tuple(b), MU, parent=g)
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = (b - a).normalized().to_track_quat('Z', 'Y')
+        sph(0.115, tuple(b + (b - a).normalized() * 0.055), MD, parent=g, seg=20)
+        # 눈 두 개 — 몸이 기울어도 화면에서는 나란하다. 위(폭발)를 본다
+        face = at(0.36, 0.03, 0.31)
+        for s in (-1, 1):
+            e0 = face + ux * s * 0.122 + uy * 0.02
+            sph(0.098, tuple(e0), mat('eyew', (1, 1, 1), coat=1.0, rough=0.1), parent=g, seg=24)
+            sph(0.055, tuple(e0 + un * 0.060 + uy * 0.030 + ux * side * 0.018), mat('eyeb', (0.02, 0.02, 0.05), coat=1.0, rough=0.1), parent=g, seg=20)
+    bot(math.radians(142), CY, 1)
+    bot(math.radians(38), PK, -1)
+    # 펑 — 뾰족한 펠트 별 세 겹 + 튀는 조각
+    P0 = C + uy * 1.60
+    for ro, ri, m, d, tw in ((0.60, 0.33, OR, 0.0, 0.16), (0.43, 0.24, MU, 0.08, 0.50), (0.25, 0.14, hot, 0.15, 0.1)):
+        o = prism(star_pts(ro, ri, 9, tw), 0.08, tuple(P0 + un * d), m, parent=g)
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = un.to_track_quat('Z', 'Y')
+    for deg, d, r, m in ((66, 0.74, 0.06, MU), (114, 0.75, 0.06, PK), (12, 0.74, 0.055, CY), (168, 0.74, 0.055, MU)):
+        w = math.radians(deg)
+        sph(r, tuple(P0 + (ux * math.cos(w) + uy * math.sin(w)) * d), m, parent=g, seg=16)
+    g.scale = (0.86, 0.86, 0.86)
+    return g
+
+
+TOYS['kaboomoon'] = kaboomoon_toy
+
 HOME_IDS =['roulette', 'car-racing', 'glory-racing', 'dice', 'ladder', 'bingo', 'team', 'retro', 'balloon']
 
 if __name__ == "__main__":
