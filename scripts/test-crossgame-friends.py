@@ -155,6 +155,17 @@ class GameFriends(unittest.TestCase):
         expect(page.locator("#make")).to_be_hidden()
         self.assertEqual(len(self.calls),1)
 
+    def test_hidden_game_is_listed_only_inside_its_own_room(self):
+        host = self.page(HOST, "frontier-war")
+        host.locator("#lpGameFriends").click()
+        expect(host.locator("#lpIbBody")).to_contain_text("PixelFox#100002")
+        self.assertEqual(host.locator('#lpIbGame option[value="frontier-war"]').count(), 0)
+        host.locator(".lp-ib-head .close").click()
+        host.evaluate("room={gameId:'frontier-war',inviteUrl:()=>" + json.dumps(DEST) + "}")
+        host.locator("#lpGameFriends").click()
+        expect(host.locator("#lpIbGame")).to_have_value("frontier-war")
+        expect(host.locator("[data-invite-to]")).to_have_text("Invite")
+
     def test_friend_control_in_compact_game_toolbar(self):
         page = self.page(None, "bubble")
         page.evaluate("LpChrome.setPlaying(true)")

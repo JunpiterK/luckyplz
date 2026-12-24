@@ -59,12 +59,12 @@ const EXPECT = {
     roulette: 'draw', 'car-racing': 'draw', 'glory-racing': 'draw', dice: 'draw', ladder: 'draw', team: 'draw', lots: 'draw', lotto: 'draw',
     bingo: 'bingo', balloon: 'round',
     'lucky-merge': 'race', tetris: 'race', 'starship-lander': 'race', brick: 'race', burger: 'race', 'mahjong-solitaire': 'race',
-    yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot', 'frontier-war': 'takeBot',
+    yut: 'takeBot', ludo: 'takeBot', 'prism-hex': 'takeBot', yacht: 'takeBot', 'mahjong-tw': 'takeBot',
     reversi: 'duel', omok: 'duel', janggi: 'duel',
     gummy: 'gummy', offroad: 'lobbyOnly'
 };
 /* 따라가기를 지원하지 않는 멀티 게임(옛 채널 · 멀티 예정) — 어떤 상황에서도 null */
-const NEVER = ['dodge', 'quiz', 'lobby', 'snake', 'pacman', 'mystery', 'bubble'];
+const NEVER = ['dodge', 'quiz', 'lobby', 'snake', 'pacman', 'mystery', 'frontier-war', 'bubble'];
 
 /* 1) 등록 검사 */
 ok('issues', L.followIssues().length === 0, L.followIssues());

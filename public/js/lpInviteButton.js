@@ -67,6 +67,7 @@
     const intentKey = 'lp_game_friend_invite_v1';
     let accountId = null;
     let legacyRoom = null;
+    let filledRoom;
     let listVersion = 0;
     const activeSends = new Set();
     const extra = {
@@ -263,10 +264,12 @@
         return null;
     }
     function _fillGames() {
-        const select = _modalEl.querySelector('#lpIbGame'), prev = select.value;
-        const here = currentRoom()?.gameId || _gameTypeFromPath();
+        const select = _modalEl.querySelector('#lpIbGame'), room = currentRoom()?.gameId, here = room || _gameTypeFromPath();
+        const prev = room === filledRoom ? select.value : '';   /* 그사이 방에 들어왔거나 나갔으면 앞서 골라 둔 게임은 잊는다 */
+        filledRoom = room;
         select.replaceChildren();
-        const games = LpGames.all().filter(g => g.mp && !g.mp.later && g.mp.v !== 'off' && (g.id !== 'lobby' || here === 'lobby'));
+        /* 숨긴 게임(later)은 목록에 없다 — 단, 지금 그 게임의 방 안이면 그 방으로 부를 수 있어야 한다 */
+        const games = LpGames.all().filter(g => g.mp && (!g.mp.later || g.id === room) && g.mp.v !== 'off' && (g.id !== 'lobby' || here === 'lobby'));
         for (const g of games) select.add(new Option(LpGames.name(g.id), g.id));
         if (games.some(g => g.id === (prev || here))) select.value = prev || here;
         select.closest('label').hidden = false;

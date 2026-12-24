@@ -35,7 +35,8 @@ LANG_HOMES = [("en", "/"), ("es", "/es/"), ("pt", "/pt/"), ("ja", "/ja/"), ("ko"
 # 도구 랜딩은 lp_clusters 에서 온다 — 6 도구 × en/es/pt/ja = 24 페이지.
 # ko 멤버는 게임 본체라 아래 GAMES_MAIN 에서 따로 등록한다.
 GAMES_MAIN = list(CLUSTERS.keys())
-GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "orbit", "frontier", "dodge", "tetris",
+# 숨긴 게임(10분 사건부·델타-브이·은하 개척)은 넣지 않는다 — 표는 scripts/hidden-games.py
+GAMES_REST = ["balloon", "lotto", "glory-racing", "lucky-merge", "dodge", "tetris",
               "starship-lander", "brick", "snake", "pacman", "burger", "quiz", "bubble",
               "yut", "ludo", "reversi", "gummy", "prism-hex", "mahjong-tw", "mahjong-solitaire", "yacht", "omok", "lots", "janggi"]
 

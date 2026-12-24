@@ -194,8 +194,9 @@
             choices: { picks: [{ key: 'color', options: ['r', 'y', 'g', 'b'], unique: true, botYield: true }],
                 options: [{ key: 'turnSec', values: [30, 45, 60], def: 45 }, { key: 'botLv', values: ['easy', 'normal', 'hard'], def: 'normal' }, { key: 'hint', values: [false, true], def: false }] } })),
         g('omok', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', follow: FOLLOW.duel, choices: { options: [{ key: 'side', values: ['b', 'w', 'r'], def: 'b' }, { key: 'rule', values: ['free', 'std', 'renju'], def: 'free' }, { key: 'size', values: [15, 19], def: 15 }, { key: 'turnSec', values: [0, 30, 60], def: 30 }] } })),
-        /* 링크 워 (스페이스-Z: 은하 개척의 온라인 방, 2026-12-10) — 동시 턴(drive:'game'). 허브의 '친구와 대전' 버튼과 초대 링크로만 들어온다(홈·사이트맵 제외) */
-        g('frontier-war', 'board', mp('turn', 'v2', { seats: [2, 4], max: 8, late: 'takeBot', follow: FOLLOW.takeBot,
+        /* 링크 워 (스페이스-Z: 은하 개척의 온라인 방, 2026-12-10) — 동시 턴(drive:'game'). 허브의 '친구와 대전' 버튼과 초대 링크로만 들어온다(홈·사이트맵 제외).
+           later = 숨김(2026-12-25 운영자가 은하 개척을 숨김): 초대·따라가기 목록에 안 나온다. 허브와 받은 방 링크로는 그대로 열린다 */
+        g('frontier-war', 'board', mp('turn', 'v2', { seats: [2, 4], max: 8, late: 'takeBot', later: true, follow: FOLLOW.takeBot,
             choices: { options: [{ key: 'tm', values: [30, 45, 60, 0], def: 45 }, { key: 'rules', values: ['full', 'basic'], def: 'full' }] } })),
         g('janggi', 'board', mp('turn', 'v2', { seats: [2, 2], late: 'spectate', follow: FOLLOW.duel, choices: { options: [{ key: 'rule', values: ['j', 'x'], def: 'j' }, { key: 'side', values: ['a', 'b', 'r'], def: 'a' }, { key: 'turnSec', values: [0, 30, 60, 120], def: 60 }, { key: 'fCho', values: [0, 1, 2, 3], def: 2 }, { key: 'fHan', values: [0, 1, 2, 3], def: 2 }] } })),
         /* 허브 — "먼저 모이기" 방 (방장이 나중에 게임을 고름) */

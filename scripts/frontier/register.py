@@ -22,6 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = '--check' in sys.argv
+# 2026-12-25 운영자가 숨기라고 했다 — 목록에 다시 넣는 네 단계(홈 LP_CATS·/games/ 카드·sitemap·llms.txt)를 건너뛴다.
+# 되살릴 때만 False 로 바꾼다. 나머지 할 일은 scripts/hidden-games.py 머리말에 있다.
+HIDDEN = True
 missing = []
 
 NAMES = {
@@ -104,10 +107,11 @@ def home(s):
         a = "    { id: 'orbit',      icon: '🚀',       nameKey: 'orbit',  descKey: 'orbitDesc',  url: '/games/orbit/',  live: true },\n"
         need(s, a, 'index.html GAMES')
         s = s.replace(a, a + "    { id: 'frontier',   icon: '🚀',       nameKey: 'frontier', descKey: 'frontierDesc', url: '/games/frontier/', live: true, isNew: true },\n", 1)
-    if "'frontier','quiz','orbit'" not in s:
-        a = "games: ['quiz','orbit'] }"
-        need(s, a, 'index.html LP_CATS')
-        s = s.replace(a, "games: ['frontier','quiz','orbit'] }", 1)
+    m = re.search(r"(\{ id: 'mission',[^\n]*?games: \[)([^\]\n]*)\]", s)
+    if not m:
+        raise SystemExit('index.html LP_CATS: 미션게임 줄을 찾지 못했다')
+    if not HIDDEN and "'frontier'" not in m.group(2):
+        s = s[:m.end(1)] + "'frontier'," + s[m.end(1):]
     if "frontier:'" not in s.split('const LP_TINT_MORE', 1)[1].split('};', 1)[0]:
         a = "orbit:'56,232,200', "
         need(s, a, 'index.html LP_TINT_MORE')
@@ -149,7 +153,7 @@ def bgm(s):
 
 
 def gamelist(s):
-    if '/games/frontier/' in s:
+    if HIDDEN or '/games/frontier/' in s:
         return s
     a = '  <a class="card" href="/games/dodge/">\n'
     need(s, a, 'games/index.html 카드')
@@ -177,15 +181,15 @@ def ops(s):
 
 
 def sitemap(s):
-    if '"frontier"' in s:
+    if HIDDEN or '"frontier"' in s:
         return s
-    a = '"orbit", "dodge",'
+    a = '"dodge", "tetris",'
     need(s, a, 'gen-sitemap GAMES_REST')
-    return s.replace(a, '"orbit", "frontier", "dodge",', 1)
+    return s.replace(a, '"frontier", "dodge", "tetris",', 1)
 
 
 def llms(s):
-    if '/games/frontier/' in s:
+    if HIDDEN or '/games/frontier/' in s:
         return s
     m = re.search(r'^- \[Arcade hub\]\(https://luckyplz\.com/arcade/\).*$', s, re.M)
     if not m:
@@ -196,6 +200,8 @@ def llms(s):
     return s[:m.end()] + '\n' + line + s[m.end():]
 
 
+if HIDDEN:
+    print('[숨김] 홈 분류·/games/·sitemap·llms.txt 에는 넣지 않는다(HIDDEN)')
 edit('public/index.html', home)
 edit('public/js/lpGames.js', lpgames)
 edit('public/js/lpHelpText.js', helptext)
