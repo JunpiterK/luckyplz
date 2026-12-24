@@ -39,7 +39,7 @@
   var ICON = '<svg viewBox="0 0 60 60" aria-hidden="true"><g stroke="#14162c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="5" y="7" width="50" height="46" rx="3" fill="#b98a55"/><path d="M12 15l17-2 2 24-17 2z" fill="#fffaf0"/><path d="M35 17l14 2-3 19-14-2z" fill="#f6ecd4"/><path d="M17 20l8-1M17.500 25l8-1M40 25l5 .7M39.300 29.500l5 .7" stroke-width="1.600"/><circle cx="21" cy="13.500" r="2.600" fill="#c5371f"/><circle cx="42.500" cy="17.500" r="2.600" fill="#c5371f"/><path d="M21 14L42 18" stroke="#c5371f" stroke-width="1.600"/></g></svg>';
   W.card = function (mk) {
     if (!W.on()) return null; var g = gain(get());
-    return mk('wall', ICON, L('도둑 게시판', 'The Wanted Wall'), g ? L('자리 비운 사이 ' + U.dur(g) + ' 훔쳤어요', U.dur(g) + ' stolen while you were out') : L('모르는 사람이 붙인 사건 잡기', 'Cases pinned by strangers'), g ? el('i', { class: 'nu', text: '+' + U.mmss(g) }) : null, W.open);
+    return mk('wall', ICON, L('도둑 게시판', 'The Wanted Wall'), g ? L('자리 비운 사이 ' + S.ring.dur(g) + ' 훔쳤어요', S.ring.dur(g) + ' stolen while you were out') : L('모르는 사람이 붙인 사건 잡기', 'Cases pinned by strangers'), g ? el('i', { class: 'nu', text: '+' + U.mmss(g) }) : null, W.open);
   };
 
   /* ══ 내 사건 붙이기(봉인 카드의 단추) ══ */

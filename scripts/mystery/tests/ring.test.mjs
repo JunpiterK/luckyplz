@@ -260,6 +260,7 @@ test('names are cleaned', () => {
 
 test('fromUrl(): case, answer and day links', () => {
   const z = made(2)[0], code = K.pack(z);
+  { const r = K.fromUrl(K.qCase(code, '연', null, 2)); assert.equal(r.rk, 2); assert.equal(r.by, '연'); assert.equal(K.fromUrl(K.qCase(code, '연', null, 0)).rk, undefined); assert.equal(K.fromUrl('?c=' + code + '&k=zz').rk, undefined); assert.equal(K.fromUrl(K.qDay(12, { ms: 1000, miss: 0, k: 3 })).rk, 3); }   // 보낸 사람의 계급
   const c = K.fromUrl(K.qCase(code, '은하 & co'));
   { const bk = K.fromUrl(K.qCase(code, '연', { code: 'OLD-case_1', ms: 67300, miss: 2, id: 'ab12' })); assert.deepEqual(bk.back, { tag: K.tagOf('OLD-case_1'), ms: 67300, miss: 2, id: 'ab12', by: '연' }); assert.equal(bk.code, code); assert.ok(!bk.ans); for (const bad of ['', '1', 'x.y', '1.2.3', '1.2.3.toolong', 'ZZ.1.1.ab12', '1.zzzzzzzz.1.ab12']) assert.ok(!K.fromUrl('?c=' + code + '&b=' + bad).back, bad); }
   assert.equal(c.code, code); same(c.cs, z); assert.equal(c.by, '은하 co'); assert.equal(c.ans, undefined);

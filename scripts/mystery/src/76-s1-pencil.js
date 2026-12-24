@@ -32,7 +32,7 @@
   /* 해석기가 명령 하나를 시작할 때마다 부른다 */
   P.step = function (o) {
     if (!P.on || SKIP[o.op]) return;
-    if (cur && cur.left-- <= 0) { late = { o: cur.o, until: performance.now() + GRACE, ghost: ghost(cur.o) }; cur = null; }
+    if (cur && cur.left-- <= 0) { late = { o: cur.o, until: performance.now() + GRACE, ghost: ghost(cur.o), q: cur.o.at === 'box' ? null : rect({ o: cur.o }) }; cur = null; }
     if (o.op === 'say' || o.op === 'nar' || o.op === 'clack' || o.op === 'see') vis(true); else if (HIDE[o.op]) vis(false);
   };
   P.mark = function (o) { if (P.on) { late = null; cur = { o: o, left: o.k }; } };
@@ -74,7 +74,7 @@
     busy = true; S.quick = false; if (!old) S.save.put(function (d) { d.mk = d.mk || {}; d.mk[o.id] = 1; }); full = !old && P.got() === P.total; paint();
     ov = el('div', { class: 's1-mk', role: 'button', tabindex: '0', 'aria-label': S.tx(o) }); S.stage.d.over.appendChild(ov);
     if (w.ghost) { w.g = w.ghost; ov.classList.add('was'); ov.appendChild(w.g); }
-    q = rect(w); if (!q) q = { x: G.W * 0.14, y: G.H * 0.3, w: G.W * 0.72, h: G.H * 0.2 };
+    q = w.q || rect(w); if (!q) q = { x: G.W * 0.14, y: G.H * 0.3, w: G.W * 0.72, h: G.H * 0.2 };
     svg = '<svg viewBox="0 0 ' + G.W + ' ' + G.H + '" aria-hidden="true"><path pathLength="1" d="' + loop(q, MYS.rng.hash(o.id)) + '"/></svg>'; ov.insertAdjacentHTML('beforeend', svg);
     note = el('div', { class: 'nt' }, [el('b', { text: S.tx(o) }), el('i', { text: old ? L('찾았던 흔적', 'Already found') : L('흔적 ' + P.got() + '/' + P.total, 'Trace ' + P.got() + ' of ' + P.total) })]); ov.appendChild(note);
     if (q.y + q.h / 2 > G.H * 0.5) note.style.bottom = Math.min(G.H - 190, G.H - q.y + (q.w > q.h * 2.2 ? q.h * 0.2 : 0) + 18) + 'px'; else note.style.top = Math.min(G.H - 190, q.y + q.h + 24) + 'px';

@@ -66,13 +66,15 @@
   function n36(v) { return Math.max(0, Math.round(v)).toString(36); }
   function p36(s, max) { if (!/^[0-9a-z]{1,8}$/.test(s || '')) return -1; var v = parseInt(s, 36); return v <= max ? v : -1; }
   /* 갚아 주기: 새 사건(c)에 지난 사건의 답장(b=지난 사건 꼬리표.시간.헛다리.내 번호)을 붙인다 */
+  /* k = 보낸 사람의 계급(사건은 손버릇, 답장·도전장은 되찾은 시간의 계급) — 보여 주기만 한다. 0 이면 안 싣는다 */
+  function kq(k) { return k > 0 ? '&k=' + n36(k) : ''; }
   K.tagOf = function (code) { return G.hash('made' + code).toString(36); };
-  K.qCase = function (code, by, back) { return '?c=' + code + (back ? '&b=' + [K.tagOf(back.code), n36(back.ms / 100), n36(back.miss), back.id].join('.') : '') + (by ? '&n=' + enc(by) : ''); };
-  K.qAns = function (code, r) { return '?c=' + code + '&a=' + [n36(r.ms / 100), n36(r.miss), r.id].join('.') + (r.by ? '&n=' + enc(r.by) : ''); };
-  K.qDay = function (n, r) { return '?d=' + [n36(n), n36(r.ms / 100), n36(r.miss)].join('.') + (r.by ? '&n=' + enc(r.by) : ''); };
+  K.qCase = function (code, by, back, k) { return '?c=' + code + (back ? '&b=' + [K.tagOf(back.code), n36(back.ms / 100), n36(back.miss), back.id].join('.') : '') + kq(k) + (by ? '&n=' + enc(by) : ''); };
+  K.qAns = function (code, r) { return '?c=' + code + '&a=' + [n36(r.ms / 100), n36(r.miss), r.id].join('.') + kq(r.k) + (r.by ? '&n=' + enc(r.by) : ''); };
+  K.qDay = function (n, r) { return '?d=' + [n36(n), n36(r.ms / 100), n36(r.miss)].join('.') + kq(r.k) + (r.by ? '&n=' + enc(r.by) : ''); };
   K.fromUrl = function (search) {
     var q = {}, o = {}; String(search || '').replace(/^\?/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} } });
-    o.by = K.name(q.n);
+    o.by = K.name(q.n); var rk = q.k ? p36(q.k, 9) : 0; if (rk > 0) o.rk = rk;
     if (q.c) { var cs = K.unpack(q.c); o.code = q.c; o.cs = cs; if (!cs) o.broken = true; }
     if (q.a && o.cs) { var a = q.a.split('.'), ms = p36(a[0], 864000), mi = p36(a[1], 99); if (ms >= 0 && mi >= 0 && /^[0-9a-z]{4}$/.test(a[2] || '')) o.ans = { ms: ms * 100, miss: mi, id: a[2], by: o.by }; }
     if (q.b && o.cs && !o.ans) { var b = q.b.split('.'), bt = p36(b[1], 864000), bm = p36(b[2], 99); if (/^[0-9a-z]{1,7}$/.test(b[0]) && bt >= 0 && bm >= 0 && /^[0-9a-z]{4}$/.test(b[3] || '')) o.back = { tag: b[0], ms: bt * 100, miss: bm, id: b[3], by: o.by }; }

@@ -140,8 +140,11 @@
         ['수상한 얼굴에서 그어요. 케이크 들렀다 제자리로!', 'Draw from your suspect: grab the cake, come home.']
       ],
       why: ['제 “조용”만 거짓말이었어요! 나머지는 다 맞죠?', 'My “quiet” was the only fib! See? The others all fit.'],
-      match: ['초록 ✓! 손님 말이랑 딱 맞았어요.', 'Green ✓! Exactly what they said.'],
-      off: ['빨강은 손님 말이랑 안 맞는 길이에요.', 'Red means it can\'t be what they said.'],
+      go: ['물건을 들렀다가 출발한 자리로 돌아오세요!', 'Go over the item, then back to where you began!'],
+      far: ['너무 멀어요! 출발한 자리로 돌아올 시간도 남겨야 해요.', 'Too far! Leave time to get back to your seat.'],
+      wall: ['가구랑 남의 자리는 못 지나가요. 돌아가야 해요.', 'Furniture and other seats block the way. Go around.'],
+      match: ['딱 맞았어요! {who} 말 그대로예요.', 'A match! Just what {who} said.'],
+      off: ['빨강! {who} 말이랑 안 맞는 길이에요.', 'Red! That\'s not what {who} said.'],
       open: [
         ['사라진 것: {item}. 거짓말쟁이는 하나.', 'Gone: {item}. One liar.'],
         ['{item}, 실종. 발 달린 건 아닐 텐데.', 'Missing: {item}. It has no legs.'],
@@ -154,7 +157,7 @@
       late: ['그럼 서 있다가 불이 켜져요. 더 짧게!', 'You\'d still be standing when the light comes on. Shorter!'],
       steal: [
         ['오늘 밤 도둑은 당신이에요. 전 못 본 걸로.', 'Tonight you\'re the thief. I saw nothing.'],
-        ['손님 하나를 골라, 물건 집고 제자리까지 한 획!', 'Pick a guest. One loop: out, loot, home.'],
+        ['손님 하나로 변장하세요. 물건 집고 제자리까지 한 획!', 'Pose as any guest. One loop: out, loot, home.'],
         ['누구 옆을 스치면, 그 사람은 기억해요.', 'Brush past someone and they\'ll remember it.'],
         ['이제 거짓말 시간. 뭘 \'느꼈다\'고 할래요?', 'Now the fib. What did you supposedly feel?'],
         ['깔끔해요. 얼굴 본 사람 아무도 없어요.', 'Clean job. Nobody saw your face.'],

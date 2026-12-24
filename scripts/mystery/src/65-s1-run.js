@@ -18,7 +18,7 @@
     hud.appendChild(h.clock = el('div', { class: 's1-clock', hidden: true }, [h.mini = el('i', { class: 'f' }), h.dig = el('b', { text: '22:50:00' }), h.staves = el('span', { class: 'staves', hidden: true }, [el('i', { class: 'r' }), el('i', { class: 'l' })])]));
     hud.appendChild(h.book = el('button', { type: 'button', class: 's1-ib', 'data-k': 'book', 'aria-label': S.L('꼬리표 수첩', 'Tag book'), onclick: function () { S.sfx('tag'); T.openBook(); } }, [el('i', { class: 'ic-tag' }), h.n = el('em', { text: '0' })]));
     /* 이미 푼 화에서만 보인다: 말은 저절로 넘어가고 놀이에는 '건너뛰기' 가 바로 뜬다 */
-    hud.appendChild(h.quick = el('button', { type: 'button', class: 's1-ib s1-quick', 'data-k': 'quick', hidden: true, 'aria-pressed': 'false', 'aria-label': S.L('빨리 넘기기', 'Fast-forward'), onclick: function () { S.sfx('tag'); setQuick(!S.quick); } }, [el('i', { text: '»' })])); MYS.dev.reg('s1.quick', h.quick);
+    hud.appendChild(h.quick = el('button', { type: 'button', class: 's1-ib s1-quick', 'data-k': 'quick', hidden: true, 'aria-pressed': 'false', 'aria-label': S.L('빨리 넘기기', 'Fast-forward'), onclick: function () { if (S.stage.d.over.querySelector('.s1-mk')) return; S.sfx('tag'); setQuick(!S.quick); } }, [el('i', { text: '»' })])); MYS.dev.reg('s1.quick', h.quick);
     MYS.dev.reg('s1.clock', h.clock); MYS.dev.reg('s1.menu', h.menu); MYS.dev.reg('s1.book', h.book);
     S.hud = h; MYS.bus.on('s1:tags', function (p) { h.n.textContent = p.n; h.book.classList.add('pop'); setTimeout(function () { h.book.classList.remove('pop'); }, 400); });
   }

@@ -71,14 +71,18 @@
   T.reset = function () { T.hide(); log = []; tags = []; met = {}; if (S.stage.d.talk) [].forEach.call(S.stage.d.talk.querySelectorAll('.s1-seen'), function (m) { m.remove(); }); };
 
   /* ── 짐표 단추 ── */
+  /* 대사를 연달아 넘기던 손가락이 막 뜬 보기를 고르지 않게: 뜨고 0.45초, 그 사이에 또 누르면 조금 더(길어도 1.4초) */
+  var born = 0, shut = 0;
+  function fresh() { born = performance.now(); shut = born + 450; }
+  function early(e) { var n = performance.now(); if (!e.isTrusted || S.fast || n >= shut || n > born + 1400) return false; shut = n + 300; return true; }
   function tagBtn(o, i, fn, cls) {
     var b = el('button', { type: 'button', class: 's1-tag ' + (cls || ''), 'data-i': i, style: { animationDelay: (i * 55) + 'ms' } }, [el('i', { class: 'hole' }), el('span', { text: S.tx(o) })]);
-    b.addEventListener('click', function (e) { e.stopPropagation(); if (b.disabled) return; fn(b, i); }); return b;
+    b.addEventListener('click', function (e) { e.stopPropagation(); if (b.disabled || early(e)) return; fn(b, i); }); return b;
   }
   T.tagBtn = tagBtn;
   /* 고르기: 하나 고르면 끝 */
   T.choose = function (items, o) {
-    T.build(); o = o || {}; var g = S.gen; d.pick.hidden = false; d.pick.textContent = ''; d.pick.className = 's1-pick n' + items.length;
+    T.build(); fresh(); o = o || {}; var g = S.gen; d.pick.hidden = false; d.pick.textContent = ''; d.pick.className = 's1-pick n' + items.length;
     return new Promise(function (ok) {
       items.forEach(function (it, i) {
         var b = tagBtn(it, i, function (bt) {
@@ -100,7 +104,7 @@
       var s = slots[i], opts = MYS.rng.shuffle(MYS.rng.mulberry32(MYS.rng.hash(s.ko + s.opts[0].ko)), s.opts), row = form.querySelector('.row[data-i="' + i + '"]');
       [].forEach.call(form.querySelectorAll('.row'), function (r) { r.classList.toggle('now', r === row); }); form.classList.remove('away');
       function again() {
-        d.pick.hidden = false; d.pick.className = 's1-pick n4 grid'; d.pick.textContent = '';
+        fresh(); d.pick.hidden = false; d.pick.className = 's1-pick n4 grid'; d.pick.textContent = '';
         return new Promise(function (ok) {
           opts.forEach(function (o, k) { if (o.gone) return; var b = tagBtn(o, k, function (bt) { if (g !== S.gen || d.pick.classList.contains('done')) return; d.pick.classList.add('done'); bt.classList.add('sel'); S.sfx('tag'); setTimeout(function () { if (g === S.gen) ok(o); }, S.fast ? 10 : 200); }); if (o.ok && (MYS.dev.on || S.fast)) b.setAttribute('data-ok', '1'); d.pick.appendChild(b); });
           if (S.fast) setTimeout(function () { var b = d.pick.querySelector('[data-ok]') || d.pick.querySelector('.s1-tag'); if (b) b.click(); }, 80);

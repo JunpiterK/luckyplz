@@ -169,7 +169,7 @@
         if (had) { api.sfx('tick'); beat(echo.children[1]); }
       }
       trio.forEach(function (t) {
-        var w = Math.floor(t.kind === 'lag' ? now - 3 : t.kind === 'early' ? now + 0.5 : now);
+        var w = Math.floor(t.kind === 'lag' ? now - 3 : t.kind === 'early' ? now + 2 : now);
         if (w !== t.last) { var h2 = t.last != null; t.last = w; setWatch(t.f, w); if (h2) beat(t.f.firstChild); }
       });
     });
@@ -188,7 +188,7 @@
       t.e.classList.add('no');
       api.wait(420).then(function () {
         el.classList.add('mute'); api.unhint();
-        return api.say('jg', 'rule', t.kind === 'lag' ? '3초 늦습니다.' : '반 박자 빠릅니다.', t.kind === 'lag' ? 'Three seconds slow.' : 'Half a beat early.');
+        return api.say('jg', 'rule', t.kind === 'lag' ? '3초 늦습니다.' : '2초 빠릅니다.', t.kind === 'lag' ? 'Three seconds slow.' : 'Two seconds fast.');
       }).then(function () {
         if (!api.alive()) return;
         el.classList.remove('mute'); busy = false; t.e.classList.add('out');

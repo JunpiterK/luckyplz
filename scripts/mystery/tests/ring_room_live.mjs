@@ -37,7 +37,9 @@ try {
   if (HUB) { await H.nav('/games/mystery/index.html?dev=1&lang=ko&ring=home'); await H.wait(`window.__mys&&MYS.ready&&!!document.querySelector('.rg-home [data-k=room]')`, 20000); await sleep(500); await D.tapSel(H, '.rg-home [data-k=room]', 900); }
   else { await H.nav('/games/mystery/index.html?dev=1&lang=ko'); await H.wait('window.__mys&&MYS.ready&&__mys.where("entry.group")', 20000); await D.tapName(H, 'entry.group', 900); }
   await H.wait(`!!document.querySelector('.lpr-sheet .lpr-btn.go')`, 10000);
-  await D.tapSel(H, '.lpr-sheet .lpr-btn.go', 900); await D.tapSel(H, '.lpr-sheet .lpr-btn.go', 1500);
+  if (HUB) { ok('R0a', await H.ev(`!!document.querySelector('.rg-home')&&/모두가 도둑/.test(document.querySelector('.lpr-create-sheet .lpr-sh-t').textContent)`), '제목 화면으로 튀지 않고 그 자리에서 방 만들기 창이 뜬다'); await snap(H, 'hub_create'); }
+  else await D.tapSel(H, '.lpr-sheet .lpr-btn.go', 900);
+  await D.tapSel(H, '.lpr-sheet .lpr-btn.go', 1500);
   await H.wait(`MYS.s1.group.on()&&MYS.s1.group.room().isHost&&!!document.querySelector('.lpr-lobby')`, 20000);
   const inv = await H.ev('MYS.s1.group.room().inviteUrl()'), m = /\/r\/([0-9A-Z]{6})\?g=mystery(#.*)$/.exec(inv);
   await H.ev(`(function(){var x=document.querySelector('.lpr-sheet .lpr-x');if(x)x.click();return 1})()`); await sleep(400);

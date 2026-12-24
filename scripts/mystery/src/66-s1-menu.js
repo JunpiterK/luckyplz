@@ -30,9 +30,11 @@
     S.img('bg_key').then(function (im) { if (im) { keyArt(art, im, all); art.classList.add('on'); sides(im.src); } });
     h.appendChild(el('div', { class: 's1-keyshade' }));
     h.appendChild(el('div', { class: 's1-logo' }, [el('i', { text: L('시즌 1 · 자정 10분 전', 'Season 1 · Ten to Midnight') }), el('h1', null, [el('b', { text: L('10분', 'TEN') }), el('span', { text: L('사건부', 'MINUTES') })])]));
+    if (S.ring && S.ring.story) Object.keys(d.ep).forEach(function (n) { S.ring.story(+n, d.ep[n].miss); });      // 끝 카드를 못 보고 닫은 화도 계급에 쌓는다
+    var rk = S.ring && S.ring.rank && S.ring.rank(), bg = S.ring && S.ring.badge && S.ring.badge();
     var pn = all && S.pencil && S.pencil.open() && S.pencil.got() < S.pencil.total;
     var main = btn('s1-go', 'go', [el('b', { text: pn ? L('빨간 연필로 다시 보기', 'Red-pencil replay') : all ? L('다시 보기', 'Play again') : first ? L('시작하기', 'Start') : L('이어 하기', 'Continue') }), el('span', { text: pn ? L('숨은 흔적 ' + S.pencil.got() + '/' + S.pencil.total, 'Hidden traces ' + S.pencil.got() + '/' + S.pencil.total) : all ? L('여섯 화 모두 해결', 'All six cases solved') : L(ep.n + '화 ', 'Ep. ' + ep.n + ' · ') + S.tx(ep) })], function () { if (all) return M.list(); go(epN, at ? { scene: at.scene, miss: at.miss, ms: at.ms, choices: at.ch } : {}); });
-    var foot = el('div', { class: 's1-foot' }, [el('p', { class: 's1-hook', text: L('누가 10분을 훔쳐 갔다.', 'Somebody stole ten minutes.') }), main, S.ring ? btn('s1-ringb', 'ring', [el('i', { 'aria-hidden': 'true' }), el('span', null, [el('b', { text: L('한 획 도둑', 'One-Line Thief') }), el('em', { text: L('훔치고, 보내고, 서로 잡기', 'Steal it, send it, catch each other') })])], function () { S.ring.home(); }) : null, el('div', { class: 's1-two' }, [
+    var foot = el('div', { class: 's1-foot' }, [rk ? btn('s1-hook rk', 'rank', [el('b', { text: L(rk.rk.ko, rk.rk.en) }), el('i', { 'aria-hidden': 'true' }, [el('u', { style: { width: rk.rk.k * 100 + '%' } })]), el('em', { text: L('되찾은 시간 ', 'Won back ') + S.ring.dur(rk.got) })], function () { S.ring.ladder(h); }) : el('p', { class: 's1-hook', text: L('누가 10분을 훔쳐 갔다.', 'Somebody stole ten minutes.') }), main, S.ring ? btn('s1-ringb', 'ring', [el('i', { 'aria-hidden': 'true' }), el('span', null, [el('b', { text: L('한 획 도둑', 'One-Line Thief') }), el('em', { text: bg || L('훔치고, 보내고, 서로 잡기', 'Steal it, send it, catch each other') })])], function () { S.ring.home(); }) : null, el('div', { class: 's1-two' }, [
       btn('s1-sub', 'list', L('화 고르기', 'Episodes'), function () { M.list(); }),
       btn('s1-sub', 'group', L('같이 하기', 'With friends'), function () { S.group.open(); })
     ])]);
@@ -118,6 +120,8 @@
     card = el('div', { class: 's1 s1-endc' + (lose ? ' lose' : n === 6 ? ' fin' : ''), 'data-lang': S.lang() }); card.style.setProperty('--ac', ep.accent); card.style.setProperty('--u', (Math.min(layer().clientWidth || 390, 620) / 100) + 'px');
     var A = S.art('bg_' + PIC[n]), D = A && S.bgMeta(PIC[n]).dial, ar = A ? A.w / A.h : 1;
     if (A) card.appendChild(el('div', { class: 'pic', 'aria-hidden': 'true' }, [el('div', { class: 'in', style: { paddingBottom: 100 / ar + '%', backgroundImage: 'url("' + S.url('bg_' + PIC[n]) + '")' } }, [D ? dialEl(D, ar, AT[n] == null ? C.wall() : AT[n]) : null])]));
+    var cr = S.run.mode === 'solo' && S.ring && S.ring.story ? S.ring.story(n, res.miss) : null, bar;      // 이야기와 한 획 도둑은 계급이 하나다
+    if (cr) { card.appendChild(el('div', { class: 's1-rkp' + (cr.up ? ' up' : ''), role: 'status' }, [cr.up ? el('s', { text: L('승진', 'Promoted') }) : null, el('b', { text: L(cr.to.ko, cr.to.en) }), el('i', { 'aria-hidden': 'true' }, [bar = el('u', { style: { width: (cr.up ? 0 : cr.from.k * 100) + '%' } })]), el('em', { text: '+' + Math.round(cr.add / 60000) + L('분', ' min') })])); setTimeout(function () { bar.style.width = cr.to.k * 100 + '%'; }, S.fast ? 5 : 1700); }
     function row(k, b, em, cls) { return el('div', { class: 'row ' + (cls || '') }, [el('span', { text: k }), typeof b === 'string' ? el('b', { text: b }) : b, em ? el('em', null, [em.map ? em[0] : em, em.map ? el('s', { text: em[1] }) : null]) : null]); }
     var rows = [el('i', { class: 'k', text: L(n + '화', 'Episode ' + n) }), el('h2', { text: S.tx(ep) }), row(lose ? L('잃은 것', 'Lost') : L('찾은 것', 'Found'), L(FOUND[n][0], FOUND[n][1]))];
     if (n === 6) {
@@ -133,11 +137,11 @@
     if (n >= 2 && n <= 4 && !res.pencil) { var hu = btn('s1-hunch', 'hunch', [], function () { if (!S.save.get().env[n]) envelope(n).then(paint); }), paint = function () { var v = S.save.get().env[n]; hu.textContent = ''; hu.classList.toggle('done', !!v); hu.appendChild(v ? icon(v) : el('i', { class: 'en' })); hu.appendChild(el('span', { text: v ? L('봉해 뒀어요. 6화에서 열어요', 'Sealed. We open it in Episode 6') : L('걸리는 것 하나 봉해 두기', 'Seal one hunch') })); }; paint(); rows.push(hu); MYS.dev.reg('s1.hunch', hu); G8.forEach(function (g) { if (CROP[g[0]]) S.img(CROP[g[0]][0]); }); }
     rows.push(el('i', { class: 's1-stampx', text: lose ? L('미해결', 'UNSOLVED') : L('해결', 'SOLVED') }));
     card.appendChild(el('div', { class: 'pap' }, rows));
-    var bs = el('div', { class: 'bs' });
+    var bs = el('div', { class: 'bs' }), pen = !nx && S.pencil && S.pencil.open();
     if (nx) { var b = btn('s1-go', 'next', [el('b', { text: L('다음 화', 'Next episode') }), el('span', { text: L(TEASE[n + 1][0], TEASE[n + 1][1]) })], function () { go(n + 1, {}); }); bs.appendChild(b); MYS.dev.reg('s1.next', b); }
     else if (S.ring) bs.appendChild(btn('s1-go', 'ring', [el('b', { text: L('이번엔 내가 훔칠 차례', 'Now you be the thief') }), el('span', { text: L('한 획 도둑 · 날마다 새 사건', 'One-Line Thief · new cases daily') })], function () { S.ring.home(); }));
     else bs.appendChild(btn('s1-go', 'share', [el('b', { text: L('친구도 풀어 보게 하기', 'Dare a friend') }), el('span', { text: L('줄거리는 안 새요', 'No spoilers inside') })], function () { share(res); }));
-    if (nx || S.ring) bs.appendChild(el('div', { class: 's1-two' }, [btn('s1-sub', 'share', L('친구에게 보내기', 'Send to a friend'), function () { share(res); }), btn('s1-sub', 'home', L('목록으로', 'Episodes'), function () { M.show(); M.list(); })]));
+    if (nx || S.ring) bs.appendChild(el('div', { class: 's1-two' }, [btn('s1-sub', 'share', L('친구에게 보내기', 'Send to a friend'), function () { share(res); }), btn('s1-sub' + (pen ? ' pen' : ''), 'home', pen ? [S.pencil.icon(), el('span', null, [el('b', { text: L('빨간 연필', 'Red pencil') }), el('i', { text: L('숨은 흔적 ', 'Traces ') + S.pencil.got() + '/' + S.pencil.total })])] : L('목록으로', 'Episodes'), function () { M.show(); M.list(); })]));
     else bs.appendChild(btn('s1-sub pen', 'home', S.pencil && S.pencil.open() ? [S.pencil.icon(), el('span', null, [el('b', { text: L('빨간 연필로 다시 보기', 'Red-pencil replay') }), el('i', { text: L('숨은 흔적 ' + S.pencil.got() + '/' + S.pencil.total, 'Hidden traces ' + S.pencil.got() + '/' + S.pencil.total) })])] : L('목록으로', 'Episodes'), function () { M.show(); M.list(); }));
     card.appendChild(bs); layer().appendChild(card); listing(true); S.sfx('stamp'); MYS.dev.reg('s1.endcard', card);
   };

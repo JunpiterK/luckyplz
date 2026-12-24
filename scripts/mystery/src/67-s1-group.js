@@ -389,7 +389,7 @@
   Gp.on = function () { return !!R; };
   Gp.room = function () { return R; };
   Gp.menu = function () { if (R && UIREF && UIREF.openRoom) UIREF.openRoom(R); };
-  Gp.open = function (kind) { want = kind || ''; if (!UIREF) { wantHub = true; return false; } try { UIREF.openHub({ gameId: 'mystery' }); return true; } catch (e) { MYS.dev.err('s1g:hub', e); return false; } };
+  Gp.open = function (kind) { want = kind || ''; if (!UIREF) { wantHub = true; return false; } try { if (kind === 'ring' && !R) { UIREF.openCreate({ gameId: 'mystery' }); var t = document.querySelector('.lpr-create-sheet .lpr-sh-t'); if (t) t.textContent = L('모두가 도둑 · 2~12명', 'Everyone’s a Thief · 2–12'); } else UIREF.openHub({ gameId: 'mystery' }); return true; } catch (e) { MYS.dev.err('s1g:hub', e); return false; } };
   (window.LpRoomsQ = window.LpRoomsQ || []).push(function (LpRooms, UI) {
     try {
       LpRooms.adapter({ gameId: 'mystery', kind: 'draw', seats: null, max: 12, lateJoin: 'anytime', migratable: true, delta: true, canStart: function () { return true; }, initGame: function () { var g = { v: 2, st: 'setup', rd: 0, bet: '', ev: {}, nx: pick || S.save.next() || 1 }; if (want === 'ring' && S.ringRoom) g.kind = 'ring'; return g; } });

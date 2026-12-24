@@ -100,7 +100,11 @@
         x.e.classList.toggle('me', k === c);
       });
     }
-    function paint(add) { drawLine(); felt(); item.classList.toggle('got', hasItem()); if (o.path) o.path(path.slice(), { used: used(), home: path.length > 1 ? G.dist(b, path[path.length - 1], path[0]) : 0, item: hasItem(), add: !!add }); }
+    function paint(add) {
+      var n = path.length, open = n > 1 && path[n - 1] !== path[0], h = open ? G.dist(b, path[n - 1], path[0]) : 0;
+      drawLine(); felt(); item.classList.toggle('got', hasItem()); root.classList.toggle('goal', open && hasItem()); root.classList.toggle('late', open && used() + h > b.L);
+      if (o.path) o.path(path.slice(), { used: used(), home: h, item: hasItem(), add: !!add, late: open && used() + h > b.L });
+    }
     function bump(why) {
       var t = performance.now(); if (t - bumpAt < 420) return; bumpAt = t; S.sfx('thud'); MYS.ui.vib(12); root.classList.remove('bump'); void root.offsetWidth; root.classList.add('bump'); if (o.bump) o.bump(why);
     }

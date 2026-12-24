@@ -176,6 +176,29 @@ def keys(im):
 MOON = {'sky': (.683, .393, .2585), 'roof': (.7444, .2379, .0466)}      # 그림 속 달: 가운데 x, y(높이 기준), 반지름(폭 기준)
 
 
+def hair(im):
+    """바텐더(ju)의 검은 머리를 밤색으로. 피아니스트와 얼굴·옷이 비슷해 작은 동그라미에서 같은 사람으로 보였다(12-24 처음 온 사람 시험).
+
+    머리는 '어둡고 따뜻하지 않은 색'이 정수리에서 이어진 덩어리다. 얼굴·팔의 가는 먹선은 굵기로 걸러 그대로 둔다.
+    """
+    import numpy as np
+    from scipy import ndimage as nd
+    a = np.asarray(im.convert('RGBA')).astype(float)
+    rgb = a[..., :3]
+    lum = rgb @ np.array([.3, .59, .11])
+    yy, xx = np.mgrid[0:lum.shape[0], 0:lum.shape[1]]
+    m = (a[..., 3] > 40) & (lum < 150) & (rgb[..., 0] - rgb[..., 2] < 62) & (yy > 50) & (yy < 330) & (xx > 150) & (xx < 560)
+    lab, _ = nd.label(nd.binary_closing(m))
+    m = lab == lab[110, 380]
+    m &= nd.binary_dilation(nd.binary_opening(m, iterations=4), iterations=15)
+    k = nd.gaussian_filter(m.astype(float), 1.0)[..., None]
+    x = [0, 14, 34, 60, 95, 140, 200, 255]
+    c = [(16, 10, 12), (38, 18, 14), (90, 41, 22), (132, 64, 32), (172, 94, 50), (212, 142, 90), (244, 202, 150), (255, 236, 205)]
+    n = np.stack([np.interp(lum, x, [q[i] for q in c]) for i in range(3)], -1)
+    a[..., :3] = rgb * (1 - k) + n * k
+    return Image.fromarray(a.clip(0, 255).astype('uint8'))
+
+
 def phase(im, moon, lit=.875):
     """달을 보름 이틀 전의 볼록달로: 왼쪽 가장자리가 그늘진다(4화에서 별을 가리는 쪽이 이 그늘진 가장자리다).
     원본은 보름달이라 그대로 두면 한 분 사이에 달이 줄었다. 명암 경계는 타원(x = -(2·lit-1)·√(1-y²)), 폭은 번진 물감처럼 부드럽게."""
@@ -292,6 +315,8 @@ def main():
                 o = o.transpose(Image.FLIP_LEFT_RIGHT)
             if k == 'pi':
                 o = keys(o)
+            if k == 'ju':
+                o = hair(o)
             put(o, out, 80)
         return f
 
@@ -302,7 +327,7 @@ def main():
         job('bg_' + k, src, f'b-{k}.webp', bg(box, k))
     for k, (pat, cnt) in CH.items():
         for i in range(1, cnt + 1):
-            job(f'c_{k}_{i}', pat % i, f'c-{k}-{i}.webp', sprx(k) if k in ('chef', 'cha', 'pi') else spr)
+            job(f'c_{k}_{i}', pat % i, f'c-{k}-{i}.webp', sprx(k) if k in ('chef', 'cha', 'pi', 'ju') else spr)
     for k, src in PR.items():
         job('p_' + k, src, f'p-{k}.webp', prop)
 

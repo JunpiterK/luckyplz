@@ -161,7 +161,7 @@
     function full() { return P.every(function (p) { return p.got[0] && p.got[1]; }); }
     function check() {
       if (asked || !full()) return; asked = true; phase = 1; el.classList.add('all'); api.sfx('tag'); if (!start) wantRad = 0;
-      api.hint('두 손이 맞지 않는 사람은?', 'Whose two hands don\u2019t add up?');
+      api.hint('양손이 똑같을 수 없는 사람은?', 'Who can\u2019t have two hands the same?');
     }
     function setLit(i) {
       if (i === lit) return; if (lit >= 0) P[lit].e.classList.remove('lit');
@@ -211,7 +211,7 @@
       var say = p.d.w === 'yeon' ? ['yeon', 'bright', '장갑은 원래 두 짝이에요!', 'Gloves come in pairs!'] : p.d.w === 'ju' ? ['ju', 'cool', '두 손 다 찹니다.', 'Both my hands are cold.'] : ['bom', 'wait', '두 손이 똑같네요. 이상할 게 없죠.', 'Two matching hands. Nothing odd.'];
       api.wait(380).then(function () { el.classList.add('mute'); api.unhint(); return api.say(say[0], say[1], say[2], say[3]); }).then(function () {
         if (!api.alive()) return; el.classList.remove('mute'); p.e.classList.remove('no'); busy = false;
-        if (asked) api.hint('두 손이 맞지 않는 사람은?', 'Whose two hands don\u2019t add up?'); else hint0();
+        if (asked) api.hint('양손이 똑같을 수 없는 사람은?', 'Who can\u2019t have two hands the same?'); else hint0();
       });
     }
 
