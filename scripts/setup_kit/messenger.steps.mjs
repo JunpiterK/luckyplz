@@ -1,7 +1,8 @@
 /* 떠 있는 대화(메신저) 단추가 놀이를 덮지 않는가 — 자리는 public/js/lpChrome.js 의 '대화 단추 자리'가 고른다.
      G=burger,tetris SLOT=a node scripts/frontier/shot.mjs scripts/setup_kit/messenger.steps.mjs --timeout 110
        G  게임(쉼표, 비우면 전부 — 네댓 개씩 나눠 SLOT=a|b 로)   S  화면(기본 360x640,844x390)   L  언어(기본 ko)
-       TOUCH=1  진짜 터치로 열기·닫기·새 메시지 숫자·끌어 옮기기까지   SHOT=<폴더>  사진
+       ROLL=1  첫 화면만 굴려 본다(G 에 list = /games/ 목록도)   TOUCH=1  진짜 터치로 열기·닫기·새 메시지 숫자·끌어 옮기기까지   SHOT=<폴더>  사진
+   화면을 손가락·휠로 굴리는 동안에는 단추가 한 번도 안 움직인다(굴리면 비켜 줄 것을 피하느라 단추가 뛰어다닌 적이 있다).
    첫 화면: 단추 밑에 누를 것이 없고 ▦(모든 게임)가 보인다(시작 카드 뒤에 깔린 판은 누를 수 없으니 세지 않는다) · 놀이 중: 판·누를 것·글자가 하나도 없다.
    화면을 다 채우는 캔버스(마작 둘·구미)는 윗줄 띠도 캔버스라 사각형으로는 못 가린다 → 윗줄(48px 안)에 앉았는지를 본다.
    새 게임은 START 에 '놀이까지 누르는 순서' 한 줄을 넣는다. 공용 설정 화면을 쓰는 13종은 자기 규칙이 있어 여기서 보지 않는다. */
@@ -33,8 +34,18 @@ export default async function(p){
   const press=async(sel,mob)=>{const c=await p.eval(`(()=>{const t=${JSON.stringify(sel)},v=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';const e=[...document.querySelectorAll(t)].find(v);if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`);
     if(!c){console.log('       (누를 것이 없다: '+sel+')');return}if(mob)return p.tap(c[0],c[1]);await p.mouse(c[0],c[1]);await p.mouse(c[0],c[1],'mousePressed');await p.mouse(c[0],c[1],'mouseReleased')};
   const begin=async(g,mob)=>{for(const s of START[g])typeof s==='number'?await p.sleep(s):await press(s,mob);await p.sleep(900)};
+  /* 두 번 올리고 한 번 내리며 0.3초마다 자리를 적는다 */
+  const roll=async(tag,w,h,mob)=>{const at=()=>p.eval(`(()=>{const r=document.getElementById('lpMessengerLauncher').getBoundingClientRect();return Math.round(r.left)+','+Math.round(r.top)})()`),far=()=>p.eval(`Math.round(scrollY+[...document.querySelectorAll('body *')].reduce((n,e)=>n+e.scrollTop,0))`),seen=[await at()];let went=0;
+    for(const dy of[-.4,-.4,.4]){const x=w*.4,y=h*(dy<0?.8:.4),f=await far();
+      if(mob){await p.touch('touchStart',x,y);for(let i=1;i<9;i++){await p.cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+dy*h*i/8}]});await p.sleep(20)}await p.touch('touchEnd',x,y+dy*h)}
+      else await p.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:-dy*h});
+      for(let i=0;i<6;i++){await p.sleep(300);const a=await at();if(a!==seen[seen.length-1])seen.push(a)}went+=Math.abs(await far()-f)}
+    line(seen.length===1,tag+(went?`굴려도(${went}px) 단추는 그대로`:'굴러가지 않는 화면')+(seen.length>1?' — 옮겨 다님 '+seen.join(' → '):''))};
   for(const l of L)for(const s of S)for(const g of G){const [w,h]=s.split('x').map(Number),mob=w<900,o={w,h,dpr:1,mobile:mob,settle:1700},tag=[g,l,s].join(' · ')+' · ';
-    await p.open(`/games/${g}/`,{...o,clear:true,storage:{luckyplz_lang:l}});
+    await p.open(g==='list'?'/games/':`/games/${g}/`,{...o,clear:true,storage:{luckyplz_lang:l}});
+    /* 바쁜 PC 에서는 단추가 늦게 붙는다 */
+    for(let i=0;i<30&&!(await p.eval(`!!document.getElementById('lpMessengerLauncher')&&!!window.LpChrome`));i++)await p.sleep(200);if(!(await p.eval(`!!document.getElementById('lpMessengerLauncher')`))){line(false,tag+'단추가 없다');continue}await p.sleep(500);
+    if(process.env.ROLL||g==='list'){await roll(tag,w,h,mob);continue}
     const a=await p.eval(LOOK);if(D)await p.shot(`${D}/${g}_${s}_${l}_first.png`);
     line(a&&a.seen&&!a.press.length&&a.list,tag+`첫 화면 (${a.x},${a.y}) ${a.w}px ${a.press.length?'누를 것을 덮음: '+a.press.join(' | '):''}${a.list?'':' ▦ 가 안 보인다'}`);
     await begin(g,mob);const b=await p.eval(LOOK);if(D)await p.shot(`${D}/${g}_${s}_${l}_play.png`);

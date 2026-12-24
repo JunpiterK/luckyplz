@@ -402,7 +402,7 @@
      *   판이 열린 동안 · 좁은 화면   '← 전체 홈' 옆 ▦ 자리(놀이 중에는 ▦ 가 쉰다) → 윗줄 빈 틈 → 기본 자리 → 판 옆 여백 → ⋮ 손잡이 안
      *   판이 열린 동안 · 눕힌 폰     기본 자리 → ▦ 자리 → 윗줄 빈 틈 → 판 옆 여백 → ⋮ 손잡이 안
      *   판이 열린 동안 · PC          기본 자리 → 판 옆 여백(가장 가까운 높이) → ▦ 자리 → 윗줄 빈 틈 → ⋮ 손잡이 안
-     *   첫 화면·설정·대기실          기본 자리가 누를 것 위일 때만 오른쪽 가장자리에서 가장 가까운 빈 높이로
+     *   첫 화면·설정·대기실          기본 자리가 누를 것 위일 때만 오른쪽 가장자리에서 가장 가까운 빈 높이로. 화면을 굴리는 것으로는 옮기지 않는다
      * 앞에서부터 '아무것도 안 덮는' 첫 자리를 쓴다. 고른 자리는 막히거나 화면이 바뀔 때까지 지키고, 결과·일시정지·확인 창이
      * 떠도 첫 화면으로 돌아가기 전까지는 그대로다 — 놀이 중에 단추가 돌아다니지 않게.
      * 공용 설정 화면을 쓰는 게임(html.st-kit)은 자기 규칙이 있어 제외한다. */
@@ -411,6 +411,8 @@
     var MSG_SETTLE_MS = 1400;                       /* 화면이 바뀐 직후 배치가 자리 잡는 동안은 다시 고를 수 있다 */
     var msgOn = false, msgMode = '', msgHard = false, msgOpen = false, msgW = 0, msgH = 0, msgLang = '', msgUntil = 0, msgBackAt = 0, msgAt = 0, msgCut = 0;
     var msgSpot = null, msgHome = null, msgDetour = false, msgNav = null, msgRow = null, msgCv = null;
+    var msgRolls = [], msgSeen = [];                /* 사용자가 굴린 영역들 {el, h 그때의 전체 높이, t 굴린 때} · 굴리기를 멈춘 때 보이던 것 */
+    var rollAt = 0, msgPushAt = 0;                  /* 손가락·휠·키로 굴린 때 · 단추가 창에 밀려 비킨 때 */
 
     function shownNow(el) {
         return el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : effectivelyVisible(el);
@@ -452,15 +454,15 @@
         return out;
     }
     /* 그 점 맨 위에 보이는 것 — 2 누를 것·드러난 판, 1 글자·그림, 0 빈 곳 */
-    function under(x, y) {
+    function under(x, y, skip) {
         var stack = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [], veiled = false, lv = 0;
         for (var i = 0; i < stack.length; i++) {
             var el = stack[i];
             if (el === document.body || el === document.documentElement) break;
             if (isLauncher(el)) continue;
             var r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-            if (el.tagName === 'CANVAS') { if (!veiled && !huge(r)) return 2; }
-            else if (!huge(r) && (el.matches(INTERACTIVE) || isPointerRoot(el)) && effectivelyVisible(el)) return 2;
+            if (el.tagName === 'CANVAS') { if (!veiled && !huge(r) && !(skip && skip(el))) return 2; }
+            else if (!huge(r) && (el.matches(INTERACTIVE) || isPointerRoot(el)) && effectivelyVisible(el) && !(skip && skip(el))) return 2;
             else if (!lv && (/^(IMG|VIDEO|svg)$/.test(el.tagName) || textAt(el, x, y))) lv = 1;
             if (opaqueBg(el)) break;
             if (!veiled && fillAlpha(cs) >= (huge(r) ? 0.25 : 0.5)) veiled = true;
@@ -476,10 +478,10 @@
         }
         return false;
     }
-    function covers(z, level) {
+    function covers(z, level, skip) {
         for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) {
             var x = z.left + 2 + i * (z.right - z.left - 4) / 3, y = z.top + 2 + j * (z.bottom - z.top - 4) / 3;
-            if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && under(x, y) >= level) return true;
+            if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && under(x, y, skip) >= level) return true;
         }
         return false;
     }
@@ -664,7 +666,21 @@
         return !best ? undefined : best.size === base.size && best.y === base.y ? null : { kind: 'edge', x: Math.round(best.x), y: Math.round(best.y), size: best.size };
     }
 
-    function blocked(sp, base) { sp = sp || base; return covers(box(sp.x, sp.y, sp.size), 2); }
+    /* 사용자가 굴린 영역에 실려 온 것인가 — 다시 굴리면 빠지므로 단추는 제자리를 지킨다(게임 목록을 굴릴 때마다 단추가 뛰었다).
+       그 위에 뜬 창이나 화면에 붙박인 줄의 단추는 굴려도 안 빠지니 해당하지 않는다 */
+    function rolledIn(el) {
+        return msgRolls.some(function (k) {
+            for (var n = el; n && n !== k.el; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return false;
+            return !!n;
+        });
+    }
+    /* 굴리기를 멈춘 때 화면에 보이던 것 셋 — 모두 사라지면 다음 단계로 넘어간 것이다(퀴즈의 '혼자 풀기') */
+    function lookAround() {
+        msgSeen = !msgRolls.length ? [] : [0.3, 0.5, 0.7].map(function (f) { return document.elementFromPoint(innerWidth * 0.4, innerHeight * f); }).filter(function (e) {
+            return e && !isLauncher(e) && !huge(e.getBoundingClientRect()) && !msgRolls.some(function (k) { return e.contains(k.el); });
+        });
+    }
+    function blocked(sp, base) { sp = sp || base; return covers(box(sp.x, sp.y, sp.size), 2, msgRolls.length ? rolledIn : null); }
     function placeMsg(hard, heavy) {
         var M = window.LpMessengerPanel && window.LpMessengerPanel.spot, now = Date.now(), b = document.body.classList;
         var sheet = b.contains('lp-help-open') && document.querySelector('.lp-help-sheet');
@@ -693,15 +709,18 @@
         try { lang = localStorage.getItem('luckyplz_lang') || ''; } catch (_) {}
         /* 주소창이 접히며 높이만 조금 바뀐 것은 새 화면이 아니다 */
         var fresh = !msgOn || mode !== msgMode || W !== msgW || Math.abs(H - msgH) > 120 || lang !== msgLang;
-        if (fresh) { msgOn = true; msgMode = mode; msgW = W; msgH = H; msgLang = lang; msgUntil = now + MSG_SETTLE_MS; }
+        if (fresh) { msgOn = true; msgMode = mode; msgW = W; msgH = H; msgLang = lang; msgUntil = now + MSG_SETTLE_MS; msgRolls = []; msgSeen = []; }
+        /* 보이던 것이 모두 사라졌거나, 굴린 영역이 없어졌거나, 더는 굴러가지 않거나, 길이가 크게 달라졌으면 다른 화면이다 */
+        if (msgSeen.length && !msgSeen.some(visible)) { msgRolls = []; msgSeen = []; }
+        msgRolls = msgRolls.filter(function (k) { return visible(k.el) && k.el.scrollHeight - k.el.clientHeight > 40 && Math.abs(k.el.scrollHeight - k.h) < H / 3; });
         /* 도움말이 떠 있는 동안은 다시 고르지 않는다 — 아래에서 잠깐 비키기만 하고, 닫으면 제자리다 */
         if (fresh || (!sheet && (heavy || now < msgUntil || mode === 'board'))) {
             if (mode === 'menu') {
                 dropNav();
                 if (fresh || now < msgUntil) msgHome = msgSpot = slideSpot(base) || null;
-                else if (blocked(msgSpot, base)) msgSpot = slideSpot(base) || null;
-                /* 비키게 한 창(순위·언어 등)이 걷히면 제자리로. 그 사이에 화면을 굴렸으면 지금 자리가 새 제자리다 */
-                else if (msgSpot !== msgHome && !blocked(msgHome, base)) msgSpot = msgHome;
+                else if (blocked(msgSpot, base)) { msgSpot = slideSpot(base) || null; msgPushAt = now; }
+                /* 비키게 한 창(순위·언어 등)이 걷히면 제자리로. 비킨 뒤에 굴린 화면이 아직 떠 있으면 그대로 둔다 — 굴리는데 단추가 뛰지 않게 */
+                else if (msgSpot !== msgHome && !msgRolls.some(function (k) { return k.t > msgPushAt; }) && !blocked(msgHome, base)) msgSpot = msgHome;
             } else if (fresh || now < msgUntil || msgDetour || !boardOk(base)) {
                 msgSpot = boardSpot(base);
                 /* 결과 창 단추 따위가 고른 자리까지 덮은 동안만 가장자리로 비켜 있는다 */
@@ -783,11 +802,20 @@
         /* 화면 대부분을 차지하는 스크롤 영역만 — 카드 안 작은 목록이 굴러가는 건 무시 */
         if (el !== document.scrollingElement && el !== document.documentElement && el.clientHeight < innerHeight * 0.45) return;
         scrollEl = el;
-        msgHome = msgSpot;
+        /* 손가락·휠·키로 굴린 것만 적는다 — 게임이 스스로 굴린 것(scrollTo)은 새 화면이니 자리를 다시 볼 수 있어야 한다 */
+        var byHand = Date.now() - rollAt < 400 || (scrolling && msgRolls.some(function (k) { return k.el === el; }));
+        msgRolls = msgRolls.filter(function (k) { return k.el !== el; });
+        if (byHand) { msgRolls.push({ el: el, h: el.scrollHeight, t: Date.now() }); if (msgMode === 'menu') msgUntil = 0; }
+        if (el === document.scrollingElement || el === document.documentElement) msgHome = msgSpot;
         if (!scrolling) { scrolling = true; expandedUntil = 0; schedule(); }
         clearTimeout(scrollTimer);
-        scrollTimer = setTimeout(function () { scrolling = false; schedule(); }, SCROLL_END_MS);
+        scrollTimer = setTimeout(function () { scrolling = false; lookAround(); schedule(); }, SCROLL_END_MS);
     }, { capture: true, passive: true });
+
+    function onRoll() { rollAt = Date.now(); }
+    document.addEventListener('touchmove', onRoll, { capture: true, passive: true });
+    document.addEventListener('wheel', onRoll, { capture: true, passive: true });
+    document.addEventListener('keydown', function (e) { if (/^(Page|Home$|End$|ArrowUp$|ArrowDown$| $)/.test(e.key || '')) onRoll(); }, true);
 
     function onPointer(e) {
         var t = e.target;
