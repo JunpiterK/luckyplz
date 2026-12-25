@@ -371,6 +371,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 계급은 표시일 뿐 성능을 주지 않는다. 시즌은 진짜 보름달 주기(약 29.5일)이고 저장은 이 기기에만(`lp_kaboomoon_*`)
 - 점수·배수(`CURL`)·로봇(`BOT`·`TUNE`)·먼지(`HAZE`)를 고치면 `game/tests/spam.cjs` 로 '똑같이만 당기는 사람'이 다 이기지 않는지 다시 재고, 소개 글(`game_about_content_kaboomoon.py`)·`lpHelpText.js` 의 숫자를 맞춘다
 - 방 시험은 로컬 중계로만, 한 번에 하나: `CASE=basic|relay|late|leave|drop|reload|hide|twelve node scripts/kaboomoon/game/tests/room.mjs`
+- **보기 (2026-12-25 오후, 운영자: "포탄이 흐리다" · "폰에서 전체 보기만으로는 정밀하게 못 한다").** 포탄은 그림 조각이 아니라 셰이더(`G.orb`)로 또렷하게 그린다 — `25-gl.js` 의 `FX`(빛 번짐)를 올리면 다시 흐려진다. 시점은 전체 ↔ 가까이(오른쪽 아래 작은 달 단추·두 손가락·휠·V) · 달 돌려 보기(단추를 누른 채 밀기·두 손가락·Q/E·오른쪽 끌기, 손을 떼면 내 대포로) · 겨누는 동안의 표적 확대 창. **시점은 기기마다 따로이고 방으로 보내지 않는다**(규칙 `10-rules.js` 는 시점을 모른다). 조작은 늘 '내가 위'인 화면에서 한다 — 겨누거나 뛰면 돌려 보던 달이 바로 돌아온다. 시점·손짓·키를 고치면 `STEP=aim|hands|hop|first node scripts/frontier/shot.mjs scripts/kaboomoon/game/tests/view.steps.mjs`(폰, 한 번에 하나)와 `ONLY=pc SZ=1280x720 DPR=1` 을 돌린다. 이 PC 가 바쁘면 판(100초)이 검사보다 먼저 끝나 `다시:` 로 멈춘다 — 게임 탓이 아니니 `DPR=1 SHOTS=0` 으로 다시
+- **같은 날 운영자가 더 짚은 것 — 맵과 지형 전략 · 대포마다 다른 약점 · 고퀄리티 그림 · 진행방식 — 은 계획과 시안뿐이고 답을 기다린다**(이 PC 에만 있는 `docs/kaboomoon/NORMALIZE_2026-12-25.md` — 공개 저장소라 올리지 않는다). 운영자가 정하기 전에는 대포 종류·새 달·새 화풍을 넣지 말 것. '동물·캐릭터 그림 금지'는 그대로다 — 대포 자체를 캐릭터로 키운다는 것은 내 해석이고 확인을 받지 못했다
 
 **No service worker.** `public/sw.js` 는 레거시 설치본을 자폭시키는 루틴(캐시 전부 삭제 + 자기 등록해제)일 뿐이다. 모든 HTML 은 `siteFooter.js` 직전에 `navigator.serviceWorker.getRegistrations().forEach(unregister)` 인라인도 함께 넣는다. **캐싱 서비스워커를 다시 도입하지 말 것.** 2026년 4월 로또 재디자인 때 stale-SW 디버깅으로 몇 시간을 날렸다.
 
