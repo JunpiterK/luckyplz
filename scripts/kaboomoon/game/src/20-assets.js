@@ -83,5 +83,10 @@ function loop(k, vol) { if (!S.ctx || !S.buf[k] || !S.on || S.demo || document.h
 function duck(to, t) { if (!S.mus) return; const g = S.mus.gain, n = S.ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(to * MUS, n); g.linearRampToValueAtTime(MUS, n + t); }
 function hush(s, t) { if (s) try { const n = S.ctx.currentTime; t = t || 0.05; s.g.gain.cancelScheduledValues(n); s.g.gain.setValueAtTime(s.g.gain.value, n); s.g.gain.linearRampToValueAtTime(0, n + t); s.stop(n + t + 0.02); } catch (_) {} }
 function setOn(v) { S.on = v; try { localStorage.setItem('kbm_snd', v ? '1' : '0'); } catch (_) {} wake(); if (S.out) S.out.gain.value = v ? 0.9 : 0; }
-window.KBS = { load, J, url, get prog() { return prog; }, snd: { play, syn, layer, loop, bgm, duck, hush, wake, open, setOn, get on() { return S.on; }, S } };
+/* 시험판의 구운 대포 그림 두 장(몸·네온). 표에 없거나 못 받으면 null — 코드로 그린 대포로 간다 */
+function loadLab() {
+  const m = J.lab; if (!m || !A.v['lab/cannonA.webp'] || !A.v['lab/cannonN.webp']) return Promise.resolve(null); const one = n => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url(n); });
+  return Promise.race([Promise.all([one('lab/cannonA.webp'), one('lab/cannonN.webp')]).then(a => ({ a: a[0], n: a[1], meta: m }), () => null), new Promise(ok => setTimeout(() => ok(null), 12000))]);
+}
+window.KBS = { load, loadLab, J, url, get prog() { return prog; }, snd: { play, syn, layer, loop, bgm, duck, hush, wake, open, setOn, get on() { return S.on; }, S } };
 })();

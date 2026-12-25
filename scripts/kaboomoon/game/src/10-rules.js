@@ -38,6 +38,13 @@ function offer(cfg, u, n, gold) {
 }
 const reloadOf = md => Math.round(RELOAD * Math.pow(0.7, md.rap || 0));
 const hopCd = md => Math.round(HOP_CD * (md.hop ? 0.4 : 1));
+/* ───────────── 시험판 ─────────────
+   대포 종류(cfg.seats[].cl) · 한꺼번에 쏘기(cfg.vb = 박자 초) · 달 하나로 끝까지(cfg.one).
+   셋 다 없는 판(본판과 방)은 아래 값을 한 번도 읽지 않는다 — 셈이 한 글자도 달라지지 않는다(tests/lab.test.mjs 가 지킨다).
+   CLS[1] 중포: rl 장전 배수 · hop 폴짝 거리 · body 몸 크기(판정·그림·포구 자리) · dig 터지는 크기 · side 곁에 맞혀도 받는 점수 · kb 밀려나는 세기 · plant 뛴 박자에는 못 쏜다(한꺼번에 쏘기) */
+const CLS = [null, { rl: 1.7 / 1.1, hop: 0.6, body: 1.2, dig: 1.35, side: 2, kb: 0.75, plant: 1 }];
+/* 한꺼번에 쏘기: late 박자에 떠 있던 대포가 내려앉아 쏠 수 있는 시간 · slip 박자를 살짝 놓친 조준을 받아 주는 시간 · tail 마지막 박자 뒤에 남기는 시간 · lead 로봇이 박자 몇 초 전에 조준을 잠그나(솜씨의 gap 에 곱한다) */
+const VB = { late: 1.6 * HZ, slip: 0.6 * HZ, tail: 2.5 * HZ, lead: 0.9, look: 1.2 * HZ };
 const volley = (w, md) => { const t = w === 'mag' ? 0 : md.twin || 0; return (w === 'tri' ? [0, 9, -9] : [0]).concat(t > 0 ? [w === 'tri' ? 4.5 : 6] : [], t > 1 ? [w === 'tri' ? -4.5 : -6] : []); };
 
 /* ───────────── 달 열 가지 ─────────────
@@ -82,6 +89,7 @@ class Moon {
     }
   }
   eaten() { return 1 - this.left / (this.total || 1); }
+  full(x, y) { const p = this.prof, n = p.length, f = ((Math.atan2(x, -y) / TAU) % 1 + 1) % 1 * n, i = Math.floor(f), a = p[i % n]; return Math.hypot(x, y) < a + (p[(i + 1) % n] - a) * (f - i); }      /* 파이기 전의 달이라면 땅속인가(시험판: 달이 새로 돋을 때 묻힐 자리) */
 }
 
 /* ───────────── 모두가 들고 있는 세계 ───────────── */
@@ -89,12 +97,13 @@ class World {
   /* cfg = { seats:[{team,bot,lv}], order:[달 이름…], dur:초, seed } */
   constructor(cfg) {
     this.cfg = cfg; this.n = cfg.seats.length; this.K = bodyScale(this.n); this.bite = biteOf(this.n); this.bore = this.n <= 3 ? 0.9 : 0.76;      /* 파이는 크기는 맞는 크기보다 작다 — 달이 깨질 때까지 설 땅이 남게 */
-    this.k = -3.5 * HZ | 0; this.end = this.dur = Math.round(cfg.dur * HZ); this.pickK = (cfg.wait || 5) * HZ; this.calm = 0; this.calmK = 0; this.ext = 0; this.mi = 0; this.over = false; this.kingSeat = -1; this.finalOn = false;
+    this.k = -3.5 * HZ | 0; this.end = this.dur = Math.round(cfg.dur * HZ); this.vb = cfg.vb ? Math.round(cfg.vb * HZ) : 0; this.vn = 0; this.vlast = this.vb ? Math.floor((this.dur - VB.tail) / this.vb) * this.vb : 0; this.pickK = (cfg.wait || 5) * HZ; this.calm = 0; this.calmK = 0; this.ext = 0; this.mi = 0; this.over = false; this.kingSeat = -1; this.finalOn = false;
     this.own = new Int8Array(SLOTS).fill(-1); this.oi = 0; this.gold = []; this.setMoon(); this.moon = new Moon(profOf(this.moonId())); this.shots = []; this.boxes = []; this.mags = [];
     this.units = cfg.seats.map((s, i) => ({ i, team: s.team == null ? -1 : s.team, bot: !!s.bot, lv: s.lv || 0, st: 'idle', k0: 0, th: 0, x: 0, y: 0, vx: 0, vy: 0,
-      score: 0, it: '', sh: false, nem: -1, safe: s.nw ? 8 * HZ : -1, nw: s.nw || 0, f0: 0, rl: 0, hc: 0, hop: null, bounce: 0, fall: 0, wait: 0, gone: false, md: {}, cn: 0, ice: -1, shk: 0, rlt: RELOAD,
+      score: 0, it: '', sh: false, nem: -1, safe: s.nw ? 8 * HZ : -1, nw: s.nw || 0, f0: 0, rl: 0, hc: 0, hop: null, bounce: 0, fall: 0, wait: 0, gone: false, md: {}, cn: 0, ice: -1, shk: 0, rlt: RELOAD, cl: s.cl | 0, bs: 0,
       s: { fired: 0, hit: 0, took: 0, best: 0, rev: 0, king: 0, far: 0, dj: 0 } }));
     this.units.forEach((u, i) => this.place(u, i / this.n * TAU));
+    for (const u of this.units) { const c = CLS[u.cl]; if (c) { u.bs = c.body; u.rlt = this.rlOf(u); } }
     this.on = null;                                                   /* 화면이 듣는 귀: on(이름, …) */
   }
   tell(a, b, c, d) { if (this.on) this.on(a, b, c, d); }
@@ -102,15 +111,20 @@ class World {
   setMoon() { this.mo = MOONS[this.moonId()] || MOONS.full; this.G = GM * this.mo.g; this.vk = Math.pow(this.mo.g, 0.36); }
   place(u, th) { u.th = wrap(th); const r = this.moon.top(u.th); u.x = Math.sin(u.th) * r; u.y = -Math.cos(u.th) * r; u.vx = u.vy = 0; u.fall = 0; }
   up(u) { const r = Math.hypot(u.x, u.y) || 1; return [u.x / r, u.y / r]; }
-  body(u) { const r = Math.hypot(u.x, u.y) || 1, h = BODY_H * this.K; return [u.x + u.x / r * h, u.y + u.y / r * h]; }
+  /* 시험판 손잡이를 한곳에서: 장전 · 폴짝 거리 · 다음 박자 · 다음 폴짝 */
+  rlOf(u) { const v = reloadOf(u.md), c = CLS[u.cl]; return c ? Math.round(v * c.rl) : v; }
+  hopArc(u) { const a = 0.4 * (0.55 + 0.45 * this.K), c = CLS[u.cl]; return c ? a * c.hop : a; }
+  nextBeat(k) { const b = this.vb, t = Math.max(1, Math.floor(k / b) + 1) * b; return t <= this.vlast ? t : this.end; }      /* 마지막 박자 뒤에는 판 끝 */
+  hcOf(u, k) { return this.vb ? this.nextBeat(k) : k + hopCd(u.md); }      /* 한꺼번에 쏘기: 폴짝은 한 박자에 한 번 */
+  body(u) { const r = Math.hypot(u.x, u.y) || 1, h = u.bs ? BODY_H * this.K * u.bs : BODY_H * this.K; return [u.x + u.x / r * h, u.y + u.y / r * h]; }
   foe(a, b) { return a !== b && (a.team < 0 || a.team !== b.team); }
   isSafe(u) { return u.st === 'fly' || u.st === 'float' || u.st === 'dizzy' || this.k < u.safe || !!u.hop; }      /* 폴짝 뛰는 동안에는 포탄이 발밑으로 지나간다 — 낮게 스쳐 오는 탄을 피할 길이 이것뿐이다 */
   /* 왕관은 네 점 넘게 앞서야 빼앗는다 — 한 방마다 옮겨 다니면 아무도 못 알아본다 */
-  king(k) { if (k < KING_FROM) return -1; let m = null, tie = false; for (const u of this.units) { if (u.gone || !u.score) continue; if (!m || u.score > m.score) { m = u; tie = false; } else if (u.score === m.score) tie = true; } const h = this.units[this.kingSeat]; if (h && !h.gone && h.score && m && m.score - h.score < KING_GAP) return h.i; return !m || tie ? -1 : m.i; }
+  king(k) { if (k < KING_FROM) return -1; let m = null, tie = false; for (const u of this.units) { if (u.gone || !u.score) continue; if (!m || u.score > m.score) { m = u; tie = false; } else if (u.score === m.score) tie = true; } const h = this.units[this.kingSeat]; if (h && !h.gone && h.score && m && m.score - h.score < (this.cfg.one ? 1 : KING_GAP)) return h.i; return !m || tie ? -1 : m.i; }
   /* 이 사람 포탄의 카드. 처음 온 사람은 두 번 맞힐 때까지(길어야 30초) 살짝 쏠린다 */
   gun(u) { return u.nw && u.s.hit < 2 && this.k < 30 * HZ ? Object.assign({}, u.md, { hom: 2 }) : u.md; }
   muzzle(u, ang) {
-    const [ux, uy] = this.up(u), tx = -uy, ty = ux, a = ang * D2R, c = Math.cos(a), s = Math.sin(a), K = this.K, dx = c * tx + s * ux, dy = c * ty + s * uy;
+    const [ux, uy] = this.up(u), tx = -uy, ty = ux, a = ang * D2R, c = Math.cos(a), s = Math.sin(a), K = u.bs ? this.K * u.bs : this.K, dx = c * tx + s * ux, dy = c * ty + s * uy;
     return { x: u.x + ux * PIV * K + dx * BARREL * K, y: u.y + uy * PIV * K + dy * BARREL * K, dx, dy };
   }
 
@@ -126,10 +140,10 @@ class World {
     for (let i = 0; i < n; i++) {
       s.x += hx; s.y += hy;
       if (s.x * s.x + s.y * s.y > OUT * OUT) return { k: 'gone' };
-      if (dry && pb) { const q = BODY_R * K + br, q2 = q * q; for (const c of pb) { const dx = s.x - c.x, dy = s.y - c.y; if (dx * dx + dy * dy < q2 && !(c.u.i === s.seat && s.k - s.k0 < 54)) return { k: 'unit', u: c.u }; } }
+      if (dry && pb) { const q = BODY_R * K + br, q2 = q * q; for (const c of pb) { const dx = s.x - c.x, dy = s.y - c.y, qq = c.u.bs ? (BODY_R * K * c.u.bs + br) * (BODY_R * K * c.u.bs + br) : q2; if (dx * dx + dy * dy < qq && !(c.u.i === s.seat && s.k - s.k0 < 54)) return { k: 'unit', u: c.u }; } }
       else if (!noUnits) for (const u of this.units) {
         if (u.gone || (u.i === s.seat && s.k - s.k0 < 54) || (dry ? u.st === 'fly' : this.isSafe(u))) { if (u.hop && !u.hop.dj && !dry && this.emit && !s.dg && !u.gone && u.i !== s.seat && this.foe(this.units[s.seat], u)) { const [bx, by] = this.body(u); if (Math.hypot(s.x - bx, s.y - by) < (BODY_R * K + br) * 1.5) { s.dg = u.hop.dj = 1; this.emit(['j', this.k, u.i, s.seat, s.read > 1 && u.bot ? 1 : 0]); this.warn(s); } } continue; }
-        const [bx, by] = this.body(u), dx = s.x - bx, dy = s.y - by, q = BODY_R * K + br; if (dx * dx + dy * dy < q * q) return { k: 'unit', u };
+        const [bx, by] = this.body(u), dx = s.x - bx, dy = s.y - by, q = (u.bs ? BODY_R * K * u.bs : BODY_R * K) + br; if (dx * dx + dy * dy < q * q) return { k: 'unit', u };
       }
       const q = Math.hypot(s.x, s.y) || 1, hard = this.moon.solid(s.x - s.x / q * br * 0.7, s.y - s.y / q * br * 0.7);
       if (drill) {
@@ -190,7 +204,7 @@ class World {
     switch (e[0]) {
       case 's': { const [, k0, id, seat, w, x, y, vx, vy, nn, mp, mini] = e, u = U[seat], md = mp ? unpack(mp) : {};
         if (mini) { const s = this.mk(seat, w, x, y, vx, vy, k0); s.id = id; s.mini = mini; this.addShot(s); this.tell('mini', s, u); break; }
-        u.rlt = reloadOf(u.md); { const T = this.end - 5 * HZ; u.rl = Math.max(u.rl, k0 < T && this.k >= T ? T : k0 + u.rlt); } if (!nn || nn % 8 === 0) u.s.fired++;
+        u.rlt = this.rlOf(u); { const T = this.end - 5 * HZ; u.rl = Math.max(u.rl, k0 < T && this.k >= T ? T : k0 + u.rlt); } if (!nn || nn % 8 === 0) u.s.fired++;
         const old = this.shots.find(s => s.nn === nn && s.seat === seat && nn); if (old) { old.id = id; old.w = w; if (Math.abs(old.k0 - k0) > 3) { Object.assign(old, this.mk(seat, w, x, y, vx, vy, k0), { id, nn, md, trail: old.trail, lead: old.lead, lead0: old.lead0, fate: old.fate }); } this.tell('adopt', old); break; }
         if (u.it === w) u.it = '';
         const s = this.mk(seat, w, x, y, vx, vy, k0); s.id = id; s.nn = nn; s.md = md; this.addShot(s); this.tell('shot', s, u); break; }
@@ -204,19 +218,22 @@ class World {
         this.tell('boom', { x, y, w, r, bx, by, q, seat: by0.i, hits, sum, cont: !!cont, s }, this.kingSeat !== was); break; }
       case 'p': { const s = this.shots.find(a => a.id === e[2]); if (s) this.shots.splice(this.shots.indexOf(s), 1); this.mags.push({ id: e[2], x: e[3], y: e[4], r: e[5], k0: e[1], seat: e[6] }); this.tell('mag', e[3], e[4], e[6], s); break; }
       case 'l': { const u = U[e[2]]; if (u.st === 'fly') { u.st = 'dizzy'; } const d = Math.abs(wrap(u.th - e[3])); u.wait = e[4]; if (u.st === 'dizzy') { if (d > 0.05) { u.hop = { k0: Math.max(this.k, e[1]), a: u.th, b: e[3] }; } else this.place(u, e[3]); } break; }
-      case 'h': { const u = U[e[2]]; if (u.hn === e[4] && e[4]) { u.hn = 0; if (u.hop) u.hop.b = e[3]; else if (u.st === 'idle') this.place(u, e[3]); break; } u.hop = { k0: e[1], a: u.th, b: e[3] }; u.hc = e[1] + hopCd(u.md); this.tell('hop', u); break; }
+      case 'h': { const u = U[e[2]]; if (u.hn === e[4] && e[4]) { u.hn = 0; if (u.hop) u.hop.b = e[3]; else if (u.st === 'idle') this.place(u, e[3]); if (this.vb) { u.hc = this.hcOf(u, e[1]); u.hb = this.vn; } break; } u.hop = { k0: e[1], a: u.th, b: e[3] }; u.hc = this.hcOf(u, e[1]); u.hb = this.vn; this.tell('hop', u); break; }
       case 'y': e[2].forEach((th, i) => { const u = U[i]; if (th != null && u && u.st === 'idle' && !u.hop && !u.hn && Math.abs(wrap(u.th - th)) > 0.05) u.hop = { k0: this.k, a: u.th, b: th }; }); e[4].forEach((v, i) => { if (U[i]) U[i].score = v; }); this.tell('beat', this.moon.left - e[3]); break;
       case 'x': this.boxes.push({ id: e[2], k0: e[1], a: e[3], r: e[4], w: e[5] }); this.tell('box'); break;
       case 'g': { const b = this.boxes.findIndex(a => a.id === e[2]), u = U[e[3]]; let p = null; if (b >= 0) { p = this.boxPos(this.boxes[b], e[1]); this.boxes.splice(b, 1); } if (e[4] === 'shd') u.sh = true; else u.it = e[4]; this.tell('got', u, e[4], p); break; }
       case 'm': { const was = this.calm; if (was) { const d = e[1] - this.calmK; this.ext += d; this.end += d; this.calm = 0; } this.newMoon(e[2], was); if (was && this.oi >= BREAK.length) { this.finalOn = true; this.tell('final'); } break; }
       case 't': e[2].forEach((v, i) => { if (U[i]) U[i].score += v; }); this.kingSeat = this.king(e[1]); this.tell('tally', e[2]); break;      /* 달에 칠한 만큼 점수 */
       case 'o': this.oi = e[2] + 1; this.gold = e[3]; this.crack(e[1]); this.tell('offer', e[2], e[3]); break;
-      case 'c': { const u = U[e[2]]; u.md[e[3]] = Math.min(CARDS[e[3]], (u.md[e[3]] || 0) + (e[4] ? 2 : 1)); u.cn = e[5]; u.rlt = reloadOf(u.md); this.tell('card', u, e[3], e[4]); break; }
+      case 'c': { const u = U[e[2]]; u.md[e[3]] = Math.min(CARDS[e[3]], (u.md[e[3]] || 0) + (e[4] ? 2 : 1)); u.cn = e[5]; u.rlt = this.rlOf(u); this.tell('card', u, e[3], e[4]); break; }
       case 'j': { const u = U[e[2]]; u.s.dj++; if (u.rl > e[1]) u.rl = e[1]; this.tell('dodge', u, e[3], e[4]); break; }      /* 때맞춰 뛰어 피했다 → 바로 장전 */
       case 'd': U[e[2]].sh = true; this.tell('guard', U[e[2]]); break;
       case 'e': this.tell('emote', e[2], e[3]); break;
       case 'a': U[e[2]].bot = !!e[3]; U[e[2]].gone = !!e[4]; this.tell('seat', U[e[2]]); break;
       case 'r': { const i = this.shots.findIndex(s => s.seat === e[1] && s.nn && Math.floor(s.nn / 8) === e[2] && !s.id); if (i >= 0) { for (const s of this.shots.filter(s => s.seat === e[1] && s.nn && Math.floor(s.nn / 8) === e[2] && !s.id)) this.shots.splice(this.shots.indexOf(s), 1); } if (e.length > 3) { U[e[1]].it = e[3]; U[e[1]].rl = e[4]; } this.tell('reject', e[1], e[2]); break; }
+      case 'w': this.vn = e[2]; this.tell('volley', e[2]); break;      /* 시험판: 박자 — 잠가 둔 조준이 한꺼번에 나간다 */
+      case 'v': { const u = U[e[2]]; u.la = e[3]; this.tell('lock', u); break; }      /* 시험판: 누가 조준을 잠갔다(각도만 알린다) */
+      case 'n': this.tell('held', U[e[2]]); break;      /* 시험판: 이번 박자에는 못 쐈다(뛴 중포) */
       case 'z': this.over = true; e[2].forEach((v, i) => { U[i].score = v; }); this.tell('over'); break;
     }
   }
@@ -235,8 +252,9 @@ class World {
     this.tell('crack');
   }
   newMoon(mi, soft) {
-    this.mi = mi; this.setMoon(); this.moon.reset(profOf(this.moonId())); this.own.fill(-1); this.shots = []; this.mags = [];
-    for (const u of this.units) { if (u.gone) continue; u.hop = null; const r = Math.max(this.moon.top(u.th) + 6, Math.hypot(u.x, u.y)), ux = Math.sin(u.th), uy = -Math.cos(u.th); u.x = ux * r; u.y = uy * r; u.st = 'fly'; u.air = 0; const v = soft ? 40 : 215 + u.i * 37 % 50; u.vx = ux * v; u.vy = uy * v; u.bounce = 0; }
+    this.mi = mi; this.setMoon(); this.moon.reset(profOf(this.moonId())); this.own.fill(-1); const one = this.cfg.one; if (one) this.shots = this.shots.filter(s => !this.moon.solid(s.x, s.y) || (this.tell('gone', s), false)); else { this.shots = []; this.mags = []; }      /* 시험판(달 하나): 날던 포탄·자석은 그대로 간다 — 새로 돋은 땅에 묻힌 것만 사라진다 */
+    for (const u of this.units) { if (u.gone) continue; if (one && u.st === 'fly') u.th = Math.atan2(u.x, -u.y); u.hop = null; const r = Math.max(this.moon.top(u.th) + 6, Math.hypot(u.x, u.y)), ux = Math.sin(u.th), uy = -Math.cos(u.th); u.x = ux * r; u.y = uy * r; u.st = 'fly'; u.air = 0; const v = soft ? 40 : 215 + u.i * 37 % 50; u.vx = ux * v; u.vy = uy * v; u.bounce = 0; }
+    if (one) for (const s of this.shots) if (s.fate) { const f = this.plan(s, 9 * HZ); s.fate = { k: f.s.k, x: f.s.x, y: f.s.y, h: f.h.k, u: f.h.u ? f.h.u.i : -1 }; }      /* 땅이 바뀌었으니 떨어질 자리도 다시 */
     this.tell('moon', mi);
   }
   /* 한 걸음(포탄 빼고). 포탄은 부르는 쪽이 정한 만큼 */
@@ -248,16 +266,17 @@ class World {
     if (this.boxes.length) this.boxes = this.boxes.filter(b => this.k - b.k0 < 15 * HZ);
   }
   snap() {
-    return { k: this.k, mi: this.mi, bt: this.moon.bites.slice(), ks: this.kingSeat, ov: this.over ? 1 : 0,
+    const o = { k: this.k, mi: this.mi, bt: this.moon.bites.slice(), ks: this.kingSeat, ov: this.over ? 1 : 0,
       u: this.units.map(u => [u.st, r4(u.th), r2(u.x), r2(u.y), r2(u.vx), r2(u.vy), u.bounce, u.wait, u.safe, u.rl, u.hc, u.score, u.it, u.sh ? 1 : 0, u.nem, u.bot ? 1 : 0, u.gone ? 1 : 0, u.hop ? [u.hop.k0, r4(u.hop.a), r4(u.hop.b)] : 0, Object.values(u.s), pack(u.md), u.cn, u.ice, u.shk, r2(u.f0), u.air || 0]),
       ow: Array.from(this.own), oi: this.oi, og: this.gold, ca: [this.calm, this.calmK, this.ext],
       s: this.shots.filter(s => s.id).map(s => [s.id, s.seat, s.w, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy), s.k0, s.k, r4(s.acc), s.b, s.in, r2(s.len), pack(s.md), s.mini, s.sp]),
       b: this.boxes.map(b => [b.id, b.k0, b.a, b.r, b.w]), g: this.mags.map(g => [g.id, g.x, g.y, g.r, g.k0, g.seat]) };
+    if (this.vb) o.vn = this.vn; return o;
   }
   restore(o) {
-    this.k = o.k; this.mi = o.mi; this.kingSeat = o.ks; this.over = !!o.ov; [this.calm, this.calmK, this.ext] = o.ca; this.end = this.dur + this.ext;
+    this.k = o.k; this.mi = o.mi; this.vn = o.vn || 0; this.kingSeat = o.ks; this.over = !!o.ov; [this.calm, this.calmK, this.ext] = o.ca; this.end = this.dur + this.ext;
     this.oi = o.oi; this.gold = o.og; this.finalOn = this.oi >= BREAK.length && !this.calm; this.setMoon(); this.moon.reset(this.calm ? TINY : profOf(this.moonId())); this.own.set(o.ow); for (const b of o.bt) this.moon.dig(b[0], b[1], b[2]);
-    o.u.forEach((a, i) => { const u = this.units[i]; if (!u) return; [u.st, u.th, u.x, u.y, u.vx, u.vy, u.bounce, u.wait, u.safe, u.rl, u.hc, u.score, u.it] = a; u.air = a[24] || 0; u.sh = !!a[13]; u.nem = a[14]; u.bot = !!a[15]; u.gone = !!a[16]; u.hop = a[17] ? { k0: a[17][0], a: a[17][1], b: a[17][2] } : null; Object.keys(u.s).forEach((n, j) => { u.s[n] = a[18][j] || 0; }); u.md = unpack(a[19]); u.cn = a[20]; u.ice = a[21]; u.shk = a[22]; u.f0 = a[23] || 0; u.rlt = reloadOf(u.md); });
+    o.u.forEach((a, i) => { const u = this.units[i]; if (!u) return; [u.st, u.th, u.x, u.y, u.vx, u.vy, u.bounce, u.wait, u.safe, u.rl, u.hc, u.score, u.it] = a; u.air = a[24] || 0; u.sh = !!a[13]; u.nem = a[14]; u.bot = !!a[15]; u.gone = !!a[16]; u.hop = a[17] ? { k0: a[17][0], a: a[17][1], b: a[17][2] } : null; Object.keys(u.s).forEach((n, j) => { u.s[n] = a[18][j] || 0; }); u.md = unpack(a[19]); u.cn = a[20]; u.ice = a[21]; u.shk = a[22]; u.f0 = a[23] || 0; u.rlt = this.rlOf(u); });
     this.shots = []; for (const a of o.s) { const s = this.mk(a[1], a[2], a[3], a[4], a[5], a[6], a[7]); s.id = a[0]; s.k = a[8]; s.acc = a[9]; s.q = qOf(s.acc, this.n); s.b = a[10]; s.in = a[11]; s.len = a[12]; s.md = unpack(a[13]); s.mini = a[14]; s.sp = a[15]; this.addShot(s); }
     this.boxes = o.b.map(a => ({ id: a[0], k0: a[1], a: a[2], r: a[3], w: a[4] })); this.mags = o.g.map(a => ({ id: a[0], x: a[1], y: a[2], r: a[3], k0: a[4], seat: a[5] }));
     this.tell('restore');
@@ -294,7 +313,7 @@ class Auth extends World {
   catchUp(s) { while (s.k < this.k && this.shots.includes(s)) this.stepOne(s); }
   hopTo(i, dir, n) {
     const u = this.units[i]; if (!u || u.gone || u.st !== 'idle' || u.hop || this.k < u.hc || this.over || this.k < 0 || this.k >= this.end) return false;
-    const b = this.freeSpot(u, u.th + (dir < 0 ? -1 : 1) * 0.4 * (0.55 + 0.45 * this.K)); this.emit(['h', this.k, i, r4(b), n || 0]); if (u.md.hop) this.bombs.push({ k: this.k + HOP + 2, th: b, seat: i, w: 'hop' }); return true;
+    const b = this.freeSpot(u, u.th + (dir < 0 ? -1 : 1) * this.hopArc(u)); this.emit(['h', this.k, i, r4(b), n || 0]); if (u.md.hop) this.bombs.push({ k: this.k + HOP + 2, th: b, seat: i, w: 'hop' }); return true;
   }
   freeSpot(u, th) {
     const gap = 0.26 * this.K, at = o => o.hop ? o.hop.b : o.th, ok = a => this.units.every(o => o === u || o.gone || o.st === 'fly' || Math.abs(wrap(at(o) - a)) > gap);
@@ -320,13 +339,13 @@ class Auth extends World {
   }
   explode(s, h, wide) {
     const K = this.K, w = s.w, x = s.x, y = s.y, r = Math.hypot(x, y) || 1, ux = x / r, uy = y / r, me = this.units[s.seat], md = s.md, big = (w === 'big' ? 1.62 : w === 'mag' ? 1.25 : w === 'tri' ? 0.85 : w === 'clu' || w === 'hop' ? 0.62 : [1, 1.4, 1.7][md.big || 0]) * (s.mini ? 0.62 : 1) * (s.b ? 0.75 : 1) * (md.twin && w === 'ball' ? 0.88 : 1), small = s.mini || w === 'clu' || w === 'hop', low = small || s.b > 0, plus = low ? 1 : 2;      /* 작은 탄·옆 불꽃·튄 뒤의 터짐은 점수도 작다 */
-    const br = w === 'hop' ? 0 : this.bite * big * this.mo.d * this.bore, th = Math.atan2(x, -y), gr = this.moon.top(th), at = Math.min(r, gr + br * 0.12), reach = this.bite * big * (w === 'big' ? 1.25 : 1) + BODY_R * K + 22 * K, mult = multOf(s.q), final = this.finalOn ? 2 : 1, king = this.kingSeat, hits = [];
+    const cm = CLS[me.cl], dg = cm ? cm.dig : 0, br = w === 'hop' ? 0 : dg ? this.bite * big * this.mo.d * this.bore * dg : this.bite * big * this.mo.d * this.bore, th = Math.atan2(x, -y), gr = this.moon.top(th), at = Math.min(r, gr + br * 0.12), reach = (dg ? this.bite * big * (w === 'big' ? 1.25 : 1) * dg : this.bite * big * (w === 'big' ? 1.25 : 1)) + BODY_R * K + 22 * K, mult = multOf(s.q), final = this.finalOn ? 2 : 1, king = this.kingSeat, hits = [];
     for (const u of this.units) {
-      if (u.gone || (w === 'hop' && u === me) || (this.isSafe(u) && !(h && h.u === u))) continue; const [bx, by] = this.body(u), direct = !!(h && h.u === u), d = Math.hypot(bx - x, by - y); if (!direct && d > (wide || reach)) continue;
-      const f = direct || wide ? 1 : clamp(1 - d / reach, 0.1, 0.85), foe = this.foe(me, u); let fl = direct ? 1 : 0, gain = 0, loss = 0;
+      if (u.gone || (w === 'hop' && u === me) || (this.isSafe(u) && !(h && h.u === u))) continue; const [bx, by] = this.body(u), direct = !!(h && h.u === u), d = Math.hypot(bx - x, by - y), rc = u.bs ? reach + BODY_R * K * (u.bs - 1) : reach; if (!direct && d > (wide || rc)) continue;
+      const f = direct || wide ? 1 : clamp(1 - d / rc, 0.1, 0.85), foe = this.foe(me, u); let fl = direct ? 1 : 0, gain = 0, loss = 0;
       if (u.sh && u !== me) { hits.push([u.i, 0, 0, 0, 0, fl | 8, r2(u.x), r2(u.y)]); continue; }
-      if (foe) { gain = low ? (direct && s.b < 2 ? 2 : 1) : Math.round((direct ? 3 : f > 0.42 ? 2 : 1) * mult); gain *= final; if (u.i === king) { gain += plus * (me.md.king ? 2 : 1); fl |= 2; } if (md.ice) fl |= 16; if (me.nem === u.i) { gain += plus; fl |= 4; } loss = Math.min(u.score, direct && !low ? 2 : 1); }
-      let nx = bx - x, ny = by - y; const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q; const [vx0, vy0] = this.up(u), v = (direct ? 385 : 150 + 200 * f) * (w === 'big' ? 1.12 : small ? 0.6 : 1), t = nx * -vy0 + ny * vx0, sg = Math.abs(t) < 0.12 ? (this.R() < 0.5 ? -1 : 1) : Math.sign(t), tt = sg * clamp(Math.abs(t) + 0.2, 0.35, 0.62), uu = Math.sqrt(1 - tt * tt);
+      if (foe) { gain = low ? (direct && s.b < 2 ? 2 : 1) : Math.round((direct ? 3 : cm && cm.side ? cm.side : f > 0.42 ? 2 : 1) * mult); gain *= final; if (u.i === king) { gain += plus * (me.md.king ? 2 : 1); fl |= 2; } if (md.ice) fl |= 16; if (me.nem === u.i) { gain += plus; fl |= 4; } loss = Math.min(u.score, direct && !low ? 2 : 1); }
+      let nx = bx - x, ny = by - y; const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q; const [vx0, vy0] = this.up(u), v0 = (direct ? 385 : 150 + 200 * f) * (w === 'big' ? 1.12 : small ? 0.6 : 1), cu = CLS[u.cl], v = cu ? v0 * cu.kb : v0, t = nx * -vy0 + ny * vx0, sg = Math.abs(t) < 0.12 ? (this.R() < 0.5 ? -1 : 1) : Math.sign(t), tt = sg * clamp(Math.abs(t) + 0.2, 0.35, 0.62), uu = Math.sqrt(1 - tt * tt);
       hits.push([u.i, r2((-vy0 * tt + vx0 * uu) * v), r2((vx0 * tt + vy0 * uu) * v), gain, loss, fl, r2(u.x), r2(u.y)]);
     }
     let cont = 0; if (!small && w !== 'mag' && w !== 'drl' && s.b < (md.bnc || 0) + (this.mo.b || 0)) { const vt = s.vx * -uy + s.vy * ux, up = 235; const px = ux * (Math.max(r, gr) + 6), py = uy * (Math.max(r, gr) + 6); cont = [r2(px), r2(py), r2(-uy * vt * 0.62 + ux * up), r2(ux * vt * 0.62 + uy * up)]; }
@@ -356,7 +375,7 @@ class Auth extends World {
       const t = now - this.calmK; for (const u of this.units) if (!u.gone && u.cn < this.oi) { if (u.cn < this.oi - 1 || t >= (u.bot ? 40 + (u.i * 37) % 130 : this.pickK)) this.pick(u.i, u.cn, u.bot ? Math.floor(this.R() * 3) : 0); }
       if (t >= this.pickK || (t >= CALM_MIN && this.units.every(u => u.gone || u.cn >= this.oi))) { this.emit(['m', now, this.mi + 1]); this.moonAt = now; this.nextBox = now + 3 * HZ; } return;
     }
-    const n = this.oi; if (this.cfg.demo || n >= BREAK.length || now < Math.round(BREAK[n] * this.dur) + this.ext) return; this.bombs = []; if (this.units[0].team >= 0) this.emit(['t', now, this.tally()]);
+    const n = this.oi; if (this.cfg.demo || this.cfg.one || n >= BREAK.length || now < Math.round(BREAK[n] * this.dur) + this.ext) return; this.bombs = []; if (this.units[0].team >= 0) this.emit(['t', now, this.tally()]);
     const L = this.units.filter(u => !u.gone), sc = L.map(u => u.score), low = Math.min(...sc); this.emit(['o', now, n, Math.max(...sc) > low ? L.filter(u => u.score === low).map(u => u.i).slice(0, Math.max(1, this.n >> 2)) : []]);
   }
   /* 날아오는 포탄을 본 로봇은 가끔 피한다. 똑같이만 쏘면 읽힌다(세 번째부터) — 낮고 세게만 당겨도 다 이기던 것을 막는다 */
@@ -375,6 +394,7 @@ class Auth extends World {
     for (let g = 0; g < this.n && budget > 0; g++) {
       const u = this.units[this.bi = (this.bi + 1) % this.n]; if (!u.bot || u.gone || u.st !== 'idle' || u.hop) continue; const m = this.mind(u), L = this.skill(u);
       if (m.dodge && this.k >= m.dodge.k) { this.hopTo(u.i, m.dodge.d); m.dodge = null; continue; }
+      if (this.vb) { budget = this.thinkV(u, m, L, budget); continue; }
       if (this.k < m.at || this.k < u.rl) continue;
       if (!m.foe || m.foe.gone || m.foe.st === 'fly') {
         let best = null; for (const f of this.units) if (this.foe(u, f) && !f.gone && f.st !== 'fly') { const s = this.R() + (f.i === this.kingSeat ? 0.35 : 0) + (f.i === this.cfg.tune ? TUNE.eye * Math.max(0, this.heat) : 0) + (f.i === u.nem ? 0.4 : 0); if (!best || s > best.s) best = { s, f }; } if (!best) continue; m.foe = best.f; m.tries = 0; m.best = null;
@@ -385,15 +405,43 @@ class Auth extends World {
         const r = this.plan(s0, 4.5 * HZ, boxy ? s => { const b = this.boxPos(boxy, s.k); near = Math.min(near, Math.hypot(s.x - b[0], s.y - b[1])); } : null);
         const d = (boxy && near < 40 ? 0 : Math.hypot(r.s.x - tx, r.s.y - ty)) + (r.h.k === 'gone' || r.h.k === 'air' ? 900 : 0) + (r.h.u === u ? 900 : 0) - Math.min(2, r.s.q) * 14; if (!m.best || d < m.best.d) m.best = { d, ang, p, side }; m.tries++;
       }
-      if (m.tries >= L.tries || m.best.d < 20) { const b = m.best, a = b.ang + this.rnd(-1, 1) * L.err, sd = b.side; this.fire(u.i, { a: sd > 0 ? Math.min(a, 95) : Math.max(a, 85), d: sd, p: clamp(b.p + this.rnd(-1, 1) * L.err * 0.006, 0, 1), k: this.k, n: 0 }); m.at = this.k + this.rnd(L.gap[0], L.gap[1]) * HZ; m.foe = null; }
+      if (m.tries >= L.tries || m.best.d < 20) { const b = m.best, a = b.ang + this.rnd(-1, 1) * L.err, sd = b.side; this.fire(u.i, { a: sd > 0 ? Math.min(a, 95) : Math.max(a, 85), d: sd, p: clamp(b.p + this.rnd(-1, 1) * L.err * 0.006, 0, 1), k: this.k, n: 0 }); m.at = this.k + this.rnd(L.gap[0], L.gap[1]) * HZ; if (CLS[u.cl]) m.at += (CLS[u.cl].rl - 1) * RELOAD; m.foe = null; }
     }
+  }
+  /* 시험판 로봇(한꺼번에 쏘기): 박자 앞에서 재 보다가 솜씨만큼 늦게(= 더 새로운 자리를 보고) 조준을 잠근다. 못 재 봤으면 앞 박자의 조준이 그대로 나간다 */
+  thinkV(u, m, L, budget) {
+    const nb = this.nextBeat(this.k); if (this.k >= this.vlast) return budget;
+    if (m.nb !== nb) { m.nb = nb; m.tries = 0; m.best = null; m.foe = null; m.done = 0; m.lockK = nb - Math.round((clamp(L.gap[0] * VB.lead, 0.45, 3.2) + this.rnd(0, 0.5)) * HZ); }
+    if (m.done || this.k < m.lockK - VB.look) return budget;
+    if (!m.foe || m.foe.gone || m.foe.st === 'fly') {
+      let best = null; for (const f of this.units) if (this.foe(u, f) && !f.gone && f.st !== 'fly') { const s = this.R() + (f.i === this.kingSeat ? 0.35 : 0) + (f.i === this.cfg.tune ? TUNE.eye * Math.max(0, this.heat) : 0) + (f.i === u.nem ? 0.4 : 0); if (!best || s > best.s) best = { s, f }; } if (!best) return budget; m.foe = best.f; m.tries = 0; m.best = null;
+    }
+    if (m.tries < L.tries) for (let j = 0; j < 2 && budget > 0; j++, budget--) {
+      const ang = this.rnd(10, 170), p = this.rnd(0.15, 1), side = ang > 90 ? -1 : 1, [tx, ty] = this.body(m.foe), r = this.plan(this.aimShot(u, ang, powOf(p), u.it || 'ball', this.k), 4.5 * HZ);
+      const d = Math.hypot(r.s.x - tx, r.s.y - ty) + (r.h.k === 'gone' || r.h.k === 'air' ? 900 : 0) + (r.h.u === u ? 900 : 0) - Math.min(2, r.s.q) * 14; if (!m.best || d < m.best.d) m.best = { d, ang, p, side }; m.tries++;
+    }
+    if (this.k >= m.lockK && m.best) { const b = m.best, a = b.ang + this.rnd(-1, 1) * L.err; this.lock(u.i, { a: b.side > 0 ? Math.min(a, 95) : Math.max(a, 85), p: clamp(b.p + this.rnd(-1, 1) * L.err * 0.006, 0, 1) }); m.done = 1; }
+    return budget;
+  }
+  /* 시험판 — 한꺼번에 쏘기. 조준을 잠가 두면(lock) 박자마다 다 같이 나간다. 잠근 조준은 바꿀 때까지 남는다 */
+  lock(i, q, live) {      /* live = 아직 당기는 중(손을 떼지 않았다) */
+    const u = this.units[i]; if (!this.vb || !u || u.gone || this.over || this.k >= this.end) return false;
+    if (!q) { u.lk = null; return true; }      /* 처음 당기다 그만뒀다 — 잠근 것이 없던 때로 */
+    u.lk = { a: clamp(+q.a || 0, -14, 194), p: clamp(+q.p || 0, 0, 1), lv: live ? 1 : 0 }; this.emit(['v', this.k, i, Math.round(u.lk.a)]); return true;
+  }
+  wave(now) {
+    if (now % this.vb === 0 && now <= this.vlast) {
+      this.emit(['w', now, now / this.vb]);
+      for (const u of this.units) { if (u.gone) continue; const c = CLS[u.cl]; u.vf = 0; u.vs = u.lk ? 0 : 1; u.vq = now + (u.lk ? VB.late : VB.slip); if (c && c.plant && u.hb === this.vn - 1) { u.vf = 1; if (u.lk) this.emit(['n', now, u.i]); } }
+    }
+    for (const u of this.units) if (!u.gone && u.lk && !u.vf && now <= u.vq && !(u.vs && u.lk.lv) && u.st === 'idle' && !u.hop && now >= u.rl) { u.vf = 1; this.fire(u.i, { a: u.lk.a, p: u.lk.p, k: now, n: 0 }); }
   }
   advance(k) {
     let guard = 0;
     while (this.k < k && guard++ < 600 && !this.over) {
       this.stepRest(); const now = this.k;
       if (this.cfg.tune >= 0 && now > 0 && now % HZ === 0 && !this.calm) this.warm();
-      if (now > 0 && now < this.end) this.cards(now); if (this.calm) { if (now % HZ === 0) this.out.push(['y', now, this.units.map(() => null), this.moon.left, this.units.map(u => u.score)]); continue; }
+      if (now > 0 && now < this.end) this.cards(now); if (this.vb && now > 0 && now < this.end) this.wave(now); if (this.calm) { if (now % HZ === 0) this.out.push(['y', now, this.units.map(() => null), this.moon.left, this.units.map(u => u.score)]); continue; }
       if (this.bombs.length) { const go = this.bombs.filter(b => b.k <= now); if (go.length) { this.bombs = this.bombs.filter(b => b.k > now); for (const b of go) this.late(b); } }
       for (const u of this.units) if (!u.gone && now < this.end) { if (u.md.shd && !u.sh && now >= u.shk) { u.shk = now + 16 * HZ; this.emit(['d', now, u.i]); } if (u.md.sat && now >= (u.sk || 0) && u.st === 'idle') { u.sk = now + Math.round(3.4 * HZ / u.md.sat) + (u.i * 11) % 30; this.satel(u); } }
       for (const g of this.mags.slice()) if (now - g.k0 >= 0.75 * HZ) { const s = this.mk(g.seat, 'mag', g.x, g.y, 0, 0, g.k0); s.id = g.id; this.explode(s, null, 150 * (0.55 + 0.45 * this.K) + 20); this.mags = this.mags.filter(q => q !== g); }
@@ -401,6 +449,7 @@ class Auth extends World {
       if (now % HZ === 0 && now > 0) this.out.push(['y', now, this.units.map(u => u.st === 'idle' && !u.hop && !u.gone ? r4(u.th) : null), this.moon.left, this.units.map(u => u.score)]);
       if (now >= this.nextBox && now < this.end - 3 * HZ) { this.nextBox = now + (this.n <= 3 ? 6 : this.n <= 7 ? 4.5 : 3.2) * HZ / (this.mo.x || 1); if (this.boxes.length < (this.n <= 4 ? 2 : 3) + (this.mo.x ? 3 : 0)) this.emit(['x', now, this.id++, r4(this.R() * TAU), Math.round(this.rnd(408, 455)), r4((this.R() < 0.5 ? -1 : 1) * this.rnd(0.16, 0.3))]); }
       if (this.cfg.demo && now - this.moonAt > 16 * HZ && this.moon.eaten() > 0.42) { this.moonAt = now; this.bombs = []; this.emit(['m', now, this.mi + 1]); }      /* 첫 화면의 구경판은 쉬지 않고 달만 바꾼다 */
+      if (this.cfg.one && now - this.moonAt > 12 * HZ && now < this.end - 9 * HZ) { const ea = this.moon.eaten(); if (ea > 0.5 && (!this.vb || ea > 0.62 || (!this.shots.length && !this.bombs.length && !this.mags.length))) { if (!this.dueAt) this.dueAt = now; if (now - this.dueAt > 1.5 * HZ || !this.shots.some(s => this.moon.full(s.x, s.y))) { this.moonAt = now; this.dueAt = 0; this.emit(['m', now, this.mi + 1]); } } else this.dueAt = 0; }      /* 시험판: 달이 반 넘게 파이면 같은 달이 새로 돋는다. 한꺼번에 쏘기에서는 하늘이 빌 때를 기다리되 더 파이면(0.62) 그냥 돋는다 — 날던 포탄은 그대로 간다. 새 땅에 묻힐 포탄(방금 구덩이에서 쏜 것)이 있으면 빠져나올 때까지 길어도 1.5초 기다린다 */
       if (now >= this.end && (!this.shots.length && !this.mags.length && !this.bombs.length || now > this.end + 4 * HZ)) { if (this.units[0].team >= 0) this.emit(['t', now, this.tally()]); this.emit(['z', now, this.units.map(u => u.score)]); }
     }
   }
@@ -411,7 +460,7 @@ class View extends World {
   push(list) { for (const e of list) this.queue.push(e); }
   /* 누른 즉시 보이는 내 포탄. kc = 판정 쪽 지금 시각 */
   guess(i, q, kc) {
-    const u = this.units[i], w = u.it || 'ball', pow = powOf(q.p); u.rlt = reloadOf(u.md); u.rl = kc + u.rlt; u.it = '';
+    const u = this.units[i], w = u.it || 'ball', pow = powOf(q.p); u.rlt = this.rlOf(u); u.rl = kc + u.rlt; u.it = '';
     volley(w, u.md).forEach((off, j) => { const s = this.aimShot(u, q.a + off, pow, w, kc); s.nn = q.n * 8 + j; s.lead = Math.max(0, kc - this.k); s.lead0 = s.lead; this.addShot(s); if (!j) this.tell('shot', s, u); else s.pre = 1; });
   }
   follow(k) {
@@ -429,6 +478,6 @@ class View extends World {
   }
   sweep() { this.shots = this.shots.filter(s => !(s.dead || (s.hold && this.k - s.hold > 70))); }
 }
-root.KBR = { TUNE, HAZE, CURL, World, Auth, View, Moon, rng, wrap, clamp, powOf, multOf, bodyScale, HZ, DT, R0, CORE, GM, OUT, WALL, BODY_H, BODY_R, BALL_R, PIV, BARREL, D2R, TAU, RELOAD, HOP, ITEMS, BOT, CARDS, CK, DEAL, BREAK, MOONS, MK, SLOTS, offer, volley, reloadOf, hopCd, profOf, pack, unpack };
+root.KBR = { TUNE, HAZE, CURL, World, Auth, View, Moon, rng, wrap, clamp, powOf, multOf, bodyScale, HZ, DT, R0, CORE, GM, OUT, WALL, BODY_H, BODY_R, BALL_R, PIV, BARREL, D2R, TAU, RELOAD, HOP, ITEMS, BOT, CARDS, CK, DEAL, BREAK, MOONS, MK, SLOTS, offer, volley, reloadOf, hopCd, profOf, pack, unpack, CLS, VB };
 if (typeof module !== 'undefined') module.exports = root.KBR;
 })(typeof window !== 'undefined' ? window : globalThis);

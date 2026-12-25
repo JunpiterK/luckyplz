@@ -78,10 +78,21 @@ async function closeEdge(){
     await new Promise(r => { w.onopen = () => w.send('{"id":1,"method":"Browser.close"}'); w.onclose = w.onerror = r; setTimeout(r, 2500); });
   }catch(_){}
 }
+/* 끝날 때 한 번 더: 이 실행의 프로필을 쓰는 msedge 가 남았으면 끈다. PC 가 바쁘면 '닫아라'(2.5초)가 닿기 전에 우리가 먼저 끝나고,
+   띄운 pid 는 이미 일을 넘기고 사라진 뒤라 진짜 브라우저가 남는다 — 다음 실행이 없으면 아무도 안 치운다(2026-12-25, 남은 한 대가 3분 반 동안 CPU 를 716초 썼다) */
+function sweepOwn(dir){
+  try{
+    const out = execFileSync('powershell', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -match '" + path.basename(dir).replace(/[^A-Za-z0-9_]/g, '.') + "' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }"],
+      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
+    out.split(/\s+/).filter(Boolean).forEach(killTree);
+  }catch(_){}
+}
 async function cleanup(){
   if(dbg){ const live = dbg; await closeEdge(); if(live === dbg) dbg = 0; }
   if(edge){ killTree(edge.pid); edge = null; }
   if(server){ killTree(server.pid); server = null; }
+  if(prof) sweepOwn(prof);
   if(prof){ for(let i = 0; i < 8; i++){ try{ fs.rmSync(prof, { recursive: true, force: true }); break; }catch(_){ await sleep(300); } } prof = null; }
   unlock();
 }
