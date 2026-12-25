@@ -5,10 +5,10 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!--lp-build-check:start-->
-<meta name="lp-build" content="1798154882">
+<meta name="lp-build" content="1798159033">
 <script>try{if(!localStorage.getItem("luckyplz_lang"))(navigator.languages||[navigator.language||""]).some(function(v){var c=String(v).toLowerCase().split(/[-_]/)[0];return" en ko ja zh es pt de fr ru ar hi th id vi tr ".indexOf(" "+c+" ")>=0&&(localStorage.setItem("luckyplz_lang",c),true)})}catch(e){}</script>
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1798154882";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1798159033";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -305,6 +305,11 @@ html.mj-side .prog{left:calc(46px + var(--sl));right:auto;top:calc(100px + var(-
 html.mj-side .prog i{top:auto;right:0;width:auto;height:calc(var(--p,0)*1%)}
 html.mj-side .prog b{left:50%;top:auto;bottom:calc(var(--p,0)*1%);margin:0 0 -10px -10px}
 html.mj-low .prog{left:calc(55px + var(--sl));top:8px;bottom:8px}
+/* 세로 화면: 사이트 공용 ⋮ 손잡이는 홈 단추 바로 아래에 둔다. 패는 스크립트 clearCorner() 가 이 자리를 비켜 앉힌다.
+   진행 막대는 기록 칩 아래에서만 — 더 왼쪽이면 별이 홈 옆 대화 단추 자리에 걸려 그 단추가 손잡이 안으로 접힌다 */
+html:not(.mj-side) .prog{left:calc(90px + var(--sl))}
+html:not(.mj-side) .lp-dock.is-compact{left:calc(3px + env(safe-area-inset-left,0px));top:calc(41px + env(safe-area-inset-top,0px))}
+html:not(.mj-side) .lp-dock-handle::before{inset:-4px -3px -3px -9px}
 /* 판 색 고르기 */
 .swl{display:flex;align-items:center;gap:6px;padding:0 4px;font:700 11.5px/1 'Noto Sans KR',sans-serif;color:var(--mute)}
 .sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);padding:0;cursor:pointer;box-shadow:inset 0 2px 4px rgba(255,255,255,.25),inset 0 -3px 5px rgba(0,0,0,.35)}
@@ -1498,6 +1503,17 @@ function insets(){
     else { t=56; r=4; b=56; l=4; }                                 /* 세로: 위 칩 줄·진행 막대 + 아래 도구 줄 */
     return {t:t+sa[0],r:r+sa[1],b:b+sa[2],l:l+sa[3]};
 }
+/* 세로 화면 왼쪽 위에는 사이트 공용 ⋮ 손잡이가 앉는다(CSS 의 .lp-dock.is-compact 와 같은 자리). 구석의 패가 거기 걸리는 배치·화면에서만 판을 비킨다 —
+   아래로 내리면 판이 가운데에 남아 보기 좋고, 그러느라 패가 3% 넘게 더 작아지는 작은 폰에서는 옆 여백을 써서 오른쪽으로 민다 */
+function clearCorner(ins){
+    if(document.documentElement.classList.contains('mj-side')) return;   /* 가로는 왼쪽 가장자리를 이미 비워 둔다 */
+    const X=ins.l-4+37, Y=ins.t-56+74, tw=TWf, pw=tw*(1+GAP), ph=tw*(RATIO+GAP), e=extents(tw);
+    const ox=inner.x+(inner.w-e.w)/2-e.minX, oy=inner.y+(inner.h-e.h)/2-e.minY;
+    if(!T.some(q=>ox+q.x*pw/2-q.z*tw*LX<X&&oy+q.y*ph/2-q.z*tw*LZ<Y)) return;
+    const seat=(l,t)=>{ inner={x:l,y:t,w:Math.max(60,CW-l-ins.r),h:Math.max(60,CH-t-ins.b)}; computeFit(); return TWf; };
+    const right=seat(X,ins.t);
+    if(seat(ins.l,Y)<right*.97) seat(X,ins.t);
+}
 function computeGeo(){
     if(!T) return;
     const tw=TWf*zoom, th=tw*RATIO, pw=tw*(1+GAP), ph=th+tw*GAP, dep=tw*DEP, lz=tw*LZ, lx=tw*LX;
@@ -1642,7 +1658,7 @@ function fit(){
     inner={x:ins.l,y:ins.t,w:Math.max(60,CW-ins.l-ins.r),h:Math.max(60,CH-ins.t-ins.b)};
     field.style.setProperty('--it',ins.t+'px');
     buildBg();
-    if(T){ computeFit(); computeGeo(); buildSprites(); }
+    if(T){ computeFit(); clearCorner(ins); computeGeo(); buildSprites(); }
     syncZoomBtn();
     dirty();
 }
@@ -1928,7 +1944,7 @@ let curRot=false;
 const rotPos=pos=>{ let my=0; pos.forEach(p=>{ if(p[1]>my) my=p[1]; }); return pos.map(p=>[my-p[1],p[0],p[2]]); };
 function wantRot(lay){
     if(!inner||inner.w<50) return false;
-    const pd=12, f=TT=>{ const e=extents(100,TT); return Math.min((inner.w-pd)/e.w,(inner.h-pd)/e.h); };
+    const ins=insets(), W=CW-ins.l-ins.r-12, H=CH-ins.t-ins.b-12, f=TT=>{ const e=extents(100,TT); return Math.min(W/e.w,H/e.h); };   /* inner 는 앞 판이 구석을 비킨 값일 수 있다 */
     return f(MJ.prep(rotPos(lay.pos)))>f(MJ.prep(lay.pos))*1.12;
 }
 function knownOK(path){
@@ -2709,6 +2725,7 @@ window.addEventListener('pagehide',()=>save());
 
 /* 디버그·검증용(헤드리스 테스트) — 게임 동작에는 쓰이지 않는다 */
 window.__mjs={MJ,get state(){return state;},get T(){return T;},get faces(){return faces;},get alive(){return alive;},get free(){return freeA;},
+    rect(i){ const p=tilePos(i); return [p[0],p[1],geo.tw,geo.th]; },   /* 시험용: 패 앞판이 화면의 어디에 있나 */
     get score(){return score;},get time(){return playT;},get sel(){return sel;},get hintPair(){return hintPair;},get moves(){return movesN;},get left(){return leftN;},
     get order(){return order;},get known(){return known;},get undoLen(){return undoSt.length;},get zoom(){return zoom;},get rot(){return curRot;},get geo(){return geo;},get TWf(){return TWf;},get combo(){return combo;},get flights(){return flights.length;},
     screenPos(i){ const [x,y]=tilePos(i), o=fieldPos(), lx=o[0]+x+geo.tw/2, ly=o[1]+y+geo.th/2; return VL?[innerWidth-ly,lx]:[lx,ly]; },
@@ -2769,7 +2786,7 @@ try{ MJArt.loadFont().then(()=>{ MJArt.clear(); if(geo) buildSprites(); logo(); 
         LpRooms.adapter({gameId:RACE.gameId,kind:'race',seats:[2,8],max:12,lateJoin:'nextRound',migratable:true,options:RACE.options,race:RACE});
         UI.config({onStart:function(room){ if(window.LpRoomsRace) window.LpRoomsRace.hostStart(room); return false; }});
         if(window.LpRoomsRace){ window.LpRoomsRace.register(RACE); return; }
-        const sc=document.createElement('script'); sc.src='/js/lpRoomsRace.js?v=1798154882';
+        const sc=document.createElement('script'); sc.src='/js/lpRoomsRace.js?v=1798159033';
         sc.onload=function(){ if(window.LpRoomsRace) window.LpRoomsRace.register(RACE); };
         document.body.appendChild(sc);
     });
@@ -2780,7 +2797,7 @@ try{ MJArt.loadFont().then(()=>{ MJArt.clear(); if(geo) buildSprites(); logo(); 
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(s=>s.unregister())).catch(()=>{})}
 </script>
-<script src="/js/siteFooter.js?v=1798154882" defer></script>
+<script src="/js/siteFooter.js?v=1798159033" defer></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===

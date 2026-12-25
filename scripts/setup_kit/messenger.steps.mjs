@@ -5,7 +5,8 @@
    화면을 손가락·휠로 굴리는 동안에는 단추가 한 번도 안 움직인다(굴리면 비켜 줄 것을 피하느라 단추가 뛰어다닌 적이 있다).
    첫 화면: 단추 밑에 누를 것이 없고 ▦(모든 게임)가 보인다(시작 카드 뒤에 깔린 판은 누를 수 없으니 세지 않는다) · 놀이 중: 판·누를 것·글자가 하나도 없다.
    화면을 다 채우는 캔버스(마작 둘·구미)는 윗줄 띠도 캔버스라 사각형으로는 못 가린다 → 윗줄(48px 안)에 앉았는지를 본다.
-   새 게임은 START 에 '놀이까지 누르는 순서' 한 줄을 넣는다. 공용 설정 화면을 쓰는 13종은 자기 규칙이 있어 여기서 보지 않는다. */
+   새 게임은 START 에 '놀이까지 누르는 순서' 한 줄을 넣는다. 공용 설정 화면을 쓰는 13종은 자기 규칙이 있어 여기서 보지 않는다.
+   소개 페이지 24장·레이스 순위 칸·마작 패를 가리는 ⋮ 손잡이는 messenger_pages.steps.mjs 가 본다. */
 const START={
   brick:['#btnStart',1200], bubble:['#btnStart',1200], burger:['#ovBtn',1500], dodge:['#ovBtn',2500,'.szh-launch',2500], gummy:['#btnGo',1800], 'lucky-merge':['#btnStart',1200],
   ludo:['#btnStart',1800], 'mahjong-solitaire':['#btnStart',2000], 'mahjong-tw':['#btnSolo',500,'#btnSoloStart',4500], pacman:['#ovBtn',2500], 'prism-hex':['#btnModeLocal',500,'#btnStart',2500],

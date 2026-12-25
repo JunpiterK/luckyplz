@@ -4,10 +4,10 @@
     <meta name="lp-ad-policy" content="off"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <!--lp-build-check:start-->
-<meta name="lp-build" content="1798154882">
+<meta name="lp-build" content="1798159033">
 <script>try{if(!localStorage.getItem("luckyplz_lang"))(navigator.languages||[navigator.language||""]).some(function(v){var c=String(v).toLowerCase().split(/[-_]/)[0];return" en ko ja zh es pt de fr ru ar hi th id vi tr ".indexOf(" "+c+" ")>=0&&(localStorage.setItem("luckyplz_lang",c),true)})}catch(e){}</script>
 <script>(function(){try{if(!/(iPhone|iPad|iPod|Android).*KAKAOTALK/i.test(navigator.userAgent||""))return;if(window.top!==window.self)return;var l=location,q=l.search;if(/^\/auth(\/|$)/.test(l.pathname)||/[?&]lp_iab=off/.test(q)||(/[?&]code=/.test(q)&&/[?&]state=/.test(q)))return;var K="lp_kko_out";try{if(sessionStorage.getItem(K))return;sessionStorage.setItem(K,"1");}catch(e){}location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);}catch(e){}})();</script>
-<script>(function(){var B="1798154882";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+<script>(function(){var B="1798159033";try{fetch("/build.json?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.v||d.v===B)return;var k="lp_build_"+B;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(e){}var u=new URL(location.href);u.searchParams.set("_b",d.v);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <!--lp-build-check:end-->
 <!--lp-away-guard:start-->
 <script>(function (W, D) {
@@ -193,6 +193,10 @@ body{
 
 .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,5,15,.84);backdrop-filter:blur(6px);padding:18px;text-align:center;transition:opacity .18s;z-index:2}
 .overlay.hidden{opacity:0;visibility:hidden;pointer-events:none}
+/* 결과 카드가 막 떴을 때 — 접시를 치던 손이 그 자리에 뜬 '다시하기'·'게임 홈'에 걸리지 않게 잠깐 누름을 받지 않는다(gameOver 의 showEnd) */
+.overlay :is(.btn,.lp-ov-nav,.rank-card-link){transition:opacity .2s}
+.overlay.hold *{pointer-events:none}
+.overlay.hold :is(.btn,.lp-ov-nav,.rank-card-link){opacity:.4}
 .overlay h2{font-family:'Orbitron',sans-serif;font-size:1.6em;font-weight:900;margin-bottom:6px}
 .overlay h2.go{color:#FF6B8B}
 .overlay h2.play{background:linear-gradient(135deg,#FFB74D,#FFE66D,#FF8A65);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
@@ -510,10 +514,10 @@ body.lp-playing .lp-help-fab{display:none}
         </aside>
     </div>
 </main>
-<script src="/js/supabase-config.js?v=1798154882"></script>
-<script src="/js/lpI18n.js?v=1798154882"></script>
-<script src="/js/lpRankSheet.js?v=1798154882"></script>
-<script src="/js/lpAudio.js?v=1798154882"></script>
+<script src="/js/supabase-config.js?v=1798159033"></script>
+<script src="/js/lpI18n.js?v=1798159033"></script>
+<script src="/js/lpRankSheet.js?v=1798159033"></script>
+<script src="/js/lpAudio.js?v=1798159033"></script>
 <script>
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -522,7 +526,7 @@ const initials=(n)=>(n||'?').trim()[0]?.toUpperCase()||'?';
 /* ---- i18n — Burger-specific. */
 const BURGER_I18N = {
     en: { gameTitle: '🍔 Burger Chef', target: 'ORDER', myBurger: 'MY BURGER', penalty: '-2s',
-          pausedLabel: 'Paused', recipeHidden: 'Recipe hidden', resumeHint: '▶ Resume button / Space',
+          pausedLabel: 'Paused', recipeHidden: 'Recipe hidden', resumeHint: '▶ Tap to resume',
           tapInOrder: 'Tap from the bottom of the order up',
           howTo: 'Copy the burger on the <b>ORDER</b> slip,<br><b>from the bottom up</b>.<br><b>Tap</b> the plates and finish <b>in time</b>.<br>A mistake costs <b>2 seconds</b>.',
           hintLine: 'Read the order and tap the plates <b>from the bottom up</b>. Burgers get taller, and each layer gets less time.', keepGoing: 'keep going!',
@@ -530,7 +534,7 @@ const BURGER_I18N = {
           ing_lettuce: 'Lettuce', ing_patty: 'Patty', ing_cheese: 'Cheese', ing_onion: 'Onion', ing_tomato: 'Tomato',
           rkLoading: 'Loading…', rkBtn: '🏆 Ranks', again: 'Play again', restartKey: 'restart', pbBest: '🏆 Personal best!', rateLimit: '⏸ Limit of 30 runs per hour reached', rkTop: 'Top {p}%', rkOf: 'of {n}', rkMaint: '🛠 Rankings under maintenance', rkLater: 'Please try again shortly', rkFail: '⚠️ Could not submit score', rkNet: 'Check your connection and try again', rkInvalid: '⚠️ Score check failed', rkTooFast: 'Unusually fast play detected', rkNeedLogin: '🔐 Login required', rkLoginRetry: 'Log in and try again', rkLoginSave: '🔒 Log in to save your score!', rkLoginOnly: 'Only logged-in players appear in the rankings', rkSaveFail: '⚠️ Could not save your score', rkFirst: '🎉 First score saved!', rkEntered: 'You\'re on the world ranking', acctGuest: '🌐 Guest play — log in to save scores', acctLost: '⚠ Session expired — score not saved', acctSwitch: '⚠ Account switched mid-game — saved to: ', acctRec: 'Saved to: ', acctTarget: 'Account: ', meSelf: '(me)', lbNone: 'No records', lbTodayNone: '🌅 No scores yet today (Korea time).<br>Be the first!', lbFriendsNone: 'Your friends haven\'t played yet.<br>Add friends at /messages/!', lbBeFirst: 'Be the first on the board!' },
     ko: { gameTitle: '🍔 버거 셰프', target: '주문서', myBurger: '내 버거', penalty: '-2초',
-          pausedLabel: '일시정지', recipeHidden: '레시피 가림', resumeHint: '▶ 재개 버튼 / Space',
+          pausedLabel: '일시정지', recipeHidden: '레시피 가림', resumeHint: '▶ 눌러서 계속하기',
           tapInOrder: '주문서 맨 아래 재료부터 탭',
           howTo: '왼쪽 <b>주문서</b>의 버거를<br><b>맨 아래 재료부터</b> 똑같이 쌓아요.<br>재료 접시를 <b>탭</b>해 <b>시간 안에</b> 완성!<br>틀리면 <b>시간 -2초</b>.',
           hintLine: '주문서를 보고 <b>맨 아래 재료부터</b> 접시를 탭! 갈수록 재료가 늘고 손이 바빠져요.', keepGoing: '계속!',
@@ -538,7 +542,7 @@ const BURGER_I18N = {
           ing_lettuce: '양상추', ing_patty: '패티', ing_cheese: '치즈', ing_onion: '양파', ing_tomato: '토마토',
           rkLoading: '조회 중…', rkBtn: '🏆 랭크', again: '다시하기', restartKey: '재시작', pbBest: '🏆 개인 신기록!', rateLimit: '⏸ 1시간 내 30회 한도 초과', rkTop: '상위 {p}%', rkOf: '{n}명 중', rkMaint: '🛠 랭킹 시스템 점검 중', rkLater: '잠시 후 다시 시도해주세요', rkFail: '⚠️ 랭킹 등록 실패', rkNet: '네트워크를 확인하고 다시 시도해주세요', rkInvalid: '⚠️ 점수 검증 실패', rkTooFast: '비정상적으로 빠른 진행 감지', rkNeedLogin: '🔐 로그인이 필요해요', rkLoginRetry: '로그인 후 다시 시도', rkLoginSave: '🔒 로그인하면 기록 저장!', rkLoginOnly: '랭킹 등록은 로그인 사용자만 가능', rkSaveFail: '⚠️ 기록 저장 실패', rkFirst: '🎉 첫 기록 등록!', rkEntered: '월드 랭킹 진입 완료', acctGuest: '🌐 비회원 (게스트 플레이) — 로그인하면 기록 저장', acctLost: '⚠ 로그인 세션이 끊김 — 점수 미등록', acctSwitch: '⚠ 게임 도중 계정 전환 — 기록 등록 계정: ', acctRec: '기록 등록 계정: ', acctTarget: '대상 계정: ', meSelf: '(나)', lbNone: '기록 없음', lbTodayNone: '🌅 오늘 (한국 시간 기준) 기록이 아직 없어요.<br>첫 기록의 주인공이 되세요!', lbFriendsNone: '친구가 아직 플레이하지 않았어요.<br>친구 추가는 /messages/ 에서!', lbBeFirst: '첫 기록의 주인공이 되세요!' },
     ja: { gameTitle: '🍔 バーガー\u200bシェフ', target: '注文', myBurger: 'マイバーガー', penalty: '-2秒',
-          pausedLabel: '一時停止', recipeHidden: 'レシピ非表示', resumeHint: '▶ 再開ボタン / Space',
+          pausedLabel: '一時停止', recipeHidden: 'レシピ非表示', resumeHint: '▶ タップして再開',
           tapInOrder: '注文のいちばん下から順にタップ',
           howTo: '左の<b>注文</b>のバーガーを、<br><b>いちばん下の具材から</b>順に積みます。<br>お皿を<b>タップ</b>して<b>時間内</b>に完成！<br>間違えると<b>-2秒</b>。',
           hintLine: '注文を見て<b>いちばん下の具材から</b>お皿をタップ！進むほど具材が増えて、1つにかけられる時間は短くなります。', keepGoing: 'その調子！',
@@ -546,7 +550,7 @@ const BURGER_I18N = {
           ing_lettuce: 'レタス', ing_patty: 'パティ', ing_cheese: 'チーズ', ing_onion: 'オニオン', ing_tomato: 'トマト',
           rkLoading: '読み込み中…', rkBtn: '🏆 ランキング', again: 'もう一回', restartKey: 'リスタート', pbBest: '🏆 自己ベスト！', rateLimit: '⏸ 1時間30回の上限を超えました', rkTop: '上位 {p}%', rkOf: '{n}人中', rkMaint: '🛠 ランキング点検中', rkLater: 'しばらくしてからお試しください', rkFail: '⚠️ ランキング登録に失敗', rkNet: '通信を確認してもう一度お試しください', rkInvalid: '⚠️ スコア検証に失敗', rkTooFast: '異常に速い進行を検出', rkNeedLogin: '🔐 ログインが必要です', rkLoginRetry: 'ログインして再度お試しください', rkLoginSave: '🔒 ログインで記録を保存！', rkLoginOnly: 'ランキング登録はログインユーザーのみ', rkSaveFail: '⚠️ 記録の保存に失敗', rkFirst: '🎉 初記録を登録！', rkEntered: 'ワールドランキング入り', acctGuest: '🌐 ゲストプレイ — ログインで記録を保存', acctLost: '⚠ セッション切れ — スコア未登録', acctSwitch: '⚠ プレイ中にアカウント切替 — 登録先: ', acctRec: '登録アカウント: ', acctTarget: '対象アカウント: ', meSelf: '(自分)', lbNone: '記録なし', lbTodayNone: '🌅 今日(韓国時間)の記録はまだありません。<br>最初の記録を！', lbFriendsNone: '友だちはまだプレイしていません。<br>友だち追加は /messages/ から！', lbBeFirst: '最初の記録の主役に！' },
     zh: { gameTitle: '🍔 汉堡\u200b厨师', target: '订单', myBurger: '我的汉堡', penalty: '-2秒',
-          pausedLabel: '已暂停', recipeHidden: '配方已隐藏', resumeHint: '▶ 继续按钮 / Space',
+          pausedLabel: '已暂停', recipeHidden: '配方已隐藏', resumeHint: '▶ 点击继续',
           tapInOrder: '从订单最下面的食材开始点',
           howTo: '照着左边<b>订单</b>上的汉堡，<br><b>从最下面的食材开始</b>往上叠。<br><b>点盘子</b>，在<b>限时内</b>完成！<br>点错<b>扣2秒</b>。',
           hintLine: '看着订单，<b>从最下面的食材开始</b>点盘子！越往后食材越多，每样的时间越短。', keepGoing: '继续！',
@@ -554,7 +558,7 @@ const BURGER_I18N = {
           ing_lettuce: '生菜', ing_patty: '肉饼', ing_cheese: '芝士', ing_onion: '洋葱', ing_tomato: '番茄',
           rkLoading: '加载中…', rkBtn: '🏆 排行榜', again: '再来一局', restartKey: '重新开始', pbBest: '🏆 个人新纪录！', rateLimit: '⏸ 已超过每小时30次上限', rkTop: '前 {p}%', rkOf: '共{n}人', rkMaint: '🛠 排行榜维护中', rkLater: '请稍后再试', rkFail: '⚠️ 排名提交失败', rkNet: '请检查网络后重试', rkInvalid: '⚠️ 分数校验失败', rkTooFast: '检测到异常快速的进度', rkNeedLogin: '🔐 需要登录', rkLoginRetry: '登录后重试', rkLoginSave: '🔒 登录即可保存记录！', rkLoginOnly: '只有登录用户可上榜', rkSaveFail: '⚠️ 记录保存失败', rkFirst: '🎉 首个记录已登记！', rkEntered: '已进入世界排行榜', acctGuest: '🌐 游客模式 — 登录即可保存记录', acctLost: '⚠ 登录已失效 — 分数未登记', acctSwitch: '⚠ 游戏中切换了账号 — 记录到: ', acctRec: '记录账号: ', acctTarget: '目标账号: ', meSelf: '(我)', lbNone: '暂无记录', lbTodayNone: '🌅 今天(韩国时间)还没有记录。<br>来做第一个吧！', lbFriendsNone: '好友还没玩过。<br>在 /messages/ 添加好友！', lbBeFirst: '成为第一个上榜的人！' },
     es: { gameTitle: '🍔 Chef Burger', target: 'PEDIDO', myBurger: 'MI BURGER', penalty: '-2 s',
-          pausedLabel: 'Pausa', recipeHidden: 'Receta oculta', resumeHint: '▶ Botón reanudar / Space',
+          pausedLabel: 'Pausa', recipeHidden: 'Receta oculta', resumeHint: '▶ Toca para reanudar',
           tapInOrder: 'Toca el pedido de abajo hacia arriba',
           howTo: 'Copia la hamburguesa del <b>PEDIDO</b>,<br><b>de abajo hacia arriba</b>.<br><b>Toca</b> los platos y termina <b>a tiempo</b>.<br>Cada error cuesta <b>2 segundos</b>.',
           hintLine: 'Mira el pedido y toca los platos <b>de abajo hacia arriba</b>. Cada vez hay más ingredientes y menos tiempo para cada uno.', keepGoing: '¡sigue!',
@@ -562,7 +566,7 @@ const BURGER_I18N = {
           ing_lettuce: 'Lechuga', ing_patty: 'Carne', ing_cheese: 'Queso', ing_onion: 'Cebolla', ing_tomato: 'Tomate',
           rkLoading: 'Cargando…', rkBtn: '🏆 Ranking', again: 'Otra vez', restartKey: 'reiniciar', pbBest: '🏆 ¡Récord personal!', rateLimit: '⏸ Límite de 30 partidas por hora', rkTop: 'Top {p}%', rkOf: 'de {n}', rkMaint: '🛠 Ranking en mantenimiento', rkLater: 'Inténtalo de nuevo en un momento', rkFail: '⚠️ No se pudo registrar', rkNet: 'Revisa tu conexión e inténtalo de nuevo', rkInvalid: '⚠️ Puntuación no válida', rkTooFast: 'Se detectó un ritmo anormalmente rápido', rkNeedLogin: '🔐 Necesitas iniciar sesión', rkLoginRetry: 'Inicia sesión e inténtalo de nuevo', rkLoginSave: '🔒 ¡Inicia sesión para guardar!', rkLoginOnly: 'Solo los usuarios con sesión entran al ranking', rkSaveFail: '⚠️ No se pudo guardar', rkFirst: '🎉 ¡Primer récord guardado!', rkEntered: 'Ya estás en el ranking mundial', acctGuest: '🌐 Modo invitado — inicia sesión para guardar', acctLost: '⚠ Sesión caducada — puntuación no guardada', acctSwitch: '⚠ Cambio de cuenta en la partida — guardado en: ', acctRec: 'Guardado en: ', acctTarget: 'Cuenta: ', meSelf: '(yo)', lbNone: 'Sin registros', lbTodayNone: '🌅 Aún no hay récords hoy (hora de Corea).<br>¡Sé el primero!', lbFriendsNone: 'Tus amigos aún no han jugado.<br>¡Agrega amigos en /messages/!', lbBeFirst: '¡Sé el primero en la tabla!' },
     pt: { gameTitle: '🍔 Chef Burger', target: 'PEDIDO', myBurger: 'MEU BURGER', penalty: '-2 s',
-          pausedLabel: 'Pausado', recipeHidden: 'Receita oculta', resumeHint: '▶ Botão continuar / Space',
+          pausedLabel: 'Pausado', recipeHidden: 'Receita oculta', resumeHint: '▶ Toque para continuar',
           tapInOrder: 'Toque o pedido de baixo para cima',
           howTo: 'Copie o hambúrguer do <b>PEDIDO</b>,<br><b>de baixo para cima</b>.<br><b>Toque</b> nos pratos e termine <b>a tempo</b>.<br>Cada erro custa <b>2 segundos</b>.',
           hintLine: 'Olhe o pedido e toque nos pratos <b>de baixo para cima</b>. Cada vez há mais ingredientes e menos tempo para cada um.', keepGoing: 'continue!',
@@ -1220,6 +1224,8 @@ let progress;           /* how many of the sample have been tapped correctly */
 let timeLeft, timeLevelBudget;
 let combo, maxCombo;
 let running, paused;
+let boardFrom = 0;      /* 이 시각 전의 게임판 누름은 버린다 — 일시정지가 막 걸렸거나 막 풀린 때 */
+let navT = 0;
 
 /* 정지·종료 화면의 🎮 게임 홈 · 🏠 전체 홈 (siteFooter 가 싣는 lpGameNav) */
 function lpNavMount(el){
@@ -1230,8 +1236,12 @@ function lpNavMount(el){
 /* ---- Pause UI sync (mobile/tablet/PC parity) ---- */
 function syncPauseUI(){
     document.body.classList.toggle('lp-playing', !!(running && !paused));
-    const pn=$('lpPauseNav');
-    if(pn){ pn.classList.toggle('on', !!(running && paused)); if(running && paused) lpNavMount(pn); }
+    if(running && paused) boardFrom = performance.now() + 300;      /* 접시를 치던 손이 남아 멈추자마자 풀리지 않게 */
+    canvas.style.cursor = running && paused ? 'pointer' : '';
+    /* 이동 단추 줄은 접시 바로 위에 뜬다 — 0.5초 늦게 띄워, 치던 손이 '게임 홈'에 걸려 판을 버리지 않게(눕힌 폰은 접시가 거의 다 가려진다) */
+    const pn=$('lpPauseNav'); clearTimeout(navT);
+    if(pn && running && paused){ lpNavMount(pn); navT = setTimeout(() => pn.classList.add('on'), 500); }
+    else if(pn) pn.classList.remove('on');
     const gc=$('gameCtrl'), btn=$('pauseBtn');
     if(!gc||!btn) return;
     if(running){
@@ -1359,6 +1369,17 @@ function startGame(){
     requestAnimationFrame(loop);
 }
 
+/* 카드를 띄우고 0.7초 동안(손이 아직 치고 있으면 멎고 0.35초 뒤까지, 길어도 1.8초) 단추를 잠근다. 전에는 시간이 끝난 줄 모르고
+   접시를 치던 손이 결과를 보기도 전에 새 판을 시작하거나 '게임 홈'으로 나가 버렸다(2026-12-25) */
+function showEnd(){
+    if (running) return;
+    const o = $('overlay'), t0 = performance.now(); let until = t0 + 700;
+    const more = () => { until = Math.min(t0 + 1800, Math.max(until, performance.now() + 350)); };
+    const tick = () => { const left = running ? 0 : until - performance.now(); if (left > 0){ setTimeout(tick, left); return; } o.classList.remove('hold'); o.removeEventListener('pointerdown', more); };
+    o.classList.add('hold'); o.classList.remove('hidden');
+    o.addEventListener('pointerdown', more); tick();
+}
+
 function gameOver(){
     running = false;
     syncPauseUI();
@@ -1409,7 +1430,7 @@ function gameOver(){
     /* 결과 카드는 0.65초 뒤 — 그동안 우는 셰프·실망한 손님·'TIME UP' 도장을 보여 준다 (입력 판정과 무관한 연출 시간) */
     FX.stamp = { kind: 'over', at: performance.now(), dx: 0, dy: 0 };
     { const t0 = performance.now(); const tail = () => { if (running) return; const n = performance.now(); try{ draw(n); }catch(_){} if (n - t0 < 1400) requestAnimationFrame(tail); }; requestAnimationFrame(tail); }
-    setTimeout(()=>{ if (!running) $('overlay').classList.remove('hidden'); }, RM ? 150 : 650);
+    setTimeout(showEnd, RM ? 150 : 650);
     lpNavMount($('lpEndNav'));
     $('ovBtn').addEventListener('click', startGame);
     $('ovRankBtn').addEventListener('click', openBurgerRankSheet);
@@ -1720,6 +1741,7 @@ const _BV = (function(){ const m = document.querySelector('meta[name="lp-build"]
 function _loadImg(src){ const im = new Image(); im.decoding = 'async'; im.src = src.includes('?v=') ? src : src + _BV; return im; }
 const IMG = { chef: _loadImg('/assets/burger/chef.webp?v=felt1'), guest: _loadImg('/assets/burger/guests.webp?v=felt1'), food: _loadImg('/assets/burger/food.webp'), foodSide: _loadImg('/assets/burger/food_side.webp?v=f9f21222') };   /* food_side 를 다시 구우면 ?v=(내용 md5 앞 8자)도 바꾼다 — /assets 는 하루 캐시라 옛 그림이 새 SIDE_META 와 섞인다 */
 function imgOk(im){ return im.complete && im.naturalWidth > 0; }
+const KEYS = !window.matchMedia('(hover: none)').matches;      /* 자판이 있을 기기 — 폰에는 Space 를 말하지 않는다 */
 const RM = (function(){ try{ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){ return false; } })();
 
 /* 진동 — 지원 기기에서만, 상단 📳 로 끈다 */
@@ -2714,16 +2736,16 @@ function draw(now){
     if(paused && running){
         ctx.fillStyle='rgba(5,5,15,.74)';
         ctx.fillRect(0, 0, W, H);
-        ctx.font='900 30px Orbitron,sans-serif';
+        ctx.font='900 30px Orbitron,"Noto Sans KR",sans-serif';
         ctx.fillStyle='#FFB74D';
         ctx.textAlign='center';
         ctx.textBaseline='middle';
         ctx.shadowColor='#FFB74D'; ctx.shadowBlur=16;
-        ctx.fillText('PAUSED', W/2, H/2);
+        ctx.fillText(tT('pausedLabel').toUpperCase(), W/2, H/2);
         ctx.shadowBlur=0;
         ctx.font='600 13px "Noto Sans KR",sans-serif';
-        ctx.fillStyle='rgba(255,255,255,.65)';
-        ctx.fillText(tT('resumeHint'), W/2, H/2+34);
+        ctx.fillStyle='rgba(255,255,255,.92)';
+        ctx.fillText(tT('resumeHint') + (KEYS ? ' · Space' : ''), W/2, H/2+34);
         ctx.textAlign='left';
         ctx.textBaseline='alphabetic';
     }
@@ -3813,8 +3835,9 @@ document.addEventListener('visibilitychange', () => {
 (window.LpAutoPauseQ = window.LpAutoPauseQ || []).push({
     isActive: () => !!(running && !paused),
     pause: () => { if (running && !paused){ paused = true; try{ syncPauseUI(); }catch(_){} } },
-    resume: () => { if (running && paused){ lastTick = performance.now(); paused = false; syncPauseUI(); } },
-    quit: () => { if (window.LpNav) window.LpNav.goGameHome(); else location.href = '/games/burger/'; }
+    resume: () => { if (running && paused){ lastTick = performance.now(); boardFrom = lastTick + 300; paused = false; syncPauseUI(); } },
+    quit: () => { if (window.LpNav) window.LpNav.goGameHome(); else location.href = '/games/burger/'; },
+    anywhere: true
 });
 
 function loop(){
@@ -3845,12 +3868,35 @@ window.__bgPerf = BG_PERF;
    once on the game-over overlay.
    ======================================================================== */
 canvas.addEventListener('pointerdown', (e)=>{
+    e.preventDefault();
+    if (performance.now() < boardFrom) return;
+    if (running && paused){
+        if (!e.button) veilPress = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try{ canvas.setPointerCapture(e.pointerId); }catch(_){}      /* 누르는 사이 자리 비움 창이 떠도 떼는 손길은 여기로 온다 */
+        return;
+    }
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (W / rect.width);
     const y = (e.clientY - rect.top)  * (H / rect.height);
     onTap(x, y);
-    e.preventDefault();
 });
+/* 멈춘 게임판은 어디를 눌러도 이어진다(2026-12-25 — 첫 방문 시험에서 다섯 모두 한가운데 글을 눌렀다). 멈춘 뒤에 내려와
+   제자리에서 뗀 손가락만 받고, 그 손길도 바로 이은 두 번째 누름도 재료로 세지 않는다 */
+let veilPress = null;
+canvas.addEventListener('pointerup', (e)=>{
+    const p = veilPress;
+    if (!p || p.id !== e.pointerId) return;
+    veilPress = null;
+    if (!running || !paused || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 24) return;
+    boardFrom = performance.now() + 300;
+    togglePause();
+});
+/* 일시정지 ↔ 이어 하기 — 위쪽 단추 · Space · 게임판 누르기가 모두 여기로 온다 */
+function togglePause(){
+    if (!running) return;
+    if (paused && window.LpAutoPause && LpAutoPause.resume && LpAutoPause.resume()) return;      /* 자리를 비워 멈춘 판은 그쪽 창까지 함께 치운다 */
+    paused = !paused; syncPauseUI();
+}
 canvas.addEventListener('touchstart', e=>{ if(e.cancelable) e.preventDefault(); }, {passive:false});   /* 스크롤 중엔 취소 불가 — 콘솔 개입 경고 방지(2026-10-01 QA) */
 canvas.addEventListener('touchmove',  e=>{ if(e.cancelable) e.preventDefault(); }, {passive:false});
 
@@ -3875,7 +3921,7 @@ document.addEventListener('keydown', (e)=>{
            아래 본문 영역에서도 스페이스 스크롤이 막힌다 */
         if (running){
             if (window.LpAutoPause && window.LpAutoPause.isShowing()) return;
-            paused = !paused; syncPauseUI(); e.preventDefault();
+            togglePause(); e.preventDefault();
         }
     } else if (k === 'Enter'){
         if (!running) startGame();
@@ -3936,9 +3982,7 @@ syncVib();
 $('btnVib').addEventListener('click', ()=>{ HAP.on = !HAP.on; try{ localStorage.setItem('lp_burger_vib', HAP.on ? '1' : '0'); }catch(_){} syncVib(); if(HAP.on) HAP.v(20); });
 $('pauseBtn').addEventListener('click', (e)=>{
     e.stopPropagation();
-    if(!running) return;
-    paused=!paused;
-    syncPauseUI();
+    togglePause();
 });
 (async()=>{
     await initAuth();
@@ -3988,14 +4032,14 @@ try{
         LpRooms.adapter({ gameId: RACE.gameId, kind: 'race', seats: [2, 8], max: 12, lateJoin: 'nextRound', migratable: true, options: [], race: RACE });
         UI.config({ onStart: function(room){ if (window.LpRoomsRace) window.LpRoomsRace.hostStart(room); return false; } });
         if (window.LpRoomsRace){ window.LpRoomsRace.register(RACE); return; }
-        const sc = document.createElement('script'); sc.src = '/js/lpRoomsRace.js?v=1798154882';
+        const sc = document.createElement('script'); sc.src = '/js/lpRoomsRace.js?v=1798159033';
         sc.onload = function(){ if (window.LpRoomsRace) window.LpRoomsRace.register(RACE); };
         document.body.appendChild(sc);
     });
 }
 /*</lp-race:hook>*/
 </script>
-<script src="/js/siteFooter.js?v=1798154882"></script>
+<script src="/js/siteFooter.js?v=1798159033"></script>
 <!--lp-game-about:start-->
 <style>
 /* === lp-game-about — 게임 하단 가시 콘텐츠 (ladder 패턴 이식) ===

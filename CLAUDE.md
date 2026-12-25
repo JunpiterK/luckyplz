@@ -239,7 +239,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **자리 비움 처리 — 전화·앱 전환·다른 창 (2026-12-03, [docs/stability/LIFECYCLE_AUDIT_2026-12-03.md](docs/stability/LIFECYCLE_AUDIT_2026-12-03.md)).** 기준은 오프로드(1인 시계 정지·blur 감지·입력 리셋·소리 정지·멀티 자리비움 유예). 공용 장치 3개:
 - **소리 가드** — 게임 31종 `<head>` 의 `<!--lp-away-guard:start/end-->` 펜스(원천 `scripts/lp_away_guard.js`, `python scripts/inject-away-guard.py` 로 인라인, 멱등·`--check`). 숨김·일시정지 창 동안 WebAudio 는 스피커 앞 게이트 게인 0, HTMLAudio 는 멈췄다 되살림, iOS 통화 뒤 'interrupted' 문맥은 다음 터치에 resume. `ctx.suspend()` 로 바꾸지 말 것 — 숨은 동안 타이머가 예약한 소리가 재개 순간 한꺼번에 터진다. 게임 스크립트보다 먼저 실행돼야 해서 인라인이다. **새 게임은 주입 스크립트를 다시 돌린다.** 오프로드는 자체 처리라 제외
-- **`lpAutoPause`** — 1인 조작 게임은 `LpAutoPauseQ` 에 등록. 숨김·freeze·창 blur(페이지 안 클릭 직후 300ms 의 blur 는 confirm·공유 시트라 무시)에 멈추고, 창이 떠 있는 동안 `LpAway.hold('pause')` 로 소리를 막는다
+- **`lpAutoPause`** — 1인 조작 게임은 `LpAutoPauseQ` 에 등록. 숨김·freeze·창 blur(페이지 안 클릭 직후 300ms 의 blur 는 confirm·공유 시트라 무시)에 멈추고, 창이 떠 있는 동안 `LpAway.hold('pause')` 로 소리를 막는다. 창이 막 뜬 0.5초 안에 닿은 손길은 '게임 홈·전체 홈·모든 게임·그만하기'로 치지 않는다(판을 치던 손이 걸려 나가던 것, '계속하기'는 받는다). 등록할 때 `anywhere: true` 를 주면 창 글자를 눌러도 이어진다 — 제 일시정지 화면도 아무 데나 눌러 이어 가는 게임만
 - **`lpRoomsCore` 경기 중 숨김 좌석** — 마지막 hb 가 '숨김'이면 60초(`TM.awayPlay`)까지 'away', 넘으면 'off'(그 뒤 턴 커널이 8초 뒤 봇 대행). 보이던 좌석은 기존대로 20초. 숨김 hb 로는 되살리지 않고 보이는 hb 가 와야 'on'. 하네스 `node scripts/mp/away_grace.test.mjs`
 - 남은 운영자 판단: 레이스 커널(`lpRoomsRace`) 숨김 즉시 종료에 짧은 유예를 줄지, 경기 중 방장 60초 유예·방장 넘김(지금 오프로드 전용)을 일반화할지
 
@@ -407,6 +407,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **새 주문서 위에는 아무것도 덮지 않는다.** 완성 도장과 끝난 주문서는 시계가 다시 가기 전(0.46초)에 치우고, 레벨 알림판은 주문서 옆에 띄운다 — 도장이 0.3초 남아 있던 것 때문에 처음 온 사람 둘이 재료를 잘못 읽었다
 - 시작 글·안내 줄은 `BURGER_I18N`(`howTo`·`hintLine`)에만 둔다. `lpGameText.js` 에 다시 넣으면 두 곳이 어긋난다. 점수판 이름은 공용 사전에서 오니 `score`·`level`·`best` 를 이 표에 넣지 말 것
 - 윗줄 제목은 `fitTitle()` 이 한 줄 → 두 줄 → 감춤으로 맞추고, 결과 카드의 긴 순위 글은 그 상자 안에서만 스크롤한다(아래 단추가 밀리지 않게). 글·크기를 고치면 `node scripts/firstplay/fit_burger.mjs <칸>`
+- **판을 치던 손이 새로 뜬 단추에 걸리지 않게 한다 (2026-12-25).** ① 멈춘 판은 어디를 눌러도 이어진다 — 위쪽 단추·Space·게임판이 모두 `togglePause()` 한 곳으로 가고, 멈춘 직후·이어진 직후 0.3초의 게임판 누름은 버린다(`boardFrom`), 접시를 덮는 이동 단추 줄은 0.5초 늦게 뜬다 ② 결과 카드는 뜬 뒤 0.7초(손이 계속 치면 멎고 0.35초 뒤까지, 길어도 1.8초) 단추를 흐리게 잠근다(`showEnd`) — 전에는 결과를 보기도 전에 '다시하기'나 '게임 홈'이 눌렸다. 고치면 `pause_burger.mjs`(눕힌 폰 844×390 포함)와 `end_burger.mjs` 를 하나씩 돌린다(바쁜 PC 에서는 누름이 늦게 닿아 거짓 실패가 난다)
 
 **루도(`ludo`) — 첫 판 손질 (2026-12-25).** 처음 온 사람이 열 번 넘게 굴려도 말을 못 꺼내고 구경만 하던 것을 고쳤다. 되돌리지 말 것:
 - **규칙은 `/*ludo-rules:start…end*/` 울타리 안 순수 함수 한 벌**이고 혼자·봇 판(`hostRoll`…)과 방(`v2Apply`)이 같이 부른다 — 한쪽에만 규칙을 넣지 말 것. 기본은 말 2개(약 5분) + **쉬운 출발**: 말 둘이 나와서 시작하고, 기지의 말이 못 나왔거나 아무것도 못 움직인 굴림이 두 번 잇달으면 세 번째는 어떤 눈이든 나가고 들어간다(삼세번). **판 위에 말이 하나도 없으면 차례를 넘기지 않고 그 자리에서 이어서 굴린다**(`bareRule` — 늦어도 세 번째에 나가니 구경만 하는 차례가 없다). 삼세번의 약속은 쓸 때까지 남는다(잡기를 골라도 다음 굴림에 그대로). 봇도 똑같고 주사위 눈은 건드리지 않는다. 끄면 6 이 나와야만 나오는 옛 규칙. 6 은 쓸 말이 없어도 한 번 더 준다. 전부터 하던 사람의 저장된 설정은 말 4개로 남긴다
@@ -437,6 +438,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **떠 있는 대화(메신저) 단추 자리 (2026-12-25).** 기본 자리(오른쪽 가운데 46px)가 폰에서 거의 모든 게임의 판이나 누를 것 위였다. 게임마다 옮기지 않고 `public/js/lpChrome.js` 의 '대화 단추 자리'(`placeMsg`)가 화면마다 빈 자리를 고른다. **새 게임에서 `#lpMessengerLauncher` 를 자기 CSS 로 옮기지 말 것** — 자기 CSS 로 정한 게임(공용 설정 화면 13종·은하 개척·방구차 레이스·윷놀이 등)과 사용자가 끌어다 놓은 자리는 공용 규칙이 건드리지 않는다.
 - 폰의 놀이 중: '← 전체 홈' 옆 ▦ 칸(놀이 중에는 ▦ 가 쉰다) → 윗줄 빈 틈 → 기본 자리 → 판 옆 여백 → 정 없으면 ⋮ 손잡이 안(새 메시지 수는 손잡이에 붙는다). 말이 긴 언어(영어·독일어 등)에서 ▦ 칸이 모자라면 놀이 중에만 '← 전체 홈' 이 `←` 로 줄어든다. 눕힌 폰·PC 는 기본 자리가 비어 있으면 그대로 둔다. 첫 화면은 누를 것 위일 때만 오른쪽 가장자리의 가까운 빈 높이로 비킨다. **손가락·휠·키로 화면을 굴리는 동안에는 옮기지 않는다**(`msgRolls`) — 굴리면 빠질 것까지 피하느라 게임 목록에서 멈출 때마다 단추가 뛰었다
 - 한 번 고른 자리는 막히거나 첫 화면으로 돌아갈 때까지 지킨다 — 놀이 중에 단추가 돌아다니지 않게. 판이 열렸는지는 `LpAutoPauseQ` 등록 · 화면을 채우는 캔버스 · body 클래스 `BOARD_CLASSES` 로 안다. **캔버스 없이 판을 그리는 새 게임은 판을 열 때 `body` 에 `ingame` 을 단다**. 단추를 오래 눌러도 10px 넘게 끌지 않았으면 자리를 저장하지 않는다 — 저장하면 그 게임의 윗줄 자리가 홈과 다른 게임에도 박힌다
+- 공용 규칙 밖의 자리 셋: ① 도구 소개 페이지(게임을 창으로 품은 쪽)는 바깥 단추 하나뿐이고 좁은 화면에서는 떠 있는 윗줄에 앉는다 — 창 속 게임은 `lpMessengerBar.js` 의 `framed` 가 단추를 만들지 않는다 ② 카레이싱·브롤런은 달리는 동안 순위 칸 머리의 빈 오른쪽 ③ 마작 솔리테어의 ⋮ 손잡이는 홈 단추 바로 아래이고 `clearCorner()` 가 구석의 패를 비켜 앉힌다 — 손잡이 자리(CSS)를 옮기면 그 함수의 37·74 도 같이. 시험 `ONLY=land|tiles|race|bar … scripts/setup_kit/messenger_pages.steps.mjs`
 - 시험: `G=<게임,…> S=360x640,844x390 node scripts/frontier/shot.mjs scripts/setup_kit/messenger.steps.mjs --timeout 110`(`TOUCH=1` 은 열기·닫기·새 메시지 수·끌어 옮기기까지, `ROLL=1` 은 굴려도 단추가 가만있는지 — `G=list` 는 `/games/` 목록). 윗줄을 고치면 `L=ko,en,de` 로 좁은 폰(360px)을 꼭 본다. 새 게임은 그 대본의 `START` 에 한 줄을 넣는다
 
 **OG 이미지.** 링크로 공유되는 모든 페이지는 내용에 맞는 OG 이미지를 갖춰야 한다. 생성기는 `scripts/gen-og-games.py`(게임별), `scripts/gen-og-main.py`(사이트 대표). 폰트는 `scripts/og-fonts/`.

@@ -249,6 +249,16 @@
     });
     // The home pages keep one entry: the Chat button in their header.
     const homeEntry = document.getElementById('lpHomeMsgsBtn');
+    // A landing page plays its game in a frame: the page around it owns the only
+    // button (the frame would add a second one). The panel itself still opens here.
+    const framed = (() => {
+        try {
+            const host = window.parent !== window && window.parent.document;
+            return !!host && (host.readyState === 'loading' || !!host.querySelector('script[src*="/js/siteFooter.js"]'));
+        } catch (_) { return false; }
+    })();
+    const elsewhere = !!homeEntry || framed;
+    document.documentElement.classList.toggle('lp-frames-game',!!document.querySelector('iframe[src^="/games/"]'));
 
     // The popover sits outside the game's transformed coordinate system. Track
     // the rendered quarter-turn, including games which simulate landscape.
@@ -345,7 +355,7 @@
         // The shared default rect. null: a game anchor, a saved position or the
         // home header owns the launcher. undefined: it cannot be measured now.
         base() {
-            if (homeEntry) return null;
+            if (elsewhere) return null;
             if (expanded || launcher.hidden || !launcher.isConnected || gesture?.dragging) return undefined;
             if (readPosition(bounds().mode)) return null;
             const inset = launcher.style.inset, size = launcher.style.getPropertyValue('--lp-m-size'), kind = launcher.dataset.spot;
@@ -406,7 +416,7 @@
         if (dialog !== sheet && dialog.matches(':modal')) modalStack.push(dialog);
     }
     function moveLauncher(promote = false) {
-        if (expanded || homeEntry) return;
+        if (expanded || elsewhere) return;
         const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
         const liveModals = Array.from(document.querySelectorAll('dialog:modal')).filter(d=>d!==sheet);
         modalStack = modalStack.filter(d=>liveModals.includes(d));

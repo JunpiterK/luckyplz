@@ -8,7 +8,8 @@
  *       isActive: function(){ return playing && !gameOver && !paused && !isMultiplayer },  // 지금 멈출 대상인가
  *       pause:    function(){ ... },   // 게임 자체 일시정지(루프 정지)
  *       resume:   function(){ ... },   // 게임 자체 재개
- *       quit:     function(){ ... }    // 생략하면 LpNav 게임 홈(없으면 /games/<id>/ 새로고침)
+ *       quit:     function(){ ... },   // 생략하면 LpNav 게임 홈(없으면 /games/<id>/ 새로고침)
+ *       anywhere: true                 // 생략 가능 — '계속하기' 위의 글자를 눌러도 이어 간다(제 일시정지 화면도 아무 데나 눌러 이어 가는 게임)
  *   });
  * - 화면이 숨겨지는 순간(visibilitychange·pagehide) isActive() 면 pause() 를 부르고,
  *   다시 보이면 '계속하기 / 그만하기' 창을 띄운다. 게임이 이미 자기 정지 화면을 띄웠어도 그 위에 뜬다.
@@ -88,6 +89,7 @@
         });
         function act(e) {
             var b = e.target && e.target.closest && e.target.closest('[data-ap]');
+            if (!b && onWords(e)) b = ov.querySelector('[data-ap="go"]');
             if (!b) return;
             var now = Date.now();
             if (now - lastAct < 400) return;
@@ -128,10 +130,26 @@
         ov.querySelector('.lp-ap-s').textContent = s[1];
         ov.querySelector('[data-ap="go"]').textContent = '▶ ' + s[2];
         ov.querySelector('[data-ap="quit"]').textContent = s[3];
-        ov.classList.add('on');
+        ov.classList.add('on'); shownAt = Date.now(); meant = !window.PointerEvent;
         try { ov.querySelector('[data-ap="go"]').focus({ preventScroll: true }); } catch (_) {}
     }
     function hideDialog() { if (ov) ov.classList.remove('on'); }
+    /* 창이 막 뜬 0.5초 안에 닿은 손길은 이 창을 보고 누른 것이 아니다 — 게임판을 누르던 손이 마침 그 자리에 뜬 '전체 홈'에 걸려
+       판을 버리고 나가던 것(2026-12-25). '계속하기'는 하려던 일이니 그대로 받는다.
+       이동 단추(lpGameNav)가 document 캡처에서 먼저 받으므로 window 에 건다 */
+    var shownAt = 0, meant = false, px = 0, py = 0;
+    window.addEventListener('pointerdown', function (e) { meant = Date.now() - shownAt > 500; px = e.clientX; py = e.clientY; }, true);
+    ['pointerup', 'click'].forEach(function (k) {
+        window.addEventListener(k, function (e) {
+            if (meant || !ov || !e.isTrusted || (k === 'click' && !e.detail) || !ov.contains(e.target) || e.target.closest('[data-ap="go"]')) return;
+            e.preventDefault(); e.stopImmediatePropagation();
+        }, true);
+    });
+    /* anywhere — 화면 한가운데는 '계속하기' 바로 위 글자라 눌러도 아무 일이 없었다. 이동 단추 줄과 그 틈·창 바깥은 그대로 둔다 */
+    function onWords(e) {
+        if (!pending || !pending.anywhere || !meant || e.type !== 'pointerup' || e.button || Math.hypot(e.clientX - px, e.clientY - py) > 24) return false;
+        return !!e.target.closest('.lp-ap-card') && e.clientY < ov.querySelector('[data-ap="go"]').getBoundingClientRect().bottom;
+    }
     /* 2026-12-03 — 일시정지 창이 떠 있는 동안 소리를 막는다(게임 <head> 의 자리비움 가드 LpAway).
        없으면(오프로드·가드 없는 페이지) 아무 일도 안 한다. 창을 닫을 때 게임 resume() 보다 먼저 풀어야
        게임이 다시 트는 BGM 이 바로 나온다 */
@@ -194,5 +212,13 @@
         for (var i = 0; i < cfgs.length; i++) { try { if (cfgs[i].isActive()) return true; } catch (_) {} }
         return false;
     }
-    window.LpAutoPause = { mount: add, anyActive: anyActive, isShowing: function () { return !!(ov && ov.classList.contains('on')); } };
+    /* resume — 창의 '계속하기'와 같다(자리를 비워 멈춘 판이면 true). 게임이 제 일시정지 화면을 눌러 이어 갈 때 먼저 부른다:
+       게임만 이어 가면 곧 이미 도는 판 위로 창이 뜨고 소리도 막힌 채 남는다(다른 창을 보다가 게임판을 눌러 돌아올 때) */
+    function resume() {
+        var c = pending; if (!c) return false;
+        hideDialog(); pending = null; away(false);
+        try { c.resume(); } catch (_) {}
+        return true;
+    }
+    window.LpAutoPause = { mount: add, anyActive: anyActive, resume: resume, isShowing: function () { return !!(ov && ov.classList.contains('on')); } };
 })();
